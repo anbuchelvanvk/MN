@@ -29,6 +29,7 @@ import '../models/online_order_model.dart';
 import '../models/konar_book_model.dart';
 import '../models/creative_media_asset_model.dart';
 import '../services/firebase_employee_service.dart';
+import '../core/services/session_store.dart';
 import '../services/offline_sync_service.dart';
 import '../core/services/push_notification_service.dart';
 import '../core/services/auto_steps_service.dart';
@@ -4365,6 +4366,7 @@ class EcosystemProvider extends ChangeNotifier {
     _loadLocalChats();
     _initFirebaseSync();
     _watchAuthState();
+    _startAuthRecovery();
     checkAndDispatchCelebrations();
     _startMidnightCelebrationTimer();
   }
@@ -4394,6 +4396,23 @@ class EcosystemProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Auth state watch note: $e');
     }
+  }
+
+  Timer? _authRecoveryTimer;
+
+  /// Signed in on this phone but not with Firebase (e.g. the phone was offline
+  /// at start-up): keep trying the stored login in the background, so the
+  /// live data comes back on its own as soon as it can.
+  void _startAuthRecovery() {
+    if (!FirebaseEmployeeService.isFirebaseAvailable) return;
+    _authRecoveryTimer?.cancel();
+    _authRecoveryTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
+      if (!_isLoggedIn) return;
+      try {
+        if (FirebaseAuth.instance.currentUser != null) return;
+        await SessionStore.silentSignIn();
+      } catch (_) {}
+    });
   }
 
   void _cancelFirebaseStreams() {
@@ -11456,6 +11475,7 @@ class EcosystemProvider extends ChangeNotifier {
   @override
   void dispose() {
     _reportTimer?.cancel();
+    _authRecoveryTimer?.cancel();
     _firebaseSyncActive = false;
     _authStateSubscription?.cancel();
     _midnightCelebrationTimer?.cancel();
