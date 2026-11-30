@@ -111,6 +111,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// S-14, B-13: Reset provider state on logout or account switch
   void resetSession() {
+    FirebaseEmployeeService.currentEmpId = '';
     _reportTimer?.cancel();
     _lastReportJson = null;
     _mutedChats = {};
@@ -3409,7 +3410,6 @@ class EcosystemProvider extends ChangeNotifier {
     for (final t in _tasks) {
       if (!t.isDefaultSop) continue;
       final owner = _tickOwner(t);
-      final mine = owner == currentEmployee.id || owner == _activeEmpId;
       final rec = byEmp[owner]?[t.id];
       if (rec != null) {
         final st = rec['s']?.toString();
@@ -3430,8 +3430,8 @@ class EcosystemProvider extends ChangeNotifier {
             postponedAt: rec['at']?.toString() ?? '',
           );
         }
-      } else if (!mine && _ticksFromServer.contains(owner) && t.lastCompletedDate == day && !t.isPending) {
-        // Someone else un-ticked it on their phone.
+      } else if (_ticksFromServer.contains(owner) && t.lastCompletedDate == day && !t.isPending) {
+        // Un-ticked on another phone (theirs, or another phone of mine).
         t.status = 'pending';
         t.proof = null;
         t.postponeInfo = null;
@@ -3507,24 +3507,36 @@ class EcosystemProvider extends ChangeNotifier {
     _ticksSubscription?.cancel();
     _ticksDay = day;
     try {
-      _ticksSubscription = _firebaseEmployeeService.streamTaskTicks(day).listen((byEmp) {
-        final mine = currentEmployee.id;
-        final dayMap = _ticks.putIfAbsent(day, () => {});
-        for (final e in byEmp.entries) {
-          if (e.key == mine || e.key == _activeEmpId) {
-            dayMap.putIfAbsent(e.key, () => {}).addAll(e.value);
-          } else {
-            dayMap[e.key] = Map.of(e.value);
-          }
-          _ticksFromServer.add(e.key);
-        }
-        _applyTicks();
-        notifyListeners();
-      }, onError: (e) => debugPrint('Ticks stream note: $e'));
+      _ticksSubscription = _firebaseEmployeeService
+          .streamTaskTicks(day)
+          .listen((byEmp) => _onTicks(day, byEmp), onError: (e) => debugPrint('Ticks stream note: $e'));
     } catch (e) {
       debugPrint('Ticks stream error: $e');
     }
   }
+
+  void _onTicks(String day, Map<String, Map<String, Map<String, dynamic>>> byEmp) {
+    final mine = currentEmployee.id;
+    final dayMap = _ticks.putIfAbsent(day, () => {});
+    for (final e in byEmp.entries) {
+      // The server copy (which already includes this phone's own pending
+      // writes) is the truth for everyone, me included, so an un-tick on my
+      // other phone shows here too.
+      dayMap[e.key] = Map.of(e.value);
+      _ticksFromServer.add(e.key);
+      if (e.key == mine || e.key == _activeEmpId) _saveLocalTicks(e.key, day);
+    }
+    _applyTicks();
+    notifyListeners();
+  }
+
+  /// Test hook: what the live tick stream would deliver for today.
+  @visibleForTesting
+  void debugReceiveTicks(Map<String, Map<String, Map<String, dynamic>>> byEmp) => _onTicks(_today(), byEmp);
+
+  /// Test hook: what the live chat stream would deliver.
+  @visibleForTesting
+  void debugReceiveChats(List<ChatMessage> msgs) => _onRemoteChats(msgs);
 
   /// The index of [taskId] for the signed-in person (daily routine ids are
   /// shared by everyone with the same role, so match the owner first).
@@ -3588,6 +3600,10 @@ class EcosystemProvider extends ChangeNotifier {
   List<TaskItem> get currentEmployeeTasks {
     return getTasksForEmployee(_activeEmpId);
   }
+
+  /// Today's list: everything except to-dos planned for a later day.
+  List<TaskItem> get currentEmployeeTasksToday =>
+      currentEmployeeTasks.where((t) => t.futureDayLabel() == null).toList();
 
   /// The signed-in team lead's team (used by the TL portal, Team Directory
   /// and Absentees screens so they always agree). The Online Team Manager
@@ -4414,6 +4430,13 @@ class EcosystemProvider extends ChangeNotifier {
     _authRecoveryTimer?.cancel();
     _authRecoveryTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
       if (!_isLoggedIn) return;
+      // A new day while the app stays open: follow today's ticks and reset
+      // the daily to-dos, as a fresh start would.
+      if (_ticksDay != null && _ticksDay != _today()) {
+        _subscribeTicks();
+        checkAndResetDailySops();
+        notifyListeners();
+      }
       try {
         if (FirebaseAuth.instance.currentUser != null) return;
         await SessionStore.silentSignIn();
@@ -4497,9 +4520,15 @@ class EcosystemProvider extends ChangeNotifier {
       }
       _initialChatsStreamLoaded = true;
     } else {
+      var newReports = 0;
       for (final m in filteredRemote) {
         if (!_notifiedChatMessageIds.contains(m.id)) {
           _notifiedChatMessageIds.add(m.id);
+          // The 9 PM reports come as a batch: count them, alert once below.
+          if (m.isDailyReport) {
+            newReports++;
+            continue;
+          }
           final isForMe =
               m.isGroupChat ||
               m.receiverId.toLowerCase() == _activeEmpId.toLowerCase();
@@ -4528,6 +4557,21 @@ class EcosystemProvider extends ChangeNotifier {
                 });
           }
         }
+      }
+      if (newReports > 0 &&
+          !isChatMuted(ChatMessage.dailyReportsId) &&
+          !PushNotificationService.serverPushCovers) {
+        PushNotificationService()
+            .showChatNotification(
+              id: 'DR-BATCH-${TaskItem.dayKey(DateTime.now())}',
+              senderName: dailyReportsGroupName,
+              message: newReports == 1
+                  ? "1 new to-do report is in."
+                  : "$newReports to-do reports are in.",
+              isGroup: true,
+              payload: 'chat:DAILY_REPORTS|$dailyReportsGroupName|Automatic 9 PM reports|true',
+            )
+            .catchError((err) => debugPrint('Report batch alert note: $err'));
       }
     }
 
@@ -7439,6 +7483,10 @@ class EcosystemProvider extends ChangeNotifier {
     checkAndResetDailySops();
     _loadMutedChats();
     _loadMyTicks();
+    // Same per-person start-up as a restored session: stamp the sender on
+    // notices and register this phone for closed-app pushes right away.
+    FirebaseEmployeeService.currentEmpId = _activeEmpId;
+    PushNotificationService().registerPushToken(_activeEmpId);
     try {
       PushNotificationService().requestAllPriorPermissions(
         empId: _activeEmpId,

@@ -77,7 +77,11 @@ function serverTasksFor(empId, allTodos, today) {
     }
     if (status === 'completed') {
       const doneDay = t.lastCompletedDate || planned;
-      if (doneDay !== today) continue;
+      if (doneDay !== today) {
+        // A daily to-do finished on an earlier day is due again today.
+        if (daily) out.push({ title: t.title, due: t.due, status: 'pending', daily });
+        continue;
+      }
       out.push({ title: t.title, due: t.due, status: 'done', daily });
     } else {
       if (planned && planned > today) continue;

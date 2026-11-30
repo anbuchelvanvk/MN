@@ -876,7 +876,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
 
     // 3. WORK PERFORMANCE PILLAR:
     // Month Big Circle: Total work performance of the month
-    final myTasks = eco.currentEmployeeTasks;
+    final myTasks = eco.currentEmployeeTasksToday;
     final completedTasks = myTasks.where((t) => t.status == 'completed').length;
     final totalTasks = myTasks.length;
     final String workPercentage;
