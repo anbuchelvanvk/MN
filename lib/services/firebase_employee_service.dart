@@ -1829,6 +1829,34 @@ class FirebaseEmployeeService {
     });
   }
 
+  /// Mutes / unmutes server pushes for one chat (kept next to the push tokens).
+  Future<void> setChatMuted(String empId, String convoId, bool muted) async {
+    if (!isFirebaseAvailable || empId.trim().isEmpty) return;
+    await _firestore.collection('push_tokens').doc(empId.trim()).set({
+      'muted': muted ? FieldValue.arrayUnion([convoId]) : FieldValue.arrayRemove([convoId]),
+    }, SetOptions(merge: true));
+  }
+
+  /// The day's to-do snapshot for the 9 PM report group.
+  Future<void> saveDailyReportSnapshot(String dateKey, String empId, Map<String, dynamic> data) async {
+    if (!isFirebaseAvailable || empId.trim().isEmpty) return;
+    await _firestore
+        .collection('daily_reports')
+        .doc(dateKey)
+        .collection('people')
+        .doc(empId.trim())
+        .set(data, SetOptions(merge: true));
+  }
+
+  /// Today's attendance (empId -> status) as worked out from HR's sheet.
+  Future<void> saveDailyAttendance(String dateKey, Map<String, String> statuses) async {
+    if (!isFirebaseAvailable || statuses.isEmpty) return;
+    await _firestore.collection('daily_reports').doc(dateKey).set({
+      'attendance': statuses,
+      'attendanceUpdatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
   /// Save a new notification to Cloud Firestore
   Future<void> saveCompanyNotification(CompanyNotification notif) async {
     if (!isFirebaseAvailable) return;
@@ -2103,7 +2131,7 @@ class FirebaseEmployeeService {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return Stream.value([]);
     final me = empId.trim();
     final incoming = _chatsCollection
-        .where('receiverId', whereIn: ['ALL_HANDS', me])
+        .where('receiverId', whereIn: ['ALL_HANDS', 'DAILY_REPORTS', me])
         .snapshots();
     final outgoing =
         _chatsCollection.where('senderId', isEqualTo: me).snapshots();

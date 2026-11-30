@@ -50,7 +50,7 @@ class _TeamTodoBoardScreenState extends State<TeamTodoBoardScreen> {
       if (rest.isNotEmpty) out['Not in a department'] = rest;
       return out;
     }
-    final team = eco.myTeamMembers;
+    final team = eco.myTeamWithSupport;
     final staff = team.where((e) => !e.isExternalSupport).toList()..sort((a, b) => a.name.compareTo(b.name));
     final outside = team.where((e) => e.isExternalSupport).toList()..sort((a, b) => a.name.compareTo(b.name));
     return {

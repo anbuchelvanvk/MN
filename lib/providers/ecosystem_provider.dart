@@ -110,6 +110,9 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// S-14, B-13: Reset provider state on logout or account switch
   void resetSession() {
+    _reportTimer?.cancel();
+    _lastReportJson = null;
+    _mutedChats = {};
     _isLoggedIn = false;
     _activeRole = 'guest';
     _activeEmpId = '';
@@ -3469,6 +3472,10 @@ class EcosystemProvider extends ChangeNotifier {
         })
         .map((e) => e.id)
         .toSet();
+    // A lead also follows their whole team and the outside support staff.
+    if (isLead && !isCeo && !isHr) {
+      opsEmpIds.addAll(myTeamWithSupport.map((e) => e.id));
+    }
     return _tasks.where((t) => opsEmpIds.contains(t.empId)).toList();
   }
 
@@ -3649,7 +3656,20 @@ class EcosystemProvider extends ChangeNotifier {
     if (isHr || _activeRole.toLowerCase() == 'hr') {
       return teamKeyOf(e) == 'online' ? canManageDepartment('Online Department') : canManageDepartment(e.dept);
     }
+    if (isTeamLead && e.isExternalSupport) return true;
     return myTeamMembers.any((m) => m.id == e.id);
+  }
+
+  /// A team lead's team plus the outside support staff, whom every team
+  /// lead can give tasks to and follow up on.
+  List<Employee> get myTeamWithSupport {
+    final team = myTeamMembers;
+    if (!isTeamLead && !_iAmCeo) return team;
+    final ids = team.map((e) => e.id).toSet();
+    return [
+      ...team,
+      ..._employees.where((e) => e.isExternalSupport && !ids.contains(e.id) && e.id != _activeEmpId),
+    ];
   }
 
   /// Everyone the signed-in person may manage.
@@ -4281,7 +4301,7 @@ class EcosystemProvider extends ChangeNotifier {
         .where(
           (m) =>
               !remoteIds.contains(m.id) &&
-              (m.isAllHands ||
+              (m.isGroupChat ||
                   m.isSentBy(_activeEmpId) ||
                   m.receiverId.toLowerCase() == _activeEmpId.toLowerCase()) &&
               !m.id.startsWith('SEED-MSG') &&
@@ -4303,20 +4323,24 @@ class EcosystemProvider extends ChangeNotifier {
         if (!_notifiedChatMessageIds.contains(m.id)) {
           _notifiedChatMessageIds.add(m.id);
           final isForMe =
-              m.isAllHands ||
+              m.isGroupChat ||
               m.receiverId.toLowerCase() == _activeEmpId.toLowerCase();
+          final convoId = m.isGroupChat ? m.receiverId : m.senderId;
           if (m.senderId.toLowerCase() != _activeEmpId.toLowerCase() &&
               isForMe &&
+              !isChatMuted(convoId) &&
               !PushNotificationService.serverPushCovers) {
-            final payload = m.isAllHands
-                ? 'chat:ALL_HANDS|MN All-Hands Workforce|All Employees|true'
-                : 'chat:${m.senderId}|${m.senderName}|${m.senderRole}|false';
+            final payload = m.isDailyReport
+                ? 'chat:DAILY_REPORTS|$dailyReportsGroupName|Automatic 9 PM reports|true'
+                : m.isAllHands
+                    ? 'chat:ALL_HANDS|MN All-Hands Workforce|All Employees|true'
+                    : 'chat:${m.senderId}|${m.senderName}|${m.senderRole}|false';
             PushNotificationService()
                 .showChatNotification(
                   id: m.id,
                   senderName: m.senderName,
                   message: m.text,
-                  isGroup: m.isAllHands,
+                  isGroup: m.isGroupChat,
                   payload: payload,
                 )
                 .catchError((err) {
@@ -6765,6 +6789,8 @@ class EcosystemProvider extends ChangeNotifier {
       );
       FirebaseEmployeeService.currentEmpId = empId;
       PushNotificationService().registerPushToken(empId);
+      _loadMutedChats();
+      _scheduleDailyReportSnapshot();
     } catch (_) {}
     // Keep the saved session in step, but never overwrite it with a
     // half-loaded (guest) profile while the staff directory is still loading.
@@ -7223,6 +7249,7 @@ class EcosystemProvider extends ChangeNotifier {
     );
     await loadEmployeeFourPillars(_activeEmpId);
     checkAndResetDailySops();
+    _loadMutedChats();
     try {
       PushNotificationService().requestAllPriorPermissions(
         empId: _activeEmpId,
@@ -9435,13 +9462,157 @@ class EcosystemProvider extends ChangeNotifier {
   // --- Real-time Team Chat Actions & Storage ---
   static const String _chatsStorageKey = 'mn_team_chats_storage_v1';
 
+  // ---- Daily report group + muting chats ----
+  static const String dailyReportsGroupName = 'Daily Report / To-Do Updates';
+
+  /// Conversations (a peer's empId, ALL_HANDS or DAILY_REPORTS) whose
+  /// alerts this person turned off. Messages still arrive, just silently.
+  Set<String> _mutedChats = {};
+  Set<String> get mutedChats => Set.unmodifiable(_mutedChats);
+  bool isChatMuted(String convoId) => _mutedChats.contains(convoId);
+
+  String get _muteKey => 'mn_muted_chats_${_activeEmpId.toLowerCase()}';
+
+  Future<void>? _muteLoad;
+
+  Future<void> _loadMutedChats() => _muteLoad = () async {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          _mutedChats = (prefs.getStringList(_muteKey) ?? const []).toSet();
+          notifyListeners();
+        } catch (_) {}
+      }();
+
+  // ---- 9 PM daily report: each phone publishes its own day ----
+  Timer? _reportTimer;
+  String? _lastReportJson;
+  String? _lastAttendanceJson;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    if (_isLoggedIn) _scheduleDailyReportSnapshot();
+  }
+
+  void _scheduleDailyReportSnapshot() {
+    if (!FirebaseEmployeeService.isFirebaseAvailable || _activeEmpId.isEmpty) return;
+    _reportTimer?.cancel();
+    _reportTimer = Timer(const Duration(seconds: 6), _publishDailyReportSnapshot);
+  }
+
+  /// Today's to-do picture for [empId] (default: the signed-in person):
+  /// daily tasks with today's tick, today's own/assigned to-dos, and the
+  /// unfinished ones carried from earlier days.
+  List<Map<String, dynamic>> dailyReportTasks({String? empId, DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final today = TaskItem.dayKey(n);
+    final todayDate = DateTime(n.year, n.month, n.day);
+    final out = <Map<String, dynamic>>[];
+    for (final t in getTasksForEmployee(empId ?? _activeEmpId)) {
+      String status;
+      if (t.isDefaultSop) {
+        status = (t.isCompleted && (t.lastCompletedDate == null || t.lastCompletedDate == today)) ? 'done' : 'pending';
+      } else {
+        final day = t.plannedDay;
+        if (t.isCompleted) {
+          final doneToday = t.lastCompletedDate == today || (t.lastCompletedDate == null && day == todayDate);
+          if (!doneToday) continue; // finished on an earlier day
+          status = 'done';
+        } else {
+          if (day != null && day.isAfter(todayDate)) continue;
+          status = t.isPostponed ? 'later' : 'pending';
+        }
+      }
+      if (t.isPostponed && t.isDefaultSop) status = 'later';
+      final from = t.carriedFrom(n);
+      out.add({
+        'id': t.id,
+        'title': t.title,
+        'due': t.due,
+        'status': status,
+        'daily': t.isDefaultSop,
+        if (from != null) 'carriedFrom': TaskItem.dayKey(from),
+        if (!t.isDefaultSop && !t.assignedByName.startsWith('Self')) 'assignedBy': t.assignedByName,
+      });
+    }
+    int mins(Map<String, dynamic> m) {
+      final d = parseTaskDue('${m['due']}', now: DateTime(2000, 1, 1));
+      return d == null ? 24 * 60 : d.hour * 60 + d.minute;
+    }
+    out.sort((a, b) => mins(a).compareTo(mins(b)));
+    return out;
+  }
+
+  Future<void> _publishDailyReportSnapshot() async {
+    if (!_isLoggedIn || _activeEmpId.isEmpty) return;
+    final now = DateTime.now();
+    final day = TaskItem.dayKey(now);
+    final me = currentEmployee;
+    try {
+      final data = <String, dynamic>{
+        'empId': _activeEmpId,
+        'name': me.name,
+        'role': me.straightCutRole,
+        'dept': me.dept,
+        'isOutside': me.isExternalSupport,
+        'attendance': todayAttendanceOf(_activeEmpId).name,
+        'tasks': dailyReportTasks(now: now),
+      };
+      final json = '$day|${jsonEncode(data)}';
+      if (json != _lastReportJson) {
+        _lastReportJson = json;
+        await _firebaseEmployeeService.saveDailyReportSnapshot(day, _activeEmpId, {
+          ...data,
+          'date': day,
+          'updatedAt': DateTime.now().toUtc().toIso8601String(),
+        });
+      }
+      // Whoever has HR's sheet loaded shares today's attendance for everyone.
+      if (hrAttendanceSheet != null) {
+        final tracked = _employees.where((e) => e.hasAttendanceAndGrooming).map((e) => e.id);
+        final statuses = {
+          for (final x in todayAttendanceFor(tracked).entries) x.key: x.value.name,
+        };
+        final aj = '$day|${jsonEncode(statuses)}';
+        if (aj != _lastAttendanceJson && statuses.isNotEmpty) {
+          _lastAttendanceJson = aj;
+          await _firebaseEmployeeService.saveDailyAttendance(day, statuses);
+        }
+      }
+    } catch (e) {
+      debugPrint('Daily report snapshot note: $e');
+    }
+  }
+
+  /// Turns alerts for one chat or group off (or back on), on this phone
+  /// and for server pushes to every phone of this person.
+  Future<void> setChatMuted(String convoId, bool muted) async {
+    final id = convoId.trim();
+    if (id.isEmpty) return;
+    // Finish reading the saved list first so this change is not lost.
+    await _muteLoad;
+    if (muted) {
+      _mutedChats.add(id);
+    } else {
+      _mutedChats.remove(id);
+    }
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_muteKey, _mutedChats.toList());
+    } catch (_) {}
+    _firebaseEmployeeService.setChatMuted(_activeEmpId, id, muted).catchError((e) {
+      debugPrint('Mute sync note: $e');
+    });
+  }
+
   List<ChatMessage> get chatMessages => _chatMessages;
 
   /// Returns messages for a specific conversation thread (either 'ALL_HANDS' or a peer empId)
   List<ChatMessage> getConversation(String peerId) {
-    if (peerId == 'ALL_HANDS') {
+    if (ChatMessage.isGroupId(peerId)) {
       final msgs = _chatMessages
-          .where((m) => m.receiverId == 'ALL_HANDS')
+          .where((m) => m.receiverId == peerId)
           .toList();
       msgs.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       return msgs;
@@ -9469,11 +9640,11 @@ class EcosystemProvider extends ChangeNotifier {
   int getUnreadChatCountFor(String peerId) {
     final cleanPeer = peerId.trim().toLowerCase();
     final cleanActive = _activeEmpId.trim().toLowerCase();
-    if (peerId == 'ALL_HANDS') {
+    if (ChatMessage.isGroupId(peerId)) {
       return _chatMessages
           .where(
             (m) =>
-                m.receiverId == 'ALL_HANDS' &&
+                m.receiverId == peerId &&
                 m.senderId.toLowerCase() != cleanActive &&
                 !m.isReadBy(_activeEmpId) &&
                 !_isBeforeMyJoin(m.timestamp),
@@ -9495,6 +9666,9 @@ class EcosystemProvider extends ChangeNotifier {
     int total = 0;
     // Check All Hands
     total += getUnreadChatCountFor('ALL_HANDS');
+    if (!isChatMuted(ChatMessage.dailyReportsId)) {
+      total += getUnreadChatCountFor(ChatMessage.dailyReportsId);
+    }
     // Check individual peers
     final Set<String> checkedPeers = {};
     for (final emp in _employees) {
@@ -9592,8 +9766,8 @@ class EcosystemProvider extends ChangeNotifier {
 
     for (int i = 0; i < _chatMessages.length; i++) {
       final m = _chatMessages[i];
-      final isTarget = peerId == 'ALL_HANDS'
-          ? (m.receiverId == 'ALL_HANDS' &&
+      final isTarget = ChatMessage.isGroupId(peerId)
+          ? (m.receiverId == peerId &&
                 m.senderId.toLowerCase() != cleanActive)
           : (m.senderId.toLowerCase() == cleanPeer &&
                 m.receiverId.toLowerCase() == cleanActive);
@@ -9686,8 +9860,8 @@ class EcosystemProvider extends ChangeNotifier {
       // Unpin any previously pinned message in this same conversation
       for (int i = 0; i < _chatMessages.length; i++) {
         final m = _chatMessages[i];
-        final isSameConvo = target.isAllHands
-            ? m.isAllHands
+        final isSameConvo = target.isGroupChat
+            ? m.receiverId == target.receiverId
             : ((m.senderId == target.senderId &&
                       m.receiverId == target.receiverId) ||
                   (m.senderId == target.receiverId &&
@@ -9744,8 +9918,8 @@ class EcosystemProvider extends ChangeNotifier {
 
     final matches = _chatMessages.where((m) {
       if (!m.isCurrentlyPinned) return false;
-      if (peerId == 'ALL_HANDS') {
-        return m.isAllHands;
+      if (ChatMessage.isGroupId(peerId)) {
+        return m.receiverId == peerId;
       } else {
         return (m.senderId.toLowerCase() == cleanPeer &&
                 m.receiverId.toLowerCase() == cleanActive) ||
@@ -9768,8 +9942,8 @@ class EcosystemProvider extends ChangeNotifier {
     final currentName = currentEmployee.name;
 
     return _chatMessages.where((m) {
-      final matchesPeer = peerId == 'ALL_HANDS'
-          ? m.isAllHands
+      final matchesPeer = ChatMessage.isGroupId(peerId)
+          ? m.receiverId == peerId
           : (m.senderId.toLowerCase() == cleanPeer &&
                 m.receiverId.toLowerCase() == _activeEmpId.toLowerCase());
       if (!matchesPeer) return false;
@@ -11100,6 +11274,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _reportTimer?.cancel();
     _firebaseSyncActive = false;
     _authStateSubscription?.cancel();
     _midnightCelebrationTimer?.cancel();

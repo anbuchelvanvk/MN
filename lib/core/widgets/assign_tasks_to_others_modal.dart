@@ -68,7 +68,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
   /// A team lead's team is exactly [EcosystemProvider.myTeamMembers], the same
   /// people the team pages and the nudge use.
   bool _isTeamMemberOf(EcosystemProvider eco, Employee e) =>
-      eco.myTeamMembers.any((m) => m.id == e.id);
+      eco.myTeamWithSupport.any((m) => m.id == e.id);
 
   List<String> _getDepartments(EcosystemProvider eco, bool isCeoOrHr, Employee activeEmp) {
     if (!isCeoOrHr) {
@@ -76,7 +76,8 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
         return ['All', 'Online Department', 'External Support Staff [Online]'];
       }
       final deptName = activeEmp.dept.contains('Online') ? 'Online Department' : activeEmp.dept;
-      return [deptName];
+      // Every team lead can also give tasks to the outside support staff.
+      return ['All', deptName, 'External Support Staff [Online]'];
     }
     final depts = <String>{'All'};
     for (final e in eco.employees) {
