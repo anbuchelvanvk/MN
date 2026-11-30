@@ -735,7 +735,7 @@ class FirebaseEmployeeService {
         'MN-TL1002': {'email': 'praveenkumarotm@mnj.com', 'name': 'Praveenkumar M', 'role': 'Team Lead', 'roleType': 'team_lead', 'dept': 'Operations', 'roleCode': 'OTM'},
         '6': {'email': 'gokulakrishnanosh@mnj.com', 'name': 'Gokulakrishnan K', 'role': 'Online Sale Head', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OSH'},
         '33': {'email': 'mithraassvpe@mnj.com', 'name': 'Mithra M', 'role': 'Assistant Photographer & Videographer', 'roleType': 'employee', 'dept': 'Media', 'roleCode': 'Ass.VPE'},
-        'EXT-ECE': {'email': 'ece@mnj.com', 'name': 'E-Commerce Executive', 'role': 'E-Commerce Executive', 'roleType': 'employee', 'dept': 'Technology', 'roleCode': 'ECE'},
+        'EXT-ECE': {'email': 'aashaece@mnj.com', 'name': 'Aasha', 'role': 'E-Commerce Executive', 'roleType': 'employee', 'dept': 'Technology', 'roleCode': 'ECE'},
         '65': {'email': 'kaaviyaos1@mnj.com', 'name': 'Kaaviya', 'role': 'Online Sale Person 1', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OS1'},
         '67': {'email': 'nishaos2@mnj.com', 'name': 'Nisha', 'role': 'Online Sale Person 2', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OS2'},
         'EXT-VPE': {'email': 'aravindasamyvpe@mnj.com', 'name': 'Aravinda Samy', 'role': 'Chief Photographer & Video Editor', 'roleType': 'external_support', 'dept': 'Media', 'roleCode': 'VPE'},
@@ -1829,6 +1829,95 @@ class FirebaseEmployeeService {
     });
   }
 
+  /// Mutes / unmutes server pushes for one chat (kept next to the push tokens).
+  Future<void> setChatMuted(String empId, String convoId, bool muted) async {
+    if (!isFirebaseAvailable || empId.trim().isEmpty) return;
+    await _firestore.collection('push_tokens').doc(empId.trim()).set({
+      'muted': muted ? FieldValue.arrayUnion([convoId]) : FieldValue.arrayRemove([convoId]),
+    }, SetOptions(merge: true));
+  }
+
+  /// Today's tick on one daily routine task (null clears it).
+  Future<void> saveTaskTick(String empId, String day, String taskId, Map<String, dynamic>? rec) async {
+    if (!isFirebaseAvailable || empId.trim().isEmpty) return;
+    final ref = _firestore.collection('task_ticks').doc('${empId.trim()}_$day');
+    if (rec == null) {
+      await ref.set({
+        'empId': empId.trim(),
+        'date': day,
+        'ticks': {taskId: FieldValue.delete()},
+      }, SetOptions(merge: true));
+    } else {
+      await ref.set({
+        'empId': empId.trim(),
+        'date': day,
+        'ticks': {taskId: rec},
+      }, SetOptions(merge: true));
+    }
+  }
+
+  Future<Map<String, Map<String, dynamic>>> loadTaskTicks(String empId, String day) async {
+    if (!isFirebaseAvailable || empId.trim().isEmpty) return {};
+    final doc = await _firestore.collection('task_ticks').doc('${empId.trim()}_$day').get();
+    final t = doc.data()?['ticks'];
+    if (t is! Map) return {};
+    return t.map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map)));
+  }
+
+  /// Everyone's ticks for [day]: empId -> taskId -> tick.
+  Stream<Map<String, Map<String, Map<String, dynamic>>>> streamTaskTicks(String day) {
+    if (!isFirebaseAvailable) return const Stream.empty();
+    return _firestore.collection('task_ticks').where('date', isEqualTo: day).snapshots().map((snap) {
+      final out = <String, Map<String, Map<String, dynamic>>>{};
+      for (final d in snap.docs) {
+        final data = d.data();
+        final emp = data['empId']?.toString() ?? '';
+        final t = data['ticks'];
+        if (emp.isEmpty || t is! Map) continue;
+        out[emp] = t.map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map)));
+      }
+      return out;
+    });
+  }
+
+  /// A person's saved day snapshots (to-do history), newest first.
+  Future<Map<String, Map<String, dynamic>>> loadDailyHistory(String empId, List<String> days) async {
+    if (!isFirebaseAvailable || empId.trim().isEmpty) return {};
+    final out = <String, Map<String, dynamic>>{};
+    await Future.wait(days.map((day) async {
+      try {
+        final doc = await _firestore.collection('daily_reports').doc(day).collection('people').doc(empId.trim()).get();
+        if (doc.exists) out[day] = doc.data() ?? {};
+        final dayDoc = await _firestore.collection('daily_reports').doc(day).get();
+        final att = dayDoc.data()?['attendance'];
+        if (att is Map && att[empId] != null) {
+          out.putIfAbsent(day, () => {})['dayAttendance'] = att[empId].toString();
+        }
+      } catch (_) {}
+    }));
+    return out;
+  }
+
+  /// The day's to-do snapshot for the 9 PM report group.
+  Future<void> saveDailyReportSnapshot(String dateKey, String empId, Map<String, dynamic> data) async {
+    if (!isFirebaseAvailable || empId.trim().isEmpty) return;
+    await _firestore
+        .collection('daily_reports')
+        .doc(dateKey)
+        .collection('people')
+        .doc(empId.trim())
+        .set(data, SetOptions(merge: true));
+  }
+
+  /// Today's attendance (empId -> status) as worked out from HR's sheet.
+  Future<void> saveDailyAttendance(String dateKey, Map<String, String> statuses) async {
+    if (!isFirebaseAvailable || statuses.isEmpty) return;
+    await _firestore.collection('daily_reports').doc(dateKey).set({
+      'attendance': statuses,
+      'attendanceUpdatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
   /// Save a new notification to Cloud Firestore
   Future<void> saveCompanyNotification(CompanyNotification notif) async {
     if (!isFirebaseAvailable) return;
@@ -2103,7 +2192,7 @@ class FirebaseEmployeeService {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return Stream.value([]);
     final me = empId.trim();
     final incoming = _chatsCollection
-        .where('receiverId', whereIn: ['ALL_HANDS', me])
+        .where('receiverId', whereIn: ['ALL_HANDS', 'DAILY_REPORTS', me])
         .snapshots();
     final outgoing =
         _chatsCollection.where('senderId', isEqualTo: me).snapshots();

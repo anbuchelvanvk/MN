@@ -67,7 +67,7 @@ void main() {
       {
         'roleCode': 'ECE',
         'title': 'E-Commerce Executive',
-        'email': 'ece@mnj.com',
+        'email': 'aashaece@mnj.com',
         'password': 'test-password',
         'dept': 'Technology',
         'expectedRoleType': 'employee',

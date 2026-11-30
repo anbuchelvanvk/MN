@@ -160,6 +160,18 @@ class TaskItem {
     return day.isBefore(today) ? day : null;
   }
 
+  /// "Tomorrow" / "2 Dec" when this to-do is planned for a later day.
+  String? futureDayLabel([DateTime? now]) {
+    final day = plannedDay;
+    if (day == null || isDefaultSop) return null;
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    if (!day.isAfter(today)) return null;
+    if (day.difference(today).inDays == 1) return 'Tomorrow';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${day.day} ${m[day.month - 1]}';
+  }
+
   /// "Moved from yesterday's to-do · not completed yesterday" style note.
   String? carryNote([DateTime? now]) {
     final from = carriedFrom(now);

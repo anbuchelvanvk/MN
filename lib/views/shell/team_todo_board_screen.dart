@@ -50,7 +50,7 @@ class _TeamTodoBoardScreenState extends State<TeamTodoBoardScreen> {
       if (rest.isNotEmpty) out['Not in a department'] = rest;
       return out;
     }
-    final team = eco.myTeamMembers;
+    final team = eco.myTeamWithSupport;
     final staff = team.where((e) => !e.isExternalSupport).toList()..sort((a, b) => a.name.compareTo(b.name));
     final outside = team.where((e) => e.isExternalSupport).toList()..sort((a, b) => a.name.compareTo(b.name));
     return {
@@ -314,7 +314,7 @@ class _PersonTodos extends StatelessWidget {
         children: [
           SizedBox(
             width: 62,
-            child: Text(t.due.isEmpty ? '—' : t.due,
+            child: Text([if (t.futureDayLabel() != null) t.futureDayLabel()!, t.due.isEmpty ? '—' : t.due].join(String.fromCharCode(10)),
                 style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
           ),
           Icon(

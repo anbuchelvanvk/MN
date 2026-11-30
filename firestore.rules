@@ -106,11 +106,14 @@ service cloud.firestore {
     match /mn_team_chats/{msgId} {
       function isParticipant(data) {
         return data.receiverId == 'ALL_HANDS'
+          || data.receiverId == 'DAILY_REPORTS'
           || data.senderId == myEmpId()
           || data.receiverId == myEmpId();
       }
       allow read: if signedIn() && isParticipant(resource.data);
-      allow create: if signedIn() && request.resource.data.senderId == myEmpId();
+      // Nobody types in the automatic report group; only the server posts there.
+      allow create: if signedIn() && request.resource.data.senderId == myEmpId()
+        && request.resource.data.receiverId != 'DAILY_REPORTS';
       // Read receipts, likes and pins by participants; content stays immutable.
       allow update: if signedIn() && isParticipant(resource.data)
         && !request.resource.data.diff(resource.data).affectedKeys()
@@ -167,8 +170,28 @@ service cloud.firestore {
     // Push tokens: each phone saves its own token under its own empId.
     // Only the server (Cloud Functions) reads them to send notifications.
     match /push_tokens/{empId} {
-      allow read: if false;
+      allow read: if signedIn() && empId == myEmpId();
       allow write: if signedIn() && (empId == myEmpId() || isAdmin());
+    }
+
+    // Daily routine ticks: each person's phone saves its own; everyone
+    // signed in can read them (team leads and the CEO follow their team).
+    match /task_ticks/{docId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && (request.resource.data.empId == myEmpId() || isAdmin() || isLead());
+      allow delete: if isAdmin();
+    }
+
+    // 9 PM daily report: each phone saves its owner's day; attendance for
+    // the day can be shared by any signed-in phone that has HR's sheet.
+    match /daily_reports/{day} {
+      allow read: if signedIn();
+      allow create, update: if signedIn();
+      allow delete: if isAdmin();
+      match /people/{empId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && (empId == myEmpId() || isAdmin());
+      }
     }
 
     // Daily scorecard: the online team lead fills it in; everyone reads.

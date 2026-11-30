@@ -203,6 +203,8 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                   children: [
                     // Pinned: MN All-Hands Workforce Group Chat
                     _buildAllHandsCard(context, allHandsLast, allHandsUnread, eco.hasUnreadMention('ALL_HANDS')),
+                    const SizedBox(height: 10),
+                    _buildReportGroupCard(context, eco),
                     const SizedBox(height: 12),
 
                     const Padding(
@@ -252,6 +254,115 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The automatic "Daily Report / To-Do Updates" group (posts at 9 PM).
+  Widget _buildReportGroupCard(BuildContext context, EcosystemProvider eco) {
+    const id = ChatMessage.dailyReportsId;
+    final last = eco.getLastMessageWith(id);
+    final unread = eco.getUnreadChatCountFor(id);
+    final muted = eco.isChatMuted(id);
+    return InkWell(
+      key: const Key('open_daily_report_group'),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const ChatConversationScreen(
+            peerId: id,
+            peerName: EcosystemProvider.dailyReportsGroupName,
+            peerRole: 'Automatic report • 9:00 PM daily',
+            peerInitials: 'DR',
+            isGroup: true,
+          ),
+        ),
+      ),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFECFDF5), Colors.white],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFA7F3D0), width: 1.2),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(colors: [Color(0xFF047857), Color(0xFF0F766E)]),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.assignment_turned_in_rounded, color: Colors.white, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '📋 ${EcosystemProvider.dailyReportsGroupName}',
+                          style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (muted)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: Icon(Icons.notifications_off_rounded, size: 15, color: Color(0xFF94A3B8)),
+                        ),
+                      if (last != null) ...[
+                        const SizedBox(width: 6),
+                        Text(_formatSnippetTime(last.timestamp),
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          last != null
+                              ? last.text.split(String.fromCharCode(10)).first
+                              : "Everyone's to-do report arrives here at 9:00 PM",
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: unread > 0 ? AppColors.textDark : const Color(0xFF64748B),
+                            fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (unread > 0) ...[
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: muted ? const Color(0xFF94A3B8) : const Color(0xFF10B981),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text('$unread',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -477,6 +588,11 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (context.watch<EcosystemProvider>().isChatMuted(peer.id))
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(Icons.notifications_off_rounded, size: 14, color: Color(0xFF94A3B8)),
+                  ),
                 if (hasMention)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),

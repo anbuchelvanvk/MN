@@ -118,6 +118,31 @@ class ChatConversationScreen extends StatefulWidget {
 }
 
 class _ChatConversationScreenState extends State<ChatConversationScreen> {
+  /// The automatic 9 PM report group: read-only, nobody types here.
+  bool get _isReportGroup => widget.peerId == ChatMessage.dailyReportsId;
+
+  Widget _buildReadOnlyReportBar() => Container(
+        key: const Key('report_group_readonly'),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              const Icon(Icons.lock_clock_rounded, size: 18, color: Color(0xFF64748B)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Only the app posts here: everyone\'s to-do report at 9:00 PM every day.',
+                  style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF64748B)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
   late final MentionTextEditingController _textController;
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
@@ -2032,7 +2057,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 ),
                 child: Center(
                   child: widget.isGroup
-                      ? const Icon(Icons.groups_rounded, color: Colors.white, size: 20)
+                      ? Icon(_isReportGroup ? Icons.assignment_turned_in_rounded : Icons.groups_rounded,
+                          color: Colors.white, size: 20)
                       : PersonAvatar(empId: peerEmp.id, name: widget.peerName, size: 38),
                 ),
               ),
@@ -2084,6 +2110,25 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         ),
         actions: [
           IconButton(
+            key: const Key('chat_mute_toggle'),
+            icon: Icon(
+              eco.isChatMuted(widget.peerId) ? Icons.notifications_off_rounded : Icons.notifications_none_rounded,
+              size: 21,
+              color: Colors.white,
+            ),
+            tooltip: eco.isChatMuted(widget.peerId) ? 'Unmute notifications' : 'Mute notifications',
+            onPressed: () async {
+              final muted = !eco.isChatMuted(widget.peerId);
+              await eco.setChatMuted(widget.peerId, muted);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(muted
+                    ? 'Muted. Messages still arrive here, without alerts.'
+                    : 'Notifications are on for this chat.'),
+              ));
+            },
+          ),
+          IconButton(
             icon: Icon(
               widget.isGroup ? Icons.people_alt_outlined : Icons.info_outline_rounded,
               size: 21,
@@ -2114,16 +2159,18 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 color: const Color(0xFFFEF3C7),
                 child: Row(
-                  children: const [
-                    Icon(Icons.campaign_rounded, size: 16, color: Color(0xFFB45309)),
-                    SizedBox(width: 8),
+                  children: [
+                    const Icon(Icons.campaign_rounded, size: 16, color: Color(0xFFB45309)),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'MN Workforce All-Hands • Tap to view all group recipients & roles',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                        _isReportGroup
+                            ? 'Automatic • every day at 9:00 PM each person\'s to-do report drops here'
+                            : 'MN Workforce All-Hands • Tap to view all group recipients & roles',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
                       ),
                     ),
-                    Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFFB45309)),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFFB45309)),
                   ],
                 ),
               ),
@@ -2656,6 +2703,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               ),
             ),
 
+          if (!_isReportGroup) ...[
           // Quick replies strip
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2847,6 +2895,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               ),
             ),
           ),
+          ] else
+            _buildReadOnlyReportBar(),
         ],
       ),
 

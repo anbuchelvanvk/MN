@@ -65,6 +65,14 @@ class ChatMessage {
       reactions.contains('$empId|$emoji');
 
   bool get isAllHands => receiverId == 'ALL_HANDS';
+
+  /// Group chats: the All-Hands group and the automatic daily report group.
+  static const String allHandsId = 'ALL_HANDS';
+  static const String dailyReportsId = 'DAILY_REPORTS';
+  static const Set<String> groupIds = {allHandsId, dailyReportsId};
+  static bool isGroupId(String id) => groupIds.contains(id);
+  bool get isGroupChat => groupIds.contains(receiverId);
+  bool get isDailyReport => receiverId == dailyReportsId;
   bool isSentBy(String empId) => senderId.toLowerCase() == empId.toLowerCase();
   bool isReadBy(String empId) => isRead || readBy.any((id) => id.toLowerCase() == empId.toLowerCase());
   bool isLikedBy(String empId) => likedBy.any((id) => id.toLowerCase() == empId.toLowerCase());

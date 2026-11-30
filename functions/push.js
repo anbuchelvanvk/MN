@@ -24,8 +24,12 @@ const clip = (s, n) => {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 
-/** token -> empId for the given people (or everyone when ids is null). */
-async function tokensFor(ids, excludeId) {
+/**
+ * token -> empId for the given people (or everyone when ids is null).
+ * [mutedKey] (optional) gives the chat id each person would have muted;
+ * people who muted it get no push.
+ */
+async function tokensFor(ids, excludeId, mutedKey) {
   const out = new Map();
   const exclude = String(excludeId || '').trim();
   let docs = [];
@@ -40,6 +44,7 @@ async function tokensFor(ids, excludeId) {
   }
   for (const d of docs) {
     if (d.id === exclude) continue;
+    if (mutedKey && (d.get('muted') || []).includes(mutedKey(d.id))) continue;
     for (const t of d.get('tokens') || []) {
       if (typeof t === 'string' && t) out.set(t, d.id);
     }
@@ -117,11 +122,15 @@ exports.pushOnNotice = onDocumentCreated({ document: 'company_notifications/{id}
 exports.pushOnChat = onDocumentCreated({ document: 'mn_team_chats/{id}', region: 'asia-south1' }, async (event) => {
   const m = event.data && event.data.data();
   if (!m || !m.senderId || m.senderId === 'MN_FAMILY') return;
+  // The 9 PM report group sends one summary push itself (daily_report.js).
+  if (m.receiverId === 'DAILY_REPORTS' || m.senderId === 'MN_DAILY_REPORT') return;
   const isGroup = m.receiverId === 'ALL_HANDS';
   const text = clip(m.text, 200) || (m.attachmentType === 'image' ? '📷 Photo' : '📎 Attachment');
   const sender = clip(m.senderName || 'Colleague', 40);
   const title = isGroup ? `💬 ${sender} · MN Family group` : `💬 ${sender}`;
-  const tokens = await tokensFor(isGroup ? null : [m.receiverId], m.senderId);
+  // A muted chat stays silent: the group id for the group, the sender for a DM.
+  const tokens = await tokensFor(isGroup ? null : [m.receiverId], m.senderId,
+    () => (isGroup ? 'ALL_HANDS' : m.senderId));
   const peerId = isGroup ? 'ALL_HANDS' : m.senderId;
   return send(tokens, {
     title,

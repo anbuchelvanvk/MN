@@ -259,3 +259,8 @@ Object.assign(exports, require('./data_vault'));
 
 // Push notifications for notices and chat (see push.js).
 Object.assign(exports, require('./push'));
+
+// Automatic 9 PM "Daily Report / To-Do Updates" group (see daily_report.js).
+const dailyReport = require('./daily_report');
+exports.dailyReport9pm = dailyReport.dailyReport9pm;
+exports.postDailyReportsNow = dailyReport.postDailyReportsNow;

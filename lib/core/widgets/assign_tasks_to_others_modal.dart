@@ -49,7 +49,18 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
   final _newTitleController = TextEditingController();
   String _newPriority = 'Critical SLA';
   String? _newDue;
+  DateTime _newDate = DateTime.now();
   bool _newDaily = false;
+
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  String get _newDateLabel {
+    final n = DateTime.now();
+    final d = _newDate;
+    if (d.year == n.year && d.month == n.month && d.day == n.day) return 'Today, ${d.day} ${_months[d.month - 1]}';
+    final t = n.add(const Duration(days: 1));
+    if (d.year == t.year && d.month == t.month && d.day == t.day) return 'Tomorrow, ${d.day} ${_months[d.month - 1]}';
+    return '${d.day} ${_months[d.month - 1]} ${d.year}';
+  }
   String? _newAssigneeId;
 
   @override
@@ -68,7 +79,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
   /// A team lead's team is exactly [EcosystemProvider.myTeamMembers], the same
   /// people the team pages and the nudge use.
   bool _isTeamMemberOf(EcosystemProvider eco, Employee e) =>
-      eco.myTeamMembers.any((m) => m.id == e.id);
+      eco.myTeamWithSupport.any((m) => m.id == e.id);
 
   List<String> _getDepartments(EcosystemProvider eco, bool isCeoOrHr, Employee activeEmp) {
     if (!isCeoOrHr) {
@@ -76,7 +87,8 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
         return ['All', 'Online Department', 'External Support Staff [Online]'];
       }
       final deptName = activeEmp.dept.contains('Online') ? 'Online Department' : activeEmp.dept;
-      return [deptName];
+      // Every team lead can also give tasks to the outside support staff.
+      return ['All', deptName, 'External Support Staff [Online]'];
     }
     final depts = <String>{'All'};
     for (final e in eco.employees) {
@@ -1462,6 +1474,32 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
           ),
 
           const SizedBox(height: 10),
+          // The day it is due (a daily task starts on this day).
+          const Text('Due Date', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            key: const Key('assign_pick_date'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              alignment: Alignment.centerLeft,
+              foregroundColor: AppColors.textDark,
+              side: const BorderSide(color: AppColors.sandBorder),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.event_rounded, size: 18),
+            label: Text(_newDateLabel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            onPressed: () async {
+              final now = DateTime.now();
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _newDate,
+                firstDate: DateTime(now.year, now.month, now.day),
+                lastDate: DateTime(now.year + 1, now.month, now.day),
+              );
+              if (picked != null) setState(() => _newDate = picked);
+            },
+          ),
+          const SizedBox(height: 10),
           // One day only unless ticked.
           CheckboxListTile(
             key: const Key('assign_daily_default'),
@@ -1473,7 +1511,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
             title: const Text('Add this as a daily default task?',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textDark)),
             subtitle: Text(
-              _newDaily ? 'Repeats every day at this time.' : 'Only for today.',
+              _newDaily ? 'Repeats every day at this time.' : 'Only for ${_newDateLabel.split(',').first.toLowerCase() == 'today' ? 'today' : _newDateLabel}.',
               style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
           ),
@@ -1514,6 +1552,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 assignedByRole: activeEmp.role,
                 assignedByName: '${activeEmp.name} (${activeEmp.straightCutRole})',
                 daily: _newDaily,
+                forDay: _newDate,
               );
               final messenger = ScaffoldMessenger.of(context);
               final assignee = eco.employees.firstWhereOrNull((e) => e.id == _newAssigneeId);

@@ -86,7 +86,8 @@ class MyTodoListCard extends StatelessWidget {
                         SizedBox(
                           width: 62,
                           child: Text(
-                            task.due.isEmpty ? '—' : task.due,
+                            [if (task.futureDayLabel() != null) task.futureDayLabel()!, task.due.isEmpty ? '—' : task.due]
+                                .join(String.fromCharCode(10)),
                             style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
                           ),
                         ),

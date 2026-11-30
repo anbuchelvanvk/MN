@@ -189,7 +189,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                             children: [
                               _buildHero(context, eco, emp),
                               const SizedBox(height: 22),
-                              _sectionHeader('Your commitments', trailing: 'Hold a card for today'),
+                              _sectionHeader('Your commitments'),
                               const SizedBox(height: 12),
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -197,7 +197,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                               ),
                               const SizedBox(height: 22),
                               // Special days and the latest notices, one by one (every 10 s)
-                              _sectionHeader('Happening now', trailing: 'Tap to see all'),
+                              _sectionHeader('Happening now'),
                               const SizedBox(height: 12),
                               const Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 16),
