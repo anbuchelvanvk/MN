@@ -5,7 +5,8 @@ import '../../providers/ecosystem_provider.dart';
 import '../theme/app_colors.dart';
 
 /// The one "Add To-Do" dialog used everywhere in the app (home page, My Tasks).
-/// Collects a title, category, due time and priority.
+/// Collects a title, an optional description, the day and time it is due,
+/// whether it repeats every day, and its priority.
 Future<void> showAddPersonalTodoDialog(
   BuildContext context,
   EcosystemProvider eco, {
@@ -28,20 +29,42 @@ class _AddTodoDialog extends StatefulWidget {
 }
 
 class _AddTodoDialogState extends State<_AddTodoDialog> {
-  static const _categories = ['General', 'Customer', 'Audit', 'Personal SOP', 'Inventory', 'Briefing'];
   static const _priorities = ['Standard', 'High', 'Critical SLA'];
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   final _titleCtrl = TextEditingController();
-  final _categoryCtrl = TextEditingController(text: 'General');
+  final _descCtrl = TextEditingController();
   TimeOfDay _due = const TimeOfDay(hour: 18, minute: 0);
+  DateTime _date = DateTime.now();
+  bool _daily = false;
   String _priority = 'Standard';
   String? _error;
 
   @override
   void dispose() {
     _titleCtrl.dispose();
-    _categoryCtrl.dispose();
+    _descCtrl.dispose();
     super.dispose();
+  }
+
+  String get _dateLabel {
+    final n = DateTime.now();
+    bool same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+    final base = '${_date.day} ${_months[_date.month - 1]}';
+    if (same(_date, n)) return 'Today, $base';
+    if (same(_date, n.add(const Duration(days: 1)))) return 'Tomorrow, $base';
+    return '$base ${_date.year}';
+  }
+
+  Future<void> _pickDate() async {
+    final n = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(n.year, n.month, n.day),
+      lastDate: DateTime(n.year + 1, n.month, n.day),
+    );
+    if (picked != null) setState(() => _date = picked);
   }
 
   String _fmt(TimeOfDay t) {
@@ -61,22 +84,56 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
       setState(() => _error = 'Please enter what needs to be done');
       return;
     }
-    final category = _categoryCtrl.text.trim().isEmpty ? 'General' : _categoryCtrl.text.trim();
     widget.eco.addEmployeePersonalTodo(
       empId: widget.empId,
       title: title,
-      category: category,
+      description: _descCtrl.text,
       dueTime: _fmt(_due),
       priority: _priority,
+      forDay: _date,
+      daily: _daily,
     );
     Navigator.pop(context);
     ScaffoldMessenger.maybeOf(widget.hostContext)?.showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xFF059669),
-        content: Text('To-do "$title" added for ${_fmt(_due)}.'),
+        content: Text(_daily
+            ? 'Daily to-do "$title" added for ${_fmt(_due)} every day.'
+            : 'To-do "$title" added for ${_dateLabel.split(',').first}, ${_fmt(_due)}.'),
       ),
     );
   }
+
+  Widget _pickerTile({required Key key, required IconData icon, required String text, VoidCallback? onTap}) => Material(
+        key: key,
+        color: onTap == null ? const Color(0xFFF3F4F6) : const Color(0xFFFDFAFC),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 19, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
@@ -178,62 +235,54 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
               ),
             ),
             const SizedBox(height: 16),
-            _label('Category'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in _categories)
-                  ChoiceChip(
-                    label: Text(c),
-                    selected: _categoryCtrl.text == c,
-                    showCheckmark: false,
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    selectedColor: AppColors.primary,
-                    labelStyle: GoogleFonts.outfit(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: _categoryCtrl.text == c ? Colors.white : AppColors.textDark,
-                    ),
-                    onSelected: (_) => setState(() => _categoryCtrl.text = c),
-                  ),
-              ],
+            _label('Description (optional)'),
+            TextField(
+              key: const ValueKey('add_todo_description'),
+              controller: _descCtrl,
+              minLines: 2,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(hintText: 'Any details: which product, customer, link...'),
             ),
             const SizedBox(height: 16),
-            _label('Due time'),
-            Material(
-              color: const Color(0xFFFDFAFC),
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: _pickTime,
-                child: Ink(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.line),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.schedule_rounded, size: 20, color: AppColors.primary),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _fmt(_due),
-                          style: GoogleFonts.outfit(fontSize: 15.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
-                        ),
-                      ),
-                      Text(
-                        'Change',
-                        style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary),
-                      ),
-                    ],
+            _label(_daily ? 'Starts' : 'Date / time'),
+            Row(
+              children: [
+                Expanded(
+                  child: _pickerTile(
+                    key: const ValueKey('add_todo_date'),
+                    icon: Icons.event_rounded,
+                    text: _daily ? 'Every day' : _dateLabel,
+                    onTap: _daily ? null : _pickDate,
                   ),
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _pickerTile(
+                    key: const ValueKey('add_todo_time'),
+                    icon: Icons.schedule_rounded,
+                    text: _fmt(_due),
+                    onTap: _pickTime,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            CheckboxListTile(
+              key: const ValueKey('add_todo_daily'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _daily,
+              activeColor: AppColors.primary,
+              onChanged: (v) => setState(() => _daily = v ?? false),
+              title: Text('Do this every day?',
+                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+              subtitle: Text(
+                _daily ? 'Comes back on your list every day at this time.' : 'Only for ${_dateLabel.split(',').first.toLowerCase()}.',
+                style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             _label('Priority'),
             Row(
               children: [

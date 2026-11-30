@@ -340,6 +340,7 @@ class _PersonTodos extends StatelessWidget {
                     decoration: isDone ? TextDecoration.lineThrough : null,
                   ),
                 ),
+                TaskDescription(t, fontSize: 11.5, maxLines: 2),
                 CarryNote(t, fontSize: 10.5),
                 if (t.isPostponed && t.postponeInfo != null)
                   Text('Later: ${t.postponeInfo!.reason}',

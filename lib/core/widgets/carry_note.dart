@@ -40,3 +40,27 @@ class CarryNote extends StatelessWidget {
     );
   }
 }
+
+/// The optional description under a to-do's title.
+class TaskDescription extends StatelessWidget {
+  final TaskItem task;
+  final double fontSize;
+  final int maxLines;
+  const TaskDescription(this.task, {super.key, this.fontSize = 12, this.maxLines = 3});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = task.description?.trim() ?? '';
+    if (d.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        d,
+        key: ValueKey('desc_${task.id}'),
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: GoogleFonts.outfit(fontSize: fontSize, color: const Color(0xFF64748B), height: 1.3),
+      ),
+    );
+  }
+}

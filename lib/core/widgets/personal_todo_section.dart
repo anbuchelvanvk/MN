@@ -303,6 +303,7 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                           decorationColor: AppColors.ragGreen,
                         ),
                       ),
+                      TaskDescription(task, fontSize: 12.5),
                       CarryNote(task),
                       const SizedBox(height: 7),
                       Wrap(
