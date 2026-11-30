@@ -38,7 +38,8 @@ void main() {
     expect(find.byKey(const ValueKey('add_todo_time')), findsOneWidget);
     expect(find.byKey(const ValueKey('add_todo_daily')), findsOneWidget);
     expect(find.byKey(const ValueKey('add_todo_description')), findsOneWidget);
-    expect(find.textContaining('Today,'), findsOneWidget);
+    // Before 9 PM it defaults to today; after the 9 PM report, to tomorrow.
+    expect(find.textContaining(DateTime.now().hour >= TaskItem.reportHour ? 'Tomorrow,' : 'Today,'), findsOneWidget);
   });
 
   testWidgets('a one-day to-do keeps its description and date', (tester) async {
@@ -50,7 +51,7 @@ void main() {
     final t = eco.tasks.firstWhere((x) => x.title == 'Call Mr. Ravi');
     expect(t.description, 'About the bangle order');
     expect(t.isDefaultSop, isFalse);
-    expect(t.forDate, TaskItem.dayKey(DateTime.now()));
+    expect(t.forDate, TaskItem.dayKey(TaskItem.planningDay()));
     expect(t.category, isNot(contains('General')));
     expect(TaskItem.fromMap(t.toMap()).description, 'About the bangle order');
   });

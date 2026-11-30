@@ -49,7 +49,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
   final _newTitleController = TextEditingController();
   String _newPriority = 'Critical SLA';
   String? _newDue;
-  DateTime _newDate = DateTime.now();
+  DateTime _newDate = TaskItem.planningDay();
   bool _newDaily = false;
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1493,7 +1493,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
               final picked = await showDatePicker(
                 context: context,
                 initialDate: _newDate,
-                firstDate: DateTime(now.year, now.month, now.day),
+                firstDate: TaskItem.planningDay(now),
                 lastDate: DateTime(now.year + 1, now.month, now.day),
               );
               if (picked != null) setState(() => _newDate = picked);

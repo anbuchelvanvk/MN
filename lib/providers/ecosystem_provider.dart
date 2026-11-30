@@ -9050,7 +9050,8 @@ class EcosystemProvider extends ChangeNotifier {
     DateTime? forDay,
   }) {
     final block = taskAssignBlock(empId: empId, title: title, category: category);
-    final day = forDay ?? DateTime.now();
+    // After 9 PM the day's report is out: new tasks belong to tomorrow.
+    final day = TaskItem.clampToPlanningDay(forDay);
     final isToday = TaskItem.dayKey(day) == TaskItem.dayKey(DateTime.now());
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final dueText = isToday ? 'Today, $due' : '${day.day} ${months[day.month - 1]} ${day.year}, $due';
@@ -10957,7 +10958,8 @@ class EcosystemProvider extends ChangeNotifier {
       assignedByName: 'Self (Employee Added)',
       assignedByRole: 'employee',
       isImmutable: false,
-      forDate: daily ? null : TaskItem.dayKey(forDay ?? DateTime.now()),
+      // After 9 PM the day's report is out: new to-dos belong to tomorrow.
+      forDate: daily ? null : TaskItem.dayKey(TaskItem.clampToPlanningDay(forDay)),
     );
     _tasks.insert(0, newTask);
     _notificationMessage = 'Personal to-do added to your daily tasks list!';
