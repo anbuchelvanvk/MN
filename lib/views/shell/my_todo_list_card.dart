@@ -116,6 +116,7 @@ class MyTodoListCard extends StatelessWidget {
                                   decoration: task.status == 'completed' ? TextDecoration.lineThrough : null,
                                 ),
                               ),
+                              TaskDescription(task, fontSize: 11.5, maxLines: 2),
                               CarryNote(task, fontSize: 10.5),
                             ],
                           ),

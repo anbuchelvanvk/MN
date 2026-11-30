@@ -1642,7 +1642,13 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
               time: shown[i].due,
               date: shown[i].category,
               title: shown[i].title,
-              note: CarryNote(shown[i], fontSize: 11.5),
+              note: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TaskDescription(shown[i], fontSize: 12.5, maxLines: 2),
+                  CarryNote(shown[i], fontSize: 11.5),
+                ],
+              ),
               isCompleted: shown[i].status == 'completed',
               isLast: i == shown.length - 1,
               onTap: () => TaskActionDialogs.handleTaskTap(context, eco, shown[i]),

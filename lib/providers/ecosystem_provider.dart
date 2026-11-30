@@ -3347,7 +3347,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     final hasStandardSops = _tasks.any(
       (t) =>
-          t.isDefaultSop &&
+          t.isCatalogSop &&
           (possibleIds.contains(t.empId) || t.empId == emp.id),
     );
 
@@ -4698,7 +4698,8 @@ class EcosystemProvider extends ChangeNotifier {
           .listen(
             (remoteTodos) {
               // Keep only default SOP tasks and merge cloud personal todos
-              final defaultSops = _tasks.where((t) => t.isDefaultSop).toList();
+              final remoteIds = remoteTodos.map((t) => t.id).toSet();
+              final defaultSops = _tasks.where((t) => t.isDefaultSop && !remoteIds.contains(t.id)).toList();
               _tasks = [...remoteTodos, ...defaultSops];
               ensureAllWorkforceStandardTasks();
               notifyListeners();
@@ -8906,7 +8907,9 @@ class EcosystemProvider extends ChangeNotifier {
   /// Persist a non-SOP task to Firestore so it reaches the assignee's device
   /// and survives the personal-todo stream rebuilding `_tasks`.
   void _syncTask(TaskItem task) {
-    if (task.isDefaultSop) return;
+    // Catalog routines are rebuilt on every phone; everything people create
+    // (including daily tasks a lead assigns) must be saved for everyone.
+    if (task.isCatalogSop) return;
     _firebaseEmployeeService.savePersonalTodo(task).catchError((err) {
       debugPrint('Firestore task sync note: $err');
     });
@@ -10857,23 +10860,29 @@ class EcosystemProvider extends ChangeNotifier {
   void addEmployeePersonalTodo({
     required String empId,
     required String title,
-    required String category,
+    String category = '',
     required String dueTime,
     String priority = 'Normal',
+    DateTime? forDay,
+    bool daily = false,
+    String? description,
   }) {
+    final desc = description?.trim();
     final newTask = TaskItem(
       id: 'TODO-${DateTime.now().millisecondsSinceEpoch}',
       empId: empId,
       title: title.trim(),
-      category: category.trim().isEmpty ? 'Personal SOP' : category.trim(),
-      isDefaultSop: false,
+      category: category.trim().isEmpty ? (daily ? 'Daily: Personal' : 'Personal') : category.trim(),
+      // Daily to-dos come back every day (reset each morning).
+      isDefaultSop: daily,
+      description: (desc == null || desc.isEmpty) ? null : desc,
       due: dueTime.trim().isEmpty ? '05:00 PM' : dueTime.trim(),
       priority: priority,
       status: 'pending',
       assignedByName: 'Self (Employee Added)',
       assignedByRole: 'employee',
       isImmutable: false,
-      forDate: TaskItem.dayKey(DateTime.now()),
+      forDate: daily ? null : TaskItem.dayKey(forDay ?? DateTime.now()),
     );
     _tasks.insert(0, newTask);
     _notificationMessage = 'Personal to-do added to your daily tasks list!';

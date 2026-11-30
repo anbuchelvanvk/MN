@@ -70,6 +70,13 @@ class TaskItem {
   /// not done after that day it carries forward to today (see [carriedFrom]).
   final String? forDate;
 
+  /// Optional details under the title (what exactly, links, notes).
+  final String? description;
+
+  /// A routine from the Konar SOP catalog (rebuilt by the app every day),
+  /// as opposed to a daily to-do someone created.
+  bool get isCatalogSop => isDefaultSop && assignedByRole == 'system';
+
   TaskItem({
     required this.id,
     required this.empId,
@@ -86,6 +93,7 @@ class TaskItem {
     this.isImmutable = true,
     this.lastCompletedDate,
     this.forDate,
+    this.description,
   });
 
   TaskItem copyWith({
@@ -104,6 +112,7 @@ class TaskItem {
     bool? isImmutable,
     String? lastCompletedDate,
     String? forDate,
+    String? description,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -121,6 +130,7 @@ class TaskItem {
       isImmutable: isImmutable ?? this.isImmutable,
       lastCompletedDate: lastCompletedDate ?? this.lastCompletedDate,
       forDate: forDate ?? this.forDate,
+      description: description ?? this.description,
     );
   }
 
@@ -199,6 +209,7 @@ class TaskItem {
     'isImmutable': isImmutable,
     'lastCompletedDate': lastCompletedDate,
     if (forDate != null) 'forDate': forDate,
+    if (description != null && description!.trim().isNotEmpty) 'description': description,
   };
 
   factory TaskItem.fromMap(Map<String, dynamic> map) => TaskItem(
@@ -217,5 +228,6 @@ class TaskItem {
     isImmutable: map['isImmutable'] == true,
     lastCompletedDate: map['lastCompletedDate']?.toString(),
     forDate: map['forDate']?.toString(),
+    description: map['description']?.toString(),
   );
 }
