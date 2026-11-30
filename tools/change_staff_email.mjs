@@ -6,9 +6,10 @@
 //   cd tools
 //   node change_staff_email.mjs <old email> <new email> [new name]
 //
-// To set the password at the same time, put one line in the git-ignored
-// tools/staff_passwords.csv first:   <new email>,<new password>
-// (the script reads it from there and never prints it).
+// It then asks for the new password (typing is hidden; press Enter to keep
+// the current one). It never prints the password. (A line
+// "<new email>,<new password>" in the git-ignored tools/staff_passwords.csv
+// is used instead, if you have that file.)
 //
 // What it does:
 //   1. Firebase Auth: changes the login email (the person keeps the same
@@ -46,8 +47,51 @@ if (existsSync(csv)) {
     if (i > 0 && line.slice(0, i).trim().toLowerCase() === newEmail) password = line.slice(i + 1).trim();
   }
 }
+/** Reads a line from the keyboard without showing what is typed. */
+function askHidden(question) {
+  const CR = String.fromCharCode(13);
+  const LF = String.fromCharCode(10);
+  const EOT = String.fromCharCode(4);
+  const CTRL_C = String.fromCharCode(3);
+  const BS = String.fromCharCode(8);
+  const DEL = String.fromCharCode(127);
+  return new Promise((resolve) => {
+    const stdin = process.stdin;
+    process.stdout.write(question);
+    if (!stdin.isTTY) {
+      stdin.setEncoding('utf8');
+      stdin.once('data', (d) => resolve(String(d).split(LF)[0].split(CR)[0]));
+      return;
+    }
+    let value = '';
+    stdin.setRawMode(true);
+    stdin.resume();
+    stdin.setEncoding('utf8');
+    const onData = (ch) => {
+      if (ch === CR || ch === LF || ch === EOT) {
+        stdin.setRawMode(false);
+        stdin.pause();
+        stdin.removeListener('data', onData);
+        process.stdout.write(LF);
+        resolve(value);
+      } else if (ch === CTRL_C) {
+        process.stdout.write(LF);
+        process.exit(1);
+      } else if (ch === BS || ch === DEL) {
+        value = value.slice(0, -1);
+      } else {
+        value += ch;
+      }
+    };
+    stdin.on('data', onData);
+  });
+}
+
+if (!password) {
+  password = (await askHidden(`New password for ${newEmail} (hidden; Enter to keep the current one): `)).trim();
+}
 if (password && password.length < 6) {
-  console.log('The password in staff_passwords.csv must be at least 6 characters.');
+  console.log('The password must be at least 6 characters.');
   process.exit(1);
 }
 
