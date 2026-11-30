@@ -109,14 +109,140 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
     });
   }
 
-  Future<void> _go(int days) async {
+  Future<void> _goToDay(DateTime day) async {
+    final d = DateTime(day.year, day.month, day.day);
+    if (d == _date) return;
     if (_dirty && !await _confirmLeave()) return;
-    final next = _date.add(Duration(days: days));
     final today = DateTime.now();
-    if (next.isAfter(DateTime(today.year, today.month, today.day))) return;
-    _date = next;
+    if (d.isAfter(DateTime(today.year, today.month, today.day))) return;
+    _date = d;
     await _load();
   }
+
+  /// Month calendar: green = published, red = past day without one.
+  Future<void> _openCalendar() async {
+    var month = DateTime(_date.year, _date.month);
+    final today = DateTime.now();
+    final todayOnly = DateTime(today.year, today.month, today.day);
+    final published = <String, Set<int>>{};
+    Future<void> loadMonth(DateTime mo, void Function(void Function()) set) async {
+      final key = '${mo.year}-${mo.month}';
+      if (published.containsKey(key)) return;
+      published[key] = {};
+      try {
+        final list = await DailyScorecardService.publishedForMonth(mo.year, mo.month);
+        published[key] = list.map((x) => x.date.day).toSet();
+      } catch (_) {}
+      set(() {});
+    }
+
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        loadMonth(month, set);
+        final first = DateTime(month.year, month.month, 1);
+        final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+        final lead = first.weekday % 7;
+        final canNext = DateTime(month.year, month.month + 1).isBefore(DateTime(today.year, today.month + 1));
+        final done = published['${month.year}-${month.month}'] ?? {};
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      key: const Key('cal_prev_month'),
+                      onPressed: () => set(() => month = DateTime(month.year, month.month - 1)),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                    Expanded(
+                      child: Text('${_monthsLong[month.month - 1]} ${month.year}',
+                          textAlign: TextAlign.center, style: kitTitle(17)),
+                    ),
+                    IconButton(
+                      key: const Key('cal_next_month'),
+                      onPressed: canNext ? () => set(() => month = DateTime(month.year, month.month + 1)) : null,
+                      icon: const Icon(Icons.chevron_right_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(children: [
+                  for (final w in const ['S', 'M', 'T', 'W', 'T', 'F', 'S'])
+                    Expanded(child: Center(child: Text(w, style: kitBody(12)))),
+                ]),
+                const SizedBox(height: 6),
+                GridView.count(
+                  crossAxisCount: 7,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  children: [
+                    for (var i = 0; i < lead; i++) const SizedBox(),
+                    for (var day = 1; day <= daysInMonth; day++)
+                      Builder(builder: (_) {
+                        final date = DateTime(month.year, month.month, day);
+                        final future = date.isAfter(todayOnly);
+                        final ring = future
+                            ? const Color(0xFFE5D5DE)
+                            : (done.contains(day)
+                                ? _green
+                                : (date == todayOnly ? AppColors.primary : _red));
+                        final selected = date == _date;
+                        return InkWell(
+                          key: Key('sc_cal_day_$day'),
+                          customBorder: const CircleBorder(),
+                          onTap: future ? null : () => Navigator.pop(ctx, date),
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: selected ? ring.withOpacity(0.15) : null,
+                              border: Border.all(color: ring, width: selected ? 3 : 2),
+                            ),
+                            child: Text('$day',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: future ? AppColors.textMuted : AppColors.textDark,
+                                )),
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(spacing: 14, children: [
+                  _legend(_green, 'Published'),
+                  _legend(_red, 'Not published'),
+                ]),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+    if (picked != null) await _goToDay(picked);
+  }
+
+  static const _monthsLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+      'October', 'November', 'December'];
+
+  Widget _legend(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c, width: 2.5))),
+        const SizedBox(width: 5),
+        Text(t, style: kitBody(12)),
+      ]);
 
   Future<bool> _confirmLeave() async =>
       await showDialog<bool>(
@@ -412,21 +538,54 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
                 children: [
-                  Row(
-                    children: [
-                      IconButton(onPressed: () => _go(-1), icon: const Icon(Icons.chevron_left_rounded)),
-                      Expanded(
-                        child: Center(
-                          child: KitPill(
-                            m.isPublished ? 'Published${m.publishedBy != null ? ' by ${m.publishedBy}' : ''}' : 'Draft',
-                            m.isPublished ? _green : const Color(0xFFD97706),
-                            icon: m.isPublished ? Icons.verified_rounded : Icons.edit_note_rounded,
+                  // Month + date in one tap (like Health): opens a calendar.
+                  KitCard(
+                    key: const Key('scorecard_date_button'),
+                    onTap: _openCalendar,
+                    padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: m.isPublished ? _green : const Color(0xFFD97706), width: 3),
+                          ),
+                          child: Text('${_date.day}', style: kitValue(18)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_label(_date), style: kitTitle(16)),
+                              Text(
+                                m.isPublished
+                                    ? 'Published${m.publishedBy != null ? ' by ${m.publishedBy}' : ''}'
+                                    : (isToday ? 'Draft · tap to pick another day' : 'Draft'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: kitBody(12.5),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      IconButton(onPressed: isToday ? null : () => _go(1), icon: const Icon(Icons.chevron_right_rounded)),
-                    ],
+                        if (!isToday)
+                          TextButton(
+                            key: const Key('scorecard_today'),
+                            onPressed: () => _goToDay(DateTime.now()),
+                            child: const Text('Today'),
+                          ),
+                        const Padding(
+                          padding: EdgeInsets.only(right: 6),
+                          child: Icon(Icons.calendar_month_rounded, color: AppColors.primary),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 10),
                   if (_canEdit)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),

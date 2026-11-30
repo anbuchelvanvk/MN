@@ -15,6 +15,8 @@ import '../pillars/health_pillar_screen.dart';
 import '../pillars/profile_pillar_screen.dart';
 import '../pillars/social_cause_pillar_screen.dart';
 import 'role_hub_widgets.dart';
+import '../dept_head/daily_scorecard_screen.dart';
+import 'todo_history_screen.dart';
 import 'my_todo_list_card.dart';
 
 /// Staff member's third tab: their day's work and every personal tool.
@@ -37,6 +39,8 @@ class EmployeeHubScreen extends StatelessWidget {
     final tools = <HubTool>[
       HubTool(Icons.checklist_rounded, 'My Tasks', '$open to do', AppColors.primary,
           () => openHubScreen(context, const EmployeeThingsToDoScreen())),
+      HubTool(Icons.history_rounded, 'To-Do History', 'Last 7 days', const Color(0xFF0F766E),
+          () => openHubScreen(context, const TodoHistoryScreen())),
       HubTool(Icons.fingerprint_rounded, 'Attendance', 'Calendar & leaves', const Color(0xFF059669),
           () => openHubScreen(context, const AttendancePillarScreen())),
       HubTool(Icons.work_rounded, 'Work', 'Documents & grooming', const Color(0xFFD97706),
@@ -54,6 +58,10 @@ class EmployeeHubScreen extends StatelessWidget {
       if (isOnline)
         HubTool(Icons.shopping_bag_rounded, 'Online Orders', 'Track & dispatch', const Color(0xFFEA580C),
             () => openHubScreen(context, const OnlineOrdersHandlerScreen())),
+      // The whole online team (and outside support) can see the scorecards.
+      if (isOnline || me.isExternalSupport)
+        HubTool(Icons.assessment_rounded, 'Scorecard', 'Daily & monthly', const Color(0xFF2563EB),
+            () => openHubScreen(context, const ScorecardHubScreen())),
       HubTool(Icons.lock_rounded, 'Personal Notes', 'Private to you', const Color(0xFF5B5068),
           () => openHubScreen(context, const PersonalNotesScreen())),
     ];

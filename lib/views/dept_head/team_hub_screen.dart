@@ -20,6 +20,7 @@ import 'dept_head_portal_screen.dart';
 import 'dept_head_subpages.dart';
 import 'daily_scorecard_screen.dart';
 import '../shell/team_todo_board_screen.dart';
+import '../shell/todo_history_screen.dart';
 
 /// The team lead's "My Team" tab: who is on the team today, what needs
 /// attention, and every team tool in one place.
@@ -78,6 +79,8 @@ class TeamHubScreen extends StatelessWidget {
     final tools = <_Tool>[
       _Tool(Icons.fact_check_rounded, 'Team To-Dos', 'Pending & done', const Color(0xFF0F766E),
           () => _open(context, const TeamTodoBoardScreen())),
+      _Tool(Icons.history_rounded, 'To-Do History', 'Team • last 7 days', const Color(0xFF0369A1),
+          () => _open(context, const TodoHistoryScreen())),
       _Tool(Icons.assignment_rounded, 'Team Tasks', '$openTasks open', const Color(0xFFE11D48),
           () => _open(context, const TlTeamTasksScreen())),
       _Tool(Icons.schedule_rounded, 'Team Attendance', 'Daily status', const Color(0xFF059669),

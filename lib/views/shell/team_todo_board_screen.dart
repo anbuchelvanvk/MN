@@ -314,7 +314,7 @@ class _PersonTodos extends StatelessWidget {
         children: [
           SizedBox(
             width: 62,
-            child: Text(t.due.isEmpty ? '—' : t.due,
+            child: Text([if (t.futureDayLabel() != null) t.futureDayLabel()!, t.due.isEmpty ? '—' : t.due].join(String.fromCharCode(10)),
                 style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
           ),
           Icon(

@@ -3374,6 +3374,157 @@ class EcosystemProvider extends ChangeNotifier {
     for (final emp in _employees) {
       ensureEmployeeStandardTasks(emp.id);
     }
+    _applyTicks();
+  }
+
+  // ---- Tick ledger: daily routine ticks survive restarts and reach the TL/CEO ----
+  /// date -> empId -> taskId -> {s: 'done'|'later', at, reason, to}
+  final Map<String, Map<String, Map<String, Map<String, dynamic>>>> _ticks = {};
+  final Set<String> _ticksFromServer = {};
+  StreamSubscription<Map<String, Map<String, Map<String, dynamic>>>>? _ticksSubscription;
+  String? _ticksDay;
+
+  static String _today() => TaskItem.dayKey(DateTime.now());
+
+  /// The person a task belongs to, as the tick ledger names them.
+  String _tickOwner(TaskItem t) {
+    final e = _employees.firstWhereOrNull((x) => x.id == t.empId || (x.empNo.isNotEmpty && x.empNo == t.empId));
+    return e?.id ?? t.empId;
+  }
+
+  /// Applies today's ticks to the daily routine tasks. The signed-in
+  /// person's own ticks only ever add (their phone is the source); for
+  /// everyone else the server copy is followed exactly.
+  void _applyTicks() {
+    final day = _today();
+    final byEmp = _ticks[day];
+    if (byEmp == null) return;
+    for (final t in _tasks) {
+      if (!t.isDefaultSop) continue;
+      final owner = _tickOwner(t);
+      final mine = owner == currentEmployee.id || owner == _activeEmpId;
+      final rec = byEmp[owner]?[t.id];
+      if (rec != null) {
+        final st = rec['s']?.toString();
+        if (st == 'done' && !t.isCompleted) {
+          t.status = 'completed';
+          t.lastCompletedDate = day;
+          t.proof ??= TaskProof(
+            type: 'text',
+            content: 'Verified deliverable completed',
+            photoUrl: '',
+            timestamp: rec['at']?.toString() ?? '',
+          );
+        } else if (st == 'later' && t.isPending) {
+          t.status = 'postponed';
+          t.postponeInfo ??= PostponeInfo(
+            reason: rec['reason']?.toString() ?? '',
+            postponedTo: rec['to']?.toString() ?? '',
+            postponedAt: rec['at']?.toString() ?? '',
+          );
+        }
+      } else if (!mine && _ticksFromServer.contains(owner) && t.lastCompletedDate == day && !t.isPending) {
+        // Someone else un-ticked it on their phone.
+        t.status = 'pending';
+        t.proof = null;
+        t.postponeInfo = null;
+        t.lastCompletedDate = null;
+      }
+    }
+  }
+
+  /// Records (or clears, with [state] null) today's tick on a daily routine task.
+  void _recordTick(TaskItem t, String? state) {
+    if (!t.isDefaultSop) return;
+    final day = _today();
+    final owner = _tickOwner(t);
+    final now = DateTime.now();
+    final at =
+        '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
+    final forEmp = _ticks.putIfAbsent(day, () => {}).putIfAbsent(owner, () => {});
+    Map<String, dynamic>? rec;
+    if (state == null) {
+      forEmp.remove(t.id);
+    } else {
+      rec = {
+        's': state,
+        'at': at,
+        'title': t.title,
+        if (state == 'later' && t.postponeInfo != null) 'reason': t.postponeInfo!.reason,
+        if (state == 'later' && t.postponeInfo != null) 'to': t.postponeInfo!.postponedTo,
+      };
+      forEmp[t.id] = rec;
+    }
+    _saveLocalTicks(owner, day);
+    _firebaseEmployeeService.saveTaskTick(owner, day, t.id, rec).catchError((e) {
+      debugPrint('Tick sync note: $e');
+    });
+  }
+
+  String _ticksPrefKey(String empId, String day) => 'mn_ticks_${empId.toLowerCase()}_$day';
+
+  Future<void> _saveLocalTicks(String empId, String day) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_ticksPrefKey(empId, day), jsonEncode(_ticks[day]?[empId] ?? {}));
+    } catch (_) {}
+  }
+
+  /// This phone's saved ticks for today, then the server copy.
+  Future<void> _loadMyTicks() async {
+    final day = _today();
+    final me = currentEmployee.id.isNotEmpty ? currentEmployee.id : _activeEmpId;
+    if (me.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_ticksPrefKey(me, day));
+      if (raw != null && raw.isNotEmpty) {
+        final m = (jsonDecode(raw) as Map).map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map)));
+        _ticks.putIfAbsent(day, () => {}).putIfAbsent(me, () => {}).addAll(m);
+      }
+    } catch (_) {}
+    try {
+      final remote = await _firebaseEmployeeService.loadTaskTicks(me, day);
+      if (remote.isNotEmpty) {
+        _ticks.putIfAbsent(day, () => {}).putIfAbsent(me, () => {}).addAll(remote);
+      }
+    } catch (_) {}
+    _applyTicks();
+    notifyListeners();
+  }
+
+  /// Live ticks of everyone for today (team leads and the CEO see them).
+  void _subscribeTicks() {
+    final day = _today();
+    if (_ticksDay == day && _ticksSubscription != null) return;
+    _ticksSubscription?.cancel();
+    _ticksDay = day;
+    try {
+      _ticksSubscription = _firebaseEmployeeService.streamTaskTicks(day).listen((byEmp) {
+        final mine = currentEmployee.id;
+        final dayMap = _ticks.putIfAbsent(day, () => {});
+        for (final e in byEmp.entries) {
+          if (e.key == mine || e.key == _activeEmpId) {
+            dayMap.putIfAbsent(e.key, () => {}).addAll(e.value);
+          } else {
+            dayMap[e.key] = Map.of(e.value);
+          }
+          _ticksFromServer.add(e.key);
+        }
+        _applyTicks();
+        notifyListeners();
+      }, onError: (e) => debugPrint('Ticks stream note: $e'));
+    } catch (e) {
+      debugPrint('Ticks stream error: $e');
+    }
+  }
+
+  /// The index of [taskId] for the signed-in person (daily routine ids are
+  /// shared by everyone with the same role, so match the owner first).
+  int _myTaskIndex(String taskId) {
+    final mine = <String>{_activeEmpId, currentEmployee.id, if (currentEmployee.empNo.isNotEmpty) currentEmployee.empNo};
+    final i = _tasks.indexWhere((t) => t.id == taskId && mine.contains(t.empId));
+    return i != -1 ? i : _tasks.indexWhere((t) => t.id == taskId);
   }
 
   /// Retrieves tasks for any employee, with flexible ID matching and standard task guarantee
@@ -4253,6 +4404,8 @@ class EcosystemProvider extends ChangeNotifier {
     _socialCausesSubscription?.cancel();
     _notificationsSubscription?.cancel();
     _personalTodosSubscription?.cancel();
+    _ticksSubscription?.cancel();
+    _ticksSubscription = null;
     _onlineOrdersSubscription?.cancel();
     _konarBooksSubscription?.cancel();
     _chatMessagesSubscription?.cancel();
@@ -4538,6 +4691,7 @@ class EcosystemProvider extends ChangeNotifier {
       debugPrint('Firestore notifications stream error: $e');
     }
 
+    _subscribeTicks();
     try {
       _personalTodosSubscription = _firebaseEmployeeService
           .streamPersonalTodos()
@@ -4902,15 +5056,15 @@ class EcosystemProvider extends ChangeNotifier {
       Employee(
         id: 'EXT-ECE',
         empNo: '',
-        name: 'E-Commerce Executive',
+        name: 'Aasha',
         role: 'E-Commerce Executive',
         roleType: 'employee',
         roleCode: 'ECE',
         dept: 'Technology',
         phone: '+91 94420 11005',
-        email: 'ece@mnj.com',
+        email: 'aashaece@mnj.com',
         avatar: '',
-        initials: 'EC',
+        initials: 'AA',
         doj: '2022-05-01',
         experienceYears: '4 yrs in E-Commerce Cataloging & Integrations',
         experienceCategory: 'experienced',
@@ -6790,6 +6944,7 @@ class EcosystemProvider extends ChangeNotifier {
       FirebaseEmployeeService.currentEmpId = empId;
       PushNotificationService().registerPushToken(empId);
       _loadMutedChats();
+      _loadMyTicks();
       _scheduleDailyReportSnapshot();
     } catch (_) {}
     // Keep the saved session in step, but never overwrite it with a
@@ -7014,17 +7169,23 @@ class EcosystemProvider extends ChangeNotifier {
       'ext-ece': (
         roleType: 'employee',
         empId: 'EXT-ECE',
-        defaultEmail: 'ece@mnj.com',
+        defaultEmail: 'aashaece@mnj.com',
       ),
+      'aashaece@mnj.com': (
+        roleType: 'employee',
+        empId: 'EXT-ECE',
+        defaultEmail: 'aashaece@mnj.com',
+      ),
+      // Old login, kept so it still finds Aasha's record.
       'ece@mnj.com': (
         roleType: 'employee',
         empId: 'EXT-ECE',
-        defaultEmail: 'ece@mnj.com',
+        defaultEmail: 'aashaece@mnj.com',
       ),
       'ece': (
         roleType: 'employee',
         empId: 'EXT-ECE',
-        defaultEmail: 'ece@mnj.com',
+        defaultEmail: 'aashaece@mnj.com',
       ),
 
       // 8. Online Sale Person 1 (OS1) - Ms. Kaaviya (Emp #65)
@@ -7250,6 +7411,7 @@ class EcosystemProvider extends ChangeNotifier {
     await loadEmployeeFourPillars(_activeEmpId);
     checkAndResetDailySops();
     _loadMutedChats();
+    _loadMyTicks();
     try {
       PushNotificationService().requestAllPriorPermissions(
         empId: _activeEmpId,
@@ -8701,7 +8863,7 @@ class EcosystemProvider extends ChangeNotifier {
     required String reason,
     required String postponedTo,
   }) {
-    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    final idx = _myTaskIndex(taskId);
     if (idx != -1) {
       final now = DateTime.now();
       final timeStr =
@@ -8713,6 +8875,7 @@ class EcosystemProvider extends ChangeNotifier {
         postponedAt: timeStr,
       );
       _syncTask(_tasks[idx]);
+      _recordTick(_tasks[idx], 'later');
       notifyListeners();
     }
   }
@@ -8807,8 +8970,13 @@ class EcosystemProvider extends ChangeNotifier {
     required String assignedByRole,
     required String assignedByName,
     bool daily = false,
+    DateTime? forDay,
   }) {
     final block = taskAssignBlock(empId: empId, title: title, category: category);
+    final day = forDay ?? DateTime.now();
+    final isToday = TaskItem.dayKey(day) == TaskItem.dayKey(DateTime.now());
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final dueText = isToday ? 'Today, $due' : '${day.day} ${months[day.month - 1]} ${day.year}, $due';
     if (block != null) {
       _notificationMessage = block;
       notifyListeners();
@@ -8823,7 +8991,7 @@ class EcosystemProvider extends ChangeNotifier {
       isDefaultSop: daily,
       isImmutable: false,
       // Today-only tasks carry forward until they are done.
-      forDate: daily ? null : TaskItem.dayKey(DateTime.now()),
+      forDate: daily ? null : TaskItem.dayKey(day),
       assignedByRole: assignedByRole,
       assignedByName: assignedByName,
       due: due,
@@ -8837,7 +9005,7 @@ class EcosystemProvider extends ChangeNotifier {
       id: 'NOTIF-TASK-${DateTime.now().millisecondsSinceEpoch}',
       title: daily ? 'New Daily Task: $title' : 'New Task Directive: $title',
       content:
-          '$assignedByName assigned: "$title" | ${daily ? 'Every day at' : 'Due'}: $due | Priority: $priority',
+          '$assignedByName assigned: "$title" | ${daily ? 'Every day at $due' : 'Due: $dueText'} | Priority: $priority',
       type: CompanyNotificationType.broadcastNotice,
       timestamp: DateTime.now(),
       senderName: assignedByName,
@@ -10719,7 +10887,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Toggle completion state for any task or personal to-do
   void toggleTaskCompletion(String taskId) {
-    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    final idx = _myTaskIndex(taskId);
     if (idx != -1) {
       final isComp = _tasks[idx].status == 'completed';
       if (isComp) {
@@ -10746,13 +10914,15 @@ class EcosystemProvider extends ChangeNotifier {
         ) {
           debugPrint('Firestore toggle personal todo note: $err');
         });
+      } else {
+        _recordTick(_tasks[idx], _tasks[idx].isCompleted ? 'done' : null);
       }
       notifyListeners();
     }
   }
 
   void revertTask(String taskId) {
-    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    final idx = _myTaskIndex(taskId);
     if (idx != -1) {
       _tasks[idx].status = 'pending';
       _tasks[idx].proof = null;
@@ -10764,6 +10934,8 @@ class EcosystemProvider extends ChangeNotifier {
         ) {
           debugPrint('Firestore revert personal todo note: $err');
         });
+      } else {
+        _recordTick(_tasks[idx], null);
       }
       notifyListeners();
     }

@@ -10,7 +10,7 @@ accounts_to_check = [
     ('OSH', 'gokulakrishnanosh@mnj.com'),
     ('VPE', 'aravindasamyvpe@mnj.com'),
     ('Ass.VPE', 'mithraassvpe@mnj.com'),
-    ('ECE', 'ece@mnj.com'),
+    ('ECE', 'aashaece@mnj.com'),
     ('OS1', 'kaaviyaos1@mnj.com'),
     ('OS2', 'nishaos2@mnj.com'),
     ('AC', 'midhunkumarac@mnj.com'),
