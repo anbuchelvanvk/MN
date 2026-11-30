@@ -68,7 +68,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
           children: [
             // 1. Summary
             Builder(builder: (context) {
-              final tasks = provider.currentEmployeeTasks;
+              final tasks = provider.currentEmployeeTasksToday;
               final done = tasks.where((t) => t.status == 'completed').length;
               final pending = tasks.where((t) => t.status == 'pending').length;
               final later = tasks.where((t) => t.status == 'postponed').length;
