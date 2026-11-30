@@ -164,6 +164,13 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Push tokens: each phone saves its own token under its own empId.
+    // Only the server (Cloud Functions) reads them to send notifications.
+    match /push_tokens/{empId} {
+      allow read: if false;
+      allow write: if signedIn() && (empId == myEmpId() || isAdmin());
+    }
+
     // Daily scorecard: the online team lead fills it in; everyone reads.
     match /daily_scorecards/{dayId} {
       allow read: if signedIn();

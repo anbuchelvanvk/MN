@@ -1,0 +1,355 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/carry_note.dart';
+import '../../core/widgets/mn_app_bar.dart';
+import '../../core/widgets/person_avatar.dart';
+import '../../core/widgets/pillar_kit.dart';
+import '../../models/employee_model.dart';
+import '../../models/task_model.dart';
+import '../../providers/ecosystem_provider.dart';
+import '../ceo/ceo_teams_screen.dart';
+
+/// Everyone's to-do list in one place: pending and done work for each
+/// team member (staff and outside support). The CEO sees every department;
+/// a team lead sees their own team.
+class TeamTodoBoardScreen extends StatefulWidget {
+  const TeamTodoBoardScreen({super.key});
+
+  @override
+  State<TeamTodoBoardScreen> createState() => _TeamTodoBoardScreenState();
+}
+
+class _TeamTodoBoardScreenState extends State<TeamTodoBoardScreen> {
+  String _dept = 'all';
+  String _query = '';
+  String _show = 'pending'; // pending | done | all
+
+  /// Department -> people, as this viewer is allowed to see them.
+  Map<String, List<Employee>> _groups(EcosystemProvider eco) {
+    final me = eco.currentEmployee;
+    if (me.isCeo) {
+      final depts = eco.availableDepartments.toList()
+        ..sort((a, b) {
+          int w(String k) => Employee.normalizeDept(k) == Employee.administrationDept
+              ? 0
+              : (EcosystemProvider.isOnlineDept(k) ? 1 : (k.toLowerCase().contains('external') ? 3 : 2));
+          final c = w(a).compareTo(w(b));
+          return c != 0 ? c : a.compareTo(b);
+        });
+      final seen = <String>{};
+      final out = <String, List<Employee>>{};
+      for (final d in depts) {
+        final people = DeptSnapshot.membersOf(eco, d).where((e) => !e.isCeo && seen.add(e.id)).toList();
+        if (people.isNotEmpty) out[d] = people;
+      }
+      // Anyone not placed in a department yet.
+      final rest = eco.employees.where((e) => !e.isCeo && !seen.contains(e.id)).toList();
+      if (rest.isNotEmpty) out['Not in a department'] = rest;
+      return out;
+    }
+    final team = eco.myTeamMembers;
+    final staff = team.where((e) => !e.isExternalSupport).toList()..sort((a, b) => a.name.compareTo(b.name));
+    final outside = team.where((e) => e.isExternalSupport).toList()..sort((a, b) => a.name.compareTo(b.name));
+    return {
+      if (staff.isNotEmpty) (me.dept.isNotEmpty ? me.dept : 'My team'): staff,
+      if (outside.isNotEmpty) 'Outside support': outside,
+    };
+  }
+
+  static int _minutes(String due) {
+    final t = EcosystemProvider.parseTaskDue(due, now: DateTime(2000, 1, 1));
+    return t == null ? 24 * 60 : t.hour * 60 + t.minute;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.watch<EcosystemProvider>();
+    final groups = _groups(eco);
+    final isCeo = eco.currentEmployee.isCeo;
+    if (_dept != 'all' && !groups.containsKey(_dept)) _dept = 'all';
+
+    List<TaskItem> tasksOf(Employee e) => eco.getTasksForEmployee(e.id);
+
+    final allPeople = groups.values.expand((x) => x).toList();
+    final allTasks = allPeople.expand(tasksOf).toList();
+    final pending = allTasks.where((t) => !t.isCompleted).length;
+    final done = allTasks.where((t) => t.isCompleted).length;
+    final carried = allTasks.where((t) => t.carriedFrom() != null).length;
+
+    final q = _query.trim().toLowerCase();
+    final shownGroups = <String, List<Employee>>{
+      for (final g in groups.entries)
+        if (_dept == 'all' || _dept == g.key)
+          g.key: g.value
+              .where((e) => q.isEmpty ||
+                  e.name.toLowerCase().contains(q) ||
+                  e.role.toLowerCase().contains(q) ||
+                  tasksOf(e).any((t) => t.title.toLowerCase().contains(q)))
+              .toList(),
+    }..removeWhere((_, v) => v.isEmpty);
+
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: MnAppBar(
+        title: 'Team To-Dos',
+        subtitle: isCeo ? 'Every department • live' : 'Your team • live',
+      ),
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => eco.refreshAllData(),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            KitCard(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+              child: Row(
+                children: [
+                  _stat('${allPeople.length}', 'People', AppColors.primary),
+                  _stat('$pending', 'Pending', const Color(0xFFD97706)),
+                  _stat('$done', 'Done', const Color(0xFF059669)),
+                  _stat('$carried', 'Carried', const Color(0xFFB45309)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (isCeo && groups.length > 1) ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _chip('All departments', 'all'),
+                    for (final d in groups.keys) _chip(d, d),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            KitSegmented(
+              options: const [
+                (Icons.pending_actions_rounded, 'Pending'),
+                (Icons.task_alt_rounded, 'Done'),
+                (Icons.list_alt_rounded, 'All'),
+              ],
+              selected: _show == 'pending' ? 0 : (_show == 'done' ? 1 : 2),
+              onSelected: (i) => setState(() => _show = const ['pending', 'done', 'all'][i]),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('team_todo_search'),
+              onChanged: (v) => setState(() => _query = v),
+              decoration: InputDecoration(
+                hintText: 'Search a person or a task',
+                prefixIcon: const Icon(Icons.search_rounded),
+                isDense: true,
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (shownGroups.isEmpty)
+              const KitEmptyState(
+                icon: Icons.groups_rounded,
+                title: 'No one to show',
+                message: 'Team members and their to-dos appear here.',
+              ),
+            for (final g in shownGroups.entries) ...[
+              KitSectionHeader(g.key, subtitle: '${g.value.length} ${g.value.length == 1 ? 'person' : 'people'}'),
+              const SizedBox(height: 8),
+              for (final e in g.value)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _PersonTodos(
+                    employee: e,
+                    tasks: tasksOf(e),
+                    show: _show,
+                    isOutside: e.isExternalSupport,
+                    minutes: _minutes,
+                  ),
+                ),
+              const SizedBox(height: 6),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(String v, String label, Color c) => Expanded(
+        child: Column(
+          children: [
+            Text(v, style: kitValue(20).copyWith(color: c)),
+            Text(label, style: kitBody(11.5)),
+          ],
+        ),
+      );
+
+  Widget _chip(String label, String value) {
+    final on = _dept == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label, style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600)),
+        selected: on,
+        onSelected: (_) => setState(() => _dept = value),
+        selectedColor: AppColors.primary.withOpacity(0.14),
+        showCheckmark: false,
+      ),
+    );
+  }
+}
+
+class _PersonTodos extends StatelessWidget {
+  final Employee employee;
+  final List<TaskItem> tasks;
+  final String show;
+  final bool isOutside;
+  final int Function(String) minutes;
+
+  const _PersonTodos({
+    required this.employee,
+    required this.tasks,
+    required this.show,
+    required this.isOutside,
+    required this.minutes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = tasks.where((t) => !t.isCompleted).toList()
+      ..sort((a, b) => minutes(a.due).compareTo(minutes(b.due)));
+    final done = tasks.where((t) => t.isCompleted).toList()
+      ..sort((a, b) => minutes(a.due).compareTo(minutes(b.due)));
+    final total = tasks.length;
+    final progress = total == 0 ? 0.0 : done.length / total;
+    final showPending = show != 'done';
+    final showDone = show != 'pending';
+
+    return KitCard(
+      padding: EdgeInsets.zero,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: PageStorageKey('team_todo_${employee.id}'),
+          tilePadding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+          leading: PersonAvatar(empId: employee.id, name: employee.name, size: 42),
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(employee.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: kitTitle(15)),
+              ),
+              if (isOutside) ...[
+                const SizedBox(width: 6),
+                const KitPill('Outside', Color(0xFF7C3AED)),
+              ],
+            ],
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(employee.role, maxLines: 1, overflow: TextOverflow.ellipsis, style: kitBody(12)),
+              const SizedBox(height: 5),
+              Row(
+                children: [
+                  Expanded(child: KitBar(progress: progress, color: const Color(0xFF059669), height: 5)),
+                  const SizedBox(width: 8),
+                  Text('${pending.length} pending · ${done.length} done',
+                      key: ValueKey('team_todo_count_${employee.id}'), style: kitBody(11.5)),
+                ],
+              ),
+            ],
+          ),
+          children: [
+            if (tasks.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('No to-dos yet.', style: kitBody(12.5)),
+              ),
+            if (showPending && pending.isNotEmpty) ...[
+              _label('Pending', const Color(0xFFD97706)),
+              for (final t in pending) _row(t),
+            ],
+            if (showDone && done.isNotEmpty) ...[
+              _label('Done', const Color(0xFF059669)),
+              for (final t in done) _row(t),
+            ],
+            if (tasks.isNotEmpty &&
+                ((show == 'pending' && pending.isEmpty) || (show == 'done' && done.isEmpty)))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(show == 'pending' ? 'All done 🎉' : 'Nothing done yet.', style: kitBody(12.5)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _label(String text, Color c) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 6),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(text.toUpperCase(),
+              style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: c)),
+        ),
+      );
+
+  Widget _row(TaskItem t) {
+    final isDone = t.isCompleted;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+      decoration: BoxDecoration(
+        color: isDone ? const Color(0xFFF0FDF4) : AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 62,
+            child: Text(t.due.isEmpty ? '—' : t.due,
+                style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+          ),
+          Icon(
+            isDone
+                ? Icons.check_circle_rounded
+                : (t.isPostponed ? Icons.schedule_rounded : Icons.radio_button_unchecked),
+            size: 17,
+            color: isDone
+                ? const Color(0xFF10B981)
+                : (t.isPostponed ? const Color(0xFF6366F1) : const Color(0xFFD97706)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t.title,
+                  style: GoogleFonts.outfit(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textDark,
+                    decoration: isDone ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                CarryNote(t, fontSize: 10.5),
+                if (t.isPostponed && t.postponeInfo != null)
+                  Text('Later: ${t.postponeInfo!.reason}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: kitBody(10.5)),
+              ],
+            ),
+          ),
+          if (t.isDefaultSop) const KitPill('Daily', Color(0xFF0EA5E9)),
+        ],
+      ),
+    );
+  }
+}

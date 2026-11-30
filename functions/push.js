@@ -1,0 +1,150 @@
+// MN Family — real push notifications (they arrive even when the app is closed).
+//
+// Each phone saves its Firebase Cloud Messaging token in push_tokens/{empId}
+// after sign-in. When a notice (company_notifications) or a chat message
+// (mn_team_chats) is created, these functions send it to the right people's
+// phones, the same way WhatsApp does:
+//   * a notice goes to its targetEmpIds / targetEmpId, or to everyone if it
+//     has no target;
+//   * a direct message goes to the receiver, a group message to everyone;
+//   * the sender never gets their own push.
+// Dead tokens (app uninstalled, signed out) are removed automatically.
+
+const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+
+const db = getFirestore();
+const TOKENS = 'push_tokens';
+const NOTICE_CHANNEL = 'mn_family_channel_high';
+const CHAT_CHANNEL = 'mn_family_channel_chat';
+
+const clip = (s, n) => {
+  const t = String(s || '').replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+/** token -> empId for the given people (or everyone when ids is null). */
+async function tokensFor(ids, excludeId) {
+  const out = new Map();
+  const exclude = String(excludeId || '').trim();
+  let docs = [];
+  if (ids === null) {
+    docs = (await db.collection(TOKENS).get()).docs;
+  } else {
+    const unique = [...new Set(ids.map((i) => String(i || '').trim()).filter(Boolean))];
+    for (let i = 0; i < unique.length; i += 30) {
+      const refs = unique.slice(i, i + 30).map((id) => db.collection(TOKENS).doc(id));
+      if (refs.length) docs.push(...(await db.getAll(...refs)).filter((d) => d.exists));
+    }
+  }
+  for (const d of docs) {
+    if (d.id === exclude) continue;
+    for (const t of d.get('tokens') || []) {
+      if (typeof t === 'string' && t) out.set(t, d.id);
+    }
+  }
+  // A phone signed in as the sender must not ring for their own message.
+  if (exclude) {
+    const mine = await db.collection(TOKENS).doc(exclude).get();
+    for (const t of (mine.exists && mine.get('tokens')) || []) out.delete(t);
+  }
+  return out;
+}
+
+async function send(tokenMap, { title, body, channel, data, collapseKey }) {
+  const tokens = [...tokenMap.keys()];
+  if (!tokens.length) return { sent: 0 };
+  let sent = 0;
+  const dead = [];
+  for (let i = 0; i < tokens.length; i += 500) {
+    const batch = tokens.slice(i, i + 500);
+    const res = await getMessaging().sendEachForMulticast({
+      tokens: batch,
+      notification: { title, body },
+      data: { ...data, title, body, source: 'server' },
+      android: {
+        priority: 'high',
+        collapseKey,
+        notification: {
+          channelId: channel,
+          sound: 'default',
+          defaultVibrateTimings: true,
+          visibility: 'public',
+          notificationPriority: 'PRIORITY_MAX',
+          tag: collapseKey,
+        },
+      },
+      apns: {
+        headers: { 'apns-priority': '10' },
+        payload: { aps: { sound: 'default', badge: 1, 'content-available': 1 } },
+      },
+    });
+    sent += res.successCount;
+    res.responses.forEach((r, idx) => {
+      const code = r.error && r.error.code;
+      if (code === 'messaging/registration-token-not-registered' ||
+          code === 'messaging/invalid-registration-token' ||
+          code === 'messaging/invalid-argument') {
+        dead.push(batch[idx]);
+      }
+    });
+  }
+  await Promise.all(dead.map((t) => db.collection(TOKENS).doc(tokenMap.get(t))
+    .update({ tokens: FieldValue.arrayRemove(t) }).catch(() => null)));
+  return { sent, removed: dead.length };
+}
+
+exports.pushOnNotice = onDocumentCreated({ document: 'company_notifications/{id}', region: 'asia-south1' }, async (event) => {
+  const n = event.data && event.data.data();
+  if (!n) return;
+  const title = clip(n.title, 90);
+  const body = clip(n.content, 220);
+  if (!title || !body) return;
+  const targets = Array.isArray(n.targetEmpIds) && n.targetEmpIds.length
+    ? n.targetEmpIds
+    : (n.targetEmpId ? [n.targetEmpId] : null);
+  const tokens = await tokensFor(targets, n.senderEmpId);
+  return send(tokens, {
+    title,
+    body,
+    channel: NOTICE_CHANNEL,
+    collapseKey: `notice_${event.params.id}`.slice(0, 60),
+    data: { type: 'notice', payload: `company_notif:${event.params.id}` },
+  });
+});
+
+exports.pushOnChat = onDocumentCreated({ document: 'mn_team_chats/{id}', region: 'asia-south1' }, async (event) => {
+  const m = event.data && event.data.data();
+  if (!m || !m.senderId || m.senderId === 'MN_FAMILY') return;
+  const isGroup = m.receiverId === 'ALL_HANDS';
+  const text = clip(m.text, 200) || (m.attachmentType === 'image' ? '📷 Photo' : '📎 Attachment');
+  const sender = clip(m.senderName || 'Colleague', 40);
+  const title = isGroup ? `💬 ${sender} · MN Family group` : `💬 ${sender}`;
+  const tokens = await tokensFor(isGroup ? null : [m.receiverId], m.senderId);
+  const peerId = isGroup ? 'ALL_HANDS' : m.senderId;
+  return send(tokens, {
+    title,
+    body: text,
+    channel: CHAT_CHANNEL,
+    collapseKey: `chat_${peerId}`.slice(0, 60),
+    data: {
+      type: 'chat',
+      payload: `chat:${peerId}|${isGroup ? 'MN All-Hands Workforce' : sender}|${isGroup ? 'All Employees' : (m.senderRole || 'Staff')}|${isGroup}`,
+    },
+  });
+});
+
+/** One phone = one person: when a token is saved for someone, drop it from everyone else. */
+exports.pushTokenOwner = onDocumentWritten({ document: `${TOKENS}/{empId}`, region: 'asia-south1' }, async (event) => {
+  const after = event.data && event.data.after && event.data.after.data();
+  const before = event.data && event.data.before && event.data.before.data();
+  if (!after) return;
+  const old = new Set((before && before.tokens) || []);
+  const added = (after.tokens || []).filter((t) => !old.has(t));
+  for (const t of added) {
+    const others = await db.collection(TOKENS).where('tokens', 'array-contains', t).get();
+    await Promise.all(others.docs.filter((d) => d.id !== event.params.empId)
+      .map((d) => d.ref.update({ tokens: FieldValue.arrayRemove(t) })));
+  }
+});

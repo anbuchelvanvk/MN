@@ -21,6 +21,7 @@ import '../media/creative_media_review_board_screen.dart';
 import '../notes/personal_notes_screen.dart';
 import '../orders/online_orders_handler_screen.dart';
 import 'role_hub_widgets.dart';
+import 'team_todo_board_screen.dart';
 import 'my_todo_list_card.dart';
 import '../../models/attendance_models.dart';
 import '../dept_head/daily_scorecard_screen.dart';
@@ -205,6 +206,8 @@ class CeoHubScreen extends StatelessWidget {
             () => openHubScreen(context, const CeoStaffDossiersScreen())),
         HubTool(Icons.fingerprint_rounded, 'Attendance', 'Daily status', const Color(0xFF059669),
             () => openHubScreen(context, const CeoAttendanceScreen())),
+        HubTool(Icons.fact_check_rounded, 'Team To-Dos', 'Every department', const Color(0xFF0F766E),
+            () => openHubScreen(context, const TeamTodoBoardScreen())),
         HubTool(Icons.assignment_rounded, 'Staff Tasks', 'All departments', const Color(0xFFD97706),
             () => openHubScreen(context, const CeoStaffTasksScreen())),
         HubTool(Icons.volunteer_activism_rounded, 'Social Services', 'Approve good deeds', const Color(0xFF0F766E),

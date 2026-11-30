@@ -277,6 +277,10 @@ class _RoleCardState extends State<_RoleCard> {
                     Text(widget.isMe ? '${e.name} (you)' : e.name, style: kitTitle(15)),
                     Text(e.straightCutDesignation,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: kitBody(12.5)),
+                    if (e.secondaryDepts.isNotEmpty)
+                      Text('Main: ${e.dept} · Also: ${e.secondaryDepts.join(', ')}',
+                          key: Key('roles_depts_${e.id}'),
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: kitBody(11.5)),
                     const SizedBox(height: 5),
                     Wrap(spacing: 6, runSpacing: 4, children: [
                       KitPill(guide.label, guide.color, icon: guide.icon),

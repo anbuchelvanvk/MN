@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/carry_note.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
@@ -373,6 +374,7 @@ class _TlTeamTasksScreenState extends State<TlTeamTasksScreen> {
                                 decorationThickness: 2.0,
                               ),
                             ),
+                            CarryNote(task),
                             const SizedBox(height: 4),
                             Wrap(
                               spacing: 8,

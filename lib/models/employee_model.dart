@@ -403,6 +403,22 @@ class Employee {
   /// moment are not shown to them (group chat history still is).
   /// Null for staff added before this was recorded: they see everything.
   final DateTime? joinedAt;
+
+  /// Extra departments this person also works in, besides their main [dept]
+  /// (e.g. main: Online Department, also: Sales, Media).
+  List<String> secondaryDepts;
+
+  /// Main department first, then the secondary ones.
+  List<String> get allDepts => [
+        if (dept.trim().isNotEmpty) dept,
+        ...secondaryDepts.where((d) => d.trim().isNotEmpty && normalizeDept(d) != normalizeDept(dept)),
+      ];
+
+  /// True when [d] is this person's main or a secondary department.
+  bool worksIn(String d) {
+    final k = normalizeDept(d).toLowerCase();
+    return allDepts.any((x) => normalizeDept(x).toLowerCase() == k);
+  }
   final String experienceYears;
   final String experienceCategory; // 'experienced' | 'fresher'
   int probationWeeks; // 2 for experienced, 4 for fresher
@@ -438,6 +454,7 @@ class Employee {
     required this.initials,
     required this.doj,
     this.joinedAt,
+    List<String>? secondaryDepts,
     required this.experienceYears,
     required this.experienceCategory,
     this.probationWeeks = 0,
@@ -462,6 +479,7 @@ class Employee {
     String? roleCode,
     RolePermissions? permissions,
   })  : _dept = dept,
+        secondaryDepts = secondaryDepts ?? [],
         roleCode = (roleCode != null && roleCode.isNotEmpty)
             ? roleCode
             : KonarTaskCatalog.resolveRoleCode(role, email, id, dept),
@@ -707,6 +725,7 @@ class Employee {
     String? initials,
     String? doj,
     DateTime? joinedAt,
+    List<String>? secondaryDepts,
     String? experienceYears,
     String? experienceCategory,
     int? probationWeeks,
@@ -742,6 +761,7 @@ class Employee {
       initials: initials ?? this.initials,
       doj: doj ?? this.doj,
       joinedAt: joinedAt ?? this.joinedAt,
+      secondaryDepts: secondaryDepts ?? List.of(this.secondaryDepts),
       experienceYears: experienceYears ?? this.experienceYears,
       experienceCategory: experienceCategory ?? this.experienceCategory,
       probationWeeks: probationWeeks ?? this.probationWeeks,
@@ -780,6 +800,7 @@ class Employee {
       'initials': initials,
       'doj': doj,
       if (joinedAt != null) 'joinedAt': joinedAt!.toIso8601String(),
+      'secondaryDepts': secondaryDepts,
       'experienceYears': experienceYears,
       'experienceCategory': experienceCategory,
       'probationWeeks': probationWeeks,
@@ -869,6 +890,9 @@ class Employee {
       initials: resolvedInitials,
       doj: map['doj'] as String? ?? '',
       joinedAt: _readJoinedAt(map['joinedAt']),
+      secondaryDepts: map['secondaryDepts'] is List
+          ? (map['secondaryDepts'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+          : null,
       experienceYears: map['experienceYears'] as String? ?? 'Fresher (0 yrs)',
       experienceCategory: map['experienceCategory'] as String? ?? 'fresher',
       probationWeeks: (map['probationWeeks'] as num?)?.toInt() ?? 0,
