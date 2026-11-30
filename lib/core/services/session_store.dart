@@ -47,6 +47,15 @@ class SessionStore {
     }
   }
 
+  /// Forgets who was signed in but keeps the email to fill in the login form.
+  static Future<void> _clearSessionOnly() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kEmpId);
+      await prefs.remove(_kRole);
+    } catch (_) {}
+  }
+
   /// Called only by the Logout action (and when the saved password is rejected).
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
@@ -58,6 +67,33 @@ class SessionStore {
       await _secure.delete(key: _kCredPass);
     } catch (_) {}
   }
+
+  /// The email of the last person who signed in on this phone (to fill in
+  /// the login form when they must sign in again).
+  static Future<String> lastEmail() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_kEmail) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// True when an encrypted password is stored and can still be read.
+  /// After the app is reinstalled Android may bring back the saved session
+  /// from its backup, but the encryption key is gone, so this is false.
+  static Future<bool> hasStoredCredentials() async {
+    try {
+      final email = await _secure.read(key: _kCredEmail);
+      final pass = await _secure.read(key: _kCredPass);
+      return email != null && pass != null && email.isNotEmpty && pass.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Retries the silent sign-in (e.g. when the phone comes back online).
+  static Future<bool?> silentSignIn() => _silentSignIn();
 
   /// Signs back in with the stored credentials. Returns true on success,
   /// false if the password was rejected, null if it could not be checked
@@ -117,6 +153,13 @@ class SessionStore {
       if (!hasSaved) return null;
       // Firebase did not bring the user back. Sign in again silently; only a
       // rejected password ends the session — never a slow phone or network.
+      // With no usable stored password (e.g. after a reinstall the session
+      // came back from Android's backup but the encrypted password did not)
+      // the app could never load anyone's data, so ask them to sign in.
+      if (!await hasStoredCredentials()) {
+        await _clearSessionOnly();
+        return null;
+      }
       final ok = await _silentSignIn();
       if (ok == false) {
         await clear();

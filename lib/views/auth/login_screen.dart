@@ -61,7 +61,16 @@ class _LoginScreenState extends State<LoginScreen> {
       // Firebase may restore the user a moment after launch; wait for it.
       // The saved session is never wiped here - only the Logout action clears it.
       final session = await SessionStore.restore();
-      if (session == null) return;
+      if (session == null) {
+        final last = await SessionStore.lastEmail();
+        if (last.isNotEmpty && mounted && _emailController.text.isEmpty) {
+          setState(() {
+            _emailController.text = last;
+            _errorMessage = 'Please sign in again to load your data.';
+          });
+        }
+        return;
+      }
       final savedEmail = session.email;
       final savedRole = session.role;
       final savedEmpId = session.empId;
