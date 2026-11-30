@@ -138,6 +138,26 @@ class TaskItem {
   bool get isCompleted => status == 'completed';
   bool get isPostponed => status == 'postponed';
 
+  /// The day's to-do report goes out at 9 PM (21:00). Anything added or
+  /// assigned after that belongs to the next day.
+  static const int reportHour = 21;
+
+  /// The first day a new to-do can be planned for: today, or tomorrow once
+  /// the 9 PM report has gone out.
+  static DateTime planningDay([DateTime? now]) {
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    return n.hour >= reportHour ? today.add(const Duration(days: 1)) : today;
+  }
+
+  /// [wanted] moved forward to the planning day if it is earlier.
+  static DateTime clampToPlanningDay(DateTime? wanted, [DateTime? now]) {
+    final first = planningDay(now);
+    if (wanted == null) return first;
+    final w = DateTime(wanted.year, wanted.month, wanted.day);
+    return w.isBefore(first) ? first : w;
+  }
+
   static String dayKey(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 

@@ -53,7 +53,7 @@ void main() {
       final eco = EcosystemProvider();
       eco.addEmployeePersonalTodo(empId: '33', title: 'Send the quote', category: '', dueTime: '05:00 PM');
       final t = eco.tasks.firstWhere((x) => x.title == 'Send the quote');
-      expect(t.forDate, TaskItem.dayKey(DateTime.now()));
+      expect(t.forDate, TaskItem.dayKey(TaskItem.planningDay()));
       expect(TaskItem.fromMap(t.toMap()).forDate, t.forDate);
       expect(t.carryNote(), isNull, reason: 'not carried on its own day');
     });

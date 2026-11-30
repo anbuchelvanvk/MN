@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../models/task_model.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../theme/app_colors.dart';
 
@@ -35,7 +36,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
   final _titleCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   TimeOfDay _due = const TimeOfDay(hour: 18, minute: 0);
-  DateTime _date = DateTime.now();
+  DateTime _date = TaskItem.planningDay();
   bool _daily = false;
   String _priority = 'Standard';
   String? _error;
@@ -61,7 +62,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(n.year, n.month, n.day),
+      firstDate: TaskItem.planningDay(n),
       lastDate: DateTime(n.year + 1, n.month, n.day),
     );
     if (picked != null) setState(() => _date = picked);
@@ -267,6 +268,15 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
                 ),
               ],
             ),
+            if (DateTime.now().hour >= TaskItem.reportHour && !_daily)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  "Today's 9 PM report has gone out, so new to-dos start from tomorrow.",
+                  key: const ValueKey('add_todo_after9'),
+                  style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFFB45309)),
+                ),
+              ),
             const SizedBox(height: 6),
             CheckboxListTile(
               key: const ValueKey('add_todo_daily'),

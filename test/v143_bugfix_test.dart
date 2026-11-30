@@ -86,7 +86,9 @@ void main() {
       dueTime: '10:00 AM',
       forDay: DateTime.now().add(const Duration(days: 7)),
     );
-    expect(eco.currentEmployeeTasksToday.length, before + 1);
+    final after9 = DateTime.now().hour >= TaskItem.reportHour;
+    expect(eco.currentEmployeeTasksToday.length, before + (after9 ? 0 : 1),
+        reason: 'after 9 PM even a new to-do belongs to tomorrow');
     expect(eco.currentEmployeeTasksToday.any((t) => t.title == 'Next week thing'), isFalse);
     expect(eco.currentEmployeeTasks.any((t) => t.title == 'Next week thing'), isTrue, reason: 'still on the full list');
     expect(TaskItem.dayKey(DateTime.now()), isNotEmpty);

@@ -247,6 +247,15 @@ exports.disableStaffLogin = onCall(async (req) => {
   }
   await getAuth().updateUser(user.uid, { disabled: true });
   await getAuth().revokeRefreshTokens(user.uid);
+  // Stop push notifications to their phone(s) at once (group chats and the
+  // 9 PM reports would otherwise keep arriving on a relieved person's phone).
+  try {
+    const u = await db.collection('users').doc(email).get();
+    const empId = u.exists ? String(u.get('empId') || '').trim() : '';
+    if (empId) await db.collection('push_tokens').doc(empId).delete();
+  } catch (e) {
+    console.log('push token cleanup note', e.message);
+  }
   await db.collection('relieved_staff').doc(email).set({
     email,
     disabledBy: cleanEmail(req.auth.token.email),
