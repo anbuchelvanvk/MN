@@ -298,7 +298,8 @@ class _RoleCardState extends State<_RoleCard> {
             Text('Responsibilities', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textDark)),
             const SizedBox(height: 4),
             for (final d in guide.duties) _bullet(d, guide.color),
-            if (daily.isNotEmpty) ...[
+            // The built-in routine lists are off; people add their own to-dos.
+            if (EcosystemProvider.seedStandardTasks && daily.isNotEmpty) ...[
               const SizedBox(height: 10),
               InkWell(
                 onTap: openTasks,

@@ -3305,7 +3305,13 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Ensures standard KONAR SOP tasks exist for the specified employee
+  /// The built-in Konar routine lists ("default to-dos") are switched off:
+  /// everyone's list holds only what they add themselves or are assigned.
+  /// (Tests switch it on to keep exercising the old sample data.)
+  static bool seedStandardTasks = false;
+
   void ensureEmployeeStandardTasks(String empId) {
+    if (!seedStandardTasks) return;
     Employee emp;
     try {
       emp = _employees.firstWhere(
@@ -5321,6 +5327,7 @@ class EcosystemProvider extends ChangeNotifier {
     // 2. Pre-populate Standard Work / SOP Tasks for every role based on the KONAR Book
     _tasks = [];
     for (final emp in _employees) {
+      if (!seedStandardTasks) break;
       final code = KonarTaskCatalog.resolveRoleCode(
         emp.role,
         emp.email,
@@ -9463,14 +9470,15 @@ class EcosystemProvider extends ChangeNotifier {
       newEmp.id,
       newEmp.dept,
     );
-    final stdTasks = KonarTaskCatalog.getStandardTasksForEmployee(
-      newEmp.id,
-      code,
-      newEmp.name,
-      newEmp.role,
-      newEmp.dept,
-    );
-    _tasks.addAll(stdTasks);
+    if (seedStandardTasks) {
+      _tasks.addAll(KonarTaskCatalog.getStandardTasksForEmployee(
+        newEmp.id,
+        code,
+        newEmp.name,
+        newEmp.role,
+        newEmp.dept,
+      ));
+    }
 
     notifyListeners();
 

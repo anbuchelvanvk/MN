@@ -188,7 +188,7 @@ async function postDailyReports(now = new Date()) {
       isRead: false,
       readBy: [],
       likedBy: [],
-      reactions: {},
+      reactions: [],
       isPinned: false,
       reportDate: today.key,
       reportFor: p.id,
