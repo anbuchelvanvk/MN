@@ -143,6 +143,7 @@ class EcosystemProvider extends ChangeNotifier {
     _stepSources = {};
     _waterGlasses = {};
     _sleepMinutes = {};
+    _sleepTimes = {};
     _waterGoalGlasses = defaultWaterGoalGlasses;
     _sleepGoalMinutes = defaultSleepGoalMinutes;
     _socialAmountGoal = defaultSocialAmountGoal;
@@ -6615,6 +6616,11 @@ class EcosystemProvider extends ChangeNotifier {
   // ---- Water (glasses) and sleep (minutes), typed in each day ----
   Map<String, int> _waterGlasses = {};
   Map<String, int> _sleepMinutes = {};
+
+  /// Bedtime and wake-up time of each night, as minutes after midnight
+  /// ("1410-405" = 11:30 PM to 6:45 AM). A night is filed under the day the
+  /// person WOKE UP: sleep from the night of 30 Nov into 1 Dec counts on 1 Dec.
+  Map<String, String> _sleepTimes = {};
   static const int defaultWaterGoalGlasses = 8;
   static const int defaultSleepGoalMinutes = 8 * 60;
   int _waterGoalGlasses = defaultWaterGoalGlasses;
@@ -6655,6 +6661,33 @@ class EcosystemProvider extends ChangeNotifier {
 
   void setSleepMinutesForDate(DateTime d, int minutes) {
     _sleepMinutes[_stepDayKey(d)] = minutes.clamp(0, 24 * 60);
+    notifyListeners();
+    _saveHealthSteps();
+  }
+
+  /// Minutes slept from [bedMinutes] to [wakeMinutes] (both minutes after
+  /// midnight). Going to bed before midnight and waking after it works:
+  /// 23:30 -> 06:45 is 7h 15m.
+  static int sleepDuration(int bedMinutes, int wakeMinutes) =>
+      ((wakeMinutes - bedMinutes) % (24 * 60) + 24 * 60) % (24 * 60);
+
+  /// The bedtime / wake-up time saved for the night that ended on [wakeDay].
+  ({int bed, int wake})? getSleepTimesForDate(DateTime wakeDay) {
+    final raw = _sleepTimes[_stepDayKey(wakeDay)];
+    if (raw == null) return null;
+    final parts = raw.split('-');
+    if (parts.length != 2) return null;
+    final bed = int.tryParse(parts[0]);
+    final wake = int.tryParse(parts[1]);
+    if (bed == null || wake == null) return null;
+    return (bed: bed, wake: wake);
+  }
+
+  /// Logs a night's sleep under the day the person woke up ([wakeDay]).
+  void setSleepForWakeDay(DateTime wakeDay, {required int bedMinutes, required int wakeMinutes}) {
+    final key = _stepDayKey(wakeDay);
+    _sleepTimes[key] = '${bedMinutes % 1440}-${wakeMinutes % 1440}';
+    _sleepMinutes[key] = sleepDuration(bedMinutes, wakeMinutes);
     notifyListeners();
     _saveHealthSteps();
   }
@@ -6837,6 +6870,7 @@ class EcosystemProvider extends ChangeNotifier {
         'dailyStepsSource': _stepSources,
         'dailyWater': _waterGlasses,
         'dailySleepMinutes': _sleepMinutes,
+        'dailySleepTimes': _sleepTimes,
       },
     ).catchError((Object e) => debugPrint('Saving steps failed: $e'));
   }
@@ -6861,6 +6895,7 @@ class EcosystemProvider extends ChangeNotifier {
         'dailyStepsSource': _stepSources,
         'dailyWater': _waterGlasses,
         'dailySleepMinutes': _sleepMinutes,
+        'dailySleepTimes': _sleepTimes,
       },
     );
   }
@@ -7980,6 +8015,9 @@ class EcosystemProvider extends ChangeNotifier {
           }
           if (h['sleepGoalMinutes'] is num) {
             _sleepGoalMinutes = (h['sleepGoalMinutes'] as num).toInt().clamp(60, 14 * 60);
+          }
+          if (h['dailySleepTimes'] is Map) {
+            _sleepTimes = (h['dailySleepTimes'] as Map).map((k, v) => MapEntry(k.toString(), v.toString()));
           }
           if (h['dailySleepMinutes'] is Map) {
             _sleepMinutes = (h['dailySleepMinutes'] as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt()));
