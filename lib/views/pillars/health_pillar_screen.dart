@@ -644,51 +644,122 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
     final past = _isPastDate(_selectedDate);
     String hm(int mins) => '${mins ~/ 60}h ${mins % 60}m';
 
+    // Sleep is filed under the day you WOKE UP. On today's page you log last
+    // night (yesterday evening -> this morning). Yesterday's night can still
+    // be fixed the next day; older days are read-only.
+    final todayOnly = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+    final selOnly = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+    final daysAgo = todayOnly.difference(selOnly).inDays;
+    final canEditSleep = daysAgo >= 0 && daysAgo <= 1;
+    final sleepTimes = eco.getSleepTimesForDate(_selectedDate);
+    const mons = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String dm(DateTime d) => '${d.day} ${mons[d.month - 1]}';
+    final nightStart = selOnly.subtract(const Duration(days: 1));
+    final nightLabel = daysAgo == 0 ? 'Last night' : 'Night of ${dm(nightStart)}';
+    String clock(int m) {
+      final h24 = (m ~/ 60) % 24, mi = m % 60;
+      final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
+      return '${h12.toString().padLeft(2, '0')}:${mi.toString().padLeft(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}';
+    }
+
     Future<void> editSleep() async {
-      if (past) return;
-      var h = sleep ~/ 60, mi = (sleep % 60) ~/ 5 * 5;
+      if (!canEditSleep) return;
+      var bed = sleepTimes?.bed ?? 23 * 60; // 11:00 PM
+      var wake = sleepTimes?.wake ?? 7 * 60; // 07:00 AM
       final ok = await showModalBottomSheet<bool>(
         context: context,
         backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, set) => Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('How long did you sleep?', style: kitTitle(18)),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        value: h,
-                        decoration: const InputDecoration(labelText: 'Hours'),
-                        items: [for (var i = 0; i <= 14; i++) DropdownMenuItem(value: i, child: Text('$i h'))],
-                        onChanged: (v) => set(() => h = v ?? h),
+          builder: (ctx, set) {
+            final dur = EcosystemProvider.sleepDuration(bed, wake);
+            final odd = dur < 60 || dur > 16 * 60;
+            Future<void> pick(bool isBed) async {
+              final cur = isBed ? bed : wake;
+              final t = await showTimePicker(
+                context: ctx,
+                initialTime: TimeOfDay(hour: cur ~/ 60, minute: cur % 60),
+                helpText: isBed ? 'WENT TO BED' : 'WOKE UP',
+              );
+              if (t != null) set(() => isBed ? bed = t.hour * 60 + t.minute : wake = t.hour * 60 + t.minute);
+            }
+
+            Widget tile(Key key, String label, String day, int m, IconData icon, bool isBed) => Expanded(
+                  child: Material(
+                    key: key,
+                    color: const Color(0xFFF5F3FF),
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => pick(isBed),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              Icon(icon, size: 16, color: const Color(0xFF6366F1)),
+                              const SizedBox(width: 6),
+                              Text(label, style: kitBody(12)),
+                            ]),
+                            const SizedBox(height: 4),
+                            Text(clock(m), style: kitTitle(18)),
+                            Text(day, style: kitBody(11.5)),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        value: mi,
-                        decoration: const InputDecoration(labelText: 'Minutes'),
-                        items: [for (var i = 0; i < 60; i += 5) DropdownMenuItem(value: i, child: Text('$i m'))],
-                        onChanged: (v) => set(() => mi = v ?? mi),
-                      ),
+                  ),
+                );
+
+            // Bedtime in the morning hours means after midnight, i.e. already
+            // the wake-up day; otherwise it is the evening before.
+            final bedDay = bed < 12 * 60 && bed <= wake ? selOnly : nightStart;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text("$nightLabel's sleep", style: kitTitle(18)),
+                  const SizedBox(height: 2),
+                  Text('${dm(nightStart)} night → ${dm(selOnly)} morning · counts on the day you woke up',
+                      style: kitBody(12.5)),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      tile(const Key('sleep_bedtime'), 'Went to bed', dm(bedDay), bed, Icons.bedtime_rounded, true),
+                      const SizedBox(width: 10),
+                      tile(const Key('sleep_waketime'), 'Woke up', dm(selOnly), wake, Icons.wb_sunny_rounded, false),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Center(
+                    child: Text(
+                      '${dur ~/ 60}h ${dur % 60}m of sleep',
+                      key: const Key('sleep_duration'),
+                      style: kitValue(22).copyWith(color: odd ? const Color(0xFFDC2626) : const Color(0xFF6366F1)),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                FilledButton(key: const Key('sleep_save'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
-              ],
-            ),
-          ),
+                  ),
+                  if (odd)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('That looks unusual — check the two times.',
+                          textAlign: TextAlign.center, style: kitBody(12).copyWith(color: const Color(0xFFDC2626))),
+                    ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    key: const Key('sleep_save'),
+                    onPressed: dur == 0 ? null : () => Navigator.pop(ctx, true),
+                    child: const Text('Save'),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       );
-      if (ok == true) eco.setSleepMinutesForDate(_selectedDate, h * 60 + mi);
+      if (ok == true) eco.setSleepForWakeDay(_selectedDate, bedMinutes: bed, wakeMinutes: wake);
     }
 
     // Change the daily water / sleep goal (kept for every day after).
@@ -846,14 +917,16 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
           row(
             icon: Icons.bedtime_rounded,
             color: const Color(0xFF6366F1),
-            title: 'Sleep',
-            value: '${hm(sleep)} of ${hm(sleepGoal)}',
+            title: 'Sleep · $nightLabel',
+            value: sleepTimes != null
+                ? '${hm(sleep)} of ${hm(sleepGoal)} · ${clock(sleepTimes.bed)} → ${clock(sleepTimes.wake)}'
+                : '${hm(sleep)} of ${hm(sleepGoal)}',
             progress: sleep / sleepGoal,
             trailing: KitChipButton(
               buttonKey: const Key('sleep_edit'),
               label: sleep == 0 ? 'Add' : 'Edit',
               icon: Icons.edit_rounded,
-              onTap: past ? () {} : editSleep,
+              onTap: canEditSleep ? editSleep : () {},
             ),
           ),
         ],
