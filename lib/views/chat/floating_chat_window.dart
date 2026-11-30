@@ -109,9 +109,13 @@ class FloatingChatWindow {
                             // height above). Without this, the chat screen inside also
                             // shrank for the keyboard, a second time, leaving no room for
                             // the message list: messages vanished and sent ones seemed lost.
-                            child: MediaQuery.removeViewInsets(
-                              context: dialogCtx,
-                              removeBottom: true,
+                            // The window also sits below the status bar, so the chat
+                            // headers inside must not leave room for it again (that
+                            // was the big empty band above "Team Chat").
+                            child: MediaQuery(
+                              data: media
+                                  .removeViewInsets(removeBottom: true)
+                                  .removePadding(removeTop: true),
                               child: ChangeNotifierProvider<EcosystemProvider>.value(
                                 value: eco,
                                 child: Navigator(

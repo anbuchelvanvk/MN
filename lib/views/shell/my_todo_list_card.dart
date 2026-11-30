@@ -7,7 +7,7 @@ import '../../core/widgets/add_todo_dialog.dart';
 import '../../core/widgets/carry_note.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../../providers/ecosystem_provider.dart';
-import '../employee/employee_subpages.dart';
+import '../../core/widgets/task_action_dialogs.dart';
 
 /// The signed-in person's whole to-do list (every task, with its time),
 /// shown on the Work page and on every role's own tab.
@@ -33,10 +33,6 @@ class MyTodoListCard extends StatelessWidget {
     final pending = tasks.where((t) => t.status != 'completed').length;
     final completed = tasks.length - pending;
 
-    void openList() => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const EmployeeThingsToDoScreen()),
-        );
 
     return KitCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
@@ -78,7 +74,9 @@ class MyTodoListCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: openList,
+                  // Act on the to-do right here: complete it (or undo).
+                  key: ValueKey('work_todo_${task.id}'),
+                  onTap: () => TaskActionDialogs.handleTaskTap(context, provider, task),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
                     child: Row(

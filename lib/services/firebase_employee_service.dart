@@ -2217,7 +2217,18 @@ class FirebaseEmployeeService {
     }
 
     List<ChatMessage> parse(QuerySnapshot<Map<String, dynamic>> snap) =>
-        snap.docs.map((doc) => ChatMessage.fromJson(doc.data())).toList();
+        snap.docs
+            .map((doc) {
+              // One unreadable message must not stop the whole chat feed.
+              try {
+                return ChatMessage.fromJson(doc.data());
+              } catch (e) {
+                debugPrint('Skipping unreadable chat message ${doc.id}: $e');
+                return null;
+              }
+            })
+            .whereType<ChatMessage>()
+            .toList();
 
     controller = StreamController<List<ChatMessage>>(
       onListen: () {

@@ -2184,37 +2184,44 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           Expanded(
             child: messages.isEmpty
                 ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFE2E8F0)),
+                            ),
+                            child: Icon(
+                              _isReportGroup ? Icons.assignment_turned_in_rounded : Icons.waving_hand_rounded,
+                              size: 32,
+                              color: _isReportGroup ? const Color(0xFF047857) : const Color(0xFFF59E0B),
+                            ),
                           ),
-                          child: const Icon(
-                            Icons.waving_hand_rounded,
-                            size: 32,
-                            color: Color(0xFFF59E0B),
+                          const SizedBox(height: 12),
+                          Text(
+                            _isReportGroup ? 'No reports yet' : 'Say hello to ${widget.peerName}!',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textDark,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Say Hello to ${widget.peerName}!',
-                          style: GoogleFonts.outfit(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textDark,
+                          const SizedBox(height: 6),
+                          Text(
+                            _isReportGroup
+                                ? "Everyone's to-do report arrives here automatically at 9:00 PM every day."
+                                : 'Send the first message to start the conversation.',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFF64748B), height: 1.35),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Start collaborating on jewelry tasks, pillar commitments, or daily work.',
-                          style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   )
                 : ListView.builder(

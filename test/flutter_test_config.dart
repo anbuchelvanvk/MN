@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mn_family_app/providers/ecosystem_provider.dart';
 
 /// Runs before every test file.
 ///
@@ -20,5 +21,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     GoogleFonts.outfit(fontWeight: weight);
   }
   await GoogleFonts.pendingFonts();
+  // Most tests were written around the old built-in routine lists; keep them
+  // on in tests. The app ships with them off (EcosystemProvider
+  // .seedStandardTasks); the v142 tests check that.
+  EcosystemProvider.seedStandardTasks = true;
   await testMain();
 }

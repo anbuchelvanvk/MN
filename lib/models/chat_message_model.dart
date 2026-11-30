@@ -187,8 +187,8 @@ class ChatMessage {
           ? (DateTime.tryParse(json['timestamp'].toString())?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0))
           : DateTime.fromMillisecondsSinceEpoch(0),
       isRead: json['isRead'] == true,
-      readBy: (json['readBy'] as List?)?.map((e) => e.toString()).toList() ?? [],
-      likedBy: (json['likedBy'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      readBy: json['readBy'] is List ? (json['readBy'] as List).map((e) => e.toString()).toList() : [],
+      likedBy: json['likedBy'] is List ? (json['likedBy'] as List).map((e) => e.toString()).toList() : [],
       attachmentType: json['attachmentType']?.toString(),
       attachmentUrl: json['attachmentUrl']?.toString(),
       replyToId: json['replyToId']?.toString(),
@@ -202,7 +202,8 @@ class ChatMessage {
       pinnedAt: json['pinnedAt'] != null
           ? DateTime.tryParse(json['pinnedAt'].toString())
           : null,
-      reactions: (json['reactions'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      // Tolerant: a message written in another shape must never break the chat.
+      reactions: json['reactions'] is List ? (json['reactions'] as List).map((e) => e.toString()).toList() : [],
     );
   }
 }
