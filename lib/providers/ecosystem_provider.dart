@@ -1545,7 +1545,8 @@ class EcosystemProvider extends ChangeNotifier {
         // Only push if not already read by this employee and targeted for this employee
         if (!notif.isReadBy(_activeEmpId) &&
             notif.isTargetedFor(_activeEmpId) &&
-            !_isBeforeMyJoin(notif.timestamp)) {
+            !_isBeforeMyJoin(notif.timestamp) &&
+            !PushNotificationService.serverPushCovers) {
           PushNotificationService().showNotification(
             id: notif.id,
             title: notif.title,
@@ -3444,10 +3445,14 @@ class EcosystemProvider extends ChangeNotifier {
       // Technology sub-teams) and its outside support, but not staff of a
       // separately created department (e.g. a new showroom department).
       if (wholeOnlineTeam) {
-        return isOnlineDept(e.dept) || e.isExternalSupport || !_isSeparateDepartment(e.dept);
+        return isOnlineDept(e.dept) ||
+            e.isExternalSupport ||
+            !_isSeparateDepartment(e.dept) ||
+            e.secondaryDepts.any(isOnlineDept);
       }
       if (curDept.isEmpty) return false;
-      return d == curDept;
+      // Staff whose main or secondary department is this lead's department.
+      return d == curDept || e.secondaryDepts.any((x) => x.trim().toLowerCase() == curDept);
     }).toList();
   }
 
@@ -4301,7 +4306,8 @@ class EcosystemProvider extends ChangeNotifier {
               m.isAllHands ||
               m.receiverId.toLowerCase() == _activeEmpId.toLowerCase();
           if (m.senderId.toLowerCase() != _activeEmpId.toLowerCase() &&
-              isForMe) {
+              isForMe &&
+              !PushNotificationService.serverPushCovers) {
             final payload = m.isAllHands
                 ? 'chat:ALL_HANDS|MN All-Hands Workforce|All Employees|true'
                 : 'chat:${m.senderId}|${m.senderName}|${m.senderRole}|false';
@@ -6757,6 +6763,8 @@ class EcosystemProvider extends ChangeNotifier {
         empId,
         currentEmployee.name,
       );
+      FirebaseEmployeeService.currentEmpId = empId;
+      PushNotificationService().registerPushToken(empId);
     } catch (_) {}
     // Keep the saved session in step, but never overwrite it with a
     // half-loaded (guest) profile while the staff directory is still loading.
@@ -8787,6 +8795,8 @@ class EcosystemProvider extends ChangeNotifier {
       // Daily tasks reset every morning like the standard SOPs.
       isDefaultSop: daily,
       isImmutable: false,
+      // Today-only tasks carry forward until they are done.
+      forDate: daily ? null : TaskItem.dayKey(DateTime.now()),
       assignedByRole: assignedByRole,
       assignedByName: assignedByName,
       due: due,
@@ -9121,6 +9131,7 @@ class EcosystemProvider extends ChangeNotifier {
     String? customEmpId,
     String? empNo,
     String? roleCode,
+    List<String> secondaryDepts = const [],
   }) {
     // Firebase Auth needs >= 6 chars; never fall back to a shared default.
     final effectivePassword =
@@ -9196,6 +9207,11 @@ class EcosystemProvider extends ChangeNotifier {
       initials: initials.isNotEmpty ? initials : 'MN',
       doj: '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}',
       joinedAt: DateTime.now(),
+      secondaryDepts: secondaryDepts
+          .map((d) => d.trim())
+          .where((d) => d.isNotEmpty && Employee.normalizeDept(d) != Employee.normalizeDept(dept))
+          .toSet()
+          .toList(),
       experienceYears: experienceYears,
       experienceCategory: experienceCategory,
       probationWeeks: 0,
@@ -10515,6 +10531,7 @@ class EcosystemProvider extends ChangeNotifier {
       assignedByName: 'Self (Employee Added)',
       assignedByRole: 'employee',
       isImmutable: false,
+      forDate: TaskItem.dayKey(DateTime.now()),
     );
     _tasks.insert(0, newTask);
     _notificationMessage = 'Personal to-do added to your daily tasks list!';

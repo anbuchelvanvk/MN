@@ -1,4 +1,5 @@
 import '../../core/widgets/add_todo_dialog.dart';
+import '../../core/widgets/carry_note.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1641,6 +1642,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
               time: shown[i].due,
               date: shown[i].category,
               title: shown[i].title,
+              note: CarryNote(shown[i], fontSize: 11.5),
               isCompleted: shown[i].status == 'completed',
               isLast: i == shown.length - 1,
               onTap: () => TaskActionDialogs.handleTaskTap(context, eco, shown[i]),
@@ -1701,6 +1703,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
     required String time,
     required String date,
     required String title,
+    Widget? note,
     required bool isCompleted,
     required bool isLast,
     required VoidCallback onTap,
@@ -1780,13 +1783,19 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
               padding: const EdgeInsets.only(top: 2, bottom: 24),
               child: InkWell(
                 onTap: onTap,
-                child: Text(
-                  title,
-                  style: GoogleFonts.outfit(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF0F172A),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GoogleFonts.outfit(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF0F172A),
+                      ),
+                    ),
+                    if (note != null) note,
+                  ],
                 ),
               ),
             ),

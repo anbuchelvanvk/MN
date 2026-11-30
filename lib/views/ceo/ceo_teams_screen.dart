@@ -69,7 +69,8 @@ class DeptSnapshot {
       if (e.isCeo || e.isHr) return false;
       if (isOutside) return e.isExternalSupport;
       if (e.isExternalSupport) return false;
-      return eco.teamKeyOf(e) == key;
+      return eco.teamKeyOf(e) == key ||
+          e.secondaryDepts.any((d) => EcosystemProvider.teamKey(d) == key);
     }).toList()
       ..sort((a, b) {
         int rank(Employee x) => x.isCeo ? 0 : (x.isHr ? 1 : (x.isTeamLead ? 2 : (eco.isAssistantLead(x.id) ? 3 : 4)));

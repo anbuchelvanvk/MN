@@ -256,3 +256,6 @@ exports.disableStaffLogin = onCall(async (req) => {
 });
 
 Object.assign(exports, require('./data_vault'));
+
+// Push notifications for notices and chat (see push.js).
+Object.assign(exports, require('./push'));

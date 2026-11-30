@@ -1,4 +1,5 @@
 import 'forgot_password_screen.dart';
+import '../../core/services/push_notification_service.dart';
 import '../../core/widgets/mn_brand_logo.dart';
 import '../../core/widgets/legal_links.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -23,6 +24,7 @@ class SessionManager {
   static Future<void> logout(BuildContext context) async {
     try {
       final eco = context.read<EcosystemProvider>();
+      await PushNotificationService().unregisterPushToken();
       eco.resetSession();
       try {
         await FirebaseAuth.instance.signOut();

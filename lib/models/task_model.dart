@@ -66,6 +66,10 @@ class TaskItem {
   final bool isImmutable;
   String? lastCompletedDate; // 'YYYY-MM-DD' for daily recurring SOP reset check
 
+  /// The day ('YYYY-MM-DD') a one-day to-do was planned for. When it is still
+  /// not done after that day it carries forward to today (see [carriedFrom]).
+  final String? forDate;
+
   TaskItem({
     required this.id,
     required this.empId,
@@ -81,6 +85,7 @@ class TaskItem {
     this.postponeInfo,
     this.isImmutable = true,
     this.lastCompletedDate,
+    this.forDate,
   });
 
   TaskItem copyWith({
@@ -98,6 +103,7 @@ class TaskItem {
     PostponeInfo? postponeInfo,
     bool? isImmutable,
     String? lastCompletedDate,
+    String? forDate,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -114,12 +120,56 @@ class TaskItem {
       postponeInfo: postponeInfo ?? this.postponeInfo,
       isImmutable: isImmutable ?? this.isImmutable,
       lastCompletedDate: lastCompletedDate ?? this.lastCompletedDate,
+      forDate: forDate ?? this.forDate,
     );
   }
 
   bool get isPending => status == 'pending';
   bool get isCompleted => status == 'completed';
   bool get isPostponed => status == 'postponed';
+
+  static String dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// The day this one-day to-do belongs to. Older personal to-dos have no
+  /// [forDate]; their id (TODO- plus the time in milliseconds) still tells the day.
+  DateTime? get plannedDay {
+    final f = forDate;
+    if (f != null && f.length >= 10) {
+      final d = DateTime.tryParse(f.substring(0, 10));
+      if (d != null) return DateTime(d.year, d.month, d.day);
+    }
+    if (!isDefaultSop && id.startsWith('TODO-')) {
+      final ms = int.tryParse(id.substring(5).split('-').first);
+      if (ms != null && ms > 1600000000000) {
+        final d = DateTime.fromMillisecondsSinceEpoch(ms);
+        return DateTime(d.year, d.month, d.day);
+      }
+    }
+    return null;
+  }
+
+  /// When a one-day to-do was not finished on its day, the day it came
+  /// from (it now shows on today's list). Null when it is not carried.
+  DateTime? carriedFrom([DateTime? now]) {
+    if (isDefaultSop || isCompleted) return null;
+    final day = plannedDay;
+    if (day == null) return null;
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    return day.isBefore(today) ? day : null;
+  }
+
+  /// "Moved from yesterday's to-do · not completed yesterday" style note.
+  String? carryNote([DateTime? now]) {
+    final from = carriedFrom(now);
+    if (from == null) return null;
+    final n = now ?? DateTime.now();
+    final days = DateTime(n.year, n.month, n.day).difference(from).inDays;
+    if (days <= 1) return "Moved from yesterday's to-do · not completed yesterday";
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return 'Moved from ${from.day} ${m[from.month - 1]} · pending for $days days';
+  }
 
   Map<String, dynamic> toMap() => {
     'id': id,
@@ -136,6 +186,7 @@ class TaskItem {
     'postponeInfo': postponeInfo?.toMap(),
     'isImmutable': isImmutable,
     'lastCompletedDate': lastCompletedDate,
+    if (forDate != null) 'forDate': forDate,
   };
 
   factory TaskItem.fromMap(Map<String, dynamic> map) => TaskItem(
@@ -153,5 +204,6 @@ class TaskItem {
     postponeInfo: map['postponeInfo'] is Map ? PostponeInfo.fromMap(Map<String, dynamic>.from(map['postponeInfo'] as Map)) : null,
     isImmutable: map['isImmutable'] == true,
     lastCompletedDate: map['lastCompletedDate']?.toString(),
+    forDate: map['forDate']?.toString(),
   );
 }

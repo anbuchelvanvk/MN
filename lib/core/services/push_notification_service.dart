@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,13 +17,15 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
     debugPrint('Background message received: ${message.messageId}');
     final notification = message.notification;
+    if (notification != null) return; // Android already shows it.
     final data = message.data;
-    final title = notification?.title ?? data['title'] ?? 'MN Family Alert';
-    final body = notification?.body ?? data['body'] ?? '';
+    final title = data['title'] ?? 'MN Family Alert';
+    final body = data['body'] ?? '';
     final isChat = data['type'] == 'chat' || title.contains('💬');
     if (body.isNotEmpty) {
       await PushNotificationService().showNotification(
         id: message.messageId ?? 'BG-${DateTime.now().millisecondsSinceEpoch}',
+        payload: data['payload'],
         title: title,
         body: body,
         isChat: isChat,
@@ -44,6 +49,90 @@ class PushNotificationService {
 
   final FlutterLocalNotificationsPlugin _notificationsPlugin = FlutterLocalNotificationsPlugin();
   bool _isInitialized = false;
+
+  // ---- Server push (works while the app is closed) ----
+  static bool _appInForeground = true;
+  static bool _serverPushReady = false;
+  static String? _tokenEmpId;
+  static String? _token;
+  StreamSubscription<String>? _tokenRefreshSub;
+  static _PushLifecycle? _lifecycle;
+
+  /// True when this phone gets server pushes and the app is in the
+  /// background: the server push is then the one alert, so the app does not
+  /// draw a second copy from its own live data.
+  static bool get serverPushCovers => _serverPushReady && !_appInForeground;
+
+  /// Saves this phone's push token for [empId] so the server can reach it
+  /// even when the app is closed. Safe to call on every sign-in.
+  Future<void> registerPushToken(String empId) async {
+    final id = empId.trim();
+    if (kIsWeb || id.isEmpty || Firebase.apps.isEmpty) return;
+    try {
+      // Firestore rules need the Firebase sign-in to be restored first.
+      if (FirebaseAuth.instance.currentUser == null) {
+        await FirebaseAuth.instance
+            .authStateChanges()
+            .firstWhere((u) => u != null)
+            .timeout(const Duration(seconds: 45));
+      }
+      final messaging = FirebaseMessaging.instance;
+      if (!kIsWeb && Platform.isIOS) {
+        await messaging.getAPNSToken();
+      }
+      final token = await messaging.getToken();
+      if (token == null || token.isEmpty) return;
+      if (_tokenEmpId != null && _tokenEmpId != id && _token != null) {
+        await _removeToken(_tokenEmpId!, _token!);
+      }
+      _tokenEmpId = id;
+      _token = token;
+      await _saveToken(id, token);
+      _serverPushReady = true;
+      _tokenRefreshSub ??= messaging.onTokenRefresh.listen((t) async {
+        final owner = _tokenEmpId;
+        if (owner == null) return;
+        final old = _token;
+        _token = t;
+        if (old != null && old != t) await _removeToken(owner, old);
+        await _saveToken(owner, t);
+      });
+    } catch (e) {
+      debugPrint('Push token register note: $e');
+    }
+  }
+
+  /// Stops pushes to this phone (call on logout, before signing out).
+  Future<void> unregisterPushToken() async {
+    final owner = _tokenEmpId;
+    final token = _token;
+    _tokenEmpId = null;
+    _serverPushReady = false;
+    if (owner == null || token == null) return;
+    await _removeToken(owner, token);
+  }
+
+  static Future<void> _saveToken(String empId, String token) async {
+    try {
+      await FirebaseFirestore.instance.collection('push_tokens').doc(empId).set({
+        'tokens': FieldValue.arrayUnion([token]),
+        'platform': kIsWeb ? 'web' : Platform.operatingSystem,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Push token save note: $e');
+    }
+  }
+
+  static Future<void> _removeToken(String empId, String token) async {
+    try {
+      await FirebaseFirestore.instance.collection('push_tokens').doc(empId).set({
+        'tokens': FieldValue.arrayRemove([token]),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('Push token remove note: $e');
+    }
+  }
   final Set<String> _dispatchedNotificationIds = {};
 
   // Testing hooks
@@ -230,6 +319,8 @@ class PushNotificationService {
             FirebaseMessaging.onMessage.listen((RemoteMessage message) {
               final notification = message.notification;
               final data = message.data;
+              // Server pushes duplicate what the open app already shows.
+              if (data['source'] == 'server') return;
               final title = notification?.title ?? data['title'] ?? 'MN Family Alert';
               final body = notification?.body ?? data['body'] ?? '';
               final isChat = data['type'] == 'chat' || title.contains('💬');
@@ -242,6 +333,15 @@ class PushNotificationService {
                 );
               }
             });
+            // Tapping a push opens the chat / notices it is about.
+            FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+              handleNotificationPayload(message.data['payload']);
+            });
+            final initial = await messaging.getInitialMessage();
+            if (initial != null) {
+              handleNotificationPayload(initial.data['payload']);
+            }
+            _lifecycle ??= _PushLifecycle()..attach();
             // Subscribe to workforce broadcast topic
             await messaging.subscribeToTopic('mn_workforce');
           }
@@ -421,5 +521,15 @@ class PushNotificationService {
       }
       await startBackgroundSync();
     }
+  }
+}
+
+/// Tracks whether the app is on screen.
+class _PushLifecycle with WidgetsBindingObserver {
+  void attach() => WidgetsBinding.instance.addObserver(this);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    PushNotificationService._appInForeground = state == AppLifecycleState.resumed;
   }
 }

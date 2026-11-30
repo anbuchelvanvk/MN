@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/add_todo_dialog.dart';
+import '../../core/widgets/carry_note.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../employee/employee_subpages.dart';
@@ -100,16 +101,22 @@ class MyTodoListCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            task.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textDark,
-                              decoration: task.status == 'completed' ? TextDecoration.lineThrough : null,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                task.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textDark,
+                                  decoration: task.status == 'completed' ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                              CarryNote(task, fontSize: 10.5),
+                            ],
                           ),
                         ),
                         if (task.isDefaultSop) const KitPill('Daily', Color(0xFF0EA5E9)),

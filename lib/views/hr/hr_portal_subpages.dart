@@ -647,6 +647,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
     String selectedGender = 'Male';
     String roleHierarchy = 'Employee';
     String selectedDept = 'Online Department';
+    final Set<String> secondaryDepts = {};
     bool isCustomDept = false;
 
     // Live search and sync state
@@ -1284,7 +1285,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Department:',
+                                      'Main department:',
                                       style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -1331,6 +1332,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                           } else {
                                             isCustomDept = false;
                                             selectedDept = v ?? 'Online Department';
+                                            secondaryDepts.remove(selectedDept);
                                           }
                                         });
                                       },
@@ -1373,6 +1375,49 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                               ),
                             ),
                           ],
+                          // Some staff work in more than one department.
+                          Builder(builder: (_) {
+                            final main = isCustomDept ? customDeptController.text.trim() : effectiveSelected;
+                            final others = allDepts
+                                .where((d) => Employee.normalizeDept(d) != Employee.normalizeDept(main))
+                                .toList();
+                            if (others.isEmpty) return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Also works in (optional):',
+                                      style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                                  Text('Secondary departments. They also appear in these teams.',
+                                      style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted)),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final d in others)
+                                        FilterChip(
+                                          key: ValueKey('hire_secondary_$d'),
+                                          label: Text(d, style: GoogleFonts.outfit(fontSize: 11.5)),
+                                          selected: secondaryDepts.contains(d),
+                                          visualDensity: VisualDensity.compact,
+                                          selectedColor: AppColors.magentaPrimary.withOpacity(0.14),
+                                          checkmarkColor: AppColors.magentaPrimary,
+                                          onSelected: (on) => setModalState(() {
+                                            if (on) {
+                                              secondaryDepts.add(d);
+                                            } else {
+                                              secondaryDepts.remove(d);
+                                            }
+                                          }),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
                         ],
                       );
                     }),
@@ -1605,6 +1650,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                             gender: selectedGender,
                             customEmpId: cleanEmpId,
                             empNo: cleanEmpId,
+                            secondaryDepts: secondaryDepts.toList(),
                           );
                           if (refused != null) {
                             ScaffoldMessenger.of(context).showSnackBar(

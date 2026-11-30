@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
@@ -204,34 +205,63 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
     if (!_canEdit) return;
     var done = i.done;
     var target = i.target;
+    final doneCtrl = TextEditingController(text: '$done');
+    final targetCtrl = TextEditingController(text: '$target');
     final ok = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.white,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) {
-          Widget stepper(String label, int v, ValueChanged<int> on, Key key) => Row(
-                children: [
-                  Expanded(child: Text(label, style: kitTitle(15))),
-                  IconButton.filledTonal(onPressed: v > 0 ? () => set(() => on(v - 1)) : null, icon: const Icon(Icons.remove_rounded)),
-                  SizedBox(
-                    width: 56,
-                    child: Text('$v', key: key, textAlign: TextAlign.center, style: kitValue(24)),
+          // − / + buttons, or type the number straight in.
+          Widget stepper(String label, int v, ValueChanged<int> on, TextEditingController ctrl, Key key) {
+            void put(int n) => set(() {
+                  final x = n.clamp(0, 9999);
+                  on(x);
+                  ctrl.value = TextEditingValue(
+                    text: '$x',
+                    selection: TextSelection.collapsed(offset: '$x'.length),
+                  );
+                });
+            return Row(
+              children: [
+                Expanded(child: Text(label, style: kitTitle(15))),
+                IconButton.filledTonal(onPressed: v > 0 ? () => put(v - 1) : null, icon: const Icon(Icons.remove_rounded)),
+                SizedBox(
+                  width: 72,
+                  child: TextField(
+                    key: key,
+                    controller: ctrl,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                    style: kitValue(22),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onTap: () => ctrl.selection = TextSelection(baseOffset: 0, extentOffset: ctrl.text.length),
+                    onChanged: (t) => set(() => on(int.tryParse(t) ?? 0)),
                   ),
-                  IconButton.filledTonal(onPressed: () => set(() => on(v + 1)), icon: const Icon(Icons.add_rounded)),
-                ],
-              );
+                ),
+                IconButton.filledTonal(onPressed: () => put(v + 1), icon: const Icon(Icons.add_rounded)),
+              ],
+            );
+          }
+
           return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('${c.name} · ${i.label}', style: kitTitle(18)),
                 const SizedBox(height: 16),
-                stepper('Done today', done, (v) => done = v, const Key('item_done')),
-                const SizedBox(height: 8),
-                stepper('Target', target, (v) => target = v, const Key('item_target')),
+                stepper('Done today', done, (v) => done = v, doneCtrl, const Key('item_done')),
+                const SizedBox(height: 10),
+                stepper('Target', target, (v) => target = v, targetCtrl, const Key('item_target')),
                 const SizedBox(height: 18),
                 FilledButton(
                   key: const Key('item_ok'),

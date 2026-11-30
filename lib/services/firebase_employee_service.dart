@@ -19,6 +19,10 @@ import '../providers/ecosystem_provider.dart';
 /// Handles centralized Cloud Firestore sync, authentication, role allocation,
 /// and real-time persistence of the 4 Pillars for Online Department.
 class FirebaseEmployeeService {
+  /// Who is signed in on this phone; saved on new notices so the server
+  /// never pushes a notice back to the person who sent it.
+  static String currentEmpId = '';
+
   static bool get isFirebaseAvailable {
     try {
       return Firebase.apps.isNotEmpty;
@@ -1830,7 +1834,10 @@ class FirebaseEmployeeService {
     if (!isFirebaseAvailable) return;
     if (!isFirebaseAvailable || !notif.isValid) return;
     try {
-      await _notificationsCollection.doc(notif.id).set(notif.toJson(), SetOptions(merge: true));
+      await _notificationsCollection.doc(notif.id).set({
+        ...notif.toJson(),
+        if (currentEmpId.isNotEmpty) 'senderEmpId': currentEmpId,
+      }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Firestore saveCompanyNotification error: $e');
     }

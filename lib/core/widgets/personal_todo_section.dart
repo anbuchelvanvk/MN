@@ -1,4 +1,5 @@
 import 'package:google_fonts/google_fonts.dart';
+import 'carry_note.dart';
 import 'add_todo_dialog.dart';
 import 'task_action_dialogs.dart';
 import 'package:flutter/material.dart';
@@ -302,6 +303,7 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                           decorationColor: AppColors.ragGreen,
                         ),
                       ),
+                      CarryNote(task),
                       const SizedBox(height: 7),
                       Wrap(
                         spacing: 6,
