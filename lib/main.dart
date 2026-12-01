@@ -118,6 +118,15 @@ class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Closing or hiding the app: save today's to-do summary at once, so
+    // history and the 9 PM report have the very last tick.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      final eco = Provider.of<EcosystemProvider>(context, listen: false);
+      if (eco.isLoggedIn) eco.saveDaySummaryNow();
+      return;
+    }
     if (state == AppLifecycleState.resumed) {
       final eco = Provider.of<EcosystemProvider>(context, listen: false);
       if (!eco.isLoggedIn) return;
