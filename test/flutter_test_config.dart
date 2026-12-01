@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
+import 'package:mn_family_app/views/splash/opening_screen.dart';
 
 /// Runs before every test file.
 ///
@@ -25,5 +26,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // on in tests. The app ships with them off (EcosystemProvider
   // .seedStandardTasks); the v142 tests check that.
   EcosystemProvider.seedStandardTasks = true;
+  // App-level tests go straight to the app; v146 tests the opening screen.
+  OpeningScreen.duration = Duration.zero;
   await testMain();
 }

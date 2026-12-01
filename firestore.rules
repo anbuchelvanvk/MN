@@ -167,6 +167,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Opening-screen quote: everyone reads it (the opening screen shows
+    // before sign-in finishes); only the CEO or the OTM can change it.
+    match /app_settings/opening_quote {
+      allow read: if true;
+      allow write: if isCEO()
+        || myEmail() == 'praveenkumarotm@mnj.com'
+        || (hasUserDoc() && get(userDocPath()).data.get('roleCode', '') == 'OTM');
+    }
+
     // Push tokens: each phone saves its own token under its own empId.
     // Only the server (Cloud Functions) reads them to send notifications.
     match /push_tokens/{empId} {
