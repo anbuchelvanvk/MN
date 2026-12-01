@@ -1,0 +1,127 @@
+// Local check of the new collections against the REAL firestore.rules, using
+// the Firebase emulators only (auth + firestore). Each person signs in and
+// writes through the Firestore REST API with their own token, exactly like the
+// app does, so the security rules decide. Run with:
+//   firebase emulators:exec --only auth,firestore --project demo-mnfamily "node functions/emulator_workflow_test.mjs"
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
+const { getAuth } = require('firebase-admin/auth');
+
+const PROJECT = process.env.GCLOUD_PROJECT || 'demo-mnfamily';
+process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
+process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
+if (!PROJECT.startsWith('demo-')) throw new Error('Use a demo- project id with the emulators');
+initializeApp({ projectId: PROJECT });
+const db = getFirestore();
+const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
+const FS = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
+
+let failures = 0;
+const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if (!cond) failures++; };
+
+// JSON -> Firestore REST value
+const val = (v) => {
+  if (v === null) return { nullValue: null };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(val) } };
+  if (typeof v === 'object') return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, val(x)])) } };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  return { stringValue: String(v) };
+};
+const quote = (seg) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(seg) ? seg : '`' + seg + '`');
+const path = (dotted) => dotted.split('.').map(quote).join('.');
+
+async function signIn(email, password) {
+  const r = await fetch(`${AUTH}/accounts:signInWithPassword?key=fake`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  return (await r.json()).idToken;
+}
+/** Set (or merge-update with [mask]) a document as the signed-in person. */
+async function write(token, docPath, data, mask) {
+  const qs = mask ? '?' + mask.map((m) => `updateMask.fieldPaths=${encodeURIComponent(path(m))}`).join('&') : '';
+  let fields = data;
+  if (mask) {
+    // nested object for the masked paths
+    fields = {};
+    for (const m of mask) {
+      const parts = m.split('.');
+      let cur = fields;
+      parts.slice(0, -1).forEach((p) => { cur = cur[p] ||= {}; });
+      cur[parts.at(-1)] = data[m];
+    }
+  }
+  const r = await fetch(`${FS}/${docPath}${qs}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ fields: Object.fromEntries(Object.entries(fields).map(([k, x]) => [k, val(x)])) }),
+  });
+  return r.status;
+}
+async function read(token, docPath) {
+  const r = await fetch(`${FS}/${docPath}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  return r.status;
+}
+
+// --- seed people (as the app has them) ---
+const people = [
+  { email: 'praveenkumarotm@mnj.com', empId: 'MN-TL1002', roleType: 'team_lead', roleCode: 'OTM' },
+  { email: 'mithraassvpe@mnj.com', empId: '33', roleType: 'employee', roleCode: 'Ass.VPE' },
+  { email: 'aravindasamyvpe@mnj.com', empId: 'EXT-VPE', roleType: 'external_support', roleCode: 'VPE' },
+  { email: 'kaaviyaos1@mnj.com', empId: '65', roleType: 'employee', roleCode: 'OS1' },
+  { email: 'ceoofmn@mnjpark.com', empId: 'MN-CEO01', roleType: 'ceo', roleCode: 'CEO' },
+];
+const tok = {};
+for (const p of people) {
+  try { await getAuth().createUser({ email: p.email, password: 'test-pass-123' }); } catch (_) {}
+  await db.collection('users').doc(p.email).set({ empId: p.empId, roleType: p.roleType, roleCode: p.roleCode });
+  tok[p.empId] = await signIn(p.email, 'test-pass-123');
+}
+
+// --- workflow, as the app's Workflow.toMap() writes it ---
+const wf = {
+  id: 'WF-1', templateKey: 'content_reel', title: 'Diwali reel', note: '',
+  createdBy: 'MN-TL1002', createdByName: 'Praveenkumar M', createdAt: new Date().toISOString(),
+  steps: {
+    0: { title: 'Content Planning', items: ['Product selection'], assignees: ['33', 'EXT-VPE'], doneBy: {} },
+    1: { title: 'Content Production', items: ['Shoot'], assignees: ['EXT-VPE', '65'], doneBy: {} },
+  },
+  stepCount: 2, memberIds: ['33', 'EXT-VPE', '65'],
+};
+ok(await write(tok['65'], 'workflows/WF-X', wf) === 403, 'staff (OS1) cannot start a workflow');
+ok(await write(tok['MN-TL1002'], 'workflows/WF-1', wf) === 200, 'OTM starts a workflow');
+ok(await read(tok['33'], 'workflows/WF-1') === 200, 'a member reads it');
+ok(await write(tok['33'], 'workflows/WF-1', { 'steps.0.doneBy.33': '2026-12-01T10:00:00Z' }, ['steps.0.doneBy.33']) === 200,
+  'Mithra ticks her part (one-field update)');
+ok(await write(tok['EXT-VPE'], 'workflows/WF-1', { 'steps.0.doneBy.EXT-VPE': '2026-12-01T10:05:00Z' }, ['steps.0.doneBy.EXT-VPE']) === 200,
+  'Aravinda (outside support) ticks his part');
+const saved = (await db.collection('workflows').doc('WF-1').get()).data();
+ok(Object.keys(saved.steps['0'].doneBy).sort().join(',') === '33,EXT-VPE', 'both ticks are stored side by side');
+ok(saved.steps['1'].assignees.join(',') === 'EXT-VPE,65', 'step 2 untouched');
+const outsider = { email: 'nishaos2@mnj.com', empId: '67' };
+try { await getAuth().createUser({ email: outsider.email, password: 'test-pass-123' }); } catch (_) {}
+await db.collection('users').doc(outsider.email).set({ empId: '67', roleType: 'employee', roleCode: 'OS2' });
+tok['67'] = await signIn(outsider.email, 'test-pass-123');
+ok(await write(tok['67'], 'workflows/WF-1', { 'steps.1.doneBy.67': 'x' }, ['steps.1.doneBy.67']) === 403,
+  'someone not on the workflow cannot tick');
+ok(await write(tok['MN-TL1002'], 'workflows/WF-1', { ...wf, title: 'Diwali reel v2' }) === 200, 'OTM edits the steps');
+ok(await write(tok['MN-CEO01'], 'workflows/WF-2', { ...wf, id: 'WF-2' }) === 200, 'CEO starts a workflow');
+
+// --- the other new collections ---
+ok(await write(tok['65'], 'task_ticks/65_2026-12-01', { empId: '65', date: '2026-12-01', ticks: { 'T-1': { s: 'done' } } }) === 200,
+  'a person saves their own ticks');
+ok(await write(tok['65'], 'task_ticks/33_2026-12-01', { empId: '33', date: '2026-12-01', ticks: {} }) === 403,
+  "nobody saves someone else's ticks");
+ok(await write(tok['65'], 'push_tokens/65', { tokens: ['t1'], muted: ['DAILY_REPORTS'] }) === 200, 'own push token and mutes');
+ok(await write(tok['65'], 'push_tokens/33', { tokens: ['t2'] }) === 403, "nobody writes someone else's push token");
+ok(await write(tok['65'], 'daily_reports/2026-12-01/people/65', { empId: '65', tasks: [] }) === 200, 'own day summary for the 9 PM report');
+ok(await write(tok['65'], 'daily_reports/2026-12-01/people/33', { empId: '33', tasks: [] }) === 403, "nobody writes someone else's day summary");
+ok(await write(tok['MN-TL1002'], 'app_settings/opening_quote', { text: 'Shine', author: '' }) === 200, 'OTM sets the opening quote');
+ok(await write(tok['65'], 'app_settings/opening_quote', { text: 'x', author: '' }) === 403, 'staff cannot set the quote');
+ok(await read(null, 'app_settings/opening_quote') === 200, 'anyone can read the quote (opening screen, before sign-in)');
+
+console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
+process.exit(failures ? 1 : 0);
