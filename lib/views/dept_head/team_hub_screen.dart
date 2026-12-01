@@ -21,6 +21,7 @@ import 'dept_head_subpages.dart';
 import 'daily_scorecard_screen.dart';
 import '../shell/team_todo_board_screen.dart';
 import '../shell/todo_history_screen.dart';
+import '../workflows/workflow_screens.dart';
 import '../shell/opening_quote_screen.dart';
 
 /// The team lead's "My Team" tab: who is on the team today, what needs
@@ -78,6 +79,8 @@ class TeamHubScreen extends StatelessWidget {
     final isOnline = dept.toLowerCase().contains('online');
 
     final tools = <_Tool>[
+      _Tool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
+          () => _open(context, const WorkflowListScreen())),
       _Tool(Icons.fact_check_rounded, 'Team To-Dos', 'Pending & done', const Color(0xFF0F766E),
           () => _open(context, const TeamTodoBoardScreen())),
       _Tool(Icons.history_rounded, 'To-Do History', 'Team • last 7 days', const Color(0xFF0369A1),
