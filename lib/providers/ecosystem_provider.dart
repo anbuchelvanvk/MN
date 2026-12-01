@@ -9357,6 +9357,7 @@ class EcosystemProvider extends ChangeNotifier {
         _recordTick(_tasks[idx], 'done');
       }
       notifyListeners();
+      saveDaySummaryNow();
     }
   }
 
@@ -9412,6 +9413,7 @@ class EcosystemProvider extends ChangeNotifier {
       _syncTask(_tasks[idx]);
       _recordTick(_tasks[idx], 'later');
       notifyListeners();
+      saveDaySummaryNow();
     }
   }
 
@@ -10276,6 +10278,18 @@ class EcosystemProvider extends ChangeNotifier {
     out.sort((a, b) => mins(a).compareTo(mins(b)));
     return out;
   }
+
+  /// Saves today's to-do summary right away (not after the usual short
+  /// wait): called on every to-do change and when the app is closed or
+  /// hidden, so history and the 9 PM report always match the last tick.
+  void saveDaySummaryNow() {
+    _reportTimer?.cancel();
+    _publishDailyReportSnapshot();
+  }
+
+  /// Test hook: the summary most recently saved (or about to be).
+  @visibleForTesting
+  String? get debugLastDaySummary => _lastReportJson;
 
   Future<void> _publishDailyReportSnapshot() async {
     if (!_isLoggedIn || _activeEmpId.isEmpty) return;
@@ -11451,6 +11465,7 @@ class EcosystemProvider extends ChangeNotifier {
     _tasks.insert(0, newTask);
     _notificationMessage = 'Personal to-do added to your daily tasks list!';
     notifyListeners();
+      saveDaySummaryNow();
 
     // Category 1, Item 5: Save personal to-do to Cloud Firestore for cross-device sync
     _firebaseEmployeeService.savePersonalTodo(newTask).catchError((err) {
@@ -11491,6 +11506,7 @@ class EcosystemProvider extends ChangeNotifier {
         _recordTick(_tasks[idx], _tasks[idx].isCompleted ? 'done' : null);
       }
       notifyListeners();
+      saveDaySummaryNow();
     }
   }
 
@@ -11536,6 +11552,7 @@ class EcosystemProvider extends ChangeNotifier {
         ? 'Marked not completed today. It is back on your list tomorrow.'
         : 'Moved to $toLabel. Your reason is saved.';
     notifyListeners();
+      saveDaySummaryNow();
     return null;
   }
 
@@ -11556,6 +11573,7 @@ class EcosystemProvider extends ChangeNotifier {
         _recordTick(_tasks[idx], null);
       }
       notifyListeners();
+      saveDaySummaryNow();
     }
   }
 
@@ -11566,6 +11584,7 @@ class EcosystemProvider extends ChangeNotifier {
       final task = _tasks.removeAt(idx);
       _notificationMessage = 'Personal to-do "${task.title}" deleted';
       notifyListeners();
+      saveDaySummaryNow();
       _firebaseEmployeeService.deletePersonalTodo(taskId).catchError((err) {
         debugPrint('Firestore delete personal todo note: $err');
       });
