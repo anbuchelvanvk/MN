@@ -3312,6 +3312,15 @@ class EcosystemProvider extends ChangeNotifier {
   /// (Tests switch it on to keep exercising the old sample data.)
   static bool seedStandardTasks = false;
 
+  /// Tests only: always start with the built-in sample attendance sheet,
+  /// whatever today's month is. The app leaves it off.
+  static bool seedSampleAttendanceSheet = false;
+
+  /// The "today" a leave or permission request is made on. Tests can pin it
+  /// (e.g. away from the Tuesday week off); the app uses the real clock.
+  @visibleForTesting
+  static DateTime Function() requestClock = DateTime.now;
+
   void ensureEmployeeStandardTasks(String empId) {
     if (!seedStandardTasks) return;
     Employee emp;
@@ -5480,7 +5489,8 @@ class EcosystemProvider extends ChangeNotifier {
 
     // Pre-seed with the embedded November ledger only while it is actually
     // November; in any other month it would be shown as the wrong month's data.
-    if (DateTime.now().month == 11) {
+    // (Tests always load it, so they do not depend on today's month.)
+    if (DateTime.now().month == 11 || seedSampleAttendanceSheet) {
       _hrAttendanceSheet =
           GoogleSheetsAttendanceService.parseCsvToAttendanceSheet(
             GoogleSheetsAttendanceService.embeddedNovemberSeedCsv,
@@ -6051,7 +6061,7 @@ class EcosystemProvider extends ChangeNotifier {
     required String reason,
     required String requesterRole,
   }) {
-    final now = DateTime.now();
+    final now = requestClock();
     _lastLeaveRequestProblem = leaveRequestProblem(empId: empId, date: now, permissionHours: hours);
     if (_lastLeaveRequestProblem != null) {
       notifyListeners();
@@ -6130,7 +6140,7 @@ class EcosystemProvider extends ChangeNotifier {
       return false;
     }
 
-    final now = DateTime.now();
+    final now = requestClock();
     _lastLeaveRequestProblem = leaveRequestProblem(empId: empId, date: now, leaveDays: days);
     if (_lastLeaveRequestProblem != null) {
       notifyListeners();

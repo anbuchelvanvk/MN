@@ -13,6 +13,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+      // Leave and permission cannot start on the Tuesday week off: make the
+      // requests on a working day whatever weekday the tests run.
+      EcosystemProvider.requestClock = () {
+        final n = DateTime.now();
+        return n.weekday == DateTime.tuesday ? n.add(const Duration(days: 1)) : n;
+      };
     SharedPreferences.setMockInitialValues({});
   });
 
