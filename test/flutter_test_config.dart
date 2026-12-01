@@ -26,6 +26,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // on in tests. The app ships with them off (EcosystemProvider
   // .seedStandardTasks); the v142 tests check that.
   EcosystemProvider.seedStandardTasks = true;
+  // The sample attendance sheet is November's; load it in any month so
+  // attendance tests do not start failing when the month changes.
+  EcosystemProvider.seedSampleAttendanceSheet = true;
   // App-level tests go straight to the app; v146 tests the opening screen.
   OpeningScreen.duration = Duration.zero;
   await testMain();
