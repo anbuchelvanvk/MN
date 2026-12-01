@@ -3598,16 +3598,25 @@ class EcosystemProvider extends ChangeNotifier {
     required String title,
     String note = '',
     DateTime? dueDate,
-    required List<List<String>> assignees,
+    List<List<String>> assignees = const [],
+    List<WorkflowStep>? steps,
   }) {
     final t = WorkflowTemplate.byKey(templateKey);
     if (t == null) return 'Unknown workflow type.';
     if (!canStartWorkflows) return 'Only the OTM or the CEO can start a workflow.';
     if (title.trim().isEmpty) return 'Give it a name, e.g. "Diwali necklace reel".';
-    if (assignees.length != t.steps.length) return 'Pick people for every step.';
-    for (var i = 0; i < t.steps.length; i++) {
-      if (assignees[i].isEmpty) return 'Pick at least one person for "${t.steps[i].title}".';
-    }
+    // Steps as edited by the OTM (renamed, added, removed), or the template's.
+    final planned = steps ??
+        [
+          for (var i = 0; i < t.steps.length; i++)
+            WorkflowStep(
+              title: t.steps[i].title,
+              items: t.steps[i].items,
+              assignees: i < assignees.length ? assignees[i].toSet().toList() : const [],
+            ),
+        ];
+    final problem = _workflowStepsProblem(planned);
+    if (problem != null) return problem;
     final me = currentEmployee;
     final w = Workflow(
       id: 'WF-${DateTime.now().millisecondsSinceEpoch}',
@@ -3619,11 +3628,11 @@ class EcosystemProvider extends ChangeNotifier {
       createdAt: DateTime.now(),
       dueDate: dueDate,
       steps: [
-        for (var i = 0; i < t.steps.length; i++)
+        for (final s in planned)
           WorkflowStep(
-            title: t.steps[i].title,
-            items: t.steps[i].items,
-            assignees: assignees[i].toSet().toList(),
+            title: s.title.trim(),
+            items: s.items.where((x) => x.trim().isNotEmpty).toList(),
+            assignees: s.assignees.toSet().toList(),
           ),
       ],
     );
@@ -3631,6 +3640,91 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
     _firebaseEmployeeService.saveWorkflow(w).catchError((e) => debugPrint('Save workflow note: $e'));
     _notifyStep(w, 0, started: true);
+    return null;
+  }
+
+  String? _workflowStepsProblem(List<WorkflowStep> steps) {
+    if (steps.isEmpty) return 'Add at least one step.';
+    for (var i = 0; i < steps.length; i++) {
+      final s = steps[i];
+      if (s.title.trim().isEmpty) return 'Step ${i + 1} needs a name.';
+      if (s.assignees.isEmpty) return 'Pick at least one person for "${s.title.trim()}".';
+    }
+    return null;
+  }
+
+  /// OTM / CEO: change the steps of a running workflow. Finished steps stay
+  /// as they were; the current and later steps can be renamed, re-staffed,
+  /// removed, or new steps added in between. Ticks already given are kept for
+  /// people still on a step. Returns an error message, or null when saved.
+  String? updateWorkflowSteps(String workflowId, List<WorkflowStep> steps) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can change the steps.';
+    final old = _workflows[idx];
+    final done = old.stepsDone;
+    if (steps.length < done) return 'Finished steps cannot be removed.';
+    for (var i = 0; i < done; i++) {
+      if (steps[i].title != old.steps[i].title || steps[i].assignees.join(',') != old.steps[i].assignees.join(',')) {
+        return 'Finished steps cannot be changed.';
+      }
+    }
+    final problem = _workflowStepsProblem(steps);
+    if (problem != null) return problem;
+    final cleaned = [
+      for (var i = 0; i < steps.length; i++)
+        i < done
+            ? old.steps[i]
+            : WorkflowStep(
+                title: steps[i].title.trim(),
+                items: steps[i].items.where((x) => x.trim().isNotEmpty).toList(),
+                assignees: steps[i].assignees.toSet().toList(),
+                // Keep ticks only for people still on the step.
+                doneBy: {
+                  for (final e in steps[i].doneBy.entries)
+                    if (steps[i].assignees.contains(e.key)) e.key: e.value,
+                },
+              ),
+    ];
+    final updated = Workflow(
+      id: old.id,
+      templateKey: old.templateKey,
+      title: old.title,
+      note: old.note,
+      createdBy: old.createdBy,
+      createdByName: old.createdByName,
+      createdAt: old.createdAt,
+      dueDate: old.dueDate,
+      steps: cleaned,
+    );
+    _workflows[idx] = updated;
+    notifyListeners();
+    _firebaseEmployeeService.saveWorkflow(updated).catchError((e) => debugPrint('Save workflow edit note: $e'));
+    // Whoever is newly on the step being worked on now is told.
+    final a = updated.activeIndex;
+    if (a != -1) {
+      final before = a < old.steps.length && old.activeIndex == a && old.steps[a].title == updated.steps[a].title
+          ? old.steps[a].assignees.toSet()
+          : <String>{};
+      final added = updated.steps[a].assignees.where((x) => !before.contains(x)).toList();
+      if (added.isNotEmpty) {
+        postBroadcastNotification(
+          title: '🔓 Your turn: ${updated.title}',
+          content: 'Step ${a + 1} of ${updated.steps.length}: ${updated.steps[a].title}.',
+          senderName: currentEmployee.name,
+          senderRole: currentEmployee.role,
+          targetEmpIds: added,
+        );
+      }
+    } else if (old.activeIndex != -1) {
+      postBroadcastNotification(
+        title: '✅ Completed: ${updated.title}',
+        content: 'All ${updated.steps.length} steps of "${updated.title}" are done.',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: {updated.createdBy, ...updated.memberIds}.toList(),
+      );
+    }
     return null;
   }
 
