@@ -3541,6 +3541,22 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The saved to-dos arrived from the server (on start and on every change).
+  void _onRemoteTodos(List<TaskItem> remoteTodos) {
+    // Keep only default SOP tasks and merge cloud personal todos
+    final remoteIds = remoteTodos.map((t) => t.id).toSet();
+    final defaultSops = _tasks.where((t) => t.isDefaultSop && !remoteIds.contains(t.id)).toList();
+    _tasks = [...remoteTodos, ...defaultSops];
+    // Re-applies today's ticks to every-day to-dos (their saved copy says
+    // "pending"; the tick record says whether today's is done).
+    ensureAllWorkforceStandardTasks();
+    notifyListeners();
+  }
+
+  /// Test hook: what the to-do stream would deliver (e.g. on reopening).
+  @visibleForTesting
+  void debugReceivePersonalTodos(List<TaskItem> todos) => _onRemoteTodos(todos);
+
   /// Test hook: what the live tick stream would deliver for today.
   @visibleForTesting
   void debugReceiveTicks(Map<String, Map<String, Map<String, dynamic>>> byEmp) => _onTicks(_today(), byEmp);
@@ -5165,14 +5181,7 @@ class EcosystemProvider extends ChangeNotifier {
       _personalTodosSubscription = _firebaseEmployeeService
           .streamPersonalTodos()
           .listen(
-            (remoteTodos) {
-              // Keep only default SOP tasks and merge cloud personal todos
-              final remoteIds = remoteTodos.map((t) => t.id).toSet();
-              final defaultSops = _tasks.where((t) => t.isDefaultSop && !remoteIds.contains(t.id)).toList();
-              _tasks = [...remoteTodos, ...defaultSops];
-              ensureAllWorkforceStandardTasks();
-              notifyListeners();
-            },
+            _onRemoteTodos,
             onError: (err) {
               debugPrint('Firestore personal todos stream note: $err');
             },
@@ -9316,7 +9325,7 @@ class EcosystemProvider extends ChangeNotifier {
     required String proofText,
     String? photoUrl,
   }) {
-    final idx = _tasks.indexWhere((t) => t.id == taskId);
+    final idx = _myTaskIndex(taskId);
     if (idx != -1) {
       final now = DateTime.now();
       final dateStr =
@@ -9342,6 +9351,10 @@ class EcosystemProvider extends ChangeNotifier {
         ) {
           debugPrint('Firestore complete personal todo note: $err');
         });
+      } else {
+        // Every-day to-dos keep today's tick in the tick record, so it
+        // survives closing and reopening the app.
+        _recordTick(_tasks[idx], 'done');
       }
       notifyListeners();
     }
