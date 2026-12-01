@@ -1647,6 +1647,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                 children: [
                   TaskDescription(shown[i], fontSize: 12.5, maxLines: 2),
                   CarryNote(shown[i], fontSize: 11.5),
+                  MissNote(shown[i], fontSize: 11.5),
                 ],
               ),
               isCompleted: shown[i].status == 'completed',

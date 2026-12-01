@@ -64,3 +64,43 @@ class TaskDescription extends StatelessWidget {
     );
   }
 }
+
+/// "Not completed on 1 Dec: (reason) · moved to 3 Dec" under a to-do, so the
+/// person, their team lead and the CEO all see why.
+class MissNote extends StatelessWidget {
+  final TaskItem task;
+  final double fontSize;
+  const MissNote(this.task, {super.key, this.fontSize = 11});
+
+  static const _m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _day(String key) {
+    final d = DateTime.tryParse(key);
+    return d == null ? key : '${d.day} ${_m[d.month - 1]}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final miss = task.lastMiss;
+    if (miss == null || task.isCompleted) return const SizedBox.shrink();
+    final moved = (miss['to'] ?? '').isNotEmpty && !task.isDefaultSop ? ' · moved to ${_day(miss['to']!)}' : '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.event_busy_rounded, size: fontSize + 2, color: const Color(0xFFDC2626)),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              'Not completed on ${_day(miss['on'] ?? '')}: ${miss['reason'] ?? ''}$moved',
+              key: ValueKey('miss_${task.id}'),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.outfit(fontSize: fontSize, fontWeight: FontWeight.w500, color: const Color(0xFFB91C1C)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

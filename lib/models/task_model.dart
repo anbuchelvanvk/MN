@@ -73,6 +73,21 @@ class TaskItem {
   /// Optional details under the title (what exactly, links, notes).
   final String? description;
 
+  /// Every time this to-do was marked "Not completed": the day (on), the
+  /// reason, where it was moved to (to) and who said so (by).
+  final List<Map<String, String>> misses;
+
+  /// The latest "Not completed" entry, if any.
+  Map<String, String>? get lastMiss => misses.isEmpty ? null : misses.last;
+
+  /// The "Not completed" entry made on [day] ('YYYY-MM-DD'), if any.
+  Map<String, String>? missOn(String day) {
+    for (final m in misses.reversed) {
+      if (m['on'] == day) return m;
+    }
+    return null;
+  }
+
   /// A routine from the Konar SOP catalog (rebuilt by the app every day),
   /// as opposed to a daily to-do someone created.
   bool get isCatalogSop => isDefaultSop && assignedByRole == 'system';
@@ -94,6 +109,7 @@ class TaskItem {
     this.lastCompletedDate,
     this.forDate,
     this.description,
+    this.misses = const [],
   });
 
   TaskItem copyWith({
@@ -113,6 +129,7 @@ class TaskItem {
     String? lastCompletedDate,
     String? forDate,
     String? description,
+    List<Map<String, String>>? misses,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -131,6 +148,7 @@ class TaskItem {
       lastCompletedDate: lastCompletedDate ?? this.lastCompletedDate,
       forDate: forDate ?? this.forDate,
       description: description ?? this.description,
+      misses: misses ?? this.misses,
     );
   }
 
@@ -230,6 +248,7 @@ class TaskItem {
     'lastCompletedDate': lastCompletedDate,
     if (forDate != null) 'forDate': forDate,
     if (description != null && description!.trim().isNotEmpty) 'description': description,
+    if (misses.isNotEmpty) 'misses': misses,
   };
 
   factory TaskItem.fromMap(Map<String, dynamic> map) => TaskItem(
@@ -249,5 +268,11 @@ class TaskItem {
     lastCompletedDate: map['lastCompletedDate']?.toString(),
     forDate: map['forDate']?.toString(),
     description: map['description']?.toString(),
+    misses: (map['misses'] is List)
+        ? (map['misses'] as List)
+            .whereType<Map>()
+            .map((m) => m.map((k, v) => MapEntry('$k', '$v')))
+            .toList()
+        : const [],
   );
 }

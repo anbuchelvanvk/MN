@@ -167,6 +167,39 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Creative media review board: anyone signed in submits and comments;
+    // the submitter, leads and admins can delete.
+    match /media_assets/{assetId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && (request.resource.data.creatorId == myEmpId() || isAdmin() || isLead());
+      allow update: if signedIn();
+      allow delete: if isAdmin() || isLead() || (signedIn() && resource.data.creatorId == myEmpId());
+    }
+
+    // Cross-department blocker tickets and handovers: staff in any
+    // department raise and respond to them.
+    match /blockers/{blockerId} {
+      allow read, create, update: if signedIn();
+      allow delete: if isAdmin() || isLead();
+    }
+    match /handovers/{handoverId} {
+      allow read, create, update: if signedIn();
+      allow delete: if isAdmin() || isLead();
+    }
+
+    // Store-opening readiness sign-offs, one document per day.
+    match /readiness_gate/{day} {
+      allow read, create, update: if signedIn();
+      allow delete: if isAdmin();
+    }
+
+    // Manual absent / present marks for the day (HR, the CEO, team leads).
+    match /attendance_overrides/{day} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() || isLead();
+      allow delete: if isAdmin();
+    }
+
     // Connected to-dos (workflows): the OTM / team leads / CEO start them;
     // the people on a workflow tick their own part; everyone signed in reads.
     match /workflows/{wfId} {

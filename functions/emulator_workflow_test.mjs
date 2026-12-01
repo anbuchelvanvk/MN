@@ -123,5 +123,25 @@ ok(await write(tok['MN-TL1002'], 'app_settings/opening_quote', { text: 'Shine', 
 ok(await write(tok['65'], 'app_settings/opening_quote', { text: 'x', author: '' }) === 403, 'staff cannot set the quote');
 ok(await read(null, 'app_settings/opening_quote') === 200, 'anyone can read the quote (opening screen, before sign-in)');
 
+// --- records that used to live on one phone only ---
+ok(await write(tok['33'], 'media_assets/M-1', { id: 'M-1', creatorId: '33', title: 'Reel', status: 'pending_review' }) === 200,
+  'Mithra submits a reel for review');
+ok(await write(tok['65'], 'media_assets/M-2', { id: 'M-2', creatorId: '33', title: 'Fake' }) === 403,
+  "nobody submits in someone else's name");
+ok(await write(tok['MN-CEO01'], 'media_assets/M-1', { id: 'M-1', creatorId: '33', title: 'Reel', status: 'approved_by_ceo' }) === 200,
+  'the CEO reviews it');
+ok(await write(tok['65'], 'blockers/BLK-1', { id: 'BLK-1', issue: 'Waiting for photos', status: 'active' }) === 200, 'staff raise a blocker');
+ok(await write(tok['33'], 'blockers/BLK-1', { id: 'BLK-1', issue: 'Waiting for photos', status: 'resolved' }) === 200,
+  'another department responds and resolves it');
+ok(await write(tok['65'], 'readiness_gate/2026-12-01', { depts: [] }) === 200, 'staff sign the readiness gate');
+ok(await write(tok['65'], 'attendance_overrides/2026-12-01', { marks: { 33: { state: 'absent' } } }) === 403,
+  'staff cannot mark someone absent');
+ok(await write(tok['MN-TL1002'], 'attendance_overrides/2026-12-01', { marks: { 33: { state: 'absent' } } }) === 200,
+  'a team lead marks someone absent');
+ok(await read(tok['65'], 'attendance_overrides/2026-12-01') === 200, 'everyone signed in reads the marks');
+ok(await write(tok['65'], 'personal_todos/TODO-9', { id: 'TODO-9', empId: '65', title: 'Shoot', status: 'pending',
+  forDate: '2026-12-03', misses: [{ on: '2026-12-01', to: '2026-12-03', reason: 'Model unavailable' }] }) === 200,
+  'a "not completed" reason is saved on the to-do');
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -119,6 +119,7 @@ class MyTodoListCard extends StatelessWidget {
                               ),
                               TaskDescription(task, fontSize: 11.5, maxLines: 2),
                               CarryNote(task, fontSize: 10.5),
+                              MissNote(task, fontSize: 10.5),
                             ],
                           ),
                         ),

@@ -305,6 +305,7 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                       ),
                       TaskDescription(task, fontSize: 12.5),
                       CarryNote(task),
+                      MissNote(task),
                       const SizedBox(height: 7),
                       Wrap(
                         spacing: 6,

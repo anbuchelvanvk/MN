@@ -376,6 +376,7 @@ class _TlTeamTasksScreenState extends State<TlTeamTasksScreen> {
                             ),
                             TaskDescription(task),
                             CarryNote(task),
+                            MissNote(task),
                             const SizedBox(height: 4),
                             Wrap(
                               spacing: 8,

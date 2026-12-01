@@ -10,6 +10,14 @@ class HandoverStep {
     required this.status,
     this.completedBy,
   });
+
+  Map<String, dynamic> toMap() => {'name': name, 'dept': dept, 'status': status, 'completedBy': completedBy};
+  factory HandoverStep.fromMap(Map<String, dynamic> m) => HandoverStep(
+        name: '${m['name'] ?? ''}',
+        dept: '${m['dept'] ?? ''}',
+        status: '${m['status'] ?? 'pending'}',
+        completedBy: m['completedBy']?.toString(),
+      );
 }
 
 class Handover {
@@ -34,6 +42,31 @@ class Handover {
     required this.handoffTime,
     required this.steps,
   });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'batch': batch,
+        'stage': stage,
+        'fromDept': fromDept,
+        'toDept': toDept,
+        'assignedTo': assignedTo,
+        'status': status,
+        'handoffTime': handoffTime,
+        'steps': steps.map((s) => s.toMap()).toList(),
+      };
+  factory Handover.fromMap(Map<String, dynamic> m) => Handover(
+        id: '${m['id'] ?? ''}',
+        batch: '${m['batch'] ?? ''}',
+        stage: '${m['stage'] ?? ''}',
+        fromDept: '${m['fromDept'] ?? ''}',
+        toDept: '${m['toDept'] ?? ''}',
+        assignedTo: '${m['assignedTo'] ?? ''}',
+        status: '${m['status'] ?? 'in_progress'}',
+        handoffTime: '${m['handoffTime'] ?? ''}',
+        steps: (m['steps'] is List)
+            ? (m['steps'] as List).whereType<Map>().map((x) => HandoverStep.fromMap(Map<String, dynamic>.from(x))).toList()
+            : [],
+      );
 }
 
 class Blocker {
@@ -68,6 +101,37 @@ class Blocker {
   });
 
   bool get isOverdue => isLate || (status == 'active' && isLate);
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'raisedByDept': raisedByDept,
+        'raisedByName': raisedByName,
+        'blockingDept': blockingDept,
+        'issue': issue,
+        'severity': severity,
+        'status': status,
+        'time': time,
+        'responseText': responseText,
+        'respondedByName': respondedByName,
+        'respondedAt': respondedAt,
+        'isLate': isLate,
+        'slaDue': slaDue,
+      };
+  factory Blocker.fromMap(Map<String, dynamic> m) => Blocker(
+        id: '${m['id'] ?? ''}',
+        raisedByDept: '${m['raisedByDept'] ?? ''}',
+        raisedByName: '${m['raisedByName'] ?? ''}',
+        blockingDept: '${m['blockingDept'] ?? ''}',
+        issue: '${m['issue'] ?? ''}',
+        severity: '${m['severity'] ?? ''}',
+        status: '${m['status'] ?? 'active'}',
+        time: '${m['time'] ?? ''}',
+        responseText: m['responseText']?.toString(),
+        respondedByName: m['respondedByName']?.toString(),
+        respondedAt: m['respondedAt']?.toString(),
+        isLate: m['isLate'] == true,
+        slaDue: '${m['slaDue'] ?? '04:00 PM'}',
+      );
 }
 
 class ReadinessDept {
@@ -84,6 +148,15 @@ class ReadinessDept {
     required this.signedBy,
     required this.time,
   });
+
+  Map<String, dynamic> toMap() => {'name': name, 'task': task, 'signed': signed, 'signedBy': signedBy, 'time': time};
+  factory ReadinessDept.fromMap(Map<String, dynamic> m) => ReadinessDept(
+        name: '${m['name'] ?? ''}',
+        task: '${m['task'] ?? ''}',
+        signed: m['signed'] == true,
+        signedBy: '${m['signedBy'] ?? ''}',
+        time: '${m['time'] ?? ''}',
+      );
 }
 
 class ReadinessGate {
@@ -100,6 +173,23 @@ class ReadinessGate {
     required this.totalCount,
     required this.depts,
   });
+
+  Map<String, dynamic> toMap() => {
+        'status': status,
+        'targetTime': targetTime,
+        'signedCount': signedCount,
+        'totalCount': totalCount,
+        'depts': depts.map((d) => d.toMap()).toList(),
+      };
+  factory ReadinessGate.fromMap(Map<String, dynamic> m) => ReadinessGate(
+        status: '${m['status'] ?? ''}',
+        targetTime: '${m['targetTime'] ?? ''}',
+        signedCount: (m['signedCount'] as num?)?.toInt() ?? 0,
+        totalCount: (m['totalCount'] as num?)?.toInt() ?? 0,
+        depts: (m['depts'] is List)
+            ? (m['depts'] as List).whereType<Map>().map((x) => ReadinessDept.fromMap(Map<String, dynamic>.from(x))).toList()
+            : [],
+      );
 }
 
 class Incident {

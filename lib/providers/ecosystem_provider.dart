@@ -3549,6 +3549,121 @@ class EcosystemProvider extends ChangeNotifier {
   @visibleForTesting
   void debugReceiveChats(List<ChatMessage> msgs) => _onRemoteChats(msgs);
 
+  // ---- Saving to the server: visible when it fails ----
+  /// The last save that the server refused or that failed, shown to the user.
+  String? _saveProblem;
+  DateTime? _saveProblemAt;
+  /// The latest save problem, if it happened in the last 2 minutes.
+  String? get saveProblem {
+    final at = _saveProblemAt;
+    if (_saveProblem == null || at == null) return null;
+    return DateTime.now().difference(at) > const Duration(minutes: 2) ? null : _saveProblem;
+  }
+
+  void _onWriteError(String what, Object error) {
+    final text = '$error';
+    final denied = text.contains('permission-denied') || text.contains('PERMISSION_DENIED');
+    final unauth = text.contains('unauthenticated') || text.contains('UNAUTHENTICATED');
+    _saveProblem = unauth || (denied && !serverLinked)
+        ? 'Not saved: this device is not signed in to the server. Sign in again.'
+        : denied
+            ? 'Not saved: you are not allowed to change this.'
+            : 'Not saved: check your internet and try again.';
+    _saveProblemAt = DateTime.now();
+    super.notifyListeners();
+  }
+
+  void clearSaveProblem() {
+    _saveProblem = null;
+    _saveProblemAt = null;
+    super.notifyListeners();
+  }
+
+  /// True when changes on this device reach the server: Firebase is set up
+  /// and someone is signed in to it. (Always true where Firebase is absent,
+  /// e.g. tests.)
+  bool get serverLinked {
+    if (!FirebaseEmployeeService.isFirebaseAvailable) return true;
+    try {
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  // ---- Shared records that used to live on one phone only ----
+  final List<StreamSubscription<dynamic>> _sharedSubs = [];
+  String? _sharedDay;
+
+  void _subscribeSharedRecords() {
+    for (final sub in _sharedSubs) {
+      sub.cancel();
+    }
+    _sharedSubs.clear();
+    final day = TaskItem.dayKey(DateTime.now());
+    _sharedDay = day;
+    void listen<T>(Stream<T> stream, void Function(T) onData, String what) {
+      try {
+        _sharedSubs.add(stream.listen(onData, onError: (e) => debugPrint('$what stream note: $e')));
+      } catch (e) {
+        debugPrint('$what stream error: $e');
+      }
+    }
+
+    listen(_firebaseEmployeeService.streamCollection('media_assets'), (rows) {
+      final list = <CreativeMediaAsset>[];
+      for (final r in rows) {
+        try {
+          list.add(CreativeMediaAsset.fromJson(r));
+        } catch (_) {}
+      }
+      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      _mediaAssets
+        ..clear()
+        ..addAll(list);
+      notifyListeners();
+    }, 'Media');
+    listen(_firebaseEmployeeService.streamCollection('blockers'), (rows) {
+      _blockers = [
+        for (final r in rows)
+          if ('${r['id'] ?? ''}'.isNotEmpty) Blocker.fromMap(r),
+      ]..sort((a, b) => b.id.compareTo(a.id));
+      notifyListeners();
+    }, 'Blockers');
+    listen(_firebaseEmployeeService.streamCollection('handovers'), (rows) {
+      _handovers = [for (final r in rows) Handover.fromMap(r)];
+      notifyListeners();
+    }, 'Handovers');
+    listen(_firebaseEmployeeService.streamDoc('readiness_gate', day), (data) {
+      if (data != null && data['depts'] is List) {
+        _readinessGate = ReadinessGate.fromMap(data);
+        notifyListeners();
+      }
+    }, 'Readiness');
+    listen(_firebaseEmployeeService.streamDoc('attendance_overrides', day), (data) {
+      _absentEmployeeIds.clear();
+      _manuallyPresentEmployeeIds.clear();
+      final marks = data?['marks'];
+      if (marks is Map) {
+        for (final e in marks.entries) {
+          final v = e.value is Map ? '${(e.value as Map)['state']}' : '${e.value}';
+          if (v == 'absent') _absentEmployeeIds.add('${e.key}');
+          if (v == 'present') _manuallyPresentEmployeeIds.add('${e.key}');
+        }
+      }
+      notifyListeners();
+    }, 'Attendance overrides');
+  }
+
+  void _saveMedia(CreativeMediaAsset a) =>
+      _firebaseEmployeeService.saveDoc('media_assets', a.id, a.toJson(), what: 'media review');
+  void _saveBlocker(Blocker b) =>
+      _firebaseEmployeeService.saveDoc('blockers', b.id, b.toMap(), what: 'blocker ticket');
+  void _saveHandover(Handover h) =>
+      _firebaseEmployeeService.saveDoc('handovers', h.id, h.toMap(), what: 'handover');
+  void _saveReadiness() => _firebaseEmployeeService.saveDoc(
+      'readiness_gate', TaskItem.dayKey(DateTime.now()), _readinessGate.toMap(), what: 'readiness sign-off');
+
   // ---- Connected to-dos (workflows) ----
   List<Workflow> _workflows = [];
   StreamSubscription<List<Workflow>>? _workflowsSubscription;
@@ -4345,6 +4460,7 @@ class EcosystemProvider extends ChangeNotifier {
     );
 
     _mediaAssets.insert(0, newAsset);
+    _saveMedia(newAsset);
     notifyListeners();
   }
 
@@ -4380,6 +4496,7 @@ class EcosystemProvider extends ChangeNotifier {
       updatedAt: now,
       comments: updatedComments,
     );
+    _saveMedia(_mediaAssets[idx]);
     notifyListeners();
   }
 
@@ -4409,6 +4526,7 @@ class EcosystemProvider extends ChangeNotifier {
       updatedAt: now,
       comments: updatedComments,
     );
+    _saveMedia(_mediaAssets[idx]);
     notifyListeners();
   }
 
@@ -4440,12 +4558,14 @@ class EcosystemProvider extends ChangeNotifier {
       updatedAt: now,
       comments: updatedComments,
     );
+    _saveMedia(_mediaAssets[idx]);
     notifyListeners();
   }
 
   /// Delete a media asset
   Future<void> deleteCreativeMediaAsset(String assetId) async {
     _mediaAssets.removeWhere((a) => a.id == assetId);
+    _firebaseEmployeeService.deleteDoc('media_assets', assetId, what: 'media review');
     notifyListeners();
   }
 
@@ -4612,6 +4732,23 @@ class EcosystemProvider extends ChangeNotifier {
       _absentEmployeeIds.remove(empId);
       _notificationMessage = null;
     }
+    // Shared for today, so every phone (and the 9 PM report) agrees.
+    _firebaseEmployeeService.saveDoc(
+      'attendance_overrides',
+      TaskItem.dayKey(DateTime.now()),
+      {
+        'marks': {
+          empId: {
+            'state': willBeAbsent ? 'absent' : 'present',
+            'by': currentEmployee.name,
+            if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+            'at': DateTime.now().toIso8601String(),
+          },
+        },
+      },
+      merge: true,
+      what: 'attendance mark',
+    );
     notifyListeners();
   }
 
@@ -4631,6 +4768,7 @@ class EcosystemProvider extends ChangeNotifier {
     _initData();
     _loadLocalPersonalNotesAndDismissed();
     _loadLocalChats();
+    FirebaseEmployeeService.onWriteError = _onWriteError;
     _initFirebaseSync();
     _watchAuthState();
     _startAuthRecovery();
@@ -4650,6 +4788,7 @@ class EcosystemProvider extends ChangeNotifier {
       _authStateSubscription =
           FirebaseAuth.instance.authStateChanges().listen((user) {
         final uid = user?.uid;
+        super.notifyListeners();
         if (uid == _syncedForUid) return;
         _syncedForUid = uid;
         _cancelFirebaseStreams();
@@ -4679,6 +4818,7 @@ class EcosystemProvider extends ChangeNotifier {
       // the daily to-dos, as a fresh start would.
       if (_ticksDay != null && _ticksDay != _today()) {
         _subscribeTicks();
+        if (_sharedDay != null && _sharedDay != _today()) _subscribeSharedRecords();
         checkAndResetDailySops();
         notifyListeners();
       }
@@ -4701,6 +4841,10 @@ class EcosystemProvider extends ChangeNotifier {
     _ticksSubscription = null;
     _workflowsSubscription?.cancel();
     _workflowsSubscription = null;
+    for (final sub in _sharedSubs) {
+      sub.cancel();
+    }
+    _sharedSubs.clear();
     _onlineOrdersSubscription?.cancel();
     _konarBooksSubscription?.cancel();
     _chatMessagesSubscription?.cancel();
@@ -5008,6 +5152,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     _subscribeTicks();
+    _subscribeSharedRecords();
     try {
       _workflowsSubscription = _firebaseEmployeeService.streamWorkflows().listen((list) {
         _workflows = list..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -9212,6 +9357,15 @@ class EcosystemProvider extends ChangeNotifier {
 
     for (final task in _tasks) {
       if (task.isDefaultSop &&
+          task.status == 'postponed' &&
+          task.lastMiss != null &&
+          task.lastMiss!['on'] != todayStr) {
+        task.status = 'pending';
+        task.postponeInfo = null;
+        modified = true;
+        continue;
+      }
+      if (task.isDefaultSop &&
           task.status == 'completed' &&
           task.lastCompletedDate != null &&
           task.lastCompletedDate != todayStr) {
@@ -9407,6 +9561,7 @@ class EcosystemProvider extends ChangeNotifier {
         ho.status = 'completed';
         ho.stage = '✓ Handover Chain Completed';
       }
+      _saveHandover(ho);
       notifyListeners();
     }
   }
@@ -9452,6 +9607,7 @@ class EcosystemProvider extends ChangeNotifier {
       isLate: isLate,
     );
     _blockers.insert(0, newBlk);
+    _saveBlocker(newBlk);
     _notificationMessage =
         'Blocker #${newBlk.id} raised against $blockingDept.';
     notifyListeners();
@@ -9476,6 +9632,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (markResolved) {
         b.status = 'resolved';
       }
+      _saveBlocker(b);
       _notificationMessage =
           'Response recorded for blocker #${b.id} by $respondedByName.';
       notifyListeners();
@@ -9486,6 +9643,7 @@ class EcosystemProvider extends ChangeNotifier {
     final idx = _blockers.indexWhere((blk) => blk.id == blockerId);
     if (idx != -1) {
       _blockers[idx].isLate = isLate;
+      _saveBlocker(_blockers[idx]);
       notifyListeners();
     }
   }
@@ -9494,6 +9652,7 @@ class EcosystemProvider extends ChangeNotifier {
     final b = _blockers.firstWhereOrNull((blk) => blk.id == blockerId);
     if (b == null) return;
     b.status = 'resolved';
+    _saveBlocker(b);
     _notificationMessage = 'Blocker #${b.id} marked as resolved.';
     notifyListeners();
   }
@@ -9502,6 +9661,11 @@ class EcosystemProvider extends ChangeNotifier {
     if (index >= 0 && index < _readinessGate.depts.length) {
       final dept = _readinessGate.depts[index];
       dept.signed = !dept.signed;
+      final now = DateTime.now();
+      dept.signedBy = dept.signed ? currentEmployee.name : '';
+      dept.time = dept.signed
+          ? '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}'
+          : '';
       _readinessGate.signedCount = _readinessGate.depts
           .where((d) => d.signed)
           .length;
@@ -9511,6 +9675,7 @@ class EcosystemProvider extends ChangeNotifier {
         _readinessGate.status =
             '${_readinessGate.signedCount}/${_readinessGate.totalCount} Depts Signed';
       }
+      _saveReadiness();
       notifyListeners();
     }
   }
@@ -10049,6 +10214,22 @@ class EcosystemProvider extends ChangeNotifier {
     final todayDate = DateTime(n.year, n.month, n.day);
     final out = <Map<String, dynamic>>[];
     for (final t in getTasksForEmployee(empId ?? _activeEmpId)) {
+      // Marked "Not completed" today: listed with the reason, even if it
+      // was moved to a later day.
+      final missed = t.missOn(today);
+      if (missed != null && !t.isCompleted) {
+        out.add({
+          'id': t.id,
+          'title': t.title,
+          'due': t.due,
+          'status': 'notdone',
+          'daily': t.isDefaultSop,
+          'reason': missed['reason'] ?? '',
+          'movedTo': missed['to'] ?? '',
+          if (!t.isDefaultSop && !t.assignedByName.startsWith('Self')) 'assignedBy': t.assignedByName,
+        });
+        continue;
+      }
       String status;
       if (t.isDefaultSop) {
         status = (t.isCompleted && (t.lastCompletedDate == null || t.lastCompletedDate == today)) ? 'done' : 'pending';
@@ -11298,6 +11479,51 @@ class EcosystemProvider extends ChangeNotifier {
       }
       notifyListeners();
     }
+  }
+
+  /// "Not completed": the person says why, and the to-do moves to [moveTo]
+  /// (default tomorrow). A daily to-do is marked missed for today and comes
+  /// back tomorrow as usual. The reason stays on the to-do, so the team lead
+  /// and the CEO see it (Team To-Dos, history and the 9 PM report).
+  /// Returns an error message, or null when done.
+  String? markTaskNotCompleted(String taskId, {required String reason, DateTime? moveTo}) {
+    final why = reason.trim();
+    if (why.length < 3) return 'Please write why it was not completed.';
+    final idx = _myTaskIndex(taskId);
+    if (idx == -1) return 'To-do not found.';
+    final t = _tasks[idx];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+    var target = moveTo == null ? tomorrow : DateTime(moveTo.year, moveTo.month, moveTo.day);
+    if (!target.isAfter(today)) return 'Pick a day after today.';
+    if (t.isDefaultSop) target = tomorrow; // a daily to-do comes back tomorrow anyway
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final toLabel = '${target.day} ${m[target.month - 1]}';
+    final at =
+        '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
+    final miss = <String, String>{
+      'on': TaskItem.dayKey(today),
+      'to': TaskItem.dayKey(target),
+      'reason': why,
+      'by': currentEmployee.name,
+      'at': at,
+    };
+    final updated = t.copyWith(
+      status: t.isDefaultSop ? 'postponed' : 'pending',
+      forDate: t.isDefaultSop ? t.forDate : TaskItem.dayKey(target),
+      misses: [...t.misses.where((x) => x['on'] != miss['on']), miss],
+      postponeInfo: PostponeInfo(reason: why, postponedTo: toLabel, postponedAt: at),
+    );
+    updated.proof = null;
+    _tasks[idx] = updated;
+    _syncTask(updated);
+    if (updated.isDefaultSop) _recordTick(updated, 'later');
+    _notificationMessage = t.isDefaultSop
+        ? 'Marked not completed today. It is back on your list tomorrow.'
+        : 'Moved to $toLabel. Your reason is saved.';
+    notifyListeners();
+    return null;
   }
 
   void revertTask(String taskId) {

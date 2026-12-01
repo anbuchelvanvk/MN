@@ -270,6 +270,9 @@ class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
                               if ('${t['due'] ?? ''}'.isNotEmpty) '${t['due']}',
                               if (t['daily'] == true) 'Daily',
                               if (t['status'] == 'later') 'Moved to later',
+                              if (t['status'] == 'notdone' && '${t['reason'] ?? ''}'.isNotEmpty) 'Reason: ${t['reason']}',
+                              if (t['status'] == 'notdone' && '${t['movedTo'] ?? ''}'.isNotEmpty && t['daily'] != true)
+                                'Moved to ${t['movedTo']}',
                               if (t['carriedFrom'] != null) 'From ${t['carriedFrom']}',
                               if (t['assignedBy'] != null) 'By ${t['assignedBy']}',
                             ].join(' · '),

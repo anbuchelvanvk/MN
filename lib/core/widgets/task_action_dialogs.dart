@@ -24,6 +24,107 @@ class TaskActionDialogs {
     );
   }
 
+  /// "Not completed": a reason (required) and the day it moves to
+  /// (tomorrow, or a date they pick). Returns true when saved.
+  static Future<bool> showNotCompleted(BuildContext context, EcosystemProvider eco, TaskItem task) async {
+    final reason = TextEditingController();
+    final now = DateTime.now();
+    final tomorrow = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+    var moveTo = tomorrow;
+    String? error;
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String label(DateTime d) =>
+        d == tomorrow ? 'Tomorrow, ${d.day} ${m[d.month - 1]}' : '${d.day} ${m[d.month - 1]} ${d.year}';
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Not completed',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textDark)),
+                const SizedBox(height: 4),
+                Text(task.title, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                const SizedBox(height: 14),
+                TextField(
+                  key: const Key('not_completed_reason'),
+                  controller: reason,
+                  autofocus: true,
+                  minLines: 2,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) => set(() => error = null),
+                  decoration: InputDecoration(
+                    labelText: 'Why was it not completed? (required)',
+                    hintText: 'e.g. Model was not available, shoot moved',
+                    border: const OutlineInputBorder(),
+                    errorText: error,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (task.isDefaultSop)
+                  const Text('This is an every-day to-do: it comes back on your list tomorrow.',
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary))
+                else ...[
+                  const Text('Move it to', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    key: const Key('not_completed_date'),
+                    icon: const Icon(Icons.event_rounded, size: 18),
+                    label: Text(label(moveTo)),
+                    onPressed: () async {
+                      final p = await showDatePicker(
+                        context: ctx,
+                        initialDate: moveTo,
+                        firstDate: tomorrow,
+                        lastDate: tomorrow.add(const Duration(days: 365)),
+                      );
+                      if (p != null) set(() => moveTo = p);
+                    },
+                  ),
+                ],
+                const SizedBox(height: 8),
+                const Text('Your team lead and the CEO can see the reason.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                const SizedBox(height: 14),
+                FilledButton(
+                  key: const Key('not_completed_save'),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                  onPressed: () {
+                    final err = eco.markTaskNotCompleted(task.id, reason: reason.text, moveTo: moveTo);
+                    if (err != null) {
+                      set(() => error = err);
+                      return;
+                    }
+                    Navigator.pop(ctx, true);
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ok == true && context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(task.isDefaultSop
+              ? 'Marked not completed. It is back tomorrow.'
+              : 'Moved to ${label(moveTo)}. Reason saved.'),
+        ),
+      );
+    }
+    return ok == true;
+  }
+
   /// Show uncheck / revert warning dialog for completed tasks
   static void showRevertDialog(
     BuildContext context,
@@ -980,6 +1081,28 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                 onPressed: _isSubmitting ? null : () => _submit(withProofImage: false),
               ),
             ],
+            // Could not finish it: say why and move it to another day.
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('task_not_completed'),
+              icon: const Icon(Icons.event_busy_rounded, size: 18, color: Color(0xFFDC2626)),
+              label: const Text(
+                'Not completed',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFFFCA5A5)),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: _isSubmitting
+                  ? null
+                  : () async {
+                      final nav = Navigator.of(context);
+                      final done = await TaskActionDialogs.showNotCompleted(context, widget.eco, widget.task);
+                      if (done) nav.pop();
+                    },
+            ),
           ],
         ),
       ),
