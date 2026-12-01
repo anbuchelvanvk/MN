@@ -167,6 +167,16 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Connected to-dos (workflows): the OTM / team leads / CEO start them;
+    // the people on a workflow tick their own part; everyone signed in reads.
+    match /workflows/{wfId} {
+      allow read: if signedIn();
+      allow create: if isCEO() || isLead();
+      allow update: if isAdmin() || isLead()
+        || (signedIn() && resource.data.memberIds.hasAny([myEmpId()]));
+      allow delete: if isAdmin() || isLead();
+    }
+
     // Opening-screen quote: everyone reads it (the opening screen shows
     // before sign-in finishes); only the CEO or the OTM can change it.
     match /app_settings/opening_quote {

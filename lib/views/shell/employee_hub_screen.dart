@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../workflows/workflow_screens.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -39,6 +40,8 @@ class EmployeeHubScreen extends StatelessWidget {
     final tools = <HubTool>[
       HubTool(Icons.checklist_rounded, 'My Tasks', '$open to do', AppColors.primary,
           () => openHubScreen(context, const EmployeeThingsToDoScreen())),
+      HubTool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
+          () => openHubScreen(context, const WorkflowListScreen())),
       HubTool(Icons.history_rounded, 'To-Do History', 'Last 7 days', const Color(0xFF0F766E),
           () => openHubScreen(context, const TodoHistoryScreen())),
       HubTool(Icons.fingerprint_rounded, 'Attendance', 'Calendar & leaves', const Color(0xFF059669),

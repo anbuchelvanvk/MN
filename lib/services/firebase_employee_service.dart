@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../models/workflow_model.dart';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -1896,6 +1897,35 @@ class FirebaseEmployeeService {
       } catch (_) {}
     }));
     return out;
+  }
+
+  // ---- Connected to-dos (workflows) ----
+  Future<void> saveWorkflow(Workflow w) async {
+    if (!isFirebaseAvailable) return;
+    await _firestore.collection('workflows').doc(w.id).set(w.toMap());
+  }
+
+  /// One person's tick on one step (null clears it): a single-field update,
+  /// so two people ticking at once never overwrite each other.
+  Future<void> setWorkflowStepDone(String id, int step, String empId, String? at) async {
+    if (!isFirebaseAvailable) return;
+    await _firestore.collection('workflows').doc(id).update({
+      'steps.$step.doneBy.$empId': at ?? FieldValue.delete(),
+    });
+  }
+
+  Stream<List<Workflow>> streamWorkflows() {
+    if (!isFirebaseAvailable) return const Stream.empty();
+    return _firestore.collection('workflows').snapshots().map((snap) => snap.docs
+        .map((d) {
+          try {
+            return Workflow.fromMap({...d.data(), 'id': d.id});
+          } catch (_) {
+            return null;
+          }
+        })
+        .whereType<Workflow>()
+        .toList());
   }
 
   /// The day's to-do snapshot for the 9 PM report group.

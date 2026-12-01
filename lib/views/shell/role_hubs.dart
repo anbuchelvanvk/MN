@@ -22,6 +22,7 @@ import '../notes/personal_notes_screen.dart';
 import '../orders/online_orders_handler_screen.dart';
 import 'role_hub_widgets.dart';
 import 'team_todo_board_screen.dart';
+import '../workflows/workflow_screens.dart';
 import 'opening_quote_screen.dart';
 import 'todo_history_screen.dart';
 import 'my_todo_list_card.dart';
@@ -234,6 +235,8 @@ class CeoHubScreen extends StatelessWidget {
             () => openHubScreen(context, const KonarBooksDirectoryScreen())),
         HubTool(Icons.lock_reset_rounded, 'Password Requests', 'Verify staff codes', const Color(0xFFBE185D),
             () => openHubScreen(context, const HrPasswordRequestsScreen())),
+        HubTool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
+            () => openHubScreen(context, const WorkflowListScreen())),
         HubTool(Icons.history_rounded, 'To-Do History', 'Everyone • last 7 days', const Color(0xFF0369A1),
             () => openHubScreen(context, const TodoHistoryScreen())),
         HubTool(Icons.task_alt_rounded, 'Personal To-Dos', 'Your own list', const Color(0xFF5B21B6),
@@ -286,6 +289,8 @@ class HrHubScreen extends StatelessWidget {
             () => openHubScreen(context, const HrBlockerTicketsScreen())),
         HubTool(Icons.menu_book_rounded, 'Konar Books', 'Department handbooks', const Color(0xFF881337),
             () => openHubScreen(context, const KonarBooksDirectoryScreen())),
+        HubTool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
+            () => openHubScreen(context, const WorkflowListScreen())),
         HubTool(Icons.history_rounded, 'To-Do History', 'Everyone • last 7 days', const Color(0xFF0369A1),
             () => openHubScreen(context, const TodoHistoryScreen())),
         HubTool(Icons.task_alt_rounded, 'Personal To-Dos', 'Your own list', const Color(0xFF5B21B6),

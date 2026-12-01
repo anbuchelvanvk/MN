@@ -29,6 +29,7 @@ import '../models/online_order_model.dart';
 import '../models/konar_book_model.dart';
 import '../models/creative_media_asset_model.dart';
 import '../services/firebase_employee_service.dart';
+import '../models/workflow_model.dart';
 import '../core/services/session_store.dart';
 import '../services/offline_sync_service.dart';
 import '../core/services/push_notification_service.dart';
@@ -3548,6 +3549,146 @@ class EcosystemProvider extends ChangeNotifier {
   @visibleForTesting
   void debugReceiveChats(List<ChatMessage> msgs) => _onRemoteChats(msgs);
 
+  // ---- Connected to-dos (workflows) ----
+  List<Workflow> _workflows = [];
+  StreamSubscription<List<Workflow>>? _workflowsSubscription;
+  List<Workflow> get workflows => List.unmodifiable(_workflows);
+
+  /// The Konar role code a person is picked by in workflow steps.
+  static String workflowRoleOf(Employee e) {
+    if (e.isOtm || e.roleCode.toUpperCase() == 'OTM') return 'OTM';
+    return e.roleCode.toUpperCase();
+  }
+
+  /// The OTM (and the CEO) start workflows and choose who does each step.
+  bool get canStartWorkflows {
+    final me = currentEmployee;
+    return me.isCeo || me.isOtm || me.roleCode.toUpperCase() == 'OTM';
+  }
+
+  /// People who can be picked for a step (by their Konar role).
+  List<Employee> eligibleForWorkflowStep(WorkflowStepTemplate step) {
+    final roles = step.roles.map((r) => r.toUpperCase()).toSet();
+    return _employees.where((e) => !e.isCeo && roles.contains(workflowRoleOf(e))).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// Workflows the signed-in person is part of (or started).
+  List<Workflow> get myWorkflows {
+    final me = currentEmployee.id;
+    if (canStartWorkflows) return workflows;
+    return workflows.where((w) => w.createdBy == me || w.memberIds.contains(me)).toList();
+  }
+
+  /// Steps waiting for the signed-in person right now: (workflow, step index).
+  List<(Workflow, int)> get myWorkflowActions {
+    final me = currentEmployee.id;
+    return [
+      for (final w in _workflows)
+        if (w.myActionStep(me) != null) (w, w.myActionStep(me)!),
+    ];
+  }
+
+  String _wfName(String empId) => _employees.firstWhereOrNull((e) => e.id == empId)?.name ?? empId;
+
+  /// Starts a workflow from [templateKey]. [assignees] has one list of empIds
+  /// per step. Returns an error message, or null when started.
+  String? createWorkflow({
+    required String templateKey,
+    required String title,
+    String note = '',
+    DateTime? dueDate,
+    required List<List<String>> assignees,
+  }) {
+    final t = WorkflowTemplate.byKey(templateKey);
+    if (t == null) return 'Unknown workflow type.';
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can start a workflow.';
+    if (title.trim().isEmpty) return 'Give it a name, e.g. "Diwali necklace reel".';
+    if (assignees.length != t.steps.length) return 'Pick people for every step.';
+    for (var i = 0; i < t.steps.length; i++) {
+      if (assignees[i].isEmpty) return 'Pick at least one person for "${t.steps[i].title}".';
+    }
+    final me = currentEmployee;
+    final w = Workflow(
+      id: 'WF-${DateTime.now().millisecondsSinceEpoch}',
+      templateKey: t.key,
+      title: title.trim(),
+      note: note.trim(),
+      createdBy: me.id,
+      createdByName: me.name,
+      createdAt: DateTime.now(),
+      dueDate: dueDate,
+      steps: [
+        for (var i = 0; i < t.steps.length; i++)
+          WorkflowStep(
+            title: t.steps[i].title,
+            items: t.steps[i].items,
+            assignees: assignees[i].toSet().toList(),
+          ),
+      ],
+    );
+    _workflows.insert(0, w);
+    notifyListeners();
+    _firebaseEmployeeService.saveWorkflow(w).catchError((e) => debugPrint('Save workflow note: $e'));
+    _notifyStep(w, 0, started: true);
+    return null;
+  }
+
+  /// The signed-in person marks (or un-marks) their part of the current step.
+  /// When the last person finishes, the next step unlocks for its people.
+  String? markWorkflowStep(String workflowId, int stepIndex, {bool done = true}) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows[idx];
+    final me = currentEmployee.id;
+    if (stepIndex != w.activeIndex) {
+      return stepIndex > w.activeIndex && w.activeIndex != -1
+          ? 'This step is locked until the step before it is done.'
+          : 'This step is already complete.';
+    }
+    final step = w.steps[stepIndex];
+    if (!step.assignees.contains(me)) return 'You are not part of this step.';
+    final map = Map<String, String>.from(step.doneBy);
+    if (done) {
+      map[me] = DateTime.now().toIso8601String();
+    } else {
+      map.remove(me);
+    }
+    final updated = w.copyWithStep(stepIndex, step.copyWith(doneBy: map));
+    _workflows[idx] = updated;
+    notifyListeners();
+    _firebaseEmployeeService
+        .setWorkflowStepDone(workflowId, stepIndex, me, done ? map[me] : null)
+        .catchError((e) => debugPrint('Workflow tick note: $e'));
+    if (done && updated.steps[stepIndex].isComplete) {
+      if (updated.isComplete) {
+        postBroadcastNotification(
+          title: '✅ Completed: ${updated.title}',
+          content: 'All ${updated.steps.length} steps of "${updated.title}" are done.',
+          senderName: currentEmployee.name,
+          senderRole: currentEmployee.role,
+          targetEmpIds: {updated.createdBy, ...updated.memberIds}.toList(),
+        );
+      } else {
+        _notifyStep(updated, stepIndex + 1);
+      }
+    }
+    return null;
+  }
+
+  void _notifyStep(Workflow w, int i, {bool started = false}) {
+    if (i < 0 || i >= w.steps.length) return;
+    final s = w.steps[i];
+    final others = s.assignees.map(_wfName).join(', ');
+    postBroadcastNotification(
+      title: started ? '🧭 New: ${w.title}' : '🔓 Your turn: ${w.title}',
+      content: 'Step ${i + 1} of ${w.steps.length}: ${s.title}. With: $others.',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: s.assignees,
+    );
+  }
+
   /// The index of [taskId] for the signed-in person (daily routine ids are
   /// shared by everyone with the same role, so match the owner first).
   int _myTaskIndex(String taskId) {
@@ -4464,6 +4605,8 @@ class EcosystemProvider extends ChangeNotifier {
     _personalTodosSubscription?.cancel();
     _ticksSubscription?.cancel();
     _ticksSubscription = null;
+    _workflowsSubscription?.cancel();
+    _workflowsSubscription = null;
     _onlineOrdersSubscription?.cancel();
     _konarBooksSubscription?.cancel();
     _chatMessagesSubscription?.cancel();
@@ -4771,6 +4914,14 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     _subscribeTicks();
+    try {
+      _workflowsSubscription = _firebaseEmployeeService.streamWorkflows().listen((list) {
+        _workflows = list..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        notifyListeners();
+      }, onError: (e) => debugPrint('Workflows stream note: $e'));
+    } catch (e) {
+      debugPrint('Workflows stream error: $e');
+    }
     try {
       _personalTodosSubscription = _firebaseEmployeeService
           .streamPersonalTodos()

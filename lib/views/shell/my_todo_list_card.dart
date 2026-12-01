@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../workflows/workflow_screens.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
@@ -61,6 +62,8 @@ class MyTodoListCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
+          // Steps of connected to-dos (workflows) waiting for me.
+          const MyConnectedTodos(),
           if (tasks.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),

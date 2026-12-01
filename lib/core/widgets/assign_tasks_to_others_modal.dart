@@ -1,4 +1,6 @@
 import 'package:collection/collection.dart';
+import '../../models/workflow_model.dart';
+import '../../views/workflows/workflow_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -546,6 +548,35 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
               ),
             ),
           ),
+
+          // OTM / CEO: start a connected to-do (workflow) from a template.
+          if (eco.canStartWorkflows)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Text('Connected to-do: ',
+                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                    for (final t in WorkflowTemplate.all)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ActionChip(
+                          key: Key('assign_wf_${t.key}'),
+                          avatar: Text(t.emoji),
+                          label: Text(t.name, style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600)),
+                          onPressed: () {
+                            final nav = Navigator.of(context);
+                            nav.pop();
+                            startWorkflowFlow(nav.context, templateKey: t.key);
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
 
           // Search, Department Filter & Sort Hub
           _buildSearchAndFilterHub(context, eco, isCeoOrHr, activeEmp, departments),
