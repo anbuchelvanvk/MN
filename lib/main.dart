@@ -15,6 +15,7 @@ import 'providers/ecosystem_provider.dart';
 import 'views/auth/login_screen.dart';
 import 'views/shell/main_shell.dart';
 import 'views/splash/opening_screen.dart';
+import 'core/widgets/server_save_banner.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -149,7 +150,16 @@ class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
           ? OpeningScreen(onDone: () => setState(() => _opening = false))
           : _resolveHomeScreen(),
       builder: (context, child) => AppNotificationHost(
-        child: InternetConnectionBanner(child: child!),
+        child: InternetConnectionBanner(
+          // Red bar when changes are not reaching the server.
+          child: ServerSaveBanner(
+            onSignInAgain: (_) {
+              final nav = PushNotificationService.navigatorKey.currentContext;
+              if (nav != null) SessionManager.logout(nav);
+            },
+            child: child!,
+          ),
+        ),
       ),
     );
   }

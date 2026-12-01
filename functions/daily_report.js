@@ -75,6 +75,15 @@ function serverTasksFor(empId, allTodos, today) {
       const ms = Number(String(t.id).slice(5).split('-')[0]);
       if (ms > 1600000000000) planned = indiaToday(new Date(ms)).key;
     }
+    const misses = Array.isArray(t.misses) ? t.misses : [];
+    const missedToday = misses.filter((m) => m && m.on === today).pop();
+    if (missedToday && status !== 'completed') {
+      out.push({
+        title: t.title, due: t.due, status: 'notdone', daily,
+        reason: missedToday.reason || '', movedTo: missedToday.to || '',
+      });
+      continue;
+    }
     if (status === 'completed') {
       const doneDay = t.lastCompletedDate || planned;
       if (doneDay !== today) {
@@ -117,7 +126,7 @@ function buildReport(p, tasks, { label }, fromApp) {
 
   parts.push('', `🗒️ To-do list for today (${total})`);
   tasks.forEach((t, i) => {
-    const mark = t.status === 'done' ? '✅' : (t.status === 'later' ? '🕒' : '⬜');
+    const mark = t.status === 'done' ? '✅' : (t.status === 'notdone' ? '❌' : (t.status === 'later' ? '🕒' : '⬜'));
     const moved = t.carriedFrom ? ` ↪ from ${dayLabel(t.carriedFrom)}` : '';
     parts.push(`${i + 1}. ${mark} ${line(t)}${moved}`);
   });
@@ -128,7 +137,11 @@ function buildReport(p, tasks, { label }, fromApp) {
 
   parts.push('', `❌ Not completed (${notDone.length})`);
   if (notDone.length) {
-    notDone.forEach((t, i) => parts.push(`${i + 1}. ${line(t)}${t.status === 'later' ? ' · moved to later' : ''}`));
+    notDone.forEach((t, i) => {
+      const why = t.reason ? ` · reason: ${t.reason}` : '';
+      const moved = t.movedTo && !t.daily ? ` · moved to ${dayLabel(t.movedTo)}` : (t.status === 'later' ? ' · moved to later' : '');
+      parts.push(`${i + 1}. ${line(t)}${why}${moved}`);
+    });
   } else {
     parts.push('None 🎉');
   }
@@ -137,7 +150,8 @@ function buildReport(p, tasks, { label }, fromApp) {
   if (carry.length) {
     carry.forEach((t, i) => {
       const since = t.carriedFrom ? ` · pending since ${dayLabel(t.carriedFrom)}` : '';
-      parts.push(`${i + 1}. ${line(t)}${since}`);
+      const to = t.movedTo ? ` · to ${dayLabel(t.movedTo)}` : '';
+      parts.push(`${i + 1}. ${line(t)}${since}${to}`);
     });
   } else {
     parts.push('None');

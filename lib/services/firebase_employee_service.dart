@@ -24,6 +24,49 @@ class FirebaseEmployeeService {
   /// never pushes a notice back to the person who sent it.
   static String currentEmpId = '';
 
+  /// Called whenever a save to the server fails (not signed in, refused by
+  /// the rules, ...), so the app can say so instead of looking saved.
+  static void Function(String what, Object error)? onWriteError;
+
+  static void reportWriteError(String what, Object error) {
+    debugPrint('Save failed ($what): $error');
+    try {
+      onWriteError?.call(what, error);
+    } catch (_) {}
+  }
+
+  // ---- Generic documents (media review, blockers, handovers, readiness, attendance overrides) ----
+  Future<void> saveDoc(String col, String id, Map<String, dynamic> data, {bool merge = false, String? what}) async {
+    if (!isFirebaseAvailable) return;
+    try {
+      await _firestore.collection(col).doc(id).set(data, SetOptions(merge: merge));
+    } catch (e) {
+      reportWriteError(what ?? col, e);
+    }
+  }
+
+  Future<void> deleteDoc(String col, String id, {String? what}) async {
+    if (!isFirebaseAvailable) return;
+    try {
+      await _firestore.collection(col).doc(id).delete();
+    } catch (e) {
+      reportWriteError(what ?? col, e);
+    }
+  }
+
+  Stream<List<Map<String, dynamic>>> streamCollection(String col) {
+    if (!isFirebaseAvailable) return const Stream.empty();
+    return _firestore
+        .collection(col)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) => {...d.data(), 'id': d.data()['id'] ?? d.id}).toList());
+  }
+
+  Stream<Map<String, dynamic>?> streamDoc(String col, String id) {
+    if (!isFirebaseAvailable) return const Stream.empty();
+    return _firestore.collection(col).doc(id).snapshots().map((d) => d.data());
+  }
+
   static bool get isFirebaseAvailable {
     try {
       return Firebase.apps.isNotEmpty;
@@ -904,6 +947,7 @@ class FirebaseEmployeeService {
         'permissions': permissions.toMap(),
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('updateEmployeeRoleAndPermissions', e);
       debugPrint('Firestore updateEmployeeRoleAndPermissions error: $e');
     }
   }
@@ -911,8 +955,14 @@ class FirebaseEmployeeService {
   /// B-01, P-01: Destructive automatic client-side deduplication removed.
   /// Deduplication must never run automatically on client devices based on name matches.
   Future<void> purgeDuplicateStaffAccounts() async {
+    try {
     // Deprecated per B-01 / P-01: Client launch must never delete employees who share a name.
     return;
+  
+    } catch (e) {
+      reportWriteError('purgeDuplicateStaffAccounts', e);
+      rethrow;
+    }
   }
 
   /// B-06: Ensure default Konar Book exists without overwriting user edits.
@@ -1000,6 +1050,7 @@ class FirebaseEmployeeService {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true)).catchError((_) {});
     } catch (e) {
+      reportWriteError('saveEmployee', e);
       debugPrint('Firestore saveEmployee error: $e');
     }
   }
@@ -1010,6 +1061,7 @@ class FirebaseEmployeeService {
     required String requesterRole,
     String? password,
   }) async {
+    try {
     final role = requesterRole.toLowerCase();
     if (role != 'hr' && role != 'ceo') {
       throw Exception('Permission Denied: Only HR and CEO are authorized to add new users.');
@@ -1061,6 +1113,11 @@ class FirebaseEmployeeService {
         );
       }
     }
+  
+    } catch (e) {
+      reportWriteError('addEmployee', e);
+      rethrow;
+    }
   }
 
   /// Explicitly registers a new department in Cloud Firestore (Exclusively allowed for HR and CEO)
@@ -1068,6 +1125,7 @@ class FirebaseEmployeeService {
     required String name,
     required String requesterRole,
   }) async {
+    try {
     final cleanName = name.trim();
     if (cleanName.isEmpty) {
       throw Exception('Department name cannot be empty.');
@@ -1086,6 +1144,11 @@ class FirebaseEmployeeService {
     }, SetOptions(merge: true));
 
     return deptColName;
+  
+    } catch (e) {
+      reportWriteError('createDepartment', e);
+      rethrow;
+    }
   }
 
   /// Assistant team leads, one per team: {teamKey: {empId, name}}.
@@ -1105,12 +1168,18 @@ class FirebaseEmployeeService {
     required String name,
     required String setBy,
   }) {
+    try {
     return _firestore.collection('team_settings').doc(teamKey).set({
       'assistantLeadId': empId,
       'assistantLeadName': name,
       'setBy': setBy,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+  
+    } catch (e) {
+      reportWriteError('saveAssistantLead', e);
+      rethrow;
+    }
   }
 
   /// Streams registered department names from Cloud Firestore
@@ -1191,6 +1260,7 @@ class FirebaseEmployeeService {
           await doc.reference.delete().catchError((_) {});
         }
       } catch (e) {
+      reportWriteError('deleteDepartmentWithWorkflow', e);
         debugPrint('Error deleting employees in $sourceColName: $e');
       }
     } else {
@@ -1220,6 +1290,7 @@ class FirebaseEmployeeService {
           }
         }
       } catch (e) {
+      reportWriteError('deleteDepartmentWithWorkflow', e);
         debugPrint('Error reallocating employees from $sourceColName to $targetColName: $e');
       }
     }
@@ -1253,6 +1324,7 @@ class FirebaseEmployeeService {
     required bool isVisible,
     required String requesterRole,
   }) async {
+    try {
     final role = requesterRole.trim().toLowerCase();
     if (role != 'ceo') {
       throw Exception('Permission Denied: Only the CEO can change KONAR book visibility.');
@@ -1261,6 +1333,11 @@ class FirebaseEmployeeService {
       'isVisible': isVisible,
       'lastUpdated': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+  
+    } catch (e) {
+      reportWriteError('toggleKonarBookVisibility', e);
+      rethrow;
+    }
   }
 
   /// Delete KONAR book by ID (Strictly CEO privilege)
@@ -1268,6 +1345,7 @@ class FirebaseEmployeeService {
     required String bookId,
     required String requesterRole,
   }) async {
+    try {
     if (!isFirebaseAvailable) return;
     final role = requesterRole.trim().toLowerCase();
     if (role != 'ceo') {
@@ -1280,10 +1358,16 @@ class FirebaseEmployeeService {
       }
     } catch (_) {}
     await _konarBooksCollection.doc(bookId).delete();
+  
+    } catch (e) {
+      reportWriteError('deleteKonarBook', e);
+      rethrow;
+    }
   }
 
   /// Delete KONAR book for a specific department
   Future<void> deleteKonarBookForDepartment(String departmentName, {required String requesterRole}) async {
+    try {
     final clean = departmentName.trim().toLowerCase();
     try {
       final snap = await _konarBooksCollection.get();
@@ -1295,6 +1379,11 @@ class FirebaseEmployeeService {
         }
       }
     } catch (_) {}
+  
+    } catch (e) {
+      reportWriteError('deleteKonarBookForDepartment', e);
+      rethrow;
+    }
   }
 
   /// Remove employee (Exclusively allowed for HR and CEO)
@@ -1303,6 +1392,7 @@ class FirebaseEmployeeService {
     required String requesterRole,
     String? dept,
   }) async {
+    try {
     final role = requesterRole.toLowerCase();
     if (role != 'hr' && role != 'ceo') {
       throw Exception('Permission Denied: Only HR and CEO are authorized to remove employees.');
@@ -1325,6 +1415,11 @@ class FirebaseEmployeeService {
     } catch (_) {
       await _employeeCollection.doc(employeeId).delete().catchError((_) {});
       await _offlineEmployeeCollection.doc(employeeId).delete().catchError((_) {});
+    }
+  
+    } catch (e) {
+      reportWriteError('removeEmployee', e);
+      rethrow;
     }
   }
 
@@ -1568,6 +1663,7 @@ class FirebaseEmployeeService {
         'lastActive': 'Just now',
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('saveEmployeePillar', e);
       debugPrint('Firestore saveEmployeePillar ($pillarKey) error: $e');
       rethrow;
     }
@@ -1589,6 +1685,7 @@ class FirebaseEmployeeService {
         await _usersCollection.doc(cleanEmail).set(fields, SetOptions(merge: true));
       }
     } catch (e) {
+      reportWriteError('updateEmployeeProfileFields', e);
       debugPrint('Firestore updateEmployeeProfileFields error: $e');
       rethrow;
     }
@@ -1620,6 +1717,7 @@ class FirebaseEmployeeService {
     try {
       await _notesCollection.doc(id).set(note);
     } catch (e) {
+      reportWriteError('savePersonalNote', e);
       debugPrint('Firestore savePersonalNote note: $e');
     }
   }
@@ -1629,6 +1727,7 @@ class FirebaseEmployeeService {
     try {
       await _notesCollection.doc(noteId).delete();
     } catch (e) {
+      reportWriteError('deletePersonalNote', e);
       debugPrint('Firestore deletePersonalNote note: $e');
     }
   }
@@ -1640,6 +1739,7 @@ class FirebaseEmployeeService {
     required String empId,
     required String base64,
   }) async {
+    try {
     if (!isFirebaseAvailable || base64.isEmpty) return;
     await _firestore.collection('leave_prescriptions').doc(leaveId).set({
       'leaveId': leaveId,
@@ -1647,6 +1747,11 @@ class FirebaseEmployeeService {
       'data': base64,
       'uploadedAt': FieldValue.serverTimestamp(),
     });
+  
+    } catch (e) {
+      reportWriteError('savePrescription', e);
+      rethrow;
+    }
   }
 
   Future<String?> loadPrescription(String leaveId) async {
@@ -1731,6 +1836,7 @@ class FirebaseEmployeeService {
     try {
       await _socialCausesCollection.doc(cause.id).set(cause.toJson(), SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('saveSocialCause', e);
       debugPrint('Firestore saveSocialCause error: $e');
     }
   }
@@ -1741,6 +1847,7 @@ class FirebaseEmployeeService {
     try {
       await _socialCausesCollection.doc(causeId).delete();
     } catch (e) {
+      reportWriteError('deleteSocialCause', e);
       debugPrint('Firestore deleteSocialCause error: $e');
     }
   }
@@ -1760,6 +1867,7 @@ class FirebaseEmployeeService {
         'approvedAt': approvedAt.toIso8601String(),
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('updateSocialCauseStatus', e);
       debugPrint('Firestore updateSocialCauseStatus error: $e');
     }
   }
@@ -1772,6 +1880,7 @@ class FirebaseEmployeeService {
         'heartsCount': heartsCount,
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('updateSocialCauseHearts', e);
       debugPrint('Firestore updateSocialCauseHearts error: $e');
     }
   }
@@ -1785,6 +1894,7 @@ class FirebaseEmployeeService {
         'heartsCount': likedEmpIds.length,
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('updateSocialCauseLikes', e);
       debugPrint('Firestore updateSocialCauseLikes error: $e');
     }
   }
@@ -1797,6 +1907,7 @@ class FirebaseEmployeeService {
         'likedStaffIds': likedStaffIds,
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('updateCompanyNotificationLikes', e);
       debugPrint('Firestore updateCompanyNotificationLikes error: $e');
     }
   }
@@ -1809,6 +1920,7 @@ class FirebaseEmployeeService {
         'comments': comments.map((c) => c.toJson()).toList(),
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('updateCompanyNotificationComments', e);
       debugPrint('Firestore updateCompanyNotificationComments error: $e');
     }
   }
@@ -1832,14 +1944,21 @@ class FirebaseEmployeeService {
 
   /// Mutes / unmutes server pushes for one chat (kept next to the push tokens).
   Future<void> setChatMuted(String empId, String convoId, bool muted) async {
+    try {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return;
     await _firestore.collection('push_tokens').doc(empId.trim()).set({
       'muted': muted ? FieldValue.arrayUnion([convoId]) : FieldValue.arrayRemove([convoId]),
     }, SetOptions(merge: true));
+  
+    } catch (e) {
+      reportWriteError('setChatMuted', e);
+      rethrow;
+    }
   }
 
   /// Today's tick on one daily routine task (null clears it).
   Future<void> saveTaskTick(String empId, String day, String taskId, Map<String, dynamic>? rec) async {
+    try {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return;
     final ref = _firestore.collection('task_ticks').doc('${empId.trim()}_$day');
     if (rec == null) {
@@ -1854,6 +1973,11 @@ class FirebaseEmployeeService {
         'date': day,
         'ticks': {taskId: rec},
       }, SetOptions(merge: true));
+    }
+  
+    } catch (e) {
+      reportWriteError('saveTaskTick', e);
+      rethrow;
     }
   }
 
@@ -1901,17 +2025,29 @@ class FirebaseEmployeeService {
 
   // ---- Connected to-dos (workflows) ----
   Future<void> saveWorkflow(Workflow w) async {
+    try {
     if (!isFirebaseAvailable) return;
     await _firestore.collection('workflows').doc(w.id).set(w.toMap());
+  
+    } catch (e) {
+      reportWriteError('saveWorkflow', e);
+      rethrow;
+    }
   }
 
   /// One person's tick on one step (null clears it): a single-field update,
   /// so two people ticking at once never overwrite each other.
   Future<void> setWorkflowStepDone(String id, int step, String empId, String? at) async {
+    try {
     if (!isFirebaseAvailable) return;
     await _firestore.collection('workflows').doc(id).update({
       'steps.$step.doneBy.$empId': at ?? FieldValue.delete(),
     });
+  
+    } catch (e) {
+      reportWriteError('setWorkflowStepDone', e);
+      rethrow;
+    }
   }
 
   Stream<List<Workflow>> streamWorkflows() {
@@ -1930,6 +2066,7 @@ class FirebaseEmployeeService {
 
   /// The day's to-do snapshot for the 9 PM report group.
   Future<void> saveDailyReportSnapshot(String dateKey, String empId, Map<String, dynamic> data) async {
+    try {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return;
     await _firestore
         .collection('daily_reports')
@@ -1937,15 +2074,26 @@ class FirebaseEmployeeService {
         .collection('people')
         .doc(empId.trim())
         .set(data, SetOptions(merge: true));
+  
+    } catch (e) {
+      reportWriteError('saveDailyReportSnapshot', e);
+      rethrow;
+    }
   }
 
   /// Today's attendance (empId -> status) as worked out from HR's sheet.
   Future<void> saveDailyAttendance(String dateKey, Map<String, String> statuses) async {
+    try {
     if (!isFirebaseAvailable || statuses.isEmpty) return;
     await _firestore.collection('daily_reports').doc(dateKey).set({
       'attendance': statuses,
       'attendanceUpdatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+  
+    } catch (e) {
+      reportWriteError('saveDailyAttendance', e);
+      rethrow;
+    }
   }
 
   /// Save a new notification to Cloud Firestore
@@ -1958,6 +2106,7 @@ class FirebaseEmployeeService {
         if (currentEmpId.isNotEmpty) 'senderEmpId': currentEmpId,
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('saveCompanyNotification', e);
       debugPrint('Firestore saveCompanyNotification error: $e');
     }
   }
@@ -1982,6 +2131,7 @@ class FirebaseEmployeeService {
         }, SetOptions(merge: true));
       }
     } catch (e) {
+      reportWriteError('markNotificationRead', e);
       debugPrint('Firestore markNotificationRead error: $e');
     }
   }
@@ -1999,6 +2149,7 @@ class FirebaseEmployeeService {
         'dismissedByStaffIds': FieldValue.arrayUnion([empId]),
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('markNotificationDismissed', e);
       debugPrint('Firestore markNotificationDismissed error: $e');
     }
   }
@@ -2018,6 +2169,7 @@ class FirebaseEmployeeService {
       }
       await purgeExpiredCelebrations();
     } catch (e) {
+      reportWriteError('purgeDeadNotifications', e);
       debugPrint('Firestore purgeDeadNotifications note: $e');
     }
   }
@@ -2084,6 +2236,7 @@ class FirebaseEmployeeService {
     try {
       await _notificationsCollection.doc(notifId).delete();
     } catch (e) {
+      reportWriteError('deleteCompanyNotification', e);
       debugPrint('Firestore deleteCompanyNotification error: $e');
     }
   }
@@ -2102,6 +2255,7 @@ class FirebaseEmployeeService {
         await doc.reference.delete();
       }
     } catch (e) {
+      reportWriteError('resetOperationalData', e);
       debugPrint('Firestore resetOperationalData error: $e');
     }
   }
@@ -2124,6 +2278,7 @@ class FirebaseEmployeeService {
     try {
       await _todosCollection.doc(task.id).set(task.toMap(), SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('savePersonalTodo', e);
       debugPrint('Firestore savePersonalTodo error: $e');
     }
   }
@@ -2134,6 +2289,7 @@ class FirebaseEmployeeService {
     try {
       await _todosCollection.doc(taskId).delete();
     } catch (e) {
+      reportWriteError('deletePersonalTodo', e);
       debugPrint('Firestore deletePersonalTodo error: $e');
     }
   }
@@ -2156,6 +2312,7 @@ class FirebaseEmployeeService {
     try {
       await _ordersCollection.doc(order.orderId).set(order.toMap(), SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('saveOnlineOrder', e);
       debugPrint('Firestore saveOnlineOrder error: $e');
     }
   }
@@ -2166,6 +2323,7 @@ class FirebaseEmployeeService {
     try {
       await _ordersCollection.doc(orderId).delete();
     } catch (e) {
+      reportWriteError('deleteOnlineOrder', e);
       debugPrint('Firestore deleteOnlineOrder error: $e');
     }
   }
@@ -2196,6 +2354,7 @@ class FirebaseEmployeeService {
         return true;
       });
     } catch (e) {
+      reportWriteError('approveSocialCauseAtomic', e);
       debugPrint('Firestore approveSocialCauseAtomic note: $e');
       return true; // Fallback to allowing local update
     }
@@ -2291,6 +2450,7 @@ class FirebaseEmployeeService {
           .doc(message.id)
           .set(message.toJson());
     } catch (e) {
+      reportWriteError('saveChatMessage', e);
       debugPrint('Firestore saveChatMessage error: $e');
     }
   }
@@ -2304,6 +2464,7 @@ class FirebaseEmployeeService {
         'readBy': FieldValue.arrayUnion([empId.trim()]),
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('markChatMessageRead', e);
       debugPrint('Firestore markChatMessageRead error: $e');
     }
   }
@@ -2329,6 +2490,7 @@ class FirebaseEmployeeService {
         });
       }
     } catch (e) {
+      reportWriteError('toggleChatMessageLike', e);
       debugPrint('Firestore toggleChatMessageLike error: $e');
     }
   }
@@ -2342,6 +2504,7 @@ class FirebaseEmployeeService {
         'reactions': add ? FieldValue.arrayUnion([entry]) : FieldValue.arrayRemove([entry]),
       });
     } catch (e) {
+      reportWriteError('setChatReaction', e);
       debugPrint('Firestore setChatReaction error: $e');
     }
   }
@@ -2361,6 +2524,7 @@ class FirebaseEmployeeService {
         'pinnedAt': DateTime.now().toIso8601String(),
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('pinChatMessage', e);
       debugPrint('Firestore pinChatMessage error: $e');
     }
   }
@@ -2375,6 +2539,7 @@ class FirebaseEmployeeService {
         'pinnedBy': null,
       }, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('unpinChatMessage', e);
       debugPrint('Firestore unpinChatMessage error: $e');
     }
   }
@@ -2466,6 +2631,7 @@ class FirebaseEmployeeService {
             await deleteBatch.commit();
           }
         } catch (e) {
+      reportWriteError('saveKonarBook', e);
           debugPrint('Note clearing old pdf_chunks: $e');
         }
 
@@ -2508,6 +2674,7 @@ class FirebaseEmployeeService {
 
       await _konarBooksCollection.doc(book.id).set(bookData, SetOptions(merge: true));
     } catch (e) {
+      reportWriteError('saveKonarBook', e);
       debugPrint('Firestore saveKonarBook error: $e');
       rethrow;
     }
