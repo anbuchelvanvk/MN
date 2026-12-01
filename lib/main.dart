@@ -14,6 +14,7 @@ import 'core/widgets/app_notification_host.dart';
 import 'providers/ecosystem_provider.dart';
 import 'views/auth/login_screen.dart';
 import 'views/shell/main_shell.dart';
+import 'views/splash/opening_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -95,6 +96,9 @@ class MnFamilyApp extends StatefulWidget {
 }
 
 class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
+  /// The opening screen (logo + quote) shows first, for 6 seconds.
+  bool _opening = OpeningScreen.duration > Duration.zero;
+
   @override
   void initState() {
     super.initState();
@@ -139,7 +143,11 @@ class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
       navigatorKey: PushNotificationService.navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppThemes.burgundySandTheme,
-      home: _resolveHomeScreen(),
+      // A notification tapped to open the app still opens its chat: it is
+      // pushed on top, and the home underneath swaps in after the opening.
+      home: _opening
+          ? OpeningScreen(onDone: () => setState(() => _opening = false))
+          : _resolveHomeScreen(),
       builder: (context, child) => AppNotificationHost(
         child: InternetConnectionBanner(child: child!),
       ),
