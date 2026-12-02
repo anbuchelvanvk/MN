@@ -46,9 +46,9 @@ void main() {
     );
     final id = eco.workflows.first.id;
     await signInAs(eco, 'mithraassvpe@mnj.com');
-    eco.markWorkflowStep(id, 0); // step 1 done
+    eco.markWorkflowStep(id, 0, comment: 'Planned', photoDataUrl: 'data:image/jpeg;base64,AA'); // step 1 done
     await signInAs(eco, 'kaaviyaos1@mnj.com');
-    eco.markWorkflowStep(id, 1); // Kaaviya ticked her part of step 2
+    eco.markWorkflowStep(id, 1, comment: 'Shot'); // Kaaviya ticked her part of step 2
 
     await signInAs(eco, 'praveenkumarotm@mnj.com');
     var w = eco.workflows.first;
@@ -86,11 +86,12 @@ void main() {
     );
     final id = eco.workflows.first.id;
     await signInAs(eco, 'midhunkumarac@mnj.com');
-    eco.markWorkflowStep(id, 0);
+    eco.markWorkflowStep(id, 0, comment: 'Written', photoDataUrl: 'data:image/jpeg;base64,AA');
     await signInAs(eco, 'praveenkumarotm@mnj.com');
     final w = eco.workflows.first;
     final edited = [
-      WorkflowStep(title: 'Write', items: const [], assignees: const ['EXT-AC'], doneBy: w.steps[0].doneBy),
+      WorkflowStep(title: 'Write', items: const [], assignees: const ['EXT-AC'], doneBy: w.steps[0].doneBy,
+          notes: w.steps[0].notes, photoBy: w.steps[0].photoBy),
       w.steps[1],
     ];
     expect(eco.updateWorkflowSteps(id, edited), isNull);

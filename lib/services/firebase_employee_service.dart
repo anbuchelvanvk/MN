@@ -2037,16 +2037,49 @@ class FirebaseEmployeeService {
 
   /// One person's tick on one step (null clears it): a single-field update,
   /// so two people ticking at once never overwrite each other.
-  Future<void> setWorkflowStepDone(String id, int step, String empId, String? at) async {
+  /// One person's part of one step: when, their comment and whether they
+  /// added a photo (null [at] clears all three). Field-level updates, so two
+  /// people marking at once never overwrite each other.
+  Future<void> setWorkflowStepDone(String id, int step, String empId, String? at,
+      {String? note, bool photo = false}) async {
     try {
     if (!isFirebaseAvailable) return;
     await _firestore.collection('workflows').doc(id).update({
       'steps.$step.doneBy.$empId': at ?? FieldValue.delete(),
+      'steps.$step.notes.$empId': at == null ? FieldValue.delete() : (note ?? ''),
+      'steps.$step.photos.$empId': at == null || !photo ? FieldValue.delete() : true,
     });
   
     } catch (e) {
       reportWriteError('setWorkflowStepDone', e);
       rethrow;
+    }
+  }
+
+  /// A step photo (small, compressed image as a data URL), kept apart from
+  /// the workflow so the workflow document stays small.
+  Future<void> saveWorkflowPhoto(String id, int step, String empId, String dataUrl) async {
+    if (!isFirebaseAvailable) return;
+    try {
+      await _firestore.collection('workflow_photos').doc('${id}_${step}_$empId').set({
+        'workflowId': id,
+        'step': step,
+        'empId': empId,
+        'dataUrl': dataUrl,
+        'at': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      reportWriteError('saveWorkflowPhoto', e);
+    }
+  }
+
+  Future<String?> loadWorkflowPhoto(String id, int step, String empId) async {
+    if (!isFirebaseAvailable) return null;
+    try {
+      final d = await _firestore.collection('workflow_photos').doc('${id}_${step}_$empId').get();
+      return d.data()?['dataUrl']?.toString();
+    } catch (_) {
+      return null;
     }
   }
 

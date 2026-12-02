@@ -77,6 +77,14 @@ class TaskItem {
   /// reason, where it was moved to (to) and who said so (by).
   final List<Map<String, String>> misses;
 
+  /// For a "yesterday's pending" copy of a postponed every-day to-do: the
+  /// every-day to-do it came from.
+  final String? copyOf;
+
+  /// Postponed and waiting for its day: it cannot be completed until it is
+  /// brought back ("prepone to today").
+  bool get isWaitingPostponed => status == 'postponed';
+
   /// The latest "Not completed" entry, if any.
   Map<String, String>? get lastMiss => misses.isEmpty ? null : misses.last;
 
@@ -110,6 +118,7 @@ class TaskItem {
     this.forDate,
     this.description,
     this.misses = const [],
+    this.copyOf,
   });
 
   TaskItem copyWith({
@@ -130,6 +139,7 @@ class TaskItem {
     String? forDate,
     String? description,
     List<Map<String, String>>? misses,
+    String? copyOf,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -149,6 +159,7 @@ class TaskItem {
       forDate: forDate ?? this.forDate,
       description: description ?? this.description,
       misses: misses ?? this.misses,
+      copyOf: copyOf ?? this.copyOf,
     );
   }
 
@@ -249,6 +260,7 @@ class TaskItem {
     if (forDate != null) 'forDate': forDate,
     if (description != null && description!.trim().isNotEmpty) 'description': description,
     if (misses.isNotEmpty) 'misses': misses,
+    if (copyOf != null) 'copyOf': copyOf,
   };
 
   factory TaskItem.fromMap(Map<String, dynamic> map) => TaskItem(
@@ -274,5 +286,6 @@ class TaskItem {
             .map((m) => m.map((k, v) => MapEntry('$k', '$v')))
             .toList()
         : const [],
+    copyOf: map['copyOf']?.toString(),
   );
 }

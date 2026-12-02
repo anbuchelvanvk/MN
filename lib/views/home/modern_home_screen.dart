@@ -1,5 +1,6 @@
 import '../../core/widgets/add_todo_dialog.dart';
 import '../../core/widgets/carry_note.dart';
+import '../workflows/workflow_screens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1619,7 +1620,11 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
+
+          // Steps of connected to-dos (workflows) waiting for me.
+          const MyConnectedTodos(),
+          const SizedBox(height: 6),
 
           // Timeline To-Do items with vertical dashed line
           if (shown.isEmpty)
@@ -1639,18 +1644,19 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             ),
           for (int i = 0; i < shown.length; i++)
             _buildTimelineItem(
-              time: shown[i].due,
-              date: shown[i].category,
+              key: ValueKey('home_todo_${shown[i].id}'),
               title: shown[i].title,
               note: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TaskDescription(shown[i], fontSize: 12.5, maxLines: 2),
+                  TodoMetaLine(shown[i], fontSize: 12),
+                  TaskDescription(shown[i], fontSize: 12.5, maxLines: 3),
                   CarryNote(shown[i], fontSize: 11.5),
                   MissNote(shown[i], fontSize: 11.5),
                 ],
               ),
               isCompleted: shown[i].status == 'completed',
+              isPostponed: shown[i].isWaitingPostponed,
               isLast: i == shown.length - 1,
               onTap: () => TaskActionDialogs.handleTaskTap(context, eco, shown[i]),
             ),
@@ -1707,48 +1713,19 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
   }
 
   Widget _buildTimelineItem({
-    required String time,
-    required String date,
+    Key? key,
     required String title,
     Widget? note,
     required bool isCompleted,
+    bool isPostponed = false,
     required bool isLast,
     required VoidCallback onTap,
   }) {
     return IntrinsicHeight(
+      key: key,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Time Column
-          SizedBox(
-            width: 80,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  time,
-                  style: GoogleFonts.outfit(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-                Text(
-                  date,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF756A80),
-                    height: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-
           // Dashed Node + Line
           Column(
             children: [
@@ -1769,7 +1746,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                 ),
                 child: isCompleted
                     ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-                    : null,
+                    : (isPostponed ? const Icon(Icons.schedule_rounded, size: 15, color: Color(0xFF6366F1)) : null),
               ),
 
               // Dashed connecting line
@@ -1797,8 +1774,9 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                       title,
                       style: GoogleFonts.outfit(
                         fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF0F172A),
+                        fontWeight: FontWeight.w600,
+                        color: isPostponed ? const Color(0xFF64748B) : const Color(0xFF0F172A),
+                        decoration: isCompleted ? TextDecoration.lineThrough : null,
                       ),
                     ),
                     if (note != null) note,

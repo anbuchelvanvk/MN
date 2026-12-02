@@ -28,6 +28,8 @@ Future<EcosystemProvider> otmStartsReel() async {
 
 Future<void> signInAs(EcosystemProvider eco, String email) => eco.loginWithFirebase(email: email, password: 'x');
 
+const pic = 'data:image/jpeg;base64,AA';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
@@ -83,8 +85,10 @@ void main() {
     // Mithra (Ass.VPE) does her part: partially done.
     await signInAs(eco, 'mithraassvpe@mnj.com');
     expect(eco.myWorkflowActions.map((a) => a.$2), [0]);
-    expect(eco.markWorkflowStep(wf.id, 1), contains('locked'));
-    expect(eco.markWorkflowStep(wf.id, 0), isNull);
+    expect(eco.markWorkflowStep(wf.id, 1, comment: 'Planned'), contains('locked'));
+    expect(eco.markWorkflowStep(wf.id, 0), contains('comment'), reason: 'everyone writes a comment');
+    expect(eco.markWorkflowStep(wf.id, 0, comment: 'Products picked'), isNull,
+        reason: 'not the last one, so a photo is optional');
     var w = eco.workflows.first;
     expect(w.stateOf(0), WorkflowStepState.partial);
     expect(w.activeIndex, 0, reason: 'still step 1: the VPE has not finished');
@@ -92,12 +96,15 @@ void main() {
 
     // Kaaviya is not on step 1.
     await signInAs(eco, 'kaaviyaos1@mnj.com');
-    expect(eco.markWorkflowStep(wf.id, 0), contains('not part'));
+    expect(eco.markWorkflowStep(wf.id, 0, comment: 'x'), contains('not part'));
     expect(eco.myWorkflowActions, isEmpty, reason: 'step 2 is still locked for her');
 
     // Aravinda (VPE) finishes step 1: step 2 unlocks and its people are told.
     await signInAs(eco, 'aravindasamyvpe@mnj.com');
-    expect(eco.markWorkflowStep(wf.id, 0), isNull);
+    expect(eco.markWorkflowStep(wf.id, 0, comment: 'Schedule fixed'), contains('photo'),
+        reason: 'last one and nobody added a photo yet');
+    expect(eco.workflows.first.activeIndex, 0);
+    expect(eco.markWorkflowStep(wf.id, 0, comment: 'Schedule fixed', photoDataUrl: pic), isNull);
     w = eco.workflows.first;
     expect(w.stateOf(0), WorkflowStepState.done);
     expect(w.activeIndex, 1);
@@ -125,7 +132,8 @@ void main() {
     for (var i = 0; i < plan.length; i++) {
       for (final emp in plan[i]) {
         await signInAs(eco, emails[emp]!);
-        expect(eco.markWorkflowStep(id, i), isNull, reason: 'step ${i + 1} by $emp');
+        expect(eco.markWorkflowStep(id, i, comment: 'Done my part', photoDataUrl: pic), isNull,
+            reason: 'step ${i + 1} by $emp');
       }
     }
     final w = eco.workflows.first;
@@ -156,7 +164,16 @@ void main() {
     expect(find.text('0 of 5 steps done'), findsOneWidget);
     await tester.tap(find.byKey(const Key('wf_done_0')));
     await tester.pumpAndSettle();
+    // The sheet asks for a comment first.
+    await tester.tap(find.byKey(const Key('wf_save_done')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Write a short comment'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('wf_comment_field')), 'Picked 3 necklaces');
+    await tester.tap(find.byKey(const Key('wf_save_done')));
+    await tester.pumpAndSettle();
     expect(find.text('Partially done · 1 of 2'), findsOneWidget);
+    expect(find.textContaining('Picked 3 necklaces'), findsOneWidget, reason: 'her comment shows on the step');
+    expect(find.textContaining('needs at least one photo'), findsOneWidget);
     expect(find.textContaining('Waiting for 1 more'), findsOneWidget);
   });
 

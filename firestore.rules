@@ -210,6 +210,16 @@ service cloud.firestore {
       allow delete: if isAdmin() || isLead();
     }
 
+    // Step photos of connected to-dos: everyone signed in can see them;
+    // each person saves only their own (doc id "<workflow>_<step>_<empId>").
+    match /workflow_photos/{photoId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.empId == myEmpId()
+        && photoId.matches('.*_' + myEmpId());
+      allow delete: if signedIn() && (resource.data.empId == myEmpId() || isAdmin() || isLead());
+    }
+
     // Opening-screen quote: everyone reads it (the opening screen shows
     // before sign-in finishes); only the CEO or the OTM can change it.
     match /app_settings/opening_quote {

@@ -81,49 +81,45 @@ class MyTodoListCard extends StatelessWidget {
                   key: ValueKey('work_todo_${task.id}'),
                   onTap: () => TaskActionDialogs.handleTaskTap(context, provider, task),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+                    padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(
-                          width: 62,
-                          child: Text(
-                            [if (task.futureDayLabel() != null) task.futureDayLabel()!, task.due.isEmpty ? '—' : task.due]
-                                .join(String.fromCharCode(10)),
-                            style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textSecondary),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            task.status == 'completed'
+                                ? Icons.check_circle_rounded
+                                : (task.isWaitingPostponed ? Icons.schedule_rounded : Icons.radio_button_unchecked),
+                            size: 20,
+                            color: task.status == 'completed'
+                                ? const Color(0xFF10B981)
+                                : (task.isWaitingPostponed ? const Color(0xFF6366F1) : const Color(0xFFD97706)),
                           ),
                         ),
-                        Icon(
-                          task.status == 'completed'
-                              ? Icons.check_circle_rounded
-                              : (task.status == 'postponed' ? Icons.schedule_rounded : Icons.radio_button_unchecked),
-                          size: 18,
-                          color: task.status == 'completed'
-                              ? const Color(0xFF10B981)
-                              : (task.status == 'postponed' ? const Color(0xFF6366F1) : const Color(0xFFD97706)),
-                        ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 task.title,
-                                maxLines: 2,
+                                maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.outfit(
-                                  fontSize: 13,
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.textDark,
+                                  color: task.isWaitingPostponed ? AppColors.textSecondary : AppColors.textDark,
                                   decoration: task.status == 'completed' ? TextDecoration.lineThrough : null,
                                 ),
                               ),
-                              TaskDescription(task, fontSize: 11.5, maxLines: 2),
-                              CarryNote(task, fontSize: 10.5),
-                              MissNote(task, fontSize: 10.5),
+                              TodoMetaLine(task, fontSize: 11),
+                              TaskDescription(task, fontSize: 12, maxLines: 3),
+                              CarryNote(task, fontSize: 11),
+                              MissNote(task, fontSize: 11),
                             ],
                           ),
                         ),
-                        if (task.isDefaultSop) const KitPill('Daily', Color(0xFF0EA5E9)),
                       ],
                     ),
                   ),
