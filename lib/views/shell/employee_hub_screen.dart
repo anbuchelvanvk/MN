@@ -17,6 +17,7 @@ import '../pillars/health_pillar_screen.dart';
 import '../pillars/profile_pillar_screen.dart';
 import '../pillars/social_cause_pillar_screen.dart';
 import 'role_hub_widgets.dart';
+import '../../core/widgets/work_dept.dart';
 import '../dept_head/daily_scorecard_screen.dart';
 import 'todo_history_screen.dart';
 import 'my_todo_list_card.dart';
@@ -29,14 +30,15 @@ class EmployeeHubScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final me = eco.currentEmployee;
-    final tasks = eco.currentEmployeeTasks;
+    // The department they are working in (people in more than one).
+    final tasks = eco.myWorkTasks;
     final open = tasks.where((t) => t.status == 'pending' || t.status == 'postponed').length;
     final done = tasks.where((t) => t.status == 'completed').length;
     final now = DateTime.now();
     final causes = eco.currentEmployeeSocialCauses
         .where((c) => c.date.year == now.year && c.date.month == now.month)
         .length;
-    final isOnline = me.dept.toLowerCase().contains('online');
+    final isOnline = EcosystemProvider.isOnlineDept(eco.workingDept);
 
     final tools = <HubTool>[
       HubTool(Icons.checklist_rounded, 'My Tasks', '$open to do', AppColors.primary,
@@ -62,7 +64,7 @@ class EmployeeHubScreen extends StatelessWidget {
       HubTool(Icons.badge_rounded, 'Digital ID', 'Your staff card', const Color(0xFF334155),
           () => openHubScreen(context, const EmployeeDigitalIdScreen())),
       HubTool(Icons.menu_book_rounded, 'Konar Book', 'Department handbook', const Color(0xFF881337),
-          () => openHubScreen(context, KonarBookDetailScreen(department: me.dept.isNotEmpty ? me.dept : 'Online Department'))),
+          () => openHubScreen(context, KonarBookDetailScreen(department: eco.workingDept.isNotEmpty ? eco.workingDept : 'Online Department'))),
       if (isOnline)
         HubTool(Icons.shopping_bag_rounded, 'Online Orders', 'Track & dispatch', const Color(0xFFEA580C),
             () => openHubScreen(context, const OnlineOrdersHandlerScreen())),
@@ -78,7 +80,7 @@ class EmployeeHubScreen extends StatelessWidget {
       backgroundColor: AppColors.canvas,
       appBar: MnAppBar(
         title: 'My Work',
-        subtitle: me.dept.isNotEmpty ? '${me.straightCutRole} • ${me.dept}' : me.straightCutRole,
+        subtitle: eco.workingDept.isNotEmpty ? '${me.straightCutRole} • ${eco.workingDept}' : me.straightCutRole,
         actions: [
           MnHeaderPill(
             icon: Icons.add_rounded,
@@ -90,10 +92,15 @@ class EmployeeHubScreen extends StatelessWidget {
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () => eco.refreshAllData(),
-        child: ListView(
+        child: WorkDeptGate(
+          child: ListView(
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
+            if (eco.worksInManyDepts) ...[
+              const WorkDeptChip(),
+              const SizedBox(height: 12),
+            ],
             HubStatsRow(stats: [
               HubStat(Icons.pending_actions_rounded, '$open', 'To do', const Color(0xFFD97706),
                   onTap: () => openHubScreen(context, const EmployeeThingsToDoScreen())),
@@ -109,6 +116,7 @@ class EmployeeHubScreen extends StatelessWidget {
             const SizedBox(height: 12),
             HubToolGrid(tools: tools),
           ],
+        ),
         ),
       ),
     );

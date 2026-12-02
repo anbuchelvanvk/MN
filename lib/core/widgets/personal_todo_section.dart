@@ -32,7 +32,8 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final targetEmpId = widget.empId ?? eco.activeEmpId;
-    final allUserTasks = eco.getTasksForEmployee(targetEmpId);
+    // Their own list: only the department they are working in.
+    final allUserTasks = targetEmpId == eco.activeEmpId ? eco.myWorkTasks : eco.getTasksForEmployee(targetEmpId);
     final categories = ['All', ...allUserTasks.map((t) => t.category).where((c) => c.trim().isNotEmpty).toSet()];
     if (!categories.contains(_selectedCategory)) _selectedCategory = 'All';
 

@@ -81,7 +81,15 @@ class _TeamTodoBoardScreenState extends State<TeamTodoBoardScreen> {
     final isCeo = eco.currentEmployee.isCeo || eco.currentEmployee.isHr;
     if (_dept != 'all' && !groups.containsKey(_dept)) _dept = 'all';
 
-    List<TaskItem> tasksOf(Employee e) => eco.getTasksForEmployee(e.id);
+    // A team lead sees only their department's to-dos of someone who also
+    // works in another department; the CEO and HR see all of them.
+    final me = eco.currentEmployee;
+    List<TaskItem> tasksOf(Employee e) {
+      final all = eco.getTasksForEmployee(e.id);
+      bool mineArea(String d) => EcosystemProvider.deptInLeadArea(me.dept, d);
+      if (isCeo || e.allDepts.length < 2 || !e.allDepts.any(mineArea)) return all;
+      return all.where((t) => mineArea(EcosystemProvider.deptOfTask(t, e))).toList();
+    }
 
     final allPeople = groups.values.expand((x) => x).toList();
     final allTasks = allPeople.expand(tasksOf).toList();
@@ -419,7 +427,11 @@ class _PersonTodos extends StatelessWidget {
                           decoration: isDone ? TextDecoration.lineThrough : null,
                         ),
                       ),
-                      TaskDescription(t, fontSize: 11.5, maxLines: 2),
+                      if (employee.allDepts.length > 1)
+                  Text(EcosystemProvider.deptOfTask(t, employee),
+                      key: ValueKey('team_todo_dept_${t.id}'),
+                      style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF6D28D9))),
+                TaskDescription(t, fontSize: 11.5, maxLines: 2),
                       CarryNote(t, fontSize: 10.5),
                       MissNote(t, fontSize: 10.5),
                       if (t.isPostponed && t.postponeInfo != null)

@@ -58,6 +58,9 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
   DateTime _newDate = TaskItem.planningDay();
   bool _newDaily = false;
 
+  /// For someone in more than one department: which one this task is for.
+  String? _newDept;
+
   /// "Allocate as group": the same to-do for two or more people.
   bool _asGroup = false;
   final Set<String> _groupIds = {};
@@ -1443,7 +1446,10 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                   ),
                   onChanged: (v) {
                     if (v != null && !v.startsWith('__')) {
-                      setState(() => _newAssigneeId = v);
+                      setState(() {
+                        _newAssigneeId = v;
+                        _newDept = null;
+                      });
                     }
                   },
                 );
@@ -1464,6 +1470,32 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 style: const TextStyle(fontSize: 11, color: AppColors.sandGold),
               ),
             ),
+          // Someone in more than one department: pick the department.
+          Builder(builder: (context) {
+            final who = _asGroup ? null : eco.employees.firstWhereOrNull((e) => e.id == _newAssigneeId);
+            if (who == null || who.allDepts.length < 2) return const SizedBox.shrink();
+            final current = _newDept ?? eco.deptForAssignment(who);
+            return Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${who.name.split(' ').first} works in more than one department. This task is for:',
+                      style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 6, runSpacing: 4, children: [
+                    for (final d in who.allDepts)
+                      ChoiceChip(
+                        key: Key('assign_dept_$d'),
+                        label: Text(d, style: const TextStyle(fontSize: 12)),
+                        selected: EcosystemProvider.sameDept(current, d),
+                        onSelected: (_) => setState(() => _newDept = d),
+                      ),
+                  ]),
+                ],
+              ),
+            );
+          }),
           const SizedBox(height: 12),
 
           // Title
@@ -1663,6 +1695,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 assignedByName: '${activeEmp.name} (${activeEmp.straightCutRole})',
                 daily: _newDaily,
                 forDay: _newDate,
+                dept: _newDept,
               );
               final messenger = ScaffoldMessenger.of(context);
               final assignee = eco.employees.firstWhereOrNull((e) => e.id == _newAssigneeId);
