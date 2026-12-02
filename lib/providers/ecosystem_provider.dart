@@ -3736,13 +3736,6 @@ class EcosystemProvider extends ChangeNotifier {
     return me.isCeo || me.isOtm || me.roleCode.toUpperCase() == 'OTM';
   }
 
-  /// Orders are started by the sales people (OS1, OS2), the OSH, the OTM
-  /// and the CEO.
-  bool get canStartOrders => canStartWorkflows || const {'OS1', 'OS2', 'OSH'}.contains(myKonarRole);
-
-  /// OSH, OTM and CEO run the order board and resolve problems.
-  bool get canManageOrders => canStartWorkflows || myKonarRole == 'OSH';
-
   /// People who can be picked for a step (by their Konar role). An empty
   /// role list (custom steps) means anyone.
   List<Employee> eligibleForWorkflowStep(WorkflowStepTemplate step) {
@@ -3763,16 +3756,13 @@ class EcosystemProvider extends ChangeNotifier {
     ];
   }
 
-  /// Workflows the signed-in person is part of (or started). The OSH sees
-  /// every order.
+  /// Workflows the signed-in person is part of (or started).
   List<Workflow> get myWorkflows {
     final me = currentEmployee.id;
     if (canStartWorkflows) return workflows;
-    final osh = myKonarRole == 'OSH';
-    return workflows.where((w) => w.createdBy == me || w.memberIds.contains(me) || (osh && w.isOrder)).toList();
+    return workflows.where((w) => w.createdBy == me || w.memberIds.contains(me)).toList();
   }
 
-  List<Workflow> get orderWorkflows => _workflows.where((w) => w.isOrder).toList();
   List<Workflow> get processWorkflows => _workflows.where((w) => !w.isOrder).toList();
 
   /// Steps waiting for the signed-in person right now: (workflow, step index).
@@ -3828,11 +3818,7 @@ class EcosystemProvider extends ChangeNotifier {
   }) {
     final t = WorkflowTemplate.byKey(templateKey);
     if (t == null) return 'Unknown workflow type.';
-    if (t.isOrder ? !canStartOrders : !canStartWorkflows) {
-      return t.isOrder
-          ? 'Only OS1, OS2, the OSH, the OTM or the CEO can start an order.'
-          : 'Only the OTM or the CEO can start a workflow.';
-    }
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can start a workflow.';
     if (title.trim().isEmpty) return 'Give it a name, e.g. "Diwali necklace reel".';
     // Steps as edited by the OTM (renamed, added, removed), or the template's.
     final planned = steps ?? stepsFromTemplate(t, assignees: assignees, inStock: inStock);
@@ -3892,7 +3878,7 @@ class EcosystemProvider extends ChangeNotifier {
     final idx = _workflows.indexWhere((w) => w.id == workflowId);
     if (idx == -1) return 'Workflow not found.';
     final old = _workflows[idx];
-    if (!(old.isOrder ? canManageOrders : canStartWorkflows)) return 'Only the OTM or the CEO can change the steps.';
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can change the steps.';
     final done = old.stepsDone;
     if (steps.length < done) return 'Finished steps cannot be removed.';
     for (var i = 0; i < done; i++) {
@@ -4097,7 +4083,6 @@ class EcosystemProvider extends ChangeNotifier {
     }
     if (!s.isComplete || before.steps[stepIndex].isComplete) return;
     konar.onStepComplete(updated, stepIndex);
-    if (updated.isOrder && s.title == 'Delivery Confirmation') _addReviewTodos(updated);
     if (updated.isComplete) {
       _notifyFinished(updated);
     } else {
@@ -4115,91 +4100,47 @@ class EcosystemProvider extends ChangeNotifier {
     );
   }
 
-  /// Konar p45: after delivery, a to-do to send the Google review link.
-  void _addReviewTodos(Workflow w) {
-    final last = w.steps.lastWhereOrNull((x) => x.title == 'Happy Customer') ?? w.steps.last;
-    final link = konar.settings.googleReviewLink;
-    for (final emp in last.assignees) {
-      assignTask(
-        empId: emp,
-        title: 'Send the Google review link to ${w.customer.isEmpty ? w.title : w.customer}',
-        category: 'Happy Customer',
-        priority: 'High Priority',
-        due: '06:00 PM',
-        assignedByRole: 'system',
-        assignedByName: 'Konar (order ${w.title})',
-        description: link.isEmpty ? 'Share the review QR or link.' : 'Review link: $link',
+  /// OTM / CEO: delete a connected to-do (and its step photos) for everyone.
+  String? deleteWorkflow(String workflowId) {
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can delete a connected to-do.';
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows.removeAt(idx);
+    notifyListeners();
+    _firebaseEmployeeService.deleteDoc('workflows', w.id, what: 'workflow');
+    for (var i = 0; i < w.steps.length; i++) {
+      for (final emp in w.steps[i].photoBy) {
+        _workflowPhotos.remove('${w.id}/$i/$emp');
+        _firebaseEmployeeService.deleteDoc('workflow_photos', '${w.id}_${i}_$emp', what: 'workflow photo');
+      }
+    }
+    final told = {w.createdBy, ...w.memberIds}..remove(currentEmployee.id);
+    if (told.isNotEmpty) {
+      postBroadcastNotification(
+        title: '🗑️ Removed: ${w.title}',
+        content: '${currentEmployee.name} deleted this connected to-do.',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: told.toList(),
       );
     }
-  }
-
-  /// A problem on an order (weight mismatch, damage, out of stock, cancel
-  /// and refund). The OSH, OTM and CEO are told; a cancel and refund also
-  /// goes to the managers.
-  String? reportOrderException(String workflowId, String type, String note) {
-    final idx = _workflows.indexWhere((w) => w.id == workflowId);
-    if (idx == -1) return 'Order not found.';
-    final w = _workflows[idx];
-    final me = currentEmployee;
-    if (!w.memberIds.contains(me.id) && w.createdBy != me.id && !canManageOrders) {
-      return 'You are not on this order.';
-    }
-    if (!OrderException.types.containsKey(type)) return 'Pick what went wrong.';
-    if (note.trim().length < 3) return 'Write what happened.';
-    if (w.exception?.isOpen ?? false) return 'This order already has an open problem.';
-    final ex = OrderException(
-      type: type,
-      note: note.trim(),
-      by: me.id,
-      byName: me.name,
-      at: DateTime.now().toIso8601String(),
-    );
-    final updated = w.copyWith(exception: ex);
-    _workflows[idx] = updated;
-    notifyListeners();
-    _firebaseEmployeeService.updateWorkflowFields(workflowId, {'exception': ex.toMap()});
-    final ceo = _employees.where((e) => e.isCeo).map((e) => e.id);
-    final managers = type == 'cancel_refund'
-        ? _employees.where((e) => e.roleType.toLowerCase() == 'hr' || e.isTeamLead).map((e) => e.id)
-        : const <String>[];
-    postBroadcastNotification(
-      title: '⚠️ ${ex.label}: ${w.title}',
-      content: '${me.name}: ${ex.note}',
-      senderName: me.name,
-      senderRole: me.role,
-      targetEmpIds: {...peopleWithRoles(['OSH', 'OTM']), ...ceo, ...managers, w.createdBy}
-          .where((x) => x != me.id)
-          .toList(),
-    );
     return null;
   }
 
-  /// OSH / OTM / CEO close a problem: resolved (work goes on) or, for a
-  /// cancel and refund, cancelled (CEO only).
-  String? resolveOrderException(String workflowId, {required bool cancel, String note = ''}) {
-    final idx = _workflows.indexWhere((w) => w.id == workflowId);
-    if (idx == -1) return 'Order not found.';
-    final w = _workflows[idx];
-    final ex = w.exception;
-    if (ex == null || !ex.isOpen) return 'There is no open problem.';
-    if (!canManageOrders) return 'Only the OSH, the OTM or the CEO can close a problem.';
-    if (cancel && !currentEmployee.isCeo) return 'Only the CEO approves a cancel and refund.';
-    final closed = ex.close(cancel ? 'cancelled' : 'resolved', note.trim());
-    final updated = w.copyWith(exception: closed, cancelled: cancel ? true : null);
-    _workflows[idx] = updated;
-    notifyListeners();
-    _firebaseEmployeeService.updateWorkflowFields(workflowId, {
-      'exception': closed.toMap(),
-      if (cancel) 'cancelled': true,
-    });
-    postBroadcastNotification(
-      title: cancel ? '❌ Cancelled: ${w.title}' : '✅ Problem solved: ${w.title}',
-      content: note.trim().isEmpty ? closed.label : '${closed.label}: ${note.trim()}',
-      senderName: currentEmployee.name,
-      senderRole: currentEmployee.role,
-      targetEmpIds: {w.createdBy, ...w.memberIds}.toList(),
+  /// Konar p45: when an online order is completed, its sales person gets a
+  /// to-do to send the Google review link.
+  void _addOrderReviewTodo(OnlineOrderModel order) {
+    final link = konar.settings.googleReviewLink;
+    assignTask(
+      empId: order.reallocatedToEmpId ?? order.handledByEmpId,
+      title: 'Send the Google review link to ${order.customerName}',
+      category: 'Happy Customer',
+      priority: 'High Priority',
+      due: '06:00 PM',
+      assignedByRole: 'system',
+      assignedByName: 'Online order #${order.orderId}',
+      description: link.isEmpty ? 'Share the review QR or link.' : 'Review link: $link',
     );
-    return null;
   }
 
   /// Customer phone numbers are kept apart: only the people on the order
@@ -4913,6 +4854,32 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Mark an approved asset as officially published on live social channels
+  /// An asset already approved (a connected to-do with the CEO's approval
+  /// finished its Asset Master step): goes straight into the library as
+  /// approved. Once per id.
+  void addApprovedMediaAsset({required String id, required String title, required String category, String description = ''}) {
+    if (_mediaAssets.any((a) => a.id == id)) return;
+    final now = DateTime.now();
+    final a = CreativeMediaAsset(
+      id: id,
+      title: title,
+      description: description,
+      category: category,
+      collectionTag: 'Daily Wear',
+      driveUrl: '',
+      creatorId: currentEmployee.id,
+      creatorName: currentEmployee.name,
+      creatorRole: currentEmployee.roleCode,
+      targetChannels: const ['Instagram', 'WhatsApp', 'Website'],
+      status: 'approved_by_ceo',
+      createdAt: now,
+      updatedAt: now,
+    );
+    _mediaAssets.insert(0, a);
+    _saveMedia(a);
+    notifyListeners();
+  }
+
   Future<void> markMediaAssetPublished({
     required String assetId,
     required String publishedUrl,
@@ -12271,6 +12238,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     if (order.completedCount == order.totalCount) {
+      if (order.status != 'completed') _addOrderReviewTodo(order);
       order.status = 'completed';
       _notificationMessage =
           '🎉 Order #${order.orderId} marked COMPLETED in system!';

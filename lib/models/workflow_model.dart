@@ -8,8 +8,9 @@
 // unlocks. Approval steps are done by the approver, who can also send the
 // work back to the step before with a note.
 //
-// Online orders use the same engine (kind 'order'): 13 stages from lead to
-// happy customer, with brand, customer, value and problems.
+// Online orders are NOT workflows: they live in the Online Orders page
+// (online_orders). The order fields below are kept only so older saved
+// documents still read.
 
 /// Step kinds.
 class WorkflowStepType {
@@ -148,54 +149,29 @@ class WorkflowTemplate {
     ),
   ];
 
-  /// The 13 stages from lead to happy customer (Konar p15, p23, p35).
-  /// [sales] is OS1 for MN Jewel Park and OS2 for Vadivam; "(Check)" stages
-  /// get a second tick by the OSH.
-  static List<WorkflowStepTemplate> _orderSteps(String sales) => [
-        WorkflowStepTemplate('Lead', ['New or hot lead taken', 'Requirement noted'], [sales, 'OSH'],
-            needsPhoto: false),
-        WorkflowStepTemplate('Design Confirmation', ['Design shared and confirmed by the customer'], [sales, 'OSH'],
-            skipWhenInStock: true),
-        WorkflowStepTemplate('Estimation Sent', ['Grams, MC, VA and price sent'], [sales, 'OSH'], needsPhoto: false),
-        WorkflowStepTemplate('Order Confirmation', ['Customer confirmed the order'], [sales],
-            needsPhoto: false, checkRoles: ['OSH']),
-        WorkflowStepTemplate('CADD Confirmation', ['CADD approved by the customer'], [sales, 'OSH'],
-            skipWhenInStock: true, checkRoles: ['OSH']),
-        WorkflowStepTemplate('Internal Quality Check', ['Weight, purity and finish checked'], ['OSH', sales]),
-        WorkflowStepTemplate('Quality Check', ['Final quality check'], [sales], checkRoles: ['OSH']),
-        WorkflowStepTemplate('Billing', ['Bill made by the biller'], [sales], needsPhoto: false, checkRoles: ['OSH']),
-        WorkflowStepTemplate('Payment Confirmation', ['Payment screenshot attached (mandatory)', 'Accountant check'],
-            [sales],
-            checkRoles: ['OSH']),
-        WorkflowStepTemplate('Packing', ['Packed, with a photo (Packaging Head check)'], [sales], checkRoles: ['OSH']),
-        WorkflowStepTemplate('Dispatch', ['Courier and tracking number'], [sales]),
-        WorkflowStepTemplate('Delivery Confirmation', ['Customer received the order'], [sales], needsPhoto: false),
-        WorkflowStepTemplate('Happy Customer', ['Feedback taken', 'Google review link sent'], [sales]),
-      ];
-
-  static final List<WorkflowTemplate> builtIn = [
-    const WorkflowTemplate(
+  static const List<WorkflowTemplate> builtIn = [
+    WorkflowTemplate(
       key: 'content_reel',
       name: 'Content Reel',
       emoji: '🎬',
       description: 'Plan, shoot, CEO approval, publish and follow up the leads',
       steps: _contentSteps,
     ),
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'product_reel',
       name: 'Product Reel',
       emoji: '💍',
       description: 'A product video from selection to leads',
       steps: _contentSteps,
     ),
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'carousel',
       name: 'Carousel Post',
       emoji: '🖼️',
       description: 'A multi-photo post from selection to leads',
       steps: _contentSteps,
     ),
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'stories',
       name: 'Stories',
       emoji: '⏱️',
@@ -203,7 +179,7 @@ class WorkflowTemplate {
       steps: _contentSteps,
     ),
     // Website structure in the Konar book (7 steps).
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'website_listing',
       name: 'Website Product Listing',
       emoji: '🛍️',
@@ -225,7 +201,7 @@ class WorkflowTemplate {
       ],
     ),
     // Blogs (Google structure in the Konar book).
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'blog',
       name: 'Blog',
       emoji: '✍️',
@@ -238,7 +214,7 @@ class WorkflowTemplate {
       ],
     ),
     // Mobile app scheme (Konar p38-39): 8 steps, screenshot mandatory.
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'app_scheme',
       name: 'Mobile App Scheme',
       emoji: '📱',
@@ -259,7 +235,7 @@ class WorkflowTemplate {
       ],
     ),
     // WhatsApp asset sharing (Konar p29-33).
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'whatsapp_assets',
       name: 'WhatsApp Asset Sharing',
       emoji: '💬',
@@ -276,7 +252,7 @@ class WorkflowTemplate {
       ],
     ),
     // Google (Konar p42-45).
-    const WorkflowTemplate(
+    WorkflowTemplate(
       key: 'google_listing',
       name: 'Google Listing',
       emoji: '🔎',
@@ -290,24 +266,6 @@ class WorkflowTemplate {
         WorkflowStepTemplate('AC Report', ['Traffic and leads noted on the AC scorecard'], ['AC'], needsPhoto: false),
       ],
     ),
-    WorkflowTemplate(
-      key: 'order_mn',
-      name: 'Online Order · MN Jewel Park',
-      emoji: '🧾',
-      description: '13 stages from lead to happy customer (OS1, OSH checks)',
-      steps: _orderSteps('OS1'),
-      kind: 'order',
-      brand: 'MN Jewel Park',
-    ),
-    WorkflowTemplate(
-      key: 'order_vadivam',
-      name: 'Online Order · Vadivam',
-      emoji: '🧾',
-      description: '13 stages from lead to happy customer (OS2, OSH checks)',
-      steps: _orderSteps('OS2'),
-      kind: 'order',
-      brand: 'Vadivam',
-    ),
   ];
 
   /// Templates the OTM or CEO saved (from the database).
@@ -315,8 +273,6 @@ class WorkflowTemplate {
 
   /// Every template to pick from: built in, then saved.
   static List<WorkflowTemplate> get all => [...builtIn, ...savedTemplates.values];
-
-  static String orderKeyFor(String brand) => brand == 'Vadivam' ? 'order_vadivam' : 'order_mn';
 
   static WorkflowTemplate? byKey(String key) {
     if (key == customKey) return custom;

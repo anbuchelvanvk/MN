@@ -287,6 +287,8 @@ class RecurringDuty {
 
 // ---------------------------------------------------------- Asset Master ---
 
+/// Konar asset types (the Asset Master counts Media Review's library by
+/// these; there are no separate asset records).
 class KonarAsset {
   static const types = {
     'content_reel': 'Content Reel',
@@ -303,83 +305,6 @@ class KonarAsset {
     'stories': 'story',
     'carousel': 'carousel',
   };
-
-  /// 'ready' (approved, waiting to go out) or 'published'.
-  final String id;
-  final String type;
-  final String brand;
-  final String title;
-  final String status;
-  final List<String> platforms;
-  final String link;
-  final String workflowId;
-  final String createdBy;
-  final String createdByName;
-  final DateTime createdAt;
-  final DateTime? publishedAt;
-
-  const KonarAsset({
-    required this.id,
-    required this.type,
-    required this.brand,
-    required this.title,
-    this.status = 'ready',
-    this.platforms = const [],
-    this.link = '',
-    this.workflowId = '',
-    required this.createdBy,
-    required this.createdByName,
-    required this.createdAt,
-    this.publishedAt,
-  });
-
-  bool get isReady => status == 'ready';
-  String get typeLabel => types[type] ?? type;
-
-  KonarAsset publish({List<String>? platforms, String? link}) => KonarAsset(
-        id: id,
-        type: type,
-        brand: brand,
-        title: title,
-        status: 'published',
-        platforms: platforms ?? this.platforms,
-        link: link ?? this.link,
-        workflowId: workflowId,
-        createdBy: createdBy,
-        createdByName: createdByName,
-        createdAt: createdAt,
-        publishedAt: DateTime.now(),
-      );
-
-  Map<String, dynamic> toMap() => {
-        'id': id,
-        'type': type,
-        'brand': brand,
-        'title': title,
-        'status': status,
-        'platforms': platforms,
-        'link': link,
-        'workflowId': workflowId,
-        'createdBy': createdBy,
-        'createdByName': createdByName,
-        'createdAt': createdAt.toIso8601String(),
-        if (publishedAt != null) 'publishedAt': publishedAt!.toIso8601String(),
-      };
-
-  factory KonarAsset.fromMap(Map<String, dynamic> m) => KonarAsset(
-        id: _s(m['id']),
-        type: _s(m['type']),
-        brand: _s(m['brand']),
-        title: _s(m['title']),
-        status: _s(m['status']).isEmpty ? 'ready' : _s(m['status']),
-        platforms: _l(m['platforms']),
-        link: _s(m['link']),
-        workflowId: _s(m['workflowId']),
-        createdBy: _s(m['createdBy']),
-        createdByName: _s(m['createdByName']),
-        createdAt: _d(m['createdAt']) ?? DateTime.now(),
-        publishedAt: _d(m['publishedAt']),
-      );
 }
 
 // ------------------------------------------------------------ Design desk ---
