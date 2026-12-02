@@ -4284,6 +4284,76 @@ class EcosystemProvider extends ChangeNotifier {
     return getTasksForEmployee(_activeEmpId);
   }
 
+  // ---- Working department (people in more than one department) ----
+  // When someone also works in other departments, they choose which one they
+  // are working in when they open their work (once each time the app opens,
+  // changeable any time); their work pages then show that department only.
+  String? _workingDept;
+  String? _workingDeptFor;
+
+  /// Main department first, then the secondary ones.
+  List<String> get myDepts => currentEmployee.allDepts;
+  bool get worksInManyDepts => myDepts.length > 1;
+
+  /// True until a person with more than one department picks one.
+  bool get needsDeptChoice => worksInManyDepts && _workingDeptFor != currentEmployee.id;
+
+  /// The department the signed-in person is working in now (their main one
+  /// until they choose).
+  String get workingDept {
+    final d = _workingDept;
+    if (_workingDeptFor == currentEmployee.id && d != null && currentEmployee.worksIn(d)) return d;
+    return currentEmployee.dept;
+  }
+
+  void setWorkingDept(String dept) {
+    if (!currentEmployee.worksIn(dept)) return;
+    _workingDept = dept;
+    _workingDeptFor = currentEmployee.id;
+    notifyListeners();
+  }
+
+  /// The department a to-do belongs to (untagged = the owner's main one).
+  static String deptOfTask(TaskItem t, Employee owner) {
+    final d = (t.dept ?? '').trim();
+    return d.isNotEmpty ? d : owner.dept;
+  }
+
+  static bool sameDept(String a, String b) =>
+      Employee.normalizeDept(a).toLowerCase() == Employee.normalizeDept(b).toLowerCase();
+
+  /// True when department [d] is part of what a lead of [leadDept] leads (the
+  /// online / operations lead leads every online department).
+  static bool deptInLeadArea(String leadDept, String d) =>
+      isOnlineDept(leadDept) ? isOnlineDept(d) : sameDept(leadDept, d);
+
+  /// [owner]'s to-dos for one department ([dept]); everything when they have
+  /// only one department.
+  List<TaskItem> tasksInDept(Employee owner, List<TaskItem> tasks, String dept) {
+    if (owner.allDepts.length < 2) return tasks;
+    return tasks.where((t) => sameDept(deptOfTask(t, owner), dept)).toList();
+  }
+
+  /// The signed-in person's to-dos for the department they are working in.
+  /// (Reports and the 9 PM summary still use every to-do.)
+  List<TaskItem> get myWorkTasks => tasksInDept(currentEmployee, currentEmployeeTasks, workingDept);
+  List<TaskItem> get myWorkTasksToday => myWorkTasks.where((t) => t.futureDayLabel() == null).toList();
+
+  /// Which of [assignee]'s departments a to-do from the signed-in person is
+  /// for: a department they share, else the assignee's main one.
+  String deptForAssignment(Employee assignee) {
+    if (assignee.allDepts.length < 2) return assignee.dept;
+    final me = currentEmployee;
+    for (final d in assignee.allDepts) {
+      if (me.worksIn(d)) return d;
+    }
+    // A lead's task is for the department they lead.
+    for (final d in assignee.allDepts) {
+      if (!me.isCeo && !me.isHr && deptInLeadArea(me.dept, d)) return d;
+    }
+    return assignee.dept;
+  }
+
   /// Today's list: everything except to-dos planned for a later day.
   List<TaskItem> get currentEmployeeTasksToday =>
       currentEmployeeTasks.where((t) => t.futureDayLabel() == null).toList();
@@ -9858,6 +9928,7 @@ class EcosystemProvider extends ChangeNotifier {
     DateTime? forDay,
     String? description,
     List<String> groupIds = const [],
+    String? dept,
   }) {
     final block = taskAssignBlock(empId: empId, title: title, category: category);
     // After 9 PM the day's report is out: new tasks belong to tomorrow.
@@ -9887,6 +9958,7 @@ class EcosystemProvider extends ChangeNotifier {
       status: 'pending',
       description: (description ?? '').trim().isEmpty ? null : description!.trim(),
       groupIds: groupIds,
+      dept: _assignDept(empId, dept),
     );
     _tasks.insert(0, newTask);
     _syncTask(newTask);
@@ -9910,6 +9982,15 @@ class EcosystemProvider extends ChangeNotifier {
     });
     notifyListeners();
     return null;
+  }
+
+  /// For people in more than one department: the department the to-do is
+  /// for ([chosen], or the one shared with the person assigning).
+  String? _assignDept(String empId, String? chosen) {
+    final e = _employees.firstWhereOrNull((x) => x.id == empId || x.empNo == empId);
+    if (e == null || e.allDepts.length < 2) return null;
+    if (chosen != null && e.worksIn(chosen)) return chosen;
+    return deptForAssignment(e);
   }
 
   /// Team lead / CEO: the same to-do for two or more people at once
@@ -11849,6 +11930,8 @@ class EcosystemProvider extends ChangeNotifier {
       isImmutable: false,
       // After 9 PM the day's report is out: new to-dos belong to tomorrow.
       forDate: daily ? null : TaskItem.dayKey(TaskItem.clampToPlanningDay(forDay)),
+      // Someone in more than one department: the one they are working in.
+      dept: empId == currentEmployee.id && worksInManyDepts ? workingDept : null,
     );
     _tasks.insert(0, newTask);
     _notificationMessage = 'Personal to-do added to your daily tasks list!';
@@ -11948,6 +12031,7 @@ class EcosystemProvider extends ChangeNotifier {
         empId: t.empId,
         title: t.title,
         description: t.description,
+        dept: t.dept,
         category: 'Pending from ${today.day} ${m[today.month - 1]}',
         isDefaultSop: false,
         assignedByRole: t.assignedByRole,

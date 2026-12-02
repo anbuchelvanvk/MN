@@ -1,3 +1,4 @@
+import '../../core/widgets/work_dept.dart';
 import '../../core/widgets/add_todo_dialog.dart';
 import '../../core/widgets/carry_note.dart';
 import '../workflows/workflow_screens.dart';
@@ -234,7 +235,8 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: CrossDeptBlockerSection(
-                          department: emp.dept.isNotEmpty ? emp.dept : 'Online Department',
+                          // The department they are working in (main one if only one).
+                          department: eco.workingDept.isNotEmpty ? eco.workingDept : 'Online Department',
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -1465,7 +1467,9 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
     EcosystemProvider eco,
   ) {
     final emp = eco.currentEmployee;
-    final allTasks = eco.currentEmployeeTasks;
+    // People in more than one department pick one first, then see its to-dos.
+    if (eco.needsDeptChoice) return const WorkDeptPrompt(compact: true);
+    final allTasks = eco.myWorkTasks;
     final pending = allTasks.where((t) => t.status == 'pending' || t.status == 'postponed').toList();
     final completed = allTasks.where((t) => t.status == 'completed').toList();
     final assigned = allTasks
@@ -1585,6 +1589,10 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             ],
           ),
 
+          if (eco.worksInManyDepts) ...[
+            const SizedBox(height: 12),
+            const WorkDeptChip(),
+          ],
           const SizedBox(height: 18),
 
           // Filter Pills Row

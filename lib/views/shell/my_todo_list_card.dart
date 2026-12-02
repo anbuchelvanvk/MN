@@ -1,3 +1,4 @@
+import '../../core/widgets/work_dept.dart';
 import 'package:flutter/material.dart';
 import '../workflows/workflow_screens.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -18,7 +19,8 @@ class MyTodoListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<EcosystemProvider>();
-    final tasks = List.of(provider.currentEmployeeTasks);
+    // People in more than one department: the one they are working in.
+    final tasks = List.of(provider.myWorkTasks);
     // Pending first, then by time of day; completed at the end
     int minutes(String due) {
       final t = EcosystemProvider.parseTaskDue(due, now: DateTime(2000, 1, 1));
@@ -61,6 +63,10 @@ class MyTodoListCard extends StatelessWidget {
               ),
             ],
           ),
+          if (provider.worksInManyDepts) ...[
+            const SizedBox(height: 8),
+            const WorkDeptChip(),
+          ],
           const SizedBox(height: 10),
           // Steps of connected to-dos (workflows) waiting for me.
           const MyConnectedTodos(),

@@ -219,6 +219,12 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // People in more than one department: where this to-do goes.
+            if (widget.eco.worksInManyDepts) ...[
+              Text('For ${widget.eco.workingDept}', key: const ValueKey('add_todo_dept'),
+                  style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: const Color(0xFF6D28D9))),
+              const SizedBox(height: 8),
+            ],
             _label('What needs to be done?'),
             TextField(
               key: const ValueKey('add_todo_title'),

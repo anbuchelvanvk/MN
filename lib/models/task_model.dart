@@ -84,6 +84,10 @@ class TaskItem {
   /// Everyone given the same to-do together ("allocate as group").
   final List<String> groupIds;
 
+  /// The department this to-do belongs to, for people who work in more than
+  /// one department. Empty = their main department.
+  final String? dept;
+
   /// Postponed and waiting for its day: it cannot be completed until it is
   /// brought back ("prepone to today").
   bool get isWaitingPostponed => status == 'postponed';
@@ -138,6 +142,7 @@ class TaskItem {
     this.misses = const [],
     this.copyOf,
     this.groupIds = const [],
+    this.dept,
   });
 
   TaskItem copyWith({
@@ -160,6 +165,7 @@ class TaskItem {
     List<Map<String, String>>? misses,
     String? copyOf,
     List<String>? groupIds,
+    String? dept,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -181,6 +187,7 @@ class TaskItem {
       misses: misses ?? this.misses,
       copyOf: copyOf ?? this.copyOf,
       groupIds: groupIds ?? this.groupIds,
+      dept: dept ?? this.dept,
     );
   }
 
@@ -283,6 +290,7 @@ class TaskItem {
     if (misses.isNotEmpty) 'misses': misses,
     if (copyOf != null) 'copyOf': copyOf,
     if (groupIds.isNotEmpty) 'groupIds': groupIds,
+    if ((dept ?? '').isNotEmpty) 'dept': dept,
   };
 
   factory TaskItem.fromMap(Map<String, dynamic> map) => TaskItem(
@@ -310,5 +318,6 @@ class TaskItem {
         : const [],
     copyOf: map['copyOf']?.toString(),
     groupIds: map['groupIds'] is List ? [for (final x in map['groupIds'] as List) '$x'] : const [],
+    dept: (map['dept'] ?? '').toString().trim().isEmpty ? null : map['dept'].toString(),
   );
 }
