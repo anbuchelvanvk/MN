@@ -50,7 +50,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   String _activeRole = 'guest'; // S-06: Default role is guest, never CEO
-  String _activeEmpId = '';     // S-06: Default session ID is empty, never MN-CEO01
+  String _activeEmpId = ''; // S-06: Default session ID is empty, never MN-CEO01
   String? _notificationMessage;
 
   String get activeRole => _activeRole;
@@ -82,8 +82,7 @@ class EcosystemProvider extends ChangeNotifier {
   bool get isDeptHead => isTeamLead;
 
   /// Sentinel for "no employee matched this id" lookups.
-  static final Employee _noMatchEmployee =
-      Employee.simple(id: '__no_match__', name: '', role: '');
+  static final Employee _noMatchEmployee = Employee.simple(id: '__no_match__', name: '', role: '');
 
   static final Employee _guestEmployee = Employee(
     id: '',
@@ -200,8 +199,7 @@ class EcosystemProvider extends ChangeNotifier {
   double get userHeightCm => _userHeightCm;
   double get userWeightKg => _userWeightKg;
   double get dailyCalorieTarget => _dailyCalorieTarget ?? 2000.0;
-  bool get hasSetDailyCalorieTarget =>
-      _dailyCalorieTarget != null && _dailyCalorieTarget! > 0;
+  bool get hasSetDailyCalorieTarget => _dailyCalorieTarget != null && _dailyCalorieTarget! > 0;
   int get dailyStepGoal => _dailyStepGoal;
   bool get stepPermissionGranted => _stepPermissionGranted;
   Map<String, int> get dailyStepsMap => _dailyStepsMap;
@@ -235,8 +233,7 @@ class EcosystemProvider extends ChangeNotifier {
           final birthDate = DateTime.parse(emp.dob);
           final now = DateTime.now();
           age = now.year - birthDate.year;
-          if (now.month < birthDate.month ||
-              (now.month == birthDate.month && now.day < birthDate.day)) {
+          if (now.month < birthDate.month || (now.month == birthDate.month && now.day < birthDate.day)) {
             age--;
           }
           if (age < 18 || age > 80) age = 28;
@@ -252,8 +249,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   int getStepsForDate(DateTime date) {
-    final key =
-        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final key = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     if (_dailyStepsMap.containsKey(key)) {
       return _dailyStepsMap[key]!;
     }
@@ -262,23 +258,13 @@ class EcosystemProvider extends ChangeNotifier {
 
   List<FoodLogItem> getFoodLogsForDate(DateTime date) {
     return _dailyFoodLogs
-        .where(
-          (f) =>
-              f.timestamp.year == date.year &&
-              f.timestamp.month == date.month &&
-              f.timestamp.day == date.day,
-        )
+        .where((f) => f.timestamp.year == date.year && f.timestamp.month == date.month && f.timestamp.day == date.day)
         .toList();
   }
 
   List<WorkoutLogItem> getWorkoutLogsForDate(DateTime date) {
     return _dailyWorkoutLogs
-        .where(
-          (w) =>
-              w.timestamp.year == date.year &&
-              w.timestamp.month == date.month &&
-              w.timestamp.day == date.day,
-        )
+        .where((w) => w.timestamp.year == date.year && w.timestamp.month == date.month && w.timestamp.day == date.day)
         .toList();
   }
 
@@ -287,15 +273,11 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   double getCaloriesBurnedForDate(DateTime date) {
-    return getWorkoutLogsForDate(
-      date,
-    ).fold(0.0, (sum, w) => sum + w.caloriesBurned);
+    return getWorkoutLogsForDate(date).fold(0.0, (sum, w) => sum + w.caloriesBurned);
   }
 
   int getWorkoutMinutesForDate(DateTime date) {
-    return getWorkoutLogsForDate(
-      date,
-    ).fold(0, (sum, w) => sum + w.durationMinutes);
+    return getWorkoutLogsForDate(date).fold(0, (sum, w) => sum + w.durationMinutes);
   }
 
   int getWorkoutStepsForDate(DateTime date) {
@@ -310,9 +292,7 @@ class EcosystemProvider extends ChangeNotifier {
   bool _isToday(DateTime dt) {
     final now = DateTime.now();
     final localDt = dt.toLocal();
-    return localDt.year == now.year &&
-        localDt.month == now.month &&
-        localDt.day == now.day;
+    return localDt.year == now.year && localDt.month == now.month && localDt.day == now.day;
   }
 
   bool _isCurrentMonth(DateTime dt) {
@@ -326,20 +306,15 @@ class EcosystemProvider extends ChangeNotifier {
       .fold(0.0, (sum, a) => sum + a.hoursSpent);
 
   double get totalFriendsHoursToday => _familyActivityLogs
-      .where(
-        (a) => a.category == 'Friends & Colleagues' && _isToday(a.timestamp),
-      )
+      .where((a) => a.category == 'Friends & Colleagues' && _isToday(a.timestamp))
       .fold(0.0, (sum, a) => sum + a.hoursSpent);
 
-  double get totalOverallSocialHoursToday =>
-      totalFamilyHoursToday + totalFriendsHoursToday;
+  double get totalOverallSocialHoursToday => totalFamilyHoursToday + totalFriendsHoursToday;
 
   bool _isSameDayDate(DateTime a, DateTime b) {
     final localA = a.toLocal();
     final localB = b.toLocal();
-    return localA.year == localB.year &&
-        localA.month == localB.month &&
-        localA.day == localB.day;
+    return localA.year == localB.year && localA.month == localB.month && localA.day == localB.day;
   }
 
   double getFamilyHoursForDate(DateTime date) => _familyActivityLogs
@@ -347,20 +322,13 @@ class EcosystemProvider extends ChangeNotifier {
       .fold(0.0, (sum, a) => sum + a.hoursSpent);
 
   double getFriendsHoursForDate(DateTime date) => _familyActivityLogs
-      .where(
-        (a) =>
-            a.category == 'Friends & Colleagues' &&
-            _isSameDayDate(a.timestamp, date),
-      )
+      .where((a) => a.category == 'Friends & Colleagues' && _isSameDayDate(a.timestamp, date))
       .fold(0.0, (sum, a) => sum + a.hoursSpent);
 
-  double getTotalSocialHoursForDate(DateTime date) =>
-      getFamilyHoursForDate(date) + getFriendsHoursForDate(date);
+  double getTotalSocialHoursForDate(DateTime date) => getFamilyHoursForDate(date) + getFriendsHoursForDate(date);
 
   List<FamilyActivityItem> getFamilyActivitiesForDate(DateTime date) =>
-      _familyActivityLogs
-          .where((a) => _isSameDayDate(a.timestamp, date))
-          .toList();
+      _familyActivityLogs.where((a) => _isSameDayDate(a.timestamp, date)).toList();
 
   // Profile Pillar 3 & Document Custody State (Per-Employee Scoped)
   List<OriginalDocumentItem> _originalDocuments = [];
@@ -368,9 +336,7 @@ class EcosystemProvider extends ChangeNotifier {
   final Map<String, List<OriginalDocumentItem>> _employeeDocuments = {};
 
   List<OriginalDocumentItem> getEmployeeDocuments(String empId) {
-    final emp = _employees.firstWhereOrNull(
-      (e) => e.id == empId || e.empNo == empId,
-    );
+    final emp = _employees.firstWhereOrNull((e) => e.id == empId || e.empNo == empId);
     if (emp == null) return const [];
     // CEO, the Online Team Manager and External Support Staff are exempt from document vault submissions
     if (emp.isCeo || emp.isOtm || emp.isExternalSupport) {
@@ -395,21 +361,14 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   Future<List<OriginalDocumentItem>> loadEmployeeDocuments(String empId) async {
-    if (_employeeDocuments.containsKey(empId) &&
-        _employeeDocuments[empId]!.isNotEmpty) {
+    if (_employeeDocuments.containsKey(empId) && _employeeDocuments[empId]!.isNotEmpty) {
       return _employeeDocuments[empId]!;
     }
     try {
       final pillars = await _firebaseEmployeeService.loadEmployeePillars(empId);
-      if (pillars != null &&
-          pillars['documents'] is List &&
-          (pillars['documents'] as List).isNotEmpty) {
+      if (pillars != null && pillars['documents'] is List && (pillars['documents'] as List).isNotEmpty) {
         final list = (pillars['documents'] as List)
-            .map(
-              (d) => OriginalDocumentItem.fromMap(
-                Map<String, dynamic>.from(d as Map),
-              ),
-            )
+            .map((d) => OriginalDocumentItem.fromMap(Map<String, dynamic>.from(d as Map)))
             .toList();
         _employeeDocuments[empId] = list;
         if (empId == _activeEmpId) {
@@ -437,9 +396,7 @@ class EcosystemProvider extends ChangeNotifier {
     int count = 0;
     for (final e in _employees) {
       if (e.hasAttendanceAndGrooming && e.roleType != 'ceo') {
-        count += getEmployeeDocuments(
-          e.id,
-        ).where((d) => d.status == DocumentSubmissionStatus.submitted).length;
+        count += getEmployeeDocuments(e.id).where((d) => d.status == DocumentSubmissionStatus.submitted).length;
       }
     }
     return count;
@@ -448,23 +405,17 @@ class EcosystemProvider extends ChangeNotifier {
   int get allStaffPendingCount => allStaffDocsCount - allStaffSubmittedCount;
 
   int get totalOriginalsCount => _originalDocuments.length;
-  int get submittedOriginalsCount => _originalDocuments
-      .where((d) => d.status == DocumentSubmissionStatus.submitted)
-      .length;
-  int get pendingOriginalsCount => _originalDocuments
-      .where((d) => d.status == DocumentSubmissionStatus.pending)
-      .length;
-  int get verifyingOriginalsCount => _originalDocuments
-      .where((d) => d.status == DocumentSubmissionStatus.verifying)
-      .length;
+  int get submittedOriginalsCount =>
+      _originalDocuments.where((d) => d.status == DocumentSubmissionStatus.submitted).length;
+  int get pendingOriginalsCount => _originalDocuments.where((d) => d.status == DocumentSubmissionStatus.pending).length;
+  int get verifyingOriginalsCount =>
+      _originalDocuments.where((d) => d.status == DocumentSubmissionStatus.verifying).length;
 
   double get documentsSubmissionRatio {
     if (_originalDocuments.isEmpty) return 0.0;
     final mandatory = _originalDocuments.where((d) => d.isMandatory).toList();
     if (mandatory.isEmpty) return 0.0;
-    final submittedMandatory = mandatory
-        .where((d) => d.status == DocumentSubmissionStatus.submitted)
-        .length;
+    final submittedMandatory = mandatory.where((d) => d.status == DocumentSubmissionStatus.submitted).length;
     return submittedMandatory / mandatory.length;
   }
 
@@ -496,9 +447,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
     final row = currentEmployeeHrAttendanceRow;
     if (row != null) {
-      return row.presentDaysCount +
-          (row.lateCount <= 3 ? row.lateCount : 3) +
-          row.mnwDaysCount;
+      return row.presentDaysCount + (row.lateCount <= 3 ? row.lateCount : 3) + row.mnwDaysCount;
     }
     final now = DateTime.now();
     final logins = _attendancePunches
@@ -509,9 +458,7 @@ class EcosystemProvider extends ChangeNotifier {
               p.timestamp.year == now.year &&
               p.timestamp.month == now.month,
         )
-        .map(
-          (p) => '${p.timestamp.year}-${p.timestamp.month}-${p.timestamp.day}',
-        )
+        .map((p) => '${p.timestamp.year}-${p.timestamp.month}-${p.timestamp.day}')
         .toSet();
     return logins.length;
   }
@@ -528,8 +475,7 @@ class EcosystemProvider extends ChangeNotifier {
         try {
           final dt = DateTime(now.year, now.month, d);
           if (dt.weekday == DateTime.tuesday &&
-              (rec.type == HrAttendanceDayType.present ||
-                  rec.type == HrAttendanceDayType.mnw)) {
+              (rec.type == HrAttendanceDayType.present || rec.type == HrAttendanceDayType.mnw)) {
             otCount++;
           }
         } catch (_) {}
@@ -545,9 +491,7 @@ class EcosystemProvider extends ChangeNotifier {
               p.timestamp.month == now.month &&
               p.timestamp.weekday == DateTime.tuesday,
         )
-        .map(
-          (p) => '${p.timestamp.year}-${p.timestamp.month}-${p.timestamp.day}',
-        )
+        .map((p) => '${p.timestamp.year}-${p.timestamp.month}-${p.timestamp.day}')
         .toSet();
     return otLogins.length;
   }
@@ -596,16 +540,13 @@ class EcosystemProvider extends ChangeNotifier {
   List<SalesRecord> _salesRecords = [];
   final double _monthlySalesTarget = 2500000.0; // ₹25 Lakhs
   List<SalesRecord> get salesRecords => _salesRecords;
-  List<SalesRecord> get currentEmployeeSalesRecords =>
-      _salesRecords.where((s) => s.empId == _activeEmpId).toList();
+  List<SalesRecord> get currentEmployeeSalesRecords => _salesRecords.where((s) => s.empId == _activeEmpId).toList();
 
-  double get totalSalesAchieved => currentEmployeeSalesRecords
-      .where((s) => _isCurrentMonth(s.date))
-      .fold(0.0, (sum, s) => sum + s.amountInInr);
+  double get totalSalesAchieved =>
+      currentEmployeeSalesRecords.where((s) => _isCurrentMonth(s.date)).fold(0.0, (sum, s) => sum + s.amountInInr);
   double get monthlySalesTarget => _monthlySalesTarget;
-  double get salesAchievementPercentage => _monthlySalesTarget <= 0
-      ? 100.0
-      : ((totalSalesAchieved / _monthlySalesTarget) * 100.0).clamp(0.0, 150.0);
+  double get salesAchievementPercentage =>
+      _monthlySalesTarget <= 0 ? 100.0 : ((totalSalesAchieved / _monthlySalesTarget) * 100.0).clamp(0.0, 150.0);
 
   // Ring 5: Permission & Late Arrivals Account (4.0 hrs monthly balance + 1 CL rule)
   List<PermissionRecord> _permissionRecords = [];
@@ -622,9 +563,9 @@ class EcosystemProvider extends ChangeNotifier {
   /// Returns the latest active unacknowledged acceptance popup for the active session user
   /// (Permanently disabled as emergency leave & permission acceptance portals are eliminated)
   AcceptancePopupNotification? get currentAcceptancePopupForActiveUser {
-    final unacked = _acceptancePopups.where(
-      (p) => p.isTargetedFor(empId: activeEmpId, roleType: activeRole) && !_isBeforeMyJoin(p.timestamp),
-    ).toList();
+    final unacked = _acceptancePopups
+        .where((p) => p.isTargetedFor(empId: activeEmpId, roleType: activeRole) && !_isBeforeMyJoin(p.timestamp))
+        .toList();
     return unacked.isNotEmpty ? unacked.first : null;
   }
 
@@ -645,19 +586,14 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Returns designated Team Lead for an employee (department-aware: accounts team, showroom, online, etc.)
   Employee? getTeamLeadForEmployee(String empId) {
-    final emp = _employees.firstWhere(
-      (e) => e.id == empId,
-      orElse: () => _employees.first,
-    );
+    final emp = _employees.firstWhere((e) => e.id == empId, orElse: () => _employees.first);
     final empDept = emp.dept.toLowerCase().trim();
 
     // 1. Direct match: lead in the exact same department
     final deptLeads = _employees
         .where(
           (e) =>
-              (e.roleType == 'team_lead' ||
-                  e.roleType == 'dept_head' ||
-                  e.isTeamLead) &&
+              (e.roleType == 'team_lead' || e.roleType == 'dept_head' || e.isTeamLead) &&
               e.dept.toLowerCase().trim() == empDept &&
               e.id != emp.id,
         )
@@ -665,22 +601,14 @@ class EcosystemProvider extends ChangeNotifier {
     if (deptLeads.isNotEmpty) return deptLeads.first;
 
     // 2. If employee belongs to Online Team, E-Commerce, or External Support Staff, Praveenkumar M is designated lead
-    if (empDept.contains('online') ||
-        empDept.contains('e-commerce') ||
-        empDept.contains('external')) {
+    if (empDept.contains('online') || empDept.contains('e-commerce') || empDept.contains('external')) {
       final otm = _employees.where((e) => e.id == 'MN-TL1002').toList();
       if (otm.isNotEmpty) return otm.first;
     }
 
     // 3. Fallback: Any active department lead or team lead
     final anyLead = _employees
-        .where(
-          (e) =>
-              (e.roleType == 'team_lead' ||
-                  e.roleType == 'dept_head' ||
-                  e.isTeamLead) &&
-              e.id != emp.id,
-        )
+        .where((e) => (e.roleType == 'team_lead' || e.roleType == 'dept_head' || e.isTeamLead) && e.id != emp.id)
         .toList();
     return anyLead.isNotEmpty ? anyLead.first : null;
   }
@@ -697,20 +625,19 @@ class EcosystemProvider extends ChangeNotifier {
     String? department,
   }) {
     final now = DateTime.now();
-    final emp = _employees.firstWhereOrNull((e) => e.id == employeeId) ??
+    final emp =
+        _employees.firstWhereOrNull((e) => e.id == employeeId) ??
         Employee.simple(id: employeeId, name: employeeName, role: '');
     final empRole = requesterRole ?? emp.role;
     final empDept = department ?? emp.dept;
 
     // Resolve designated leadership recipients: HR, CEO, and TL
     final tl = getTeamLeadForEmployee(employeeId);
-    final hr = _employees.firstWhereOrNull(
-          (e) => e.roleType == 'hr' || e.id == 'MN-HR1001' || e.id == '7',
-        ) ??
+    final hr =
+        _employees.firstWhereOrNull((e) => e.roleType == 'hr' || e.id == 'MN-HR1001' || e.id == '7') ??
         Employee.simple(id: '7', name: 'HR', role: '');
-    final ceo = _employees.firstWhereOrNull(
-          (e) => e.roleType == 'ceo' || e.id == 'MN-CEO01',
-        ) ??
+    final ceo =
+        _employees.firstWhereOrNull((e) => e.roleType == 'ceo' || e.id == 'MN-CEO01') ??
         Employee.simple(id: 'MN-CEO01', name: 'CEO', role: '');
 
     final isPerm = requestType == AcceptanceRequestType.permission;
@@ -754,7 +681,7 @@ class EcosystemProvider extends ChangeNotifier {
       id: popup.id,
       title: title,
       body:
-          '$message Notified to HR (${hr.name}), CEO (${ceo.name}), and TL (${tl?.name ?? 'Praveenkumar M'}).',
+          '$message Notified to HR (${hr.name}), CEO (${ceo.name}), and TL${tl == null ? '' : ' (${tl.name})'}.',
       payload: isPerm ? 'permission_accepted' : 'leave_accepted',
     );
 
@@ -765,7 +692,7 @@ class EcosystemProvider extends ChangeNotifier {
         id: 'NOTIF-${popup.id}',
         title: title,
         content:
-            '$message\n\n📢 Official Distribution: HR (${hr.name}), CEO (${ceo.name}), and Team Lead (${tl?.name ?? 'Praveenkumar M'}).',
+            '$message\n\n📢 Official Distribution: HR (${hr.name}), CEO (${ceo.name}), and Team Lead (TL)${tl == null ? '' : ' ${tl.name}'}.',
         type: CompanyNotificationType.broadcastNotice,
         timestamp: now,
         senderName: approvedBy,
@@ -775,9 +702,7 @@ class EcosystemProvider extends ChangeNotifier {
       ),
     );
     _notifiedCompanyNotifIds.add('NOTIF-${popup.id}');
-    _firebaseEmployeeService
-        .saveCompanyNotification(_companyNotifications.first)
-        .catchError((err) {
+    _firebaseEmployeeService.saveCompanyNotification(_companyNotifications.first).catchError((err) {
       debugPrint('Firestore acceptance notice note: $err');
     });
 
@@ -800,8 +725,7 @@ class EcosystemProvider extends ChangeNotifier {
   int get selectedAttendanceMonth => _selectedAttendanceMonth;
 
   final Map<int, HrMonthlyAttendanceSheet> _monthlyAttendanceSheets = {};
-  Map<int, HrMonthlyAttendanceSheet> get monthlyAttendanceSheets =>
-      _monthlyAttendanceSheets;
+  Map<int, HrMonthlyAttendanceSheet> get monthlyAttendanceSheets => _monthlyAttendanceSheets;
 
   bool _isLoadingAttendanceSheet = false;
   bool get isLoadingAttendanceSheet => _isLoadingAttendanceSheet;
@@ -816,10 +740,7 @@ class EcosystemProvider extends ChangeNotifier {
   HrEmployeeAttendanceRow? get currentEmployeeHrAttendanceRow {
     final sheet = hrAttendanceSheet;
     if (sheet == null) return null;
-    return sheet.findForEmployee(
-      name: currentEmployee.name,
-      empNo: currentEmployee.empNo,
-    );
+    return sheet.findForEmployee(name: currentEmployee.name, empNo: currentEmployee.empNo);
   }
 
   /// List of all staff present in Google Sheets
@@ -835,14 +756,9 @@ class EcosystemProvider extends ChangeNotifier {
     if (sheet == null) return [];
 
     final activeEmpNos = _employees
-        .map(
-          (e) => (e.empNo.trim().isNotEmpty ? e.empNo.trim() : e.id.trim())
-              .toLowerCase(),
-        )
+        .map((e) => (e.empNo.trim().isNotEmpty ? e.empNo.trim() : e.id.trim()).toLowerCase())
         .toSet();
-    final activeNames = _employees
-        .map((e) => e.name.trim().toLowerCase())
-        .toSet();
+    final activeNames = _employees.map((e) => e.name.trim().toLowerCase()).toSet();
 
     return sheet.allSheetStaff.where((entry) {
       final empNoClean = entry.empNo.trim().toLowerCase();
@@ -854,18 +770,13 @@ class EcosystemProvider extends ChangeNotifier {
       final numClean = empNoClean.replaceAll(RegExp(r'[^0-9]'), '');
       if (numClean.isNotEmpty) {
         final matchesAnyActive = _employees.any((e) {
-          final eNum = (e.empNo.trim().isNotEmpty ? e.empNo : e.id).replaceAll(
-            RegExp(r'[^0-9]'),
-            '',
-          );
+          final eNum = (e.empNo.trim().isNotEmpty ? e.empNo : e.id).replaceAll(RegExp(r'[^0-9]'), '');
           return eNum.isNotEmpty && eNum == numClean;
         });
         if (matchesAnyActive) return false;
       }
 
-      if (activeNames.any(
-        (n) => n == nameClean || n.contains(nameClean) || nameClean.contains(n),
-      )) {
+      if (activeNames.any((n) => n == nameClean || n.contains(nameClean) || nameClean.contains(n))) {
         return false;
       }
       return true;
@@ -876,15 +787,9 @@ class EcosystemProvider extends ChangeNotifier {
   List<HrEmployeeAttendanceRow> get activeAttendanceSheetRows {
     final sheet = hrAttendanceSheet;
     if (sheet == null) return [];
-    final activeStaff = _employees
-        .where((e) => e.hasAttendanceAndGrooming && e.roleType != 'ceo')
-        .toList();
-    final activeNos = activeStaff
-        .map((e) => e.empNo.trim().isNotEmpty ? e.empNo.trim() : e.id.trim())
-        .toSet();
-    final activeNames = activeStaff
-        .map((e) => e.name.trim().toLowerCase())
-        .toSet();
+    final activeStaff = _employees.where((e) => e.hasAttendanceAndGrooming && e.roleType != 'ceo').toList();
+    final activeNos = activeStaff.map((e) => e.empNo.trim().isNotEmpty ? e.empNo.trim() : e.id.trim()).toSet();
+    final activeNames = activeStaff.map((e) => e.name.trim().toLowerCase()).toSet();
     return sheet.getActiveRowsFor(activeNos, activeNames);
   }
 
@@ -894,19 +799,13 @@ class EcosystemProvider extends ChangeNotifier {
   List<Employee> get staffMissingFromAttendanceSheet {
     final sheet = hrAttendanceSheet;
     if (sheet == null || sheet.allSheetStaff.isEmpty) return [];
-    final sheetEmpNos = sheet.allSheetStaff
-        .map((s) => s.empNo.trim().toLowerCase())
-        .toSet();
-    final sheetNames = sheet.allSheetStaff
-        .map((s) => s.name.trim().toLowerCase())
-        .where((n) => n.isNotEmpty)
-        .toSet();
+    final sheetEmpNos = sheet.allSheetStaff.map((s) => s.empNo.trim().toLowerCase()).toSet();
+    final sheetNames = sheet.allSheetStaff.map((s) => s.name.trim().toLowerCase()).where((n) => n.isNotEmpty).toSet();
     return _employees.where((e) {
       if (!e.hasAttendanceAndGrooming || e.isCeo || e.isHr) return false;
       if (e.empNo.trim().isEmpty) return false;
       final name = e.name.trim().toLowerCase();
-      return !sheetEmpNos.contains(e.empNo.trim().toLowerCase()) &&
-          !sheetNames.contains(name);
+      return !sheetEmpNos.contains(e.empNo.trim().toLowerCase()) && !sheetNames.contains(name);
     }).toList();
   }
 
@@ -919,10 +818,7 @@ class EcosystemProvider extends ChangeNotifier {
       notifyListeners();
 
       try {
-        final sheet =
-            await GoogleSheetsAttendanceService.fetchAttendanceSheetForMonth(
-              month,
-            );
+        final sheet = await GoogleSheetsAttendanceService.fetchAttendanceSheetForMonth(month);
         _monthlyAttendanceSheets[month] = sheet;
         if (month == DateTime.now().month) {
           _hrAttendanceSheet = sheet;
@@ -940,11 +836,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Sync live Google Sheets Attendance
-  Future<void> syncGoogleSheetsAttendance({
-    bool notifyIfUpdated = true,
-    bool forceRefresh = false,
-    int? month,
-  }) async {
+  Future<void> syncGoogleSheetsAttendance({bool notifyIfUpdated = true, bool forceRefresh = false, int? month}) async {
     if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
       _isLoadingAttendanceSheet = false;
       return;
@@ -975,8 +867,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (notifyIfUpdated && res.updatedDays.isNotEmpty) {
         final rawTitle = _hrAttendanceSheet?.monthTitle.trim() ?? '';
         final monthName = rawTitle.isNotEmpty
-            ? (rawTitle.substring(0, 1).toUpperCase() +
-                  rawTitle.substring(1).toLowerCase())
+            ? (rawTitle.substring(0, 1).toUpperCase() + rawTitle.substring(1).toLowerCase())
             : (GoogleSheetsAttendanceService.monthNames[targetMonthForNotice] ?? '');
         final sortedDays = res.updatedDays.toSet().toList()..sort();
         final daysStr = sortedDays.length == 1
@@ -1000,11 +891,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// On-demand force refresh from live Google Sheets (returns true on success)
   Future<bool> refreshGoogleSheetsAttendance({int? month}) async {
     try {
-      await syncGoogleSheetsAttendance(
-        notifyIfUpdated: false,
-        forceRefresh: true,
-        month: month,
-      );
+      await syncGoogleSheetsAttendance(notifyIfUpdated: false, forceRefresh: true, month: month);
       return _attendanceSheetError == null;
     } catch (e) {
       return false;
@@ -1023,11 +910,14 @@ class EcosystemProvider extends ChangeNotifier {
     final number = empNo.trim();
     final cleanName = _normName(name);
     if (number.isEmpty) {
-      return const NewHireCheck(NewHireCheckResult.missingNumber,
-          'Enter the employee number from the attendance sheet.');
+      return const NewHireCheck(
+        NewHireCheckResult.missingNumber,
+        'Enter the employee number from the attendance sheet.',
+      );
     }
 
-    final existing = findHiredEmployeeByIdOrEmpNo(number) ??
+    final existing =
+        findHiredEmployeeByIdOrEmpNo(number) ??
         (cleanName.isEmpty ? null : _employees.firstWhereOrNull((e) => _normName(e.name) == cleanName));
     if (existing != null) {
       final existingNo = existing.empNo.trim().isNotEmpty ? existing.empNo.trim() : existing.id;
@@ -1041,8 +931,10 @@ class EcosystemProvider extends ChangeNotifier {
 
     final sheetStaff = allGoogleSheetEmployees;
     if (sheetStaff.isEmpty) {
-      return const NewHireCheck(NewHireCheckResult.sheetUnavailable,
-          'Could not read the attendance Google Sheet. Check the internet and tap "Sync Sheets", then try again.');
+      return const NewHireCheck(
+        NewHireCheckResult.sheetUnavailable,
+        'Could not read the attendance Google Sheet. Check the internet and tap "Sync Sheets", then try again.',
+      );
     }
     final digits = number.replaceAll(RegExp(r'[^0-9]'), '');
     final entry = sheetStaff.firstWhereOrNull((e) {
@@ -1087,8 +979,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (cleanDigits.isNotEmpty) {
         final idDigits = emp.id.replaceAll(RegExp(r'[^0-9]'), '');
         final empNoDigits = emp.empNo.replaceAll(RegExp(r'[^0-9]'), '');
-        if (empNoDigits == cleanDigits ||
-            (idDigits.isNotEmpty && idDigits == cleanDigits)) {
+        if (empNoDigits == cleanDigits || (idDigits.isNotEmpty && idDigits == cleanDigits)) {
           return emp;
         }
       }
@@ -1097,17 +988,12 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Search Google Sheets roster for an employee ID or Name
-  List<GoogleSheetEmployeeEntry> findGoogleSheetEmployees(
-    String query, {
-    bool unassignedOnly = false,
-  }) {
+  List<GoogleSheetEmployeeEntry> findGoogleSheetEmployees(String query, {bool unassignedOnly = false}) {
     final clean = query.trim().toLowerCase();
     if (clean.isEmpty) return [];
 
     final cleanDigits = clean.replaceAll(RegExp(r'[^0-9]'), '');
-    final sourceList = unassignedOnly
-        ? unassignedGoogleSheetEmployees
-        : allGoogleSheetEmployees;
+    final sourceList = unassignedOnly ? unassignedGoogleSheetEmployees : allGoogleSheetEmployees;
 
     return sourceList.where((entry) {
       final empNoLower = entry.empNo.trim().toLowerCase();
@@ -1127,10 +1013,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// Formats raw attendance date input into one clean date: the latest day
   /// the update covers, e.g. "1 NOVEMBER ... 15 NOVEMBER" -> "November 15th",
   /// "15 Nov" -> "November 15th", "1-22" -> "November 22nd".
-  static String formatAttendanceDateLabel(
-    String rawInput, {
-    String? defaultMonth,
-  }) =>
+  static String formatAttendanceDateLabel(String rawInput, {String? defaultMonth}) =>
       formatAttendanceDate(rawInput, defaultMonth: defaultMonth);
 
   // ---- Checkpoint 1: check the sheet before telling everyone ----
@@ -1144,8 +1027,10 @@ class EcosystemProvider extends ChangeNotifier {
     final sheet = hrAttendanceSheet;
     if (sheet == null) return const AttendancePublishReport(sheetMissing: true);
     final now = DateTime.now();
-    final label = formatAttendanceDateLabel(dateText,
-        defaultMonth: GoogleSheetsAttendanceService.monthNames[_selectedAttendanceMonth]);
+    final label = formatAttendanceDateLabel(
+      dateText,
+      defaultMonth: GoogleSheetsAttendanceService.monthNames[_selectedAttendanceMonth],
+    );
     final dayMatch = RegExp(r'(\d{1,2})').firstMatch(label);
     final day = int.tryParse(dayMatch?.group(1) ?? '') ?? sheet.latestRecordedDay;
     var month = _selectedAttendanceMonth;
@@ -1239,28 +1124,17 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Broadcast high-priority workforce notice across app and local push notifications
-  void broadcastUniversalAnnouncement({
-    required String title,
-    required String message,
-    String category = 'hr',
-  }) {
+  void broadcastUniversalAnnouncement({required String title, required String message, String category = 'hr'}) {
     final notif = CompanyNotification(
       id: 'NOTIF-NOTICE-${DateTime.now().millisecondsSinceEpoch}',
       title: title,
       content: message,
       type: CompanyNotificationType.broadcastNotice,
       timestamp: DateTime.now(),
-      senderName: category == 'ceo'
-          ? 'M N Naveenraaj'
-          : 'HR Department',
+      senderName: category == 'ceo' ? 'M N Naveenraaj' : 'HR Department',
       senderRole: category == 'ceo' ? 'Managing Director & CEO' : 'HR Manager',
     );
-    PushNotificationService().showNotification(
-      id: notif.id,
-      title: title,
-      body: message,
-      payload: 'workforce_notice',
-    );
+    PushNotificationService().showNotification(id: notif.id, title: title, body: message, payload: 'workforce_notice');
     _companyNotifications.insert(0, notif);
     _notifiedCompanyNotifIds.add(notif.id);
     _firebaseEmployeeService.saveCompanyNotification(notif).catchError((err) {
@@ -1279,22 +1153,16 @@ class EcosystemProvider extends ChangeNotifier {
             p.status == 'Granted by HR (Pending CEO Approval)',
       )
       .toList();
-  List<PermissionRecord> get allApprovedPermissions =>
-      _permissionRecords.where((p) => p.status == 'Approved').toList();
+  List<PermissionRecord> get allApprovedPermissions => _permissionRecords.where((p) => p.status == 'Approved').toList();
 
-  List<PermissionRecord> get pendingHrPermissions =>
-      _permissionRecords.where((p) => p.isPendingHr).toList();
-  List<PermissionRecord> get pendingCeoPermissions =>
-      _permissionRecords.where((p) => p.isPendingCeo).toList();
+  List<PermissionRecord> get pendingHrPermissions => _permissionRecords.where((p) => p.isPendingHr).toList();
+  List<PermissionRecord> get pendingCeoPermissions => _permissionRecords.where((p) => p.isPendingCeo).toList();
 
   List<MedicalLeaveRecord> get medicalLeaveRecords => _medicalLeaveRecords;
-  List<MedicalLeaveRecord> get allPendingMedicalLeaves => _medicalLeaveRecords
-      .where((m) => m.status != 'Approved' && m.status != 'Rejected')
-      .toList();
-  List<MedicalLeaveRecord> get pendingHrMedicalLeaves =>
-      _medicalLeaveRecords.where((m) => m.isPendingHr).toList();
-  List<MedicalLeaveRecord> get pendingCeoMedicalLeaves =>
-      _medicalLeaveRecords.where((m) => m.isPendingCeo).toList();
+  List<MedicalLeaveRecord> get allPendingMedicalLeaves =>
+      _medicalLeaveRecords.where((m) => m.status != 'Approved' && m.status != 'Rejected').toList();
+  List<MedicalLeaveRecord> get pendingHrMedicalLeaves => _medicalLeaveRecords.where((m) => m.isPendingHr).toList();
+  List<MedicalLeaveRecord> get pendingCeoMedicalLeaves => _medicalLeaveRecords.where((m) => m.isPendingCeo).toList();
 
   List<PermissionRecord> get currentEmployeePermissionRecords =>
       _permissionRecords.where((p) => p.empId == _activeEmpId).toList();
@@ -1303,30 +1171,21 @@ class EcosystemProvider extends ChangeNotifier {
       _medicalLeaveRecords.where((m) => m.empId == _activeEmpId).toList();
 
   List<PermissionRecord> get currentEmployeeCurrentMonthPermissionRecords =>
-      currentEmployeePermissionRecords
-          .where((p) => _isCurrentMonth(p.date))
-          .toList();
+      currentEmployeePermissionRecords.where((p) => _isCurrentMonth(p.date)).toList();
 
   double get monthlyPermissionHoursLimit => _monthlyPermissionHoursLimit;
   int get monthlyCasualLeavesLimit => _monthlyCasualLeavesLimit;
 
-  double get totalPermissionHoursUsed =>
-      currentEmployeeCurrentMonthPermissionRecords
-          .where((p) => !p.isCasualLeave && p.status != 'Rejected')
-          .fold(0.0, (sum, p) => sum + p.actualHoursUsed);
+  double get totalPermissionHoursUsed => currentEmployeeCurrentMonthPermissionRecords
+      .where((p) => !p.isCasualLeave && p.status != 'Rejected')
+      .fold(0.0, (sum, p) => sum + p.actualHoursUsed);
 
   double get permissionHoursRemaining =>
-      (_monthlyPermissionHoursLimit - totalPermissionHoursUsed).clamp(
-        0.0,
-        _monthlyPermissionHoursLimit,
-      );
+      (_monthlyPermissionHoursLimit - totalPermissionHoursUsed).clamp(0.0, _monthlyPermissionHoursLimit);
 
-  bool get isPermissionExcessHalfDay =>
-      totalPermissionHoursUsed > _monthlyPermissionHoursLimit;
+  bool get isPermissionExcessHalfDay => totalPermissionHoursUsed > _monthlyPermissionHoursLimit;
 
-  int get casualLeavesUsed => currentEmployeeCurrentMonthPermissionRecords
-      .where((p) => p.isCasualLeave)
-      .length;
+  int get casualLeavesUsed => currentEmployeeCurrentMonthPermissionRecords.where((p) => p.isCasualLeave).length;
 
   double get salaryDeductionDays {
     double count = 0.0;
@@ -1346,12 +1205,9 @@ class EcosystemProvider extends ChangeNotifier {
   // Social Cause Pillar 5 State
   List<SocialCauseItem> _socialCauses = [];
   List<SocialCauseItem> get socialCauses => _socialCauses;
-  List<SocialCauseItem> get pendingSocialCauses =>
-      _socialCauses.where((c) => c.isPending).toList();
-  List<SocialCauseItem> get approvedSocialCauses =>
-      _socialCauses.where((c) => c.isApproved).toList();
-  List<SocialCauseItem> get currentEmployeeSocialCauses =>
-      _socialCauses.where((c) => c.empId == _activeEmpId).toList();
+  List<SocialCauseItem> get pendingSocialCauses => _socialCauses.where((c) => c.isPending).toList();
+  List<SocialCauseItem> get approvedSocialCauses => _socialCauses.where((c) => c.isApproved).toList();
+  List<SocialCauseItem> get currentEmployeeSocialCauses => _socialCauses.where((c) => c.empId == _activeEmpId).toList();
 
   // ---- Social cause goals, set by each person and changeable any time ----
   // Two goals: an amount (e.g. ₹5,000 a month) and a number of good deeds
@@ -1369,9 +1225,8 @@ class EcosystemProvider extends ChangeNotifier {
   String get socialCountPeriod => _socialCountPeriod;
 
   /// The amount goal for the whole month (a daily goal times the days in it).
-  double socialAmountGoalForMonth(DateTime m) => _socialAmountPeriod == 'day'
-      ? _socialAmountGoal * DateTime(m.year, m.month + 1, 0).day
-      : _socialAmountGoal;
+  double socialAmountGoalForMonth(DateTime m) =>
+      _socialAmountPeriod == 'day' ? _socialAmountGoal * DateTime(m.year, m.month + 1, 0).day : _socialAmountGoal;
 
   /// The deeds goal for the whole month (a daily goal times the days in it).
   int socialCountGoalForMonth(DateTime m) =>
@@ -1379,12 +1234,14 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// My approved deeds in [d]'s month (or only on [d] when [dayOnly]).
   List<SocialCauseItem> myApprovedSocialCauses(DateTime d, {bool dayOnly = false}) => _socialCauses
-      .where((c) =>
-          c.empId == _activeEmpId &&
-          c.isApproved &&
-          c.date.year == d.year &&
-          c.date.month == d.month &&
-          (!dayOnly || c.date.day == d.day))
+      .where(
+        (c) =>
+            c.empId == _activeEmpId &&
+            c.isApproved &&
+            c.date.year == d.year &&
+            c.date.month == d.month &&
+            (!dayOnly || c.date.day == d.day),
+      )
       .toList();
 
   void setSocialGoals({
@@ -1398,16 +1255,18 @@ class EcosystemProvider extends ChangeNotifier {
     _socialCountGoal = count.clamp(1, 1000);
     _socialCountPeriod = countPeriod == 'day' ? 'day' : 'month';
     notifyListeners();
-    _firebaseEmployeeService.saveEmployeePillar(
-      empId: _activeEmpId,
-      pillarKey: 'socialGoals',
-      data: {
-        'amount': _socialAmountGoal,
-        'amountPeriod': _socialAmountPeriod,
-        'count': _socialCountGoal,
-        'countPeriod': _socialCountPeriod,
-      },
-    ).catchError((Object e) => debugPrint('Saving social goals failed: $e'));
+    _firebaseEmployeeService
+        .saveEmployeePillar(
+          empId: _activeEmpId,
+          pillarKey: 'socialGoals',
+          data: {
+            'amount': _socialAmountGoal,
+            'amountPeriod': _socialAmountPeriod,
+            'count': _socialCountGoal,
+            'countPeriod': _socialCountPeriod,
+          },
+        )
+        .catchError((Object e) => debugPrint('Saving social goals failed: $e'));
   }
 
   // Company Universal Notification Feed (Birthdays, Milestones, Social Deeds, Management Broadcasts, SOP To-Dos)
@@ -1415,26 +1274,19 @@ class EcosystemProvider extends ChangeNotifier {
   List<CompanyNotification> get companyNotifications => _companyNotifications;
   List<CompanyNotification> get activeCompanyNotifications {
     final now = DateTime.now();
-    final list = _companyNotifications
-        .where(
-          (n) {
-            if (!n.isValid ||
-                n.isDismissedBy(_activeEmpId) ||
-                !n.isTargetedFor(_activeEmpId) ||
-                _isBeforeMyJoin(n.timestamp)) {
-              return false;
-            }
-            final isCeleb = n.type == CompanyNotificationType.birthday ||
-                n.type == CompanyNotificationType.anniversary;
-            if (isCeleb) {
-              return n.timestamp.year == now.year &&
-                  n.timestamp.month == now.month &&
-                  n.timestamp.day == now.day;
-            }
-            return true;
-          },
-        )
-        .toList();
+    final list = _companyNotifications.where((n) {
+      if (!n.isValid ||
+          n.isDismissedBy(_activeEmpId) ||
+          !n.isTargetedFor(_activeEmpId) ||
+          _isBeforeMyJoin(n.timestamp)) {
+        return false;
+      }
+      final isCeleb = n.type == CompanyNotificationType.birthday || n.type == CompanyNotificationType.anniversary;
+      if (isCeleb) {
+        return n.timestamp.year == now.year && n.timestamp.month == now.month && n.timestamp.day == now.day;
+      }
+      return true;
+    }).toList();
 
     // Ensure active celebration events for today are guaranteed in the notification feed
     for (final event in todayCelebrations) {
@@ -1442,10 +1294,7 @@ class EcosystemProvider extends ChangeNotifier {
           _activeEmpId == event.employeeId ||
           currentEmployee.id == event.employeeId ||
           (isCeo && event.employeeId == 'MN-CEO01') ||
-          (isHr &&
-              (event.employeeId == '7' ||
-                  event.employeeId == 'MN-HR001' ||
-                  event.employeeId == 'MN-HR1001'));
+          (isHr && (event.employeeId == '7' || event.employeeId == 'MN-HR001' || event.employeeId == 'MN-HR1001'));
 
       final notifId = isSelf
           ? 'NOTIF-MYCELEB-${event.type}-${event.employeeId}-${now.year}_${now.month}_${now.day}'
@@ -1464,9 +1313,7 @@ class EcosystemProvider extends ChangeNotifier {
                       ? '🎂 Birthday Celebration Today!'
                       : '💐 Wedding Anniversary Celebration Today!'),
             content: isSelf ? event.message : event.othersMessage,
-            type: event.type == 'birthday'
-                ? CompanyNotificationType.birthday
-                : CompanyNotificationType.anniversary,
+            type: event.type == 'birthday' ? CompanyNotificationType.birthday : CompanyNotificationType.anniversary,
             timestamp: now,
             senderName: 'M N Naveenraaj',
             senderRole: 'Managing Director & CEO',
@@ -1488,8 +1335,7 @@ class EcosystemProvider extends ChangeNotifier {
     return t.isBefore(joined.subtract(const Duration(minutes: 1)));
   }
 
-  int get unreadNotificationCount =>
-      activeCompanyNotifications.where((n) => !n.isReadBy(_activeEmpId)).length;
+  int get unreadNotificationCount => activeCompanyNotifications.where((n) => !n.isReadBy(_activeEmpId)).length;
   final Set<String> _notifiedCompanyNotifIds = {};
   bool _initialCompanyNotifsLoaded = false;
   int _notifSequence = 0;
@@ -1497,9 +1343,7 @@ class EcosystemProvider extends ChangeNotifier {
   // Personal Notes (Strictly private & confidential per active user)
   List<PersonalNote> _personalNotes = [];
   List<PersonalNote> get myPersonalNotes {
-    final list = _personalNotes
-        .where((n) => n.ownerEmpId == _activeEmpId)
-        .toList();
+    final list = _personalNotes.where((n) => n.ownerEmpId == _activeEmpId).toList();
     list.sort((a, b) {
       if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
       return b.updatedAt.compareTo(a.updatedAt);
@@ -1507,23 +1351,18 @@ class EcosystemProvider extends ChangeNotifier {
     return list;
   }
 
-  void _syncAndPushIncomingNotifications(
-    List<CompanyNotification> remoteNotifs,
-  ) {
+  void _syncAndPushIncomingNotifications(List<CompanyNotification> remoteNotifs) {
     if (!_initialCompanyNotifsLoaded) {
       _initialCompanyNotifsLoaded = true;
       final now = DateTime.now();
       for (final notif in remoteNotifs) {
         final isTodayCelebration =
-            (notif.type == CompanyNotificationType.birthday ||
-                notif.type == CompanyNotificationType.anniversary) &&
+            (notif.type == CompanyNotificationType.birthday || notif.type == CompanyNotificationType.anniversary) &&
             notif.timestamp.year == now.year &&
             notif.timestamp.month == now.month &&
             notif.timestamp.day == now.day;
 
-        if (isTodayCelebration &&
-            !notif.isReadBy(_activeEmpId) &&
-            notif.isTargetedFor(_activeEmpId)) {
+        if (isTodayCelebration && !notif.isReadBy(_activeEmpId) && notif.isTargetedFor(_activeEmpId)) {
           PushNotificationService().showNotification(
             id: notif.id,
             title: notif.title,
@@ -1538,12 +1377,10 @@ class EcosystemProvider extends ChangeNotifier {
 
     final now = DateTime.now();
     for (final notif in remoteNotifs) {
-      final isCeleb = notif.type == CompanyNotificationType.birthday ||
-          notif.type == CompanyNotificationType.anniversary;
+      final isCeleb =
+          notif.type == CompanyNotificationType.birthday || notif.type == CompanyNotificationType.anniversary;
       if (isCeleb &&
-          (notif.timestamp.year != now.year ||
-              notif.timestamp.month != now.month ||
-              notif.timestamp.day != now.day)) {
+          (notif.timestamp.year != now.year || notif.timestamp.month != now.month || notif.timestamp.day != now.day)) {
         _firebaseEmployeeService.deleteCompanyNotification(notif.id).catchError((_) {});
         continue;
       }
@@ -1605,9 +1442,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (lower.contains(entry.key)) {
         if (entry.value != now.month) return false;
         // Check if current day appears as a number token in the date string
-        final dayMatch = RegExp(
-          r'\b0?([1-9]|[12][0-9]|3[01])\b',
-        ).allMatches(lower);
+        final dayMatch = RegExp(r'\b0?([1-9]|[12][0-9]|3[01])\b').allMatches(lower);
         for (final m in dayMatch) {
           final val = int.tryParse(m.group(0)!);
           if (val == now.day) return true;
@@ -1658,10 +1493,8 @@ class EcosystemProvider extends ChangeNotifier {
             employeeName: emp.name,
             isFemale: emp.isFemale,
             type: 'birthday',
-            message:
-                '🎉 Happy Birthday ${emp.name}! May all your dreams come true! 🎂',
-            othersMessage:
-                '🎉 Today is ${emp.name}\'s Birthday, wish ${emp.isFemale ? "her" : "him"} the best! 🎂',
+            message: '🎉 Happy Birthday ${emp.name}! May all your dreams come true! 🎂',
+            othersMessage: '🎉 Today is ${emp.name}\'s Birthday, wish ${emp.isFemale ? "her" : "him"} the best! 🎂',
             date: '${now.day}/${now.month}',
           ),
         );
@@ -1675,10 +1508,8 @@ class EcosystemProvider extends ChangeNotifier {
             employeeName: emp.name,
             isFemale: emp.isFemale,
             type: 'anniversary',
-            message:
-                '💍 Happy Wedding Anniversary ${emp.name}! Wishing you a lifetime of joy and togetherness! 💐',
-            othersMessage:
-                '💍 Today is ${emp.name}\'s Wedding Anniversary, wish them the best! 💐',
+            message: '💍 Happy Wedding Anniversary ${emp.name}! Wishing you a lifetime of joy and togetherness! 💐',
+            othersMessage: '💍 Today is ${emp.name}\'s Wedding Anniversary, wish them the best! 💐',
             date: '${now.day}/${now.month}',
           ),
         );
@@ -1688,52 +1519,46 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   Future<void> _cleanupPastCelebrationsFromFirebase(DateTime now) async {
-    final stale = _companyNotifications
-        .where(
-          (n) {
-            final isCeleb = n.type == CompanyNotificationType.birthday ||
-                n.type == CompanyNotificationType.anniversary ||
-                n.id.contains('NOTIF-CELEB') ||
-                n.id.contains('NOTIF-MYCELEB');
-            if (!isCeleb) return false;
+    final stale = _companyNotifications.where((n) {
+      final isCeleb =
+          n.type == CompanyNotificationType.birthday ||
+          n.type == CompanyNotificationType.anniversary ||
+          n.id.contains('NOTIF-CELEB') ||
+          n.id.contains('NOTIF-MYCELEB');
+      if (!isCeleb) return false;
 
-            // 1. Check if it's from a different day
-            final isDifferentDay = n.timestamp.year != now.year ||
-                n.timestamp.month != now.month ||
-                n.timestamp.day != now.day;
-            if (isDifferentDay) return true;
+      // 1. Check if it's from a different day
+      final isDifferentDay =
+          n.timestamp.year != now.year || n.timestamp.month != now.month || n.timestamp.day != now.day;
+      if (isDifferentDay) return true;
 
-            // 2. If it's an anniversary notification, strictly verify the employee is married and has an anniversary date
-            //    (only once the live staff directory has loaded, so a real post is never deleted early)
-            if (_remoteEmployeesLoaded &&
-                (n.type == CompanyNotificationType.anniversary ||
-                n.id.contains('anniversary') ||
-                n.title.toLowerCase().contains('anniversary'))) {
-              Employee? targetEmp;
-              for (final e in _employees) {
-                if (n.targetEmpIds.contains(e.id) ||
-                    n.id.contains('-${e.id}-') ||
-                    (e.name.isNotEmpty && n.title.contains(e.name))) {
-                  targetEmp = e;
-                  break;
-                }
-              }
-              if (targetEmp == null ||
-                  targetEmp.relationshipStatus.trim().toLowerCase() != 'married' ||
-                  targetEmp.anniversaryDate.trim().isEmpty) {
-                return true; // Spurious anniversary notification -> mark for immediate removal!
-              }
-            }
-            return false;
-          },
-        )
-        .toList();
+      // 2. If it's an anniversary notification, strictly verify the employee is married and has an anniversary date
+      //    (only once the live staff directory has loaded, so a real post is never deleted early)
+      if (_remoteEmployeesLoaded &&
+          (n.type == CompanyNotificationType.anniversary ||
+              n.id.contains('anniversary') ||
+              n.title.toLowerCase().contains('anniversary'))) {
+        Employee? targetEmp;
+        for (final e in _employees) {
+          if (n.targetEmpIds.contains(e.id) ||
+              n.id.contains('-${e.id}-') ||
+              (e.name.isNotEmpty && n.title.contains(e.name))) {
+            targetEmp = e;
+            break;
+          }
+        }
+        if (targetEmp == null ||
+            targetEmp.relationshipStatus.trim().toLowerCase() != 'married' ||
+            targetEmp.anniversaryDate.trim().isEmpty) {
+          return true; // Spurious anniversary notification -> mark for immediate removal!
+        }
+      }
+      return false;
+    }).toList();
 
     for (final oldNotif in stale) {
       _companyNotifications.removeWhere((item) => item.id == oldNotif.id);
-      _firebaseEmployeeService
-          .deleteCompanyNotification(oldNotif.id)
-          .catchError((_) {});
+      _firebaseEmployeeService.deleteCompanyNotification(oldNotif.id).catchError((_) {});
     }
     await _firebaseEmployeeService.purgeExpiredCelebrations();
   }
@@ -1751,10 +1576,8 @@ class EcosystemProvider extends ChangeNotifier {
     final todayStr = '${now.year}_${now.month}_${now.day}';
 
     for (final event in events) {
-      final broadcastId =
-          'NOTIF-CELEB-${event.type}-${event.employeeId}-$todayStr';
-      final personalId =
-          'NOTIF-MYCELEB-${event.type}-${event.employeeId}-$todayStr';
+      final broadcastId = 'NOTIF-CELEB-${event.type}-${event.employeeId}-$todayStr';
+      final personalId = 'NOTIF-MYCELEB-${event.type}-${event.employeeId}-$todayStr';
 
       final notifTitle = event.type == 'birthday'
           ? '🎂 Birthday Celebration Today!'
@@ -1765,9 +1588,7 @@ class EcosystemProvider extends ChangeNotifier {
         id: broadcastId,
         title: notifTitle,
         content: event.othersMessage,
-        type: event.type == 'birthday'
-            ? CompanyNotificationType.birthday
-            : CompanyNotificationType.anniversary,
+        type: event.type == 'birthday' ? CompanyNotificationType.birthday : CompanyNotificationType.anniversary,
         timestamp: now,
         senderName: 'M N Naveenraaj',
         senderRole: 'Managing Director & CEO',
@@ -1781,9 +1602,7 @@ class EcosystemProvider extends ChangeNotifier {
         id: personalId,
         title: personalNotifTitle,
         content: event.message,
-        type: event.type == 'birthday'
-            ? CompanyNotificationType.birthday
-            : CompanyNotificationType.anniversary,
+        type: event.type == 'birthday' ? CompanyNotificationType.birthday : CompanyNotificationType.anniversary,
         timestamp: now,
         senderName: 'M N Naveenraaj',
         senderRole: 'Managing Director & CEO',
@@ -1798,43 +1617,27 @@ class EcosystemProvider extends ChangeNotifier {
       }
 
       // Sync to Firebase Cloud Firestore (guarded per day)
-      final firestoreSavedKey =
-          'celebration_firestore_saved_${event.type}_${event.employeeId}_$todayStr';
+      final firestoreSavedKey = 'celebration_firestore_saved_${event.type}_${event.employeeId}_$todayStr';
       if (!(prefs.getBool(firestoreSavedKey) ?? false)) {
-        _firebaseEmployeeService
-            .saveCompanyNotification(broadcastNotif)
-            .catchError((err) {
-              debugPrint(
-                'Firestore broadcast celebration notification error: $err',
-              );
-            });
-        _firebaseEmployeeService
-            .saveCompanyNotification(personalNotif)
-            .catchError((err) {
-              debugPrint(
-                'Firestore personal celebration notification error: $err',
-              );
-            });
+        _firebaseEmployeeService.saveCompanyNotification(broadcastNotif).catchError((err) {
+          debugPrint('Firestore broadcast celebration notification error: $err');
+        });
+        _firebaseEmployeeService.saveCompanyNotification(personalNotif).catchError((err) {
+          debugPrint('Firestore personal celebration notification error: $err');
+        });
         await prefs.setBool(firestoreSavedKey, true);
       }
 
       // 3. Deliver native push notifications to this device for active user (once per employee per day)
-      final localPushKey =
-          'celeb_push_shown_${_activeEmpId}_${event.type}_${event.employeeId}_$todayStr';
+      final localPushKey = 'celeb_push_shown_${_activeEmpId}_${event.type}_${event.employeeId}_$todayStr';
       final bool alreadyPushedToDevice = prefs.getBool(localPushKey) ?? false;
 
       if (!alreadyPushedToDevice) {
         final isSelf =
             _activeEmpId == event.employeeId ||
-            currentEmployee.name.toLowerCase().contains(
-              event.employeeName.toLowerCase(),
-            ) ||
-            (isCeo &&
-                (event.employeeId == 'MN-CEO01' ||
-                    event.employeeName.toLowerCase().contains('naveenraaj'))) ||
-            (isHr &&
-                (event.employeeId == 'MN-HR001' ||
-                    event.employeeName.toLowerCase().contains('mohankumar')));
+            currentEmployee.name.toLowerCase().contains(event.employeeName.toLowerCase()) ||
+            (isCeo && (event.employeeId == 'MN-CEO01' || event.employeeName.toLowerCase().contains('naveenraaj'))) ||
+            (isHr && (event.employeeId == 'MN-HR001' || event.employeeName.toLowerCase().contains('mohankumar')));
 
         if (isSelf) {
           await PushNotificationService().showNotification(
@@ -1878,9 +1681,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   // Attendance Pillar 4 & eSSL Security Biometric Device State
   List<AttendancePunchRecord> _attendancePunches = [];
-  EsslDeviceConfig _esslConfig = EsslDeviceConfig(
-    lastSyncTime: DateTime.now().subtract(const Duration(minutes: 5)),
-  );
+  EsslDeviceConfig _esslConfig = EsslDeviceConfig(lastSyncTime: DateTime.now().subtract(const Duration(minutes: 5)));
 
   List<AttendancePunchRecord> get attendancePunches => _attendancePunches;
   EsslDeviceConfig get esslConfig => _esslConfig;
@@ -1900,8 +1701,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     // Overnight shift link: if early morning before 12 PM with no login today,
     // link yesterday evening's open shift login
-    if (now.hour < 12 &&
-        !todayList.any((p) => p.punchType == AttendancePunchType.login)) {
+    if (now.hour < 12 && !todayList.any((p) => p.punchType == AttendancePunchType.login)) {
       final yesterday = now.subtract(const Duration(days: 1));
       final yesterdayLogins =
           _attendancePunches
@@ -1935,36 +1735,28 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   AttendancePunchRecord? get todayLoginPunch {
-    final logins = currentEmployeeTodayPunches
-        .where((p) => p.punchType == AttendancePunchType.login)
-        .toList();
+    final logins = currentEmployeeTodayPunches.where((p) => p.punchType == AttendancePunchType.login).toList();
     if (logins.isEmpty) return null;
     logins.sort((a, b) => a.timestamp.compareTo(b.timestamp));
     return logins.first;
   }
 
   AttendancePunchRecord? get todayLogoutPunch {
-    final logouts = currentEmployeeTodayPunches
-        .where((p) => p.punchType == AttendancePunchType.logout)
-        .toList();
+    final logouts = currentEmployeeTodayPunches.where((p) => p.punchType == AttendancePunchType.logout).toList();
     if (logouts.isEmpty) return null;
     logouts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
     return logouts.first;
   }
 
   AttendancePunchRecord? get todayLunchOutPunch {
-    final list = currentEmployeeTodayPunches
-        .where((p) => p.punchType == AttendancePunchType.breakOut)
-        .toList();
+    final list = currentEmployeeTodayPunches.where((p) => p.punchType == AttendancePunchType.breakOut).toList();
     if (list.isEmpty) return null;
     list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
     return list.first;
   }
 
   AttendancePunchRecord? get todayLunchInPunch {
-    final list = currentEmployeeTodayPunches
-        .where((p) => p.punchType == AttendancePunchType.breakIn)
-        .toList();
+    final list = currentEmployeeTodayPunches.where((p) => p.punchType == AttendancePunchType.breakIn).toList();
     if (list.isEmpty) return null;
     list.sort((a, b) => a.timestamp.compareTo(b.timestamp));
     return list.first;
@@ -1982,27 +1774,18 @@ class EcosystemProvider extends ChangeNotifier {
       if (todayLogoutPunch != null) {
         return 45; // Capped at standard 45 mins if shift already ended
       }
-      final elapsed = DateTime.now()
-          .difference(todayLunchOutPunch!.timestamp)
-          .inMinutes;
-      return elapsed.clamp(
-        0,
-        60,
-      ); // Cap unclosed active lunch break at 60 mins max
+      final elapsed = DateTime.now().difference(todayLunchOutPunch!.timestamp).inMinutes;
+      return elapsed.clamp(0, 60); // Cap unclosed active lunch break at 60 mins max
     }
     final end = todayLunchInPunch!.timestamp;
-    return end
-        .difference(todayLunchOutPunch!.timestamp)
-        .inMinutes
-        .clamp(0, 180);
+    return end.difference(todayLunchOutPunch!.timestamp).inMinutes.clamp(0, 180);
   }
 
   bool get hasLoggedAttendanceToday => todayLoginPunch != null;
 
   bool get isCurrentlyOnDuty =>
       hasLoggedAttendanceToday &&
-      (todayLogoutPunch == null ||
-          todayLoginPunch!.timestamp.isAfter(todayLogoutPunch!.timestamp));
+      (todayLogoutPunch == null || todayLoginPunch!.timestamp.isAfter(todayLogoutPunch!.timestamp));
 
   // Shift starts at 09:30 AM
   bool get isAttendanceOnTime {
@@ -2040,9 +1823,7 @@ class EcosystemProvider extends ChangeNotifier {
     if (!hasLoggedAttendanceToday) return const Color(0xFFEF4444);
     if (isCurrentlyOnLunch) return const Color(0xFF3B82F6);
     if (todayLogoutPunch != null) {
-      return todayNetWorkDurationHours < 8.0
-          ? const Color(0xFFF59E0B)
-          : const Color(0xFFF65C8F);
+      return todayNetWorkDurationHours < 8.0 ? const Color(0xFFF59E0B) : const Color(0xFFF65C8F);
     }
     if (isAttendanceOnTime) return const Color(0xFF10B981);
     return const Color(0xFFEAB308);
@@ -2050,10 +1831,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Consolidated Daily Attendance Summary for ALL employees (used by CEO & HR suites)
   HrEmployeeAttendanceRow? getEmployeeSheetRow(String empId) {
-    final emp = _employees.firstWhere(
-      (e) => e.id == empId || e.empNo == empId,
-      orElse: () => currentEmployee,
-    );
+    final emp = _employees.firstWhere((e) => e.id == empId || e.empNo == empId, orElse: () => currentEmployee);
     return hrAttendanceSheet?.findForEmployee(name: emp.name, empNo: emp.empNo);
   }
 
@@ -2114,9 +1892,7 @@ class EcosystemProvider extends ChangeNotifier {
             isCurrentlyOnDuty: false,
             lunchDurationMinutes: 0,
             netWorkHours: 0,
-            status: isAbsent
-                ? DailyAttendanceStatus.absent
-                : DailyAttendanceStatus.weekOff,
+            status: isAbsent ? DailyAttendanceStatus.absent : DailyAttendanceStatus.weekOff,
           ),
         );
         continue;
@@ -2135,53 +1911,36 @@ class EcosystemProvider extends ChangeNotifier {
           )
           .toList();
 
-      final logins = empPunches
-          .where((p) => p.punchType == AttendancePunchType.login)
-          .toList();
+      final logins = empPunches.where((p) => p.punchType == AttendancePunchType.login).toList();
       logins.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       final login = logins.isNotEmpty ? logins.first : null;
 
-      final logouts = empPunches
-          .where((p) => p.punchType == AttendancePunchType.logout)
-          .toList();
+      final logouts = empPunches.where((p) => p.punchType == AttendancePunchType.logout).toList();
       logouts.sort((a, b) => b.timestamp.compareTo(a.timestamp));
       final logout = logouts.isNotEmpty ? logouts.first : null;
 
-      final lunchOuts = empPunches
-          .where((p) => p.punchType == AttendancePunchType.breakOut)
-          .toList();
+      final lunchOuts = empPunches.where((p) => p.punchType == AttendancePunchType.breakOut).toList();
       lunchOuts.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       final lunchOut = lunchOuts.isNotEmpty ? lunchOuts.first : null;
 
-      final lunchIns = empPunches
-          .where((p) => p.punchType == AttendancePunchType.breakIn)
-          .toList();
+      final lunchIns = empPunches.where((p) => p.punchType == AttendancePunchType.breakIn).toList();
       lunchIns.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       final lunchIn = lunchIns.isNotEmpty ? lunchIns.first : null;
 
       bool isPresent = login != null;
       bool isOnTime =
-          login != null &&
-          ((login.timestamp.hour < 9) ||
-              (login.timestamp.hour == 9 && login.timestamp.minute <= 45));
-      bool isOnLunch =
-          lunchOut != null &&
-          (lunchIn == null || lunchOut.timestamp.isAfter(lunchIn.timestamp));
+          login != null && ((login.timestamp.hour < 9) || (login.timestamp.hour == 9 && login.timestamp.minute <= 45));
+      bool isOnLunch = lunchOut != null && (lunchIn == null || lunchOut.timestamp.isAfter(lunchIn.timestamp));
       bool isOnDuty = isPresent && logout == null;
 
       int lunchMins = 0;
       if (lunchOut != null) {
         if (lunchIn != null) {
-          lunchMins = lunchIn.timestamp
-              .difference(lunchOut.timestamp)
-              .inMinutes
-              .clamp(0, 180);
+          lunchMins = lunchIn.timestamp.difference(lunchOut.timestamp).inMinutes.clamp(0, 180);
         } else if (logout != null) {
           lunchMins = 45; // Capped if shift completed
         } else {
-          final elapsed = DateTime.now()
-              .difference(lunchOut.timestamp)
-              .inMinutes;
+          final elapsed = DateTime.now().difference(lunchOut.timestamp).inMinutes;
           lunchMins = elapsed.clamp(0, 60); // Capped at 60 mins max
         }
       }
@@ -2204,12 +1963,9 @@ class EcosystemProvider extends ChangeNotifier {
         }
       } else {
         // Evaluate from Google Sheet / Official HR Master Ledger
-        final isManuallyAbsent =
-            _absentEmployeeIds.contains(emp.id) ||
-            _absentEmployeeIds.contains(emp.empNo);
+        final isManuallyAbsent = _absentEmployeeIds.contains(emp.id) || _absentEmployeeIds.contains(emp.empNo);
         final isManuallyPresent =
-            _manuallyPresentEmployeeIds.contains(emp.id) ||
-            _manuallyPresentEmployeeIds.contains(emp.empNo);
+            _manuallyPresentEmployeeIds.contains(emp.id) || _manuallyPresentEmployeeIds.contains(emp.empNo);
 
         if (isManuallyAbsent) {
           isPresent = false;
@@ -2223,10 +1979,7 @@ class EcosystemProvider extends ChangeNotifier {
           status = DailyAttendanceStatus.presentOnTime;
         } else {
           final sheet = hrAttendanceSheet;
-          final hrRow = sheet?.findForEmployee(
-            name: emp.name,
-            empNo: emp.empNo,
-          );
+          final hrRow = sheet?.findForEmployee(name: emp.name, empNo: emp.empNo);
           final todayRec = hrRow?.days[now.day];
           final isTuesday = now.weekday == DateTime.tuesday;
 
@@ -2236,8 +1989,7 @@ class EcosystemProvider extends ChangeNotifier {
             isOnTime = false;
             isOnDuty = false;
             status = DailyAttendanceStatus.weekOff;
-          } else if (todayRec != null &&
-              todayRec.type != HrAttendanceDayType.pendingUpdate) {
+          } else if (todayRec != null && todayRec.type != HrAttendanceDayType.pendingUpdate) {
             // Authoritative entry exists for today in HR Sheet
             if (todayRec.type == HrAttendanceDayType.leaveCl ||
                 todayRec.type == HrAttendanceDayType.leaveLop ||
@@ -2257,9 +2009,7 @@ class EcosystemProvider extends ChangeNotifier {
               isPresent = true;
               isOnTime = true;
               isOnDuty = !isShopClosed;
-              status = isShopClosed
-                  ? DailyAttendanceStatus.completed
-                  : DailyAttendanceStatus.presentOnTime;
+              status = isShopClosed ? DailyAttendanceStatus.completed : DailyAttendanceStatus.presentOnTime;
             }
           } else {
             // Attendance for the day is not yet updated in the sheet!
@@ -2298,51 +2048,28 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// 7-day attendance & activity performance records for employee self-review derived from official Google Sheets ledger
-  List<EmployeeActivityDayRecord> getPast7DaysAttendanceForEmployee(
-    String empId,
-  ) {
+  List<EmployeeActivityDayRecord> getPast7DaysAttendanceForEmployee(String empId) {
     final now = DateTime.now();
     final List<EmployeeActivityDayRecord> records = [];
 
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-    final emp = _employees.firstWhere(
-      (e) => e.id == empId || e.empNo == empId,
-      orElse: () => currentEmployee,
-    );
+    final emp = _employees.firstWhere((e) => e.id == empId || e.empNo == empId, orElse: () => currentEmployee);
 
     // CEO and OTM Praveenkumar are completely exempt from attendance
     if (!emp.hasAttendanceAndGrooming) {
       return records;
     }
 
-    final hrRow = hrAttendanceSheet?.findForEmployee(
-      name: emp.name,
-      empNo: emp.empNo,
-    );
+    final hrRow = hrAttendanceSheet?.findForEmployee(name: emp.name, empNo: emp.empNo);
 
     for (int i = 0; i <= 6; i++) {
       final targetDate = now.subtract(Duration(days: i));
       final isToday = i == 0;
       final dayName = days[targetDate.weekday - 1];
       final monthName = months[targetDate.month - 1];
-      final dateLabel = isToday
-          ? 'Today ($monthName ${targetDate.day})'
-          : '$dayName, $monthName ${targetDate.day}';
+      final dateLabel = isToday ? 'Today ($monthName ${targetDate.day})' : '$dayName, $monthName ${targetDate.day}';
 
       if (hrRow != null) {
         final dayRecord = hrRow.days[targetDate.day];
@@ -2488,12 +2215,8 @@ class EcosystemProvider extends ChangeNotifier {
           lunchOutTime: '--',
           lunchInTime: '--',
           netHours: '--',
-          status: targetDate.weekday == DateTime.tuesday
-              ? 'Tuesday Week-off'
-              : 'Yet to update',
-          statusColor: targetDate.weekday == DateTime.tuesday
-              ? const Color(0xFF94A3B8)
-              : const Color(0xFFF59E0B),
+          status: targetDate.weekday == DateTime.tuesday ? 'Tuesday Week-off' : 'Yet to update',
+          statusColor: targetDate.weekday == DateTime.tuesday ? const Color(0xFF94A3B8) : const Color(0xFFF59E0B),
           isOvertime: false,
           isWeekoff: targetDate.weekday == DateTime.tuesday,
         ),
@@ -2505,37 +2228,17 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Full monthly calendar attendance records (Jan to Dec, 28/29/30/31 full calendar days)
   /// Tuesday is weekoff, but if attendance is marked it is recorded as Tuesday Overtime (OT).
-  List<EmployeeActivityDayRecord> getMonthlyAttendanceForEmployee(
-    String empId, {
-    int? year,
-    int? month,
-  }) {
+  List<EmployeeActivityDayRecord> getMonthlyAttendanceForEmployee(String empId, {int? year, int? month}) {
     final now = DateTime.now();
     final y = year ?? now.year;
     final m = month ?? now.month;
     final totalDays = DateTime(y, m + 1, 0).day;
     final List<EmployeeActivityDayRecord> records = [];
 
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-    final emp = _employees.firstWhere(
-      (e) => e.id == empId || e.empNo == empId,
-      orElse: () => currentEmployee,
-    );
+    final emp = _employees.firstWhere((e) => e.id == empId || e.empNo == empId, orElse: () => currentEmployee);
     final sheet = _monthlyAttendanceSheets[m] ?? _hrAttendanceSheet;
     final hrRow = sheet?.findForEmployee(name: emp.name, empNo: emp.empNo);
 
@@ -2544,9 +2247,7 @@ class EcosystemProvider extends ChangeNotifier {
       final isToday = (y == now.year && m == now.month && day == now.day);
       final dayName = days[targetDate.weekday - 1];
       final monthName = months[targetDate.month - 1];
-      final dateLabel = isToday
-          ? 'Today ($monthName $day)'
-          : '$dayName, $monthName $day';
+      final dateLabel = isToday ? 'Today ($monthName $day)' : '$dayName, $monthName $day';
       final isTuesday = targetDate.weekday == DateTime.tuesday;
 
       final dayPunches = _attendancePunches
@@ -2559,40 +2260,24 @@ class EcosystemProvider extends ChangeNotifier {
           )
           .toList();
 
-      final logins =
-          dayPunches
-              .where((p) => p.punchType == AttendancePunchType.login)
-              .toList()
-            ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-      final logouts =
-          dayPunches
-              .where((p) => p.punchType == AttendancePunchType.logout)
-              .toList()
-            ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
-      final lunchOuts =
-          dayPunches
-              .where((p) => p.punchType == AttendancePunchType.breakOut)
-              .toList()
-            ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
-      final lunchIns =
-          dayPunches
-              .where((p) => p.punchType == AttendancePunchType.breakIn)
-              .toList()
-            ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      final logins = dayPunches.where((p) => p.punchType == AttendancePunchType.login).toList()
+        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      final logouts = dayPunches.where((p) => p.punchType == AttendancePunchType.logout).toList()
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      final lunchOuts = dayPunches.where((p) => p.punchType == AttendancePunchType.breakOut).toList()
+        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      final lunchIns = dayPunches.where((p) => p.punchType == AttendancePunchType.breakIn).toList()
+        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 
       final login = logins.isNotEmpty ? logins.first : null;
       final lunchOut = lunchOuts.isNotEmpty ? lunchOuts.first : null;
       final lunchIn = lunchIns.isNotEmpty ? lunchIns.first : null;
-      AttendancePunchRecord? resolvedLogout = logouts.isNotEmpty
-          ? logouts.first
-          : null;
+      AttendancePunchRecord? resolvedLogout = logouts.isNotEmpty ? logouts.first : null;
 
       String inStr = login?.timeString ?? '--:-- --';
       final lunchOutStr = lunchOut?.timeString ?? '--:-- --';
       final lunchInStr = lunchIn?.timeString ?? '--:-- --';
-      String outStr =
-          resolvedLogout?.timeString ??
-          (isToday && login != null ? 'Active / On Duty' : '--:-- --');
+      String outStr = resolvedLogout?.timeString ?? (isToday && login != null ? 'Active / On Duty' : '--:-- --');
 
       String netHoursStr = '--';
       String statusStr = 'No Punch';
@@ -2603,18 +2288,11 @@ class EcosystemProvider extends ChangeNotifier {
       final hrDay = hrRow?.days[day];
 
       if (login != null) {
-        final endTime =
-            resolvedLogout?.timestamp ??
-            (isToday ? DateTime.now() : login.timestamp);
+        final endTime = resolvedLogout?.timestamp ?? (isToday ? DateTime.now() : login.timestamp);
         int lunchMins = 0;
         if (lunchOut != null) {
-          final endL =
-              lunchIn?.timestamp ??
-              (isToday ? DateTime.now() : lunchOut.timestamp);
-          lunchMins = endL
-              .difference(lunchOut.timestamp)
-              .inMinutes
-              .clamp(0, 300);
+          final endL = lunchIn?.timestamp ?? (isToday ? DateTime.now() : lunchOut.timestamp);
+          lunchMins = endL.difference(lunchOut.timestamp).inMinutes.clamp(0, 300);
         }
         final grossMins = endTime.difference(login.timestamp).inMinutes;
         final netMins = (grossMins - lunchMins).clamp(0, 24 * 60);
@@ -2627,10 +2305,7 @@ class EcosystemProvider extends ChangeNotifier {
           statusStr = 'Tuesday Overtime (${hrs}h ${mins}m)';
           statusColor = const Color(0xFFF65C8F);
         } else if (isToday) {
-          final isOnLunch =
-              lunchOut != null &&
-              (lunchIn == null ||
-                  lunchOut.timestamp.isAfter(lunchIn.timestamp));
+          final isOnLunch = lunchOut != null && (lunchIn == null || lunchOut.timestamp.isAfter(lunchIn.timestamp));
           if (isOnLunch) {
             statusStr = 'On Lunch Break';
             statusColor = const Color(0xFFF59E0B);
@@ -2642,9 +2317,7 @@ class EcosystemProvider extends ChangeNotifier {
             statusColor = const Color(0xFF10B981);
           }
         } else {
-          statusStr = resolvedLogout != null
-              ? 'Shift Over (${hrs}h ${mins}m)'
-              : 'Present (${hrs}h ${mins}m)';
+          statusStr = resolvedLogout != null ? 'Shift Over (${hrs}h ${mins}m)' : 'Present (${hrs}h ${mins}m)';
           statusColor = const Color(0xFF10B981);
         }
       } else if (hrDay != null) {
@@ -2665,8 +2338,7 @@ class EcosystemProvider extends ChangeNotifier {
             inStr = '09:30 AM';
             outStr = '08:30 PM';
             netHoursStr = 'Full Day OT';
-          } else if (hrDay.type == HrAttendanceDayType.leaveCl ||
-              hrDay.type == HrAttendanceDayType.leaveLop) {
+          } else if (hrDay.type == HrAttendanceDayType.leaveCl || hrDay.type == HrAttendanceDayType.leaveLop) {
             statusStr = hrDay.displayLabel;
             statusColor = const Color(0xFFEF4444);
           } else {
@@ -2795,10 +2467,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   int get pillar2FamilyScore {
     if (totalFamilyHoursToday > 0) {
-      return (totalFamilyHoursToday >= 1.0
-              ? 100
-              : (totalFamilyHoursToday * 100).round())
-          .clamp(0, 100);
+      return (totalFamilyHoursToday >= 1.0 ? 100 : (totalFamilyHoursToday * 100).round()).clamp(0, 100);
     }
     if (_familyActivityLogs.isNotEmpty) return 60;
     return 0; // No time logged today -> 0%
@@ -2811,9 +2480,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     double total = 0.0;
     // 1. Document Vault Custody (50% of Pillar 3)
-    final docRatio = _originalDocuments.isEmpty
-        ? 1.0
-        : documentsSubmissionRatio;
+    final docRatio = _originalDocuments.isEmpty ? 1.0 : documentsSubmissionRatio;
     total += docRatio * 50.0;
 
     // 2. Daily Retail Showroom Grooming & Attire (50% of Pillar 3)
@@ -2830,10 +2497,7 @@ class EcosystemProvider extends ChangeNotifier {
     final row = currentEmployeeHrAttendanceRow;
     if (row != null) {
       final recorded = row.recordedDaysCount > 0 ? row.recordedDaysCount : 14;
-      final attended =
-          row.presentDaysCount +
-          (row.lateCount <= 3 ? row.lateCount : 3) +
-          row.mnwDaysCount;
+      final attended = row.presentDaysCount + (row.lateCount <= 3 ? row.lateCount : 3) + row.mnwDaysCount;
       double ratio = (attended / recorded) * 100.0;
       if (row.latePenaltyDays > 0) {
         ratio -= (row.latePenaltyDays * 5.0);
@@ -2858,9 +2522,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     final s4 = pillar4AttendanceScore;
-    return ((s1 * 0.25) + (s2 * 0.25) + (s3 * 0.25) + (s4 * 0.25))
-        .round()
-        .clamp(0, 100);
+    return ((s1 * 0.25) + (s2 * 0.25) + (s3 * 0.25) + (s4 * 0.25)).round().clamp(0, 100);
   }
 
   // Holistic Status Rating (4 Pillars: Health, Family, Profile, Attendance)
@@ -2907,8 +2569,7 @@ class EcosystemProvider extends ChangeNotifier {
           status: 'Good (Green)',
           description:
               'BMI is ${currentBmi.toStringAsFixed(1)} (Healthy) and workout logged ($totalWorkoutMinutes mins).',
-          improvementAction:
-              'Keep eating healthy meals and drinking plenty of water.',
+          improvementAction: 'Keep eating healthy meals and drinking plenty of water.',
           isCompromised: false,
           indicatorColor: const Color(0xFF10B981),
           icon: Icons.health_and_safety,
@@ -2921,8 +2582,7 @@ class EcosystemProvider extends ChangeNotifier {
           status: 'Needs Attention (Yellow)',
           description:
               'BMI is ${currentBmi.toStringAsFixed(1)} ($bmiCategory). ${hasWorkout ? "$totalWorkoutMinutes mins workout logged." : "No workout logged today."}',
-          improvementAction:
-              'Log daily workout activities and meals in Pillar Commitment 1.',
+          improvementAction: 'Log daily workout activities and meals in Pillar Commitment 1.',
           isCompromised: true,
           indicatorColor: const Color(0xFFF59E0B),
           icon: Icons.health_and_safety,
@@ -2933,10 +2593,8 @@ class EcosystemProvider extends ChangeNotifier {
         PillarLagItem(
           pillarTitle: 'Pillar Commitment 1: Health & Wellness',
           status: 'Action Needed (Red)',
-          description:
-              'Height and Weight need to be added. No workout logged today.',
-          improvementAction:
-              'Calibrate height/weight and log activities in Pillar Commitment 1.',
+          description: 'Height and Weight need to be added. No workout logged today.',
+          improvementAction: 'Calibrate height/weight and log activities in Pillar Commitment 1.',
           isCompromised: true,
           indicatorColor: const Color(0xFFEF4444),
           icon: Icons.health_and_safety,
@@ -2951,8 +2609,7 @@ class EcosystemProvider extends ChangeNotifier {
         PillarLagItem(
           pillarTitle: 'Pillar Commitment 2: Family & Friends',
           status: 'Good (Green)',
-          description:
-              'Spent ${famHours.toStringAsFixed(1)} hours of quality time with family or friends today.',
+          description: 'Spent ${famHours.toStringAsFixed(1)} hours of quality time with family or friends today.',
           improvementAction: 'Keep spending relaxed time with loved ones.',
           isCompromised: false,
           indicatorColor: const Color(0xFF10B981),
@@ -2964,10 +2621,8 @@ class EcosystemProvider extends ChangeNotifier {
         PillarLagItem(
           pillarTitle: 'Pillar Commitment 2: Family & Friends',
           status: 'On Track (Yellow)',
-          description:
-              'Family activities recorded this week. No time logged today yet.',
-          improvementAction:
-              'Spend 30 minutes having dinner or talking with family in Pillar Commitment 2.',
+          description: 'Family activities recorded this week. No time logged today yet.',
+          improvementAction: 'Spend 30 minutes having dinner or talking with family in Pillar Commitment 2.',
           isCompromised: true,
           indicatorColor: const Color(0xFFF59E0B),
           icon: Icons.family_restroom,
@@ -2979,8 +2634,7 @@ class EcosystemProvider extends ChangeNotifier {
           pillarTitle: 'Pillar Commitment 2: Family & Friends',
           status: 'Not Logged Yet (Yellow)',
           description: 'No time logged with family or friends today.',
-          improvementAction:
-              'Spend 30 minutes having dinner or talking with family in Pillar Commitment 2.',
+          improvementAction: 'Spend 30 minutes having dinner or talking with family in Pillar Commitment 2.',
           isCompromised: true,
           indicatorColor: const Color(0xFFF59E0B),
           icon: Icons.family_restroom,
@@ -2989,19 +2643,15 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     // Pillar 3: Document Submission Vault Custody (Exempt for CEO)
-    final isCeo =
-        currentEmployee.roleType.toLowerCase() == 'ceo' ||
-        currentEmployee.id.toUpperCase() == 'MN-CEO01';
+    final isCeo = currentEmployee.roleType.toLowerCase() == 'ceo' || currentEmployee.id.toUpperCase() == 'MN-CEO01';
     if (!isCeo) {
       if (_originalDocuments.isEmpty) {
         lags.add(
           PillarLagItem(
             pillarTitle: 'Pillar Commitment 3: Document Submission',
             status: 'Need to be added (Yellow)',
-            description:
-                'No certificates submitted yet to digital vault custody.',
-            improvementAction:
-                'Submit original certificates to HR in Pillar Commitment 3.',
+            description: 'No certificates submitted yet to digital vault custody.',
+            improvementAction: 'Submit original certificates to HR in Pillar Commitment 3.',
             isCompromised: true,
             indicatorColor: const Color(0xFFF59E0B),
             icon: Icons.lock_outline,
@@ -3009,19 +2659,14 @@ class EcosystemProvider extends ChangeNotifier {
         );
       } else {
         final pendingMandatory = _originalDocuments
-            .where(
-              (d) =>
-                  d.isMandatory &&
-                  d.status != DocumentSubmissionStatus.submitted,
-            )
+            .where((d) => d.isMandatory && d.status != DocumentSubmissionStatus.submitted)
             .toList();
         if (pendingMandatory.isEmpty) {
           lags.add(
             PillarLagItem(
               pillarTitle: 'Pillar Commitment 3: Document Submission',
               status: 'All Submitted (Green)',
-              description:
-                  'All required original certificates are safely submitted to company vault.',
+              description: 'All required original certificates are safely submitted to company vault.',
               improvementAction: 'All certificates are verified by HR.',
               isCompromised: false,
               indicatorColor: const Color(0xFF10B981),
@@ -3029,23 +2674,15 @@ class EcosystemProvider extends ChangeNotifier {
             ),
           );
         } else {
-          final names = pendingMandatory
-              .map((d) => d.title.split('(').first.trim())
-              .join(', ');
+          final names = pendingMandatory.map((d) => d.title.split('(').first.trim()).join(', ');
           lags.add(
             PillarLagItem(
               pillarTitle: 'Pillar Commitment 3: Document Submission',
-              status: pendingMandatory.length == 1
-                  ? '1 Document Pending (Yellow)'
-                  : 'Documents Missing (Red)',
-              description:
-                  '${pendingMandatory.length} required original document(s) not yet submitted: $names.',
-              improvementAction:
-                  'Submit your pending documents to HR in Pillar Commitment 3.',
+              status: pendingMandatory.length == 1 ? '1 Document Pending (Yellow)' : 'Documents Missing (Red)',
+              description: '${pendingMandatory.length} required original document(s) not yet submitted: $names.',
+              improvementAction: 'Submit your pending documents to HR in Pillar Commitment 3.',
               isCompromised: true,
-              indicatorColor: pendingMandatory.length == 1
-                  ? const Color(0xFFF59E0B)
-                  : const Color(0xFFEF4444),
+              indicatorColor: pendingMandatory.length == 1 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
               icon: Icons.warning_amber_rounded,
             ),
           );
@@ -3055,17 +2692,13 @@ class EcosystemProvider extends ChangeNotifier {
 
     // Pillar 3: Grooming & Uniform (Omitted for OTM Praveenkumar & CEO)
     if (currentEmployee.hasAttendanceAndGrooming) {
-      if (groomingAudits.any(
-        (g) => g.empId == _activeEmpId && _isToday(g.date),
-      )) {
+      if (groomingAudits.any((g) => g.empId == _activeEmpId && _isToday(g.date))) {
         if (groomingPercentage >= 80) {
           lags.add(
             PillarLagItem(
               pillarTitle: 'Pillar Commitment 3: Grooming & Uniform',
-              status:
-                  'Great (${groomingPercentage.toStringAsFixed(0)}% • $groomingDailyPoints/50 pts)',
-              description:
-                  'Clean uniform, proper haircut, and ID card all verified.',
+              status: 'Great (${groomingPercentage.toStringAsFixed(0)}% • $groomingDailyPoints/50 pts)',
+              description: 'Clean uniform, proper haircut, and ID card all verified.',
               improvementAction: 'Keep up the neat and clean presentation.',
               isCompromised: false,
               indicatorColor: const Color(0xFF10B981),
@@ -3076,16 +2709,11 @@ class EcosystemProvider extends ChangeNotifier {
           lags.add(
             PillarLagItem(
               pillarTitle: 'Pillar Commitment 3: Grooming & Uniform',
-              status:
-                  'Needs Improvement (${groomingPercentage.toStringAsFixed(0)}% • $groomingDailyPoints/50 pts)',
-              description:
-                  'Grooming compliance is below 80%. Please follow dress code guidelines.',
-              improvementAction:
-                  'Speak with HR to review uniform and haircut requirements.',
+              status: 'Needs Improvement (${groomingPercentage.toStringAsFixed(0)}% • $groomingDailyPoints/50 pts)',
+              description: 'Grooming compliance is below 80%. Please follow dress code guidelines.',
+              improvementAction: 'Speak with HR to review uniform and haircut requirements.',
               isCompromised: true,
-              indicatorColor: groomingPercentage >= 60
-                  ? const Color(0xFFF59E0B)
-                  : const Color(0xFFEF4444),
+              indicatorColor: groomingPercentage >= 60 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444),
               icon: Icons.style,
             ),
           );
@@ -3095,10 +2723,8 @@ class EcosystemProvider extends ChangeNotifier {
           PillarLagItem(
             pillarTitle: 'Pillar Commitment 3: Grooming & Uniform',
             status: 'Compliant (100% • Standard)',
-            description:
-                'In clean corporate uniform and standard presentation. Daily HR check pending.',
-            improvementAction:
-                'Maintain clean uniform, polished shoes, and company ID card.',
+            description: 'In clean corporate uniform and standard presentation. Daily HR check pending.',
+            improvementAction: 'Maintain clean uniform, polished shoes, and company ID card.',
             isCompromised: false,
             indicatorColor: const Color(0xFF10B981),
             icon: Icons.content_cut,
@@ -3134,8 +2760,7 @@ class EcosystemProvider extends ChangeNotifier {
             description: hrRow.isPermissionExceeded
                 ? 'Monthly permission time exceeded 4.0 hours (${hrRow.totalPermissionHours.toStringAsFixed(1)}h used).'
                 : 'Loss of Pay leaves incurred (${hrRow.lopDaysUsed.toStringAsFixed(1)} LOP days).',
-            improvementAction:
-                'Keep permission time within 4.0 hours per month.',
+            improvementAction: 'Keep permission time within 4.0 hours per month.',
             isCompromised: true,
             indicatorColor: const Color(0xFFEF4444),
             icon: Icons.warning_amber_rounded,
@@ -3143,8 +2768,7 @@ class EcosystemProvider extends ChangeNotifier {
         );
       }
     } else {
-      if (!isPermissionExcessHalfDay &&
-          casualLeavesUsed <= _monthlyCasualLeavesLimit) {
+      if (!isPermissionExcessHalfDay && casualLeavesUsed <= _monthlyCasualLeavesLimit) {
         lags.add(
           PillarLagItem(
             pillarTitle: 'Pillar Commitment 3: Permissions & Leaves',
@@ -3166,8 +2790,7 @@ class EcosystemProvider extends ChangeNotifier {
             pillarTitle: 'Pillar Commitment 3: Permissions & Leaves',
             status: 'Leaves Exceeded (Red)',
             description: reason,
-            improvementAction:
-                'Keep permission time within 4.0 hours per month.',
+            improvementAction: 'Keep permission time within 4.0 hours per month.',
             isCompromised: true,
             indicatorColor: const Color(0xFFEF4444),
             icon: Icons.warning_amber_rounded,
@@ -3179,13 +2802,8 @@ class EcosystemProvider extends ChangeNotifier {
     // Pillar 4: Attendance & Punctuality (Official HR Master Ledger - Omitted for OTM & CEO)
     if (currentEmployee.hasAttendanceAndGrooming) {
       if (hrRow != null) {
-        final recorded = hrRow.recordedDaysCount > 0
-            ? hrRow.recordedDaysCount
-            : 14;
-        final attended =
-            hrRow.presentDaysCount +
-            (hrRow.lateCount <= 3 ? hrRow.lateCount : 3) +
-            hrRow.mnwDaysCount;
+        final recorded = hrRow.recordedDaysCount > 0 ? hrRow.recordedDaysCount : 14;
+        final attended = hrRow.presentDaysCount + (hrRow.lateCount <= 3 ? hrRow.lateCount : 3) + hrRow.mnwDaysCount;
         final attPct = ((attended / recorded) * 100.0).clamp(0.0, 100.0);
         if (hrRow.lateCount <= 3 && hrRow.lopDaysUsed == 0) {
           lags.add(
@@ -3194,8 +2812,7 @@ class EcosystemProvider extends ChangeNotifier {
               status: 'Good (${attPct.toStringAsFixed(0)}% • Green)',
               description:
                   'HR Ledger (Nov 1–$recorded): ${hrRow.presentDaysCount} days present, ${hrRow.lateCount} lates (within 3 allowed), ${hrRow.clDaysUsed} CL used.',
-              improvementAction:
-                  'Attendance verified and approved by HR department in Master Ledger.',
+              improvementAction: 'Attendance verified and approved by HR department in Master Ledger.',
               isCompromised: false,
               indicatorColor: const Color(0xFF10B981),
               icon: Icons.assignment_turned_in_rounded,
@@ -3205,12 +2822,10 @@ class EcosystemProvider extends ChangeNotifier {
           lags.add(
             PillarLagItem(
               pillarTitle: 'Pillar Commitment 4: Attendance (HR Master Ledger)',
-              status:
-                  'Needs Attention (${attPct.toStringAsFixed(0)}% • Yellow)',
+              status: 'Needs Attention (${attPct.toStringAsFixed(0)}% • Yellow)',
               description:
                   'HR Ledger (Nov 1–$recorded): ${hrRow.lateCount} lates (${hrRow.latePenaltyDays} penalty), ${hrRow.lopDaysUsed} LOP days.',
-              improvementAction:
-                  'Maintain regular punctuality (maximum 3 lates per month).',
+              improvementAction: 'Maintain regular punctuality (maximum 3 lates per month).',
               isCompromised: true,
               indicatorColor: const Color(0xFFF59E0B),
               icon: Icons.warning_amber_rounded,
@@ -3222,10 +2837,8 @@ class EcosystemProvider extends ChangeNotifier {
           PillarLagItem(
             pillarTitle: 'Pillar Commitment 4: Attendance (HR Master Ledger)',
             status: 'Audited by HR (Green)',
-            description:
-                'Attendance recorded and uploaded by HR. Contact HR for any spreadsheet adjustments.',
-            improvementAction:
-                'Daily attendance ledger maintained via Google Sheets.',
+            description: 'Attendance recorded and uploaded by HR. Contact HR for any spreadsheet adjustments.',
+            improvementAction: 'Daily attendance ledger maintained via Google Sheets.',
             isCompromised: false,
             indicatorColor: const Color(0xFF10B981),
             icon: Icons.assignment_turned_in_rounded,
@@ -3261,23 +2874,16 @@ class EcosystemProvider extends ChangeNotifier {
     return const Color(0xFFEF4444); // red
   }
 
-  double get minIdealWeight =>
-      18.5 * (_userHeightCm / 100.0) * (_userHeightCm / 100.0);
-  double get maxIdealWeight =>
-      24.9 * (_userHeightCm / 100.0) * (_userHeightCm / 100.0);
+  double get minIdealWeight => 18.5 * (_userHeightCm / 100.0) * (_userHeightCm / 100.0);
+  double get maxIdealWeight => 24.9 * (_userHeightCm / 100.0) * (_userHeightCm / 100.0);
 
-  double get totalCaloriesConsumed => _dailyFoodLogs
-      .where((f) => _isToday(f.timestamp))
-      .fold(0.0, (sum, f) => sum + f.calories);
-  double get totalCaloriesBurned => _dailyWorkoutLogs
-      .where((w) => _isToday(w.timestamp))
-      .fold(0.0, (sum, w) => sum + w.caloriesBurned);
-  int get totalWorkoutMinutes => _dailyWorkoutLogs
-      .where((w) => _isToday(w.timestamp))
-      .fold(0, (sum, w) => sum + w.durationMinutes);
-  int get totalWorkoutSteps => _dailyWorkoutLogs
-      .where((w) => _isToday(w.timestamp))
-      .fold(0, (sum, w) => sum + w.steps);
+  double get totalCaloriesConsumed =>
+      _dailyFoodLogs.where((f) => _isToday(f.timestamp)).fold(0.0, (sum, f) => sum + f.calories);
+  double get totalCaloriesBurned =>
+      _dailyWorkoutLogs.where((w) => _isToday(w.timestamp)).fold(0.0, (sum, w) => sum + w.caloriesBurned);
+  int get totalWorkoutMinutes =>
+      _dailyWorkoutLogs.where((w) => _isToday(w.timestamp)).fold(0, (sum, w) => sum + w.durationMinutes);
+  int get totalWorkoutSteps => _dailyWorkoutLogs.where((w) => _isToday(w.timestamp)).fold(0, (sum, w) => sum + w.steps);
   double get netCalories => totalCaloriesConsumed - totalCaloriesBurned;
 
   Employee get currentEmployee {
@@ -3292,10 +2898,7 @@ class EcosystemProvider extends ChangeNotifier {
       return _guestEmployee;
     }
     final emp = _employees.firstWhereOrNull(
-      (e) =>
-          e.id == _activeEmpId ||
-          e.empNo == _activeEmpId ||
-          e.email.toLowerCase() == _activeEmpId.toLowerCase(),
+      (e) => e.id == _activeEmpId || e.empNo == _activeEmpId || e.email.toLowerCase() == _activeEmpId.toLowerCase(),
     );
     if (emp != null) return emp;
     if (_activeRole == 'hr') {
@@ -3332,14 +2935,9 @@ class EcosystemProvider extends ChangeNotifier {
             e.id == empId ||
             (e.empNo.isNotEmpty && e.empNo == empId) ||
             e.email.toLowerCase() == empId.toLowerCase() ||
-            ((e.isHr || e.id == '7') &&
-                (empId == 'MN-HR1001' ||
-                    empId == 'MN-HR001' ||
-                    empId.toLowerCase() == 'hr')) ||
-            (e.isCeo &&
-                (empId == 'MN-CEO01' || empId.toLowerCase() == 'ceo')) ||
-            ((e.isTeamLead || e.isOtm) &&
-                (empId == 'MN-TL1002' || empId.toLowerCase() == 'otm')),
+            ((e.isHr || e.id == '7') && (empId == 'MN-HR1001' || empId == 'MN-HR001' || empId.toLowerCase() == 'hr')) ||
+            (e.isCeo && (empId == 'MN-CEO01' || empId.toLowerCase() == 'ceo')) ||
+            ((e.isTeamLead || e.isOtm) && (empId == 'MN-TL1002' || empId.toLowerCase() == 'otm')),
         orElse: () => _noMatchEmployee,
       );
     } catch (_) {
@@ -3352,8 +2950,12 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     final isNaveen = emp.id == 'MN-CEO01' || emp.email.toLowerCase().contains('ceo');
-    final isMohan = emp.id == '7' || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
-    final isPraveen = emp.id == 'MN-TL1002' || emp.email.toLowerCase().contains('praveen') || (emp.isOtm && emp.dept.toLowerCase().contains('online'));
+    final isMohan =
+        emp.id == '7' || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
+    final isPraveen =
+        emp.id == 'MN-TL1002' ||
+        emp.email.toLowerCase().contains('praveen') ||
+        (emp.isOtm && emp.dept.toLowerCase().contains('online'));
 
     final possibleIds = <String>{
       empId,
@@ -3365,26 +2967,11 @@ class EcosystemProvider extends ChangeNotifier {
       if (isPraveen) ...{'MN-TL1002', '2', 'otm'},
     };
 
-    final hasStandardSops = _tasks.any(
-      (t) =>
-          t.isCatalogSop &&
-          (possibleIds.contains(t.empId) || t.empId == emp.id),
-    );
+    final hasStandardSops = _tasks.any((t) => t.isCatalogSop && (possibleIds.contains(t.empId) || t.empId == emp.id));
 
     if (!hasStandardSops) {
-      final code = KonarTaskCatalog.resolveRoleCode(
-        emp.role,
-        emp.email,
-        emp.id,
-        emp.dept,
-      );
-      final standardTasks = KonarTaskCatalog.getStandardTasksForEmployee(
-        emp.id,
-        code,
-        emp.name,
-        emp.role,
-        emp.dept,
-      );
+      final code = KonarTaskCatalog.resolveRoleCode(emp.role, emp.email, emp.id, emp.dept);
+      final standardTasks = KonarTaskCatalog.getStandardTasksForEmployee(emp.id, code, emp.name, emp.role, emp.dept);
       _tasks.addAll(standardTasks);
     }
   }
@@ -3572,6 +3159,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// The last save that the server refused or that failed, shown to the user.
   String? _saveProblem;
   DateTime? _saveProblemAt;
+
   /// The latest save problem, if it happened in the last 2 minutes.
   String? get saveProblem {
     final at = _saveProblemAt;
@@ -3586,8 +3174,8 @@ class EcosystemProvider extends ChangeNotifier {
     _saveProblem = unauth || (denied && !serverLinked)
         ? 'Not saved: this device is not signed in to the server. Sign in again.'
         : denied
-            ? 'Not saved: you are not allowed to change this.'
-            : 'Not saved: check your internet and try again.';
+        ? 'Not saved: you are not allowed to change this.'
+        : 'Not saved: check your internet and try again.';
     _saveProblemAt = DateTime.now();
     super.notifyListeners();
   }
@@ -3677,12 +3265,14 @@ class EcosystemProvider extends ChangeNotifier {
 
   void _saveMedia(CreativeMediaAsset a) =>
       _firebaseEmployeeService.saveDoc('media_assets', a.id, a.toJson(), what: 'media review');
-  void _saveBlocker(Blocker b) =>
-      _firebaseEmployeeService.saveDoc('blockers', b.id, b.toMap(), what: 'blocker ticket');
-  void _saveHandover(Handover h) =>
-      _firebaseEmployeeService.saveDoc('handovers', h.id, h.toMap(), what: 'handover');
+  void _saveBlocker(Blocker b) => _firebaseEmployeeService.saveDoc('blockers', b.id, b.toMap(), what: 'blocker ticket');
+  void _saveHandover(Handover h) => _firebaseEmployeeService.saveDoc('handovers', h.id, h.toMap(), what: 'handover');
   void _saveReadiness() => _firebaseEmployeeService.saveDoc(
-      'readiness_gate', TaskItem.dayKey(DateTime.now()), _readinessGate.toMap(), what: 'readiness sign-off');
+    'readiness_gate',
+    TaskItem.dayKey(DateTime.now()),
+    _readinessGate.toMap(),
+    what: 'readiness sign-off',
+  );
 
   // ---- Konar online-team records (leads, duties, assets, designs, AC) ----
   late final KonarStore konar = KonarStore(this)..addListener(notifyListeners);
@@ -3763,8 +3353,6 @@ class EcosystemProvider extends ChangeNotifier {
     return workflows.where((w) => w.createdBy == me || w.memberIds.contains(me)).toList();
   }
 
-  List<Workflow> get processWorkflows => _workflows.where((w) => !w.isOrder).toList();
-
   /// Steps waiting for the signed-in person right now: (workflow, step index).
   List<(Workflow, int)> get myWorkflowActions {
     final me = currentEmployee.id;
@@ -3777,22 +3365,21 @@ class EcosystemProvider extends ChangeNotifier {
   String _wfName(String empId) => _employees.firstWhereOrNull((e) => e.id == empId)?.name ?? empId;
 
   /// Builds the steps of [t] with default people: [assignees] (one list per
-  /// step) when given, checkers from the template's check roles, and the
-  /// in-stock rule for orders.
-  List<WorkflowStep> stepsFromTemplate(WorkflowTemplate t,
-      {List<List<String>> assignees = const [], bool inStock = false}) {
+  /// step) when given, and checkers from the template's check roles.
+  List<WorkflowStep> stepsFromTemplate(WorkflowTemplate t, {List<List<String>> assignees = const []}) {
     final out = <WorkflowStep>[];
     var i = 0;
     for (final s in t.steps) {
-      if (inStock && s.skipWhenInStock) continue;
-      out.add(WorkflowStep(
-        title: s.title,
-        items: s.items,
-        assignees: i < assignees.length ? assignees[i].toSet().toList() : const [],
-        type: s.type,
-        needsPhoto: s.needsPhoto,
-        checkers: peopleWithRoles(s.checkRoles),
-      ));
+      out.add(
+        WorkflowStep(
+          title: s.title,
+          items: s.items,
+          assignees: i < assignees.length ? assignees[i].toSet().toList() : const [],
+          type: s.type,
+          needsPhoto: s.needsPhoto,
+          checkers: peopleWithRoles(s.checkRoles),
+        ),
+      );
       i++;
     }
     return out;
@@ -3807,13 +3394,6 @@ class EcosystemProvider extends ChangeNotifier {
     DateTime? dueDate,
     List<List<String>> assignees = const [],
     List<WorkflowStep>? steps,
-    // Orders.
-    bool inStock = false,
-    String customer = '',
-    String phone = '',
-    num value = 0,
-    String source = '',
-    String leadId = '',
     String? brand,
   }) {
     final t = WorkflowTemplate.byKey(templateKey);
@@ -3821,7 +3401,7 @@ class EcosystemProvider extends ChangeNotifier {
     if (!canStartWorkflows) return 'Only the OTM or the CEO can start a workflow.';
     if (title.trim().isEmpty) return 'Give it a name, e.g. "Diwali necklace reel".';
     // Steps as edited by the OTM (renamed, added, removed), or the template's.
-    final planned = steps ?? stepsFromTemplate(t, assignees: assignees, inStock: inStock);
+    final planned = steps ?? stepsFromTemplate(t, assignees: assignees);
     final problem = _workflowStepsProblem(planned);
     if (problem != null) return problem;
     final me = currentEmployee;
@@ -3836,11 +3416,6 @@ class EcosystemProvider extends ChangeNotifier {
       dueDate: dueDate,
       kind: t.kind,
       brand: brand ?? t.brand,
-      inStock: inStock,
-      customer: customer.trim(),
-      value: value,
-      source: source.trim(),
-      leadId: leadId,
       steps: [
         for (final s in planned)
           s.copyWith(
@@ -3853,9 +3428,6 @@ class EcosystemProvider extends ChangeNotifier {
     _workflows.insert(0, w);
     notifyListeners();
     _firebaseEmployeeService.saveWorkflow(w).catchError((e) => debugPrint('Save workflow note: $e'));
-    if (phone.trim().isNotEmpty) {
-      saveCustomerPhone(w.id, phone, {w.createdBy, ...w.memberIds}.toList());
-    }
     _notifyStep(w, 0, started: true);
     return null;
   }
@@ -3954,12 +3526,16 @@ class EcosystemProvider extends ChangeNotifier {
   /// The signed-in person marks (or un-marks) their part of the current step.
   /// When the last person finishes, the next step unlocks for its people.
   /// On an approval step, marking done = approving.
-  String? markWorkflowStep(String workflowId, int stepIndex,
-      {bool done = true, String comment = '', String? photoDataUrl}) {
+  String? markWorkflowStep(
+    String workflowId,
+    int stepIndex, {
+    bool done = true,
+    String comment = '',
+    String? photoDataUrl,
+  }) {
     final idx = _workflows.indexWhere((w) => w.id == workflowId);
     if (idx == -1) return 'Workflow not found.';
     final w = _workflows[idx];
-    if (w.cancelled) return 'This order was cancelled.';
     final me = currentEmployee.id;
     if (stepIndex != w.activeIndex) {
       return stepIndex > w.activeIndex && w.activeIndex != -1
@@ -3992,7 +3568,9 @@ class EcosystemProvider extends ChangeNotifier {
       photos.remove(me);
     }
     final updated = w.copyWithStep(
-        stepIndex, step.copyWith(doneBy: map, notes: notes, photoBy: photos, returnNote: done ? '' : null));
+      stepIndex,
+      step.copyWith(doneBy: map, notes: notes, photoBy: photos, returnNote: done ? '' : null),
+    );
     _workflows[idx] = updated;
     if (done && hasNewPhoto) {
       _workflowPhotos['$workflowId/$stepIndex/$me'] = photoDataUrl;
@@ -4000,8 +3578,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
     notifyListeners();
     _firebaseEmployeeService
-        .setWorkflowStepDone(workflowId, stepIndex, me, done ? map[me] : null,
-            note: note, photo: photos.contains(me))
+        .setWorkflowStepDone(workflowId, stepIndex, me, done ? map[me] : null, note: note, photo: photos.contains(me))
         .catchError((e) => debugPrint('Workflow tick note: $e'));
     if (done && step.returnNote.isNotEmpty) {
       _firebaseEmployeeService.updateWorkflowFields(workflowId, {'steps.$stepIndex.returnNote': ''});
@@ -4092,7 +3669,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   void _notifyFinished(Workflow w) {
     postBroadcastNotification(
-      title: w.isOrder ? '🎉 Happy customer: ${w.title}' : '✅ Completed: ${w.title}',
+      title: '✅ Completed: ${w.title}',
       content: 'All ${w.steps.length} steps of "${w.title}" are done.',
       senderName: currentEmployee.name,
       senderRole: currentEmployee.role,
@@ -4131,6 +3708,22 @@ class EcosystemProvider extends ChangeNotifier {
   /// to-do to send the Google review link.
   void _addOrderReviewTodo(OnlineOrderModel order) {
     final link = konar.settings.googleReviewLink;
+    final handler = order.reallocatedToEmpId ?? order.handledByEmpId;
+    final me = currentEmployee;
+    // Staff may only create their own to-dos; when someone else finishes the
+    // order, the handler gets a notice instead (the database would refuse
+    // the to-do).
+    if (handler != me.id && !(me.isCeo || me.isHr || me.isTeamLead)) {
+      postBroadcastNotification(
+        title: '⭐ Send the Google review link to ${order.customerName}',
+        content:
+            'Order #${order.orderId} is complete. ${link.isEmpty ? 'Share the review QR or link.' : 'Review link: $link'}',
+        senderName: me.name,
+        senderRole: me.role,
+        targetEmpIds: [handler],
+      );
+      return;
+    }
     assignTask(
       empId: order.reallocatedToEmpId ?? order.handledByEmpId,
       title: 'Send the Google review link to ${order.customerName}',
@@ -4147,12 +3740,12 @@ class EcosystemProvider extends ChangeNotifier {
   /// or lead, the OSH, the OTM and the CEO can read them.
   void saveCustomerPhone(String id, String phone, List<String> ownerIds) {
     _customerPhones[id] = phone.trim();
-    _firebaseEmployeeService.saveDoc(
-      'customer_contacts',
-      id,
-      {'id': id, 'phone': phone.trim(), 'ownerIds': ownerIds, 'at': DateTime.now().toIso8601String()},
-      what: 'customer phone',
-    );
+    _firebaseEmployeeService.saveDoc('customer_contacts', id, {
+      'id': id,
+      'phone': phone.trim(),
+      'ownerIds': ownerIds,
+      'at': DateTime.now().toIso8601String(),
+    }, what: 'customer phone');
   }
 
   final Map<String, String> _customerPhones = {};
@@ -4209,7 +3802,9 @@ class EcosystemProvider extends ChangeNotifier {
     final s = w.steps[i];
     final others = s.assignees.map(_wfName).join(', ');
     postBroadcastNotification(
-      title: started ? '🧭 New: ${w.title}' : (s.isApproval ? '🖊️ Approval needed: ${w.title}' : '🔓 Your turn: ${w.title}'),
+      title: started
+          ? '🧭 New: ${w.title}'
+          : (s.isApproval ? '🖊️ Approval needed: ${w.title}' : '🔓 Your turn: ${w.title}'),
       content: 'Step ${i + 1} of ${w.steps.length}: ${s.title}. With: $others.',
       senderName: currentEmployee.name,
       senderRole: currentEmployee.role,
@@ -4220,7 +3815,11 @@ class EcosystemProvider extends ChangeNotifier {
   /// The index of [taskId] for the signed-in person (daily routine ids are
   /// shared by everyone with the same role, so match the owner first).
   int _myTaskIndex(String taskId) {
-    final mine = <String>{_activeEmpId, currentEmployee.id, if (currentEmployee.empNo.isNotEmpty) currentEmployee.empNo};
+    final mine = <String>{
+      _activeEmpId,
+      currentEmployee.id,
+      if (currentEmployee.empNo.isNotEmpty) currentEmployee.empNo,
+    };
     final i = _tasks.indexWhere((t) => t.id == taskId && mine.contains(t.empId));
     return i != -1 ? i : _tasks.indexWhere((t) => t.id == taskId);
   }
@@ -4238,14 +3837,9 @@ class EcosystemProvider extends ChangeNotifier {
             e.id == empId ||
             (e.empNo.isNotEmpty && e.empNo == empId) ||
             e.email.toLowerCase() == empId.toLowerCase() ||
-            ((e.isHr || e.id == '7') &&
-                (empId == 'MN-HR1001' ||
-                    empId == 'MN-HR001' ||
-                    empId.toLowerCase() == 'hr')) ||
-            (e.isCeo &&
-                (empId == 'MN-CEO01' || empId.toLowerCase() == 'ceo')) ||
-            ((e.isTeamLead || e.isOtm) &&
-                (empId == 'MN-TL1002' || empId.toLowerCase() == 'otm')),
+            ((e.isHr || e.id == '7') && (empId == 'MN-HR1001' || empId == 'MN-HR001' || empId.toLowerCase() == 'hr')) ||
+            (e.isCeo && (empId == 'MN-CEO01' || empId.toLowerCase() == 'ceo')) ||
+            ((e.isTeamLead || e.isOtm) && (empId == 'MN-TL1002' || empId.toLowerCase() == 'otm')),
         orElse: () => _noMatchEmployee,
       );
     } catch (_) {
@@ -4260,8 +3854,12 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     final isNaveen = emp.id == 'MN-CEO01' || emp.email.toLowerCase().contains('ceo');
-    final isMohan = emp.id == '7' || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
-    final isPraveen = emp.id == 'MN-TL1002' || emp.email.toLowerCase().contains('praveen') || (emp.isOtm && emp.dept.toLowerCase().contains('online'));
+    final isMohan =
+        emp.id == '7' || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
+    final isPraveen =
+        emp.id == 'MN-TL1002' ||
+        emp.email.toLowerCase().contains('praveen') ||
+        (emp.isOtm && emp.dept.toLowerCase().contains('online'));
 
     final possibleIds = <String>{
       empId,
@@ -4275,9 +3873,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     ensureEmployeeStandardTasks(emp.id);
 
-    return _tasks
-        .where((t) => possibleIds.contains(t.empId) || t.empId == emp.id)
-        .toList();
+    return _tasks.where((t) => possibleIds.contains(t.empId) || t.empId == emp.id).toList();
   }
 
   List<TaskItem> get currentEmployeeTasks {
@@ -4364,10 +3960,8 @@ class EcosystemProvider extends ChangeNotifier {
   List<Employee> get myTeamMembers {
     final me = currentEmployee;
     final curDept = me.dept.trim().toLowerCase();
-    final wholeOnlineTeam = me.isOtm ||
-        me.roleCode == 'OTM' ||
-        curDept.contains('online') ||
-        curDept.contains('operation');
+    final wholeOnlineTeam =
+        me.isOtm || me.roleCode == 'OTM' || curDept.contains('online') || curDept.contains('operation');
     return _employees.where((e) {
       if (e.isCeo || e.isHr || e.id == me.id) return false;
       final d = e.dept.trim().toLowerCase();
@@ -4406,8 +4000,7 @@ class EcosystemProvider extends ChangeNotifier {
     return _tasks.where((t) => opsEmpIds.contains(t.empId)).toList();
   }
 
-  final FirebaseEmployeeService _firebaseEmployeeService =
-      FirebaseEmployeeService();
+  final FirebaseEmployeeService _firebaseEmployeeService = FirebaseEmployeeService();
   StreamSubscription<List<Employee>>? _employeeSubscription;
   StreamSubscription<List<String>>? _departmentsSubscription;
   StreamSubscription<Set<String>>? _deletedDepartmentsSubscription;
@@ -4425,10 +4018,7 @@ class EcosystemProvider extends ChangeNotifier {
   final Set<String> _deletedDepartments = {};
   Set<String> get deletedDepartments => Set.unmodifiable(_deletedDepartments);
 
-  final List<String> _registeredDepartments = [
-    'Online Department',
-    Employee.administrationDept,
-  ];
+  final List<String> _registeredDepartments = ['Online Department', Employee.administrationDept];
   List<String> get availableDepartments {
     final set = <String>{'Online Department', Employee.administrationDept, 'External Support Staff [Online]'};
     set.addAll(_registeredDepartments.map(Employee.normalizeDept));
@@ -4454,10 +4044,7 @@ class EcosystemProvider extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      await _firebaseEmployeeService.createDepartment(
-        name: clean,
-        requesterRole: _activeRole,
-      );
+      await _firebaseEmployeeService.createDepartment(name: clean, requesterRole: _activeRole);
       return true;
     } catch (e) {
       debugPrint('Error creating department in Firestore: $e');
@@ -4479,10 +4066,13 @@ class EcosystemProvider extends ChangeNotifier {
 
     // Checkpoint: never delete a department that still has staff in it.
     final members = _employees.where((e) => e.dept.trim().toLowerCase() == lower).toList();
-    final moving = reallocateToDept != null && reallocateToDept.trim().isNotEmpty &&
+    final moving =
+        reallocateToDept != null &&
+        reallocateToDept.trim().isNotEmpty &&
         reallocateToDept.trim().toLowerCase() != lower;
     if (members.isNotEmpty && !moving) {
-      final msg = '"$cleanDept" still has ${members.length} staff '
+      final msg =
+          '"$cleanDept" still has ${members.length} staff '
           '(${members.take(3).map((e) => e.name).join(', ')}${members.length > 3 ? '…' : ''}). '
           'Move them to another department or relieve them first.';
       _notificationMessage = msg;
@@ -4528,16 +4118,12 @@ class EcosystemProvider extends ChangeNotifier {
   // Live Official KONAR Books Engine
   List<KonarBookModel> _konarBooks = [KonarBookModel.defaultOnlineDepartment()];
   List<KonarBookModel> get konarBooks {
-    final active = _konarBooks
-        .where((b) => !_deletedDepartments.contains(b.department.trim().toLowerCase()))
-        .toList();
+    final active = _konarBooks.where((b) => !_deletedDepartments.contains(b.department.trim().toLowerCase())).toList();
     final seenDepts = <String>{};
     final deduped = <KonarBookModel>[];
     for (final b in active) {
       final rawKey = b.department.trim().toLowerCase();
-      final normKey = (rawKey.contains('online') || b.id.contains('online'))
-          ? 'online department'
-          : rawKey;
+      final normKey = (rawKey.contains('online') || b.id.contains('online')) ? 'online department' : rawKey;
       if (!seenDepts.contains(normKey)) {
         seenDepts.add(normKey);
         deduped.add(b);
@@ -4559,9 +4145,8 @@ class EcosystemProvider extends ChangeNotifier {
   // the departments and perks the CEO grants in Roles & Access ----
   bool get _iAmCeo => isCeo || _activeRole.toLowerCase() == 'ceo';
 
-  RolePermissions get myPermissions => _iAmCeo
-      ? RolePermissions.defaultForRole(roleType: 'ceo', roleCode: 'CEO')
-      : currentEmployee.permissions;
+  RolePermissions get myPermissions =>
+      _iAmCeo ? RolePermissions.defaultForRole(roleType: 'ceo', roleCode: 'CEO') : currentEmployee.permissions;
 
   /// True when the signed-in person may manage [dept].
   bool canManageDepartment(String dept) {
@@ -4593,10 +4178,7 @@ class EcosystemProvider extends ChangeNotifier {
     final team = myTeamMembers;
     if (!isTeamLead && !_iAmCeo) return team;
     final ids = team.map((e) => e.id).toSet();
-    return [
-      ...team,
-      ..._employees.where((e) => e.isExternalSupport && !ids.contains(e.id) && e.id != _activeEmpId),
-    ];
+    return [...team, ..._employees.where((e) => e.isExternalSupport && !ids.contains(e.id) && e.id != _activeEmpId)];
   }
 
   /// Everyone the signed-in person may manage.
@@ -4625,12 +4207,14 @@ class EcosystemProvider extends ChangeNotifier {
   /// The team lead of [dept]'s team, if any.
   Employee? teamLeadOf(String dept, {String? exceptEmpId}) {
     final key = teamKey(dept);
-    return _employees.firstWhereOrNull((e) =>
-        e.id != exceptEmpId &&
-        !e.isCeo &&
-        !e.isHr &&
-        e.isTeamLead &&
-        (key == 'online' ? (isOnlineDept(e.dept) || e.isOtm) : teamKey(e.dept) == key));
+    return _employees.firstWhereOrNull(
+      (e) =>
+          e.id != exceptEmpId &&
+          !e.isCeo &&
+          !e.isHr &&
+          e.isTeamLead &&
+          (key == 'online' ? (isOnlineDept(e.dept) || e.isOtm) : teamKey(e.dept) == key),
+    );
   }
 
   /// Why [empId] cannot become team lead of [dept] (it already has one).
@@ -4706,6 +4290,13 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// True for the online team's departments (they all share one book).
+  /// A department that is really named online / operations (an empty one
+  /// is not), for deciding whether to show the online tools.
+  static bool isNamedOnlineDept(String dept) {
+    final d = dept.trim().toLowerCase();
+    return d.contains('online') || d.contains('operation');
+  }
+
   static bool isOnlineDept(String dept) {
     final d = dept.trim().toLowerCase();
     return d.isEmpty || d == 'none' || d.contains('online') || d.contains('operation');
@@ -4787,10 +4378,7 @@ class EcosystemProvider extends ChangeNotifier {
     _konarBooks.removeWhere((b) => b.id == bookId);
     notifyListeners();
     try {
-      await _firebaseEmployeeService.deleteKonarBook(
-        bookId: bookId,
-        requesterRole: _activeRole,
-      );
+      await _firebaseEmployeeService.deleteKonarBook(bookId: bookId, requesterRole: _activeRole);
     } catch (e) {
       debugPrint('Error deleting KONAR book: $e');
     }
@@ -4802,11 +4390,9 @@ class EcosystemProvider extends ChangeNotifier {
   final List<CreativeMediaAsset> _mediaAssets = [];
   List<CreativeMediaAsset> get mediaAssets => List.unmodifiable(_mediaAssets);
 
-  int get pendingMediaApprovalsCount =>
-      _mediaAssets.where((a) => a.isPendingReview).length;
+  int get pendingMediaApprovalsCount => _mediaAssets.where((a) => a.isPendingReview).length;
 
-  int get approvedMediaCount =>
-      _mediaAssets.where((a) => a.isApprovedByCeo || a.isPublished).length;
+  int get approvedMediaCount => _mediaAssets.where((a) => a.isApprovedByCeo || a.isPublished).length;
 
   /// Submit a newly produced or edited media asset for executive CEO review
   Future<void> submitCreativeMediaAsset({
@@ -4830,9 +4416,7 @@ class EcosystemProvider extends ChangeNotifier {
       previewThumbnail: previewThumbnail,
       creatorId: _activeEmpId,
       creatorName: currentEmployee.name,
-      creatorRole: currentEmployee.roleCode.isNotEmpty
-          ? currentEmployee.roleCode
-          : currentEmployee.straightCutRole,
+      creatorRole: currentEmployee.roleCode.isNotEmpty ? currentEmployee.roleCode : currentEmployee.straightCutRole,
       targetChannels: targetChannels.isNotEmpty ? targetChannels : ['Instagram'],
       status: 'pending_review',
       createdAt: now,
@@ -4843,9 +4427,7 @@ class EcosystemProvider extends ChangeNotifier {
           id: 'c_${DateTime.now().millisecondsSinceEpoch}',
           authorId: _activeEmpId,
           authorName: currentEmployee.name,
-          authorRole: currentEmployee.roleCode.isNotEmpty
-              ? currentEmployee.roleCode
-              : currentEmployee.straightCutRole,
+          authorRole: currentEmployee.roleCode.isNotEmpty ? currentEmployee.roleCode : currentEmployee.straightCutRole,
           comment: 'New draft uploaded and submitted for executive CEO review.',
           timestamp: now,
         ),
@@ -4884,20 +4466,13 @@ class EcosystemProvider extends ChangeNotifier {
       );
     }
 
-    _mediaAssets[idx] = _mediaAssets[idx].copyWith(
-      status: newStatus,
-      updatedAt: now,
-      comments: updatedComments,
-    );
+    _mediaAssets[idx] = _mediaAssets[idx].copyWith(status: newStatus, updatedAt: now, comments: updatedComments);
     _saveMedia(_mediaAssets[idx]);
     notifyListeners();
   }
 
   /// Add a collaborative review comment to a media asset
-  Future<void> addMediaAssetComment({
-    required String assetId,
-    required String comment,
-  }) async {
+  Future<void> addMediaAssetComment({required String assetId, required String comment}) async {
     final idx = _mediaAssets.indexWhere((a) => a.id == assetId);
     if (idx == -1 || comment.trim().isEmpty) return;
 
@@ -4915,10 +4490,7 @@ class EcosystemProvider extends ChangeNotifier {
         ),
       );
 
-    _mediaAssets[idx] = _mediaAssets[idx].copyWith(
-      updatedAt: now,
-      comments: updatedComments,
-    );
+    _mediaAssets[idx] = _mediaAssets[idx].copyWith(updatedAt: now, comments: updatedComments);
     _saveMedia(_mediaAssets[idx]);
     notifyListeners();
   }
@@ -4927,7 +4499,12 @@ class EcosystemProvider extends ChangeNotifier {
   /// An asset already approved (a connected to-do with the CEO's approval
   /// finished its Asset Master step): goes straight into the library as
   /// approved. Once per id.
-  void addApprovedMediaAsset({required String id, required String title, required String category, String description = ''}) {
+  void addApprovedMediaAsset({
+    required String id,
+    required String title,
+    required String category,
+    String description = '',
+  }) {
     if (_mediaAssets.any((a) => a.id == id)) return;
     final now = DateTime.now();
     final a = CreativeMediaAsset(
@@ -4950,10 +4527,7 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> markMediaAssetPublished({
-    required String assetId,
-    required String publishedUrl,
-  }) async {
+  Future<void> markMediaAssetPublished({required String assetId, required String publishedUrl}) async {
     final idx = _mediaAssets.indexWhere((a) => a.id == assetId);
     if (idx == -1) return;
 
@@ -4991,49 +4565,36 @@ class EcosystemProvider extends ChangeNotifier {
   // Online Orders Workflow Engine (OS1 & OS2 Handler)
   List<OnlineOrderModel> _onlineOrders = [];
   List<OnlineOrderModel> get onlineOrders => _onlineOrders;
-  List<OnlineOrderModel> get os1Orders => _onlineOrders
-      .where(
-        (o) =>
-            o.brand == 'MN Jewel Park' ||
-            o.handledByEmpId == '65' ||
-            o.reallocatedToEmpId == '65',
-      )
-      .toList();
-  List<OnlineOrderModel> get os2Orders => _onlineOrders
-      .where(
-        (o) =>
-            o.brand == 'Vadivam' ||
-            o.handledByEmpId == '67' ||
-            o.reallocatedToEmpId == '67',
-      )
-      .toList();
-  List<OnlineOrderModel> get overdueOnlineOrders =>
-      _onlineOrders.where((o) => o.hasAnyOverdueStage).toList();
+
+  /// Who handles new orders of [brand]: the person holding the brand's sales
+  /// role (MN Jewel Park: OS1, Vadivam: OS2), whoever that is now.
+  Employee? orderHandlerFor(String brand) {
+    final role = brand == 'Vadivam' ? 'OS2' : 'OS1';
+    return _employees.firstWhereOrNull((e) => workflowRoleOf(e) == role);
+  }
+
+  List<OnlineOrderModel> get os1Orders => _onlineOrders.where((o) => o.brand != 'Vadivam').toList();
+  List<OnlineOrderModel> get os2Orders => _onlineOrders.where((o) => o.brand == 'Vadivam').toList();
+  List<OnlineOrderModel> get overdueOnlineOrders => _onlineOrders.where((o) => o.hasAnyOverdueStage).toList();
 
   // Absentee Tracking & Team Lead Shift Continuity (Synchronized with Live Biometric/Attendance punches)
   final Set<String> _absentEmployeeIds = {};
   final Set<String> _manuallyPresentEmployeeIds = {};
 
-  Set<String> get absentEmployeeIds => _employees
-      .where((e) => e.hasAttendanceAndGrooming && isEmployeeAbsent(e.id))
-      .map((e) => e.id)
-      .toSet();
+  Set<String> get absentEmployeeIds =>
+      _employees.where((e) => e.hasAttendanceAndGrooming && isEmployeeAbsent(e.id)).map((e) => e.id).toSet();
 
   bool isEmployeeAbsent(String empId) {
     if (empId.isEmpty) return false;
-    final emp = _employees.firstWhereOrNull(
-      (e) => e.id == empId || e.empNo == empId,
-    );
+    final emp = _employees.firstWhereOrNull((e) => e.id == empId || e.empNo == empId);
     if (emp == null) return false; // Fixed B-09: Unknown IDs never fall back to currentEmployee
     if (!emp.hasAttendanceAndGrooming) {
       return false; // CEO and OTM Praveenkumar are exempt from attendance
     }
-    if (_manuallyPresentEmployeeIds.contains(emp.id) ||
-        _manuallyPresentEmployeeIds.contains(emp.empNo)) {
+    if (_manuallyPresentEmployeeIds.contains(emp.id) || _manuallyPresentEmployeeIds.contains(emp.empNo)) {
       return false;
     }
-    if (_absentEmployeeIds.contains(emp.id) ||
-        _absentEmployeeIds.contains(emp.empNo)) {
+    if (_absentEmployeeIds.contains(emp.id) || _absentEmployeeIds.contains(emp.empNo)) {
       return true;
     }
 
@@ -5046,14 +4607,12 @@ class EcosystemProvider extends ChangeNotifier {
         final isTuesday = now.weekday == DateTime.tuesday;
         // Check today's record in current month
         final todayRec = row.days[now.day];
-        if (todayRec != null &&
-            todayRec.type != HrAttendanceDayType.pendingUpdate) {
+        if (todayRec != null && todayRec.type != HrAttendanceDayType.pendingUpdate) {
           if (todayRec.type == HrAttendanceDayType.holiday && isTuesday) {
             return false;
           }
           final isLeaveOrAbsent =
-              todayRec.type == HrAttendanceDayType.leaveCl ||
-              todayRec.type == HrAttendanceDayType.leaveLop;
+              todayRec.type == HrAttendanceDayType.leaveCl || todayRec.type == HrAttendanceDayType.leaveLop;
           return isLeaveOrAbsent;
         }
 
@@ -5071,8 +4630,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// People without attendance (CEO, team leads, outside support) are
   /// [TodayAttendance.notTracked]; a day HR has not filled in yet is
   /// [TodayAttendance.yetToUpdate], never "present".
-  TodayAttendance todayAttendanceOf(String empId) =>
-      todayAttendanceFor([empId])[empId] ?? TodayAttendance.notTracked;
+  TodayAttendance todayAttendanceOf(String empId) => todayAttendanceFor([empId])[empId] ?? TodayAttendance.notTracked;
 
   Map<String, TodayAttendance> todayAttendanceFor(Iterable<String> empIds) {
     final ids = empIds.toSet();
@@ -5127,23 +4685,14 @@ class EcosystemProvider extends ChangeNotifier {
     return false;
   }
 
-  void toggleEmployeeAbsentStatus(
-    String empId, {
-    bool? isAbsent,
-    String? reason,
-  }) {
+  void toggleEmployeeAbsentStatus(String empId, {bool? isAbsent, String? reason}) {
     final currentAbsent = isEmployeeAbsent(empId);
     final willBeAbsent = isAbsent ?? !currentAbsent;
     if (willBeAbsent) {
       _absentEmployeeIds.add(empId);
       _manuallyPresentEmployeeIds.remove(empId);
-      final emp = _employees.firstWhere(
-        (e) => e.id == empId,
-        orElse: () => _employees.first,
-      );
-      final pendingCount = _tasks
-          .where((t) => t.empId == empId && t.status == 'pending')
-          .length;
+      final emp = _employees.firstWhere((e) => e.id == empId, orElse: () => _employees.first);
+      final pendingCount = _tasks.where((t) => t.empId == empId && t.status == 'pending').length;
       _notificationMessage =
           '⚠️ ABSENT ALERT: ${emp.name} is marked Absent today. $pendingCount standard SOP tasks require reallocation or postponement.';
     } else {
@@ -5173,14 +4722,11 @@ class EcosystemProvider extends ChangeNotifier {
 
   void toggleEmployeeAbsent(String empId) => toggleEmployeeAbsentStatus(empId);
 
-  List<Employee> get absentEmployees =>
-      _employees.where((e) => isEmployeeAbsent(e.id)).toList();
+  List<Employee> get absentEmployees => _employees.where((e) => isEmployeeAbsent(e.id)).toList();
 
   List<TaskItem> get absentEmployeesTasks {
     final absIds = absentEmployees.map((e) => e.id).toSet();
-    return _tasks
-        .where((t) => absIds.contains(t.empId) && t.status == 'pending')
-        .toList();
+    return _tasks.where((t) => absIds.contains(t.empId) && t.status == 'pending').toList();
   }
 
   EcosystemProvider() {
@@ -5204,8 +4750,7 @@ class EcosystemProvider extends ChangeNotifier {
   void _watchAuthState() {
     if (!FirebaseEmployeeService.isFirebaseAvailable) return;
     try {
-      _authStateSubscription =
-          FirebaseAuth.instance.authStateChanges().listen((user) {
+      _authStateSubscription = FirebaseAuth.instance.authStateChanges().listen((user) {
         final uid = user?.uid;
         super.notifyListeners();
         if (uid == _syncedForUid) return;
@@ -5301,11 +4846,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   void _onRemoteChats(List<ChatMessage> remoteMsgs) {
     final filteredRemote = remoteMsgs
-        .where(
-          (m) =>
-              !m.id.startsWith('SEED-MSG') &&
-              !m.text.contains('Online Department is active'),
-        )
+        .where((m) => !m.id.startsWith('SEED-MSG') && !m.text.contains('Online Department is active'))
         .toList();
     final remoteIds = filteredRemote.map((m) => m.id).toSet();
     // Keep unsynced local messages, but only ones this user is part of.
@@ -5313,9 +4854,7 @@ class EcosystemProvider extends ChangeNotifier {
         .where(
           (m) =>
               !remoteIds.contains(m.id) &&
-              (m.isGroupChat ||
-                  m.isSentBy(_activeEmpId) ||
-                  m.receiverId.toLowerCase() == _activeEmpId.toLowerCase()) &&
+              (m.isGroupChat || m.isSentBy(_activeEmpId) || m.receiverId.toLowerCase() == _activeEmpId.toLowerCase()) &&
               !m.id.startsWith('SEED-MSG') &&
               !m.text.contains('Online Department is active'),
         )
@@ -5340,9 +4879,7 @@ class EcosystemProvider extends ChangeNotifier {
             newReports++;
             continue;
           }
-          final isForMe =
-              m.isGroupChat ||
-              m.receiverId.toLowerCase() == _activeEmpId.toLowerCase();
+          final isForMe = m.isGroupChat || m.receiverId.toLowerCase() == _activeEmpId.toLowerCase();
           final convoId = m.isGroupChat ? m.receiverId : m.senderId;
           if (m.senderId.toLowerCase() != _activeEmpId.toLowerCase() &&
               isForMe &&
@@ -5351,8 +4888,8 @@ class EcosystemProvider extends ChangeNotifier {
             final payload = m.isDailyReport
                 ? 'chat:DAILY_REPORTS|$dailyReportsGroupName|Automatic 9 PM reports|true'
                 : m.isAllHands
-                    ? 'chat:ALL_HANDS|MN All-Hands Workforce|All Employees|true'
-                    : 'chat:${m.senderId}|${m.senderName}|${m.senderRole}|false';
+                ? 'chat:ALL_HANDS|MN All-Hands Workforce|All Employees|true'
+                : 'chat:${m.senderId}|${m.senderName}|${m.senderRole}|false';
             PushNotificationService()
                 .showChatNotification(
                   id: m.id,
@@ -5362,23 +4899,17 @@ class EcosystemProvider extends ChangeNotifier {
                   payload: payload,
                 )
                 .catchError((err) {
-                  debugPrint(
-                    'Push notification incoming chat stream error: $err',
-                  );
+                  debugPrint('Push notification incoming chat stream error: $err');
                 });
           }
         }
       }
-      if (newReports > 0 &&
-          !isChatMuted(ChatMessage.dailyReportsId) &&
-          !PushNotificationService.serverPushCovers) {
+      if (newReports > 0 && !isChatMuted(ChatMessage.dailyReportsId) && !PushNotificationService.serverPushCovers) {
         PushNotificationService()
             .showChatNotification(
               id: 'DR-BATCH-${TaskItem.dayKey(DateTime.now())}',
               senderName: dailyReportsGroupName,
-              message: newReports == 1
-                  ? "1 new to-do report is in."
-                  : "$newReports to-do reports are in.",
+              message: newReports == 1 ? "1 new to-do report is in." : "$newReports to-do reports are in.",
               isGroup: true,
               payload: 'chat:DAILY_REPORTS|$dailyReportsGroupName|Automatic 9 PM reports|true',
             )
@@ -5412,17 +4943,12 @@ class EcosystemProvider extends ChangeNotifier {
               deduplicated[remote.id] = remote;
 
               // Extract workforce punches across all devices
-              if (remote.fourPillars != null &&
-                  remote.fourPillars!['attendance'] is List) {
+              if (remote.fourPillars != null && remote.fourPillars!['attendance'] is List) {
                 final list = remote.fourPillars!['attendance'] as List;
                 for (final pMap in list) {
                   try {
-                    final punch = AttendancePunchRecord.fromJson(
-                      Map<String, dynamic>.from(pMap as Map),
-                    );
-                    final pIdx = _attendancePunches.indexWhere(
-                      (p) => p.id == punch.id,
-                    );
+                    final punch = AttendancePunchRecord.fromJson(Map<String, dynamic>.from(pMap as Map));
+                    final pIdx = _attendancePunches.indexWhere((p) => p.id == punch.id);
                     if (pIdx == -1) {
                       _attendancePunches.add(punch);
                     } else {
@@ -5463,110 +4989,84 @@ class EcosystemProvider extends ChangeNotifier {
     } catch (_) {}
 
     try {
-      _departmentsSubscription = _firebaseEmployeeService
-          .streamDepartmentNames()
-          .listen(
-            (remoteDepts) {
-              for (final d in remoteDepts) {
-                final lower = d.trim().toLowerCase();
-                final name = Employee.normalizeDept(d);
-                if (lower != 'offline department' && lower != 'offline') {
-                  if (!_registeredDepartments.contains(name) && !_deletedDepartments.contains(name.toLowerCase())) {
-                    _registeredDepartments.add(name);
-                  }
-                }
+      _departmentsSubscription = _firebaseEmployeeService.streamDepartmentNames().listen(
+        (remoteDepts) {
+          for (final d in remoteDepts) {
+            final lower = d.trim().toLowerCase();
+            final name = Employee.normalizeDept(d);
+            if (lower != 'offline department' && lower != 'offline') {
+              if (!_registeredDepartments.contains(name) && !_deletedDepartments.contains(name.toLowerCase())) {
+                _registeredDepartments.add(name);
               }
-              notifyListeners();
-            },
-            onError: (err) {
-              debugPrint('Firestore departments sync listener note: $err');
-            },
-          );
+            }
+          }
+          notifyListeners();
+        },
+        onError: (err) {
+          debugPrint('Firestore departments sync listener note: $err');
+        },
+      );
     } catch (e) {
       debugPrint('Firestore departments stream error: $e');
     }
 
     try {
-      _socialCausesSubscription = _firebaseEmployeeService
-          .streamSocialCauses()
-          .listen(
-            (remoteCauses) {
-              _socialCauses = remoteCauses;
-              notifyListeners();
-            },
-            onError: (err) {
-              debugPrint('Firestore social services sync listener note: $err');
-            },
-          );
+      _socialCausesSubscription = _firebaseEmployeeService.streamSocialCauses().listen(
+        (remoteCauses) {
+          _socialCauses = remoteCauses;
+          notifyListeners();
+        },
+        onError: (err) {
+          debugPrint('Firestore social services sync listener note: $err');
+        },
+      );
     } catch (e) {
       debugPrint('Firestore social services stream error: $e');
     }
 
     try {
-      _notificationsSubscription = _firebaseEmployeeService
-          .streamCompanyNotifications()
-          .listen(
-            (remoteNotifs) async {
-              _syncAndPushIncomingNotifications(remoteNotifs);
-              // Preserve any local dismissed mappings across syncs
-              try {
-                final prefs = await SharedPreferences.getInstance();
-                final dismissedRaw = prefs.getString(
-                  _dismissedNotifsStorageKey,
-                );
-                Map<String, dynamic>? dismissedMap;
-                if (dismissedRaw != null && dismissedRaw.isNotEmpty) {
-                  dismissedMap =
-                      jsonDecode(dismissedRaw) as Map<String, dynamic>?;
-                }
-                final validRemote = remoteNotifs
-                    .where((n) => n.isValid)
-                    .toList();
-                final remoteIds = validRemote.map((n) => n.id).toSet();
-                final localOnly = _companyNotifications
-                    .where((n) => n.isValid && !remoteIds.contains(n.id))
-                    .toList();
-                final combined = [...validRemote, ...localOnly];
-                combined.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      _notificationsSubscription = _firebaseEmployeeService.streamCompanyNotifications().listen(
+        (remoteNotifs) async {
+          _syncAndPushIncomingNotifications(remoteNotifs);
+          // Preserve any local dismissed mappings across syncs
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            final dismissedRaw = prefs.getString(_dismissedNotifsStorageKey);
+            Map<String, dynamic>? dismissedMap;
+            if (dismissedRaw != null && dismissedRaw.isNotEmpty) {
+              dismissedMap = jsonDecode(dismissedRaw) as Map<String, dynamic>?;
+            }
+            final validRemote = remoteNotifs.where((n) => n.isValid).toList();
+            final remoteIds = validRemote.map((n) => n.id).toSet();
+            final localOnly = _companyNotifications.where((n) => n.isValid && !remoteIds.contains(n.id)).toList();
+            final combined = [...validRemote, ...localOnly];
+            combined.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
-                _companyNotifications = combined.map((n) {
-                  if (dismissedMap != null && dismissedMap.containsKey(n.id)) {
-                    final localDismissed = List<String>.from(
-                      dismissedMap[n.id] as List? ?? [],
-                    );
-                    final merged = {
-                      ...n.dismissedByStaffIds,
-                      ...localDismissed,
-                    }.toList();
-                    return n.copyWith(dismissedByStaffIds: merged);
-                  }
-                  return n;
-                }).toList();
-              } catch (_) {
-                final validRemote = remoteNotifs
-                    .where((n) => n.isValid)
-                    .toList();
-                final remoteIds = validRemote.map((n) => n.id).toSet();
-                final localOnly = _companyNotifications
-                    .where((n) => n.isValid && !remoteIds.contains(n.id))
-                    .toList();
-                _companyNotifications = [...validRemote, ...localOnly];
-                _companyNotifications.sort(
-                  (a, b) => b.timestamp.compareTo(a.timestamp),
-                );
+            _companyNotifications = combined.map((n) {
+              if (dismissedMap != null && dismissedMap.containsKey(n.id)) {
+                final localDismissed = List<String>.from(dismissedMap[n.id] as List? ?? []);
+                final merged = {...n.dismissedByStaffIds, ...localDismissed}.toList();
+                return n.copyWith(dismissedByStaffIds: merged);
               }
+              return n;
+            }).toList();
+          } catch (_) {
+            final validRemote = remoteNotifs.where((n) => n.isValid).toList();
+            final remoteIds = validRemote.map((n) => n.id).toSet();
+            final localOnly = _companyNotifications.where((n) => n.isValid && !remoteIds.contains(n.id)).toList();
+            _companyNotifications = [...validRemote, ...localOnly];
+            _companyNotifications.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+          }
 
-              // Dispatch instant push notifications for new incoming company announcements & notices
-              _syncAndPushIncomingNotifications(
-                remoteNotifs.where((n) => n.isValid).toList(),
-              );
+          // Dispatch instant push notifications for new incoming company announcements & notices
+          _syncAndPushIncomingNotifications(remoteNotifs.where((n) => n.isValid).toList());
 
-              notifyListeners();
-            },
-            onError: (err) {
-              debugPrint('Firestore notifications sync listener note: $err');
-            },
-          );
+          notifyListeners();
+        },
+        onError: (err) {
+          debugPrint('Firestore notifications sync listener note: $err');
+        },
+      );
     } catch (e) {
       debugPrint('Firestore notifications stream error: $e');
     }
@@ -5582,31 +5082,27 @@ class EcosystemProvider extends ChangeNotifier {
       debugPrint('Workflows stream error: $e');
     }
     try {
-      _personalTodosSubscription = _firebaseEmployeeService
-          .streamPersonalTodos()
-          .listen(
-            _onRemoteTodos,
-            onError: (err) {
-              debugPrint('Firestore personal todos stream note: $err');
-            },
-          );
+      _personalTodosSubscription = _firebaseEmployeeService.streamPersonalTodos().listen(
+        _onRemoteTodos,
+        onError: (err) {
+          debugPrint('Firestore personal todos stream note: $err');
+        },
+      );
     } catch (e) {
       debugPrint('Firestore personal todos stream error: $e');
     }
 
     try {
-      _onlineOrdersSubscription = _firebaseEmployeeService
-          .streamOnlineOrders()
-          .listen(
-            (remoteOrders) {
-              _onlineOrders = remoteOrders;
-              checkAndEscalateOverdueOrders();
-              notifyListeners();
-            },
-            onError: (err) {
-              debugPrint('Firestore online orders stream note: $err');
-            },
-          );
+      _onlineOrdersSubscription = _firebaseEmployeeService.streamOnlineOrders().listen(
+        (remoteOrders) {
+          _onlineOrders = remoteOrders;
+          checkAndEscalateOverdueOrders();
+          notifyListeners();
+        },
+        onError: (err) {
+          debugPrint('Firestore online orders stream note: $err');
+        },
+      );
     } catch (e) {
       debugPrint('Firestore online orders stream error: $e');
     }
@@ -5616,49 +5112,55 @@ class EcosystemProvider extends ChangeNotifier {
     _resubscribeChats();
 
     try {
-      _konarBooksSubscription = _firebaseEmployeeService
-          .streamKonarBooks()
-          .listen(
-            (remoteBooks) {
-              if (remoteBooks.isNotEmpty) {
-                final cleanBooks = <KonarBookModel>[];
-                final seenDepts = <String>{};
-                for (final b in remoteBooks) {
-                  final isOnline = b.id == 'online_department' ||
-                      b.id == 'online_dept' ||
-                      b.department.trim().toLowerCase().contains('online');
-                  final normDeptKey = isOnline ? 'online department' : b.department.trim().toLowerCase();
+      _konarBooksSubscription = _firebaseEmployeeService.streamKonarBooks().listen(
+        (remoteBooks) {
+          if (remoteBooks.isNotEmpty) {
+            final cleanBooks = <KonarBookModel>[];
+            final seenDepts = <String>{};
+            // Only the CEO / HR phone tidies the stored books; everyone
+            // else just shows a clean list (staff may not write books).
+            final canTidy = currentEmployee.isCeo || currentEmployee.isHr;
+            for (final b in remoteBooks) {
+              final isOnline =
+                  b.id == 'online_department' ||
+                  b.id == 'online_dept' ||
+                  b.department.trim().toLowerCase().contains('online');
+              final normDeptKey = isOnline ? 'online department' : b.department.trim().toLowerCase();
 
-                  if (seenDepts.contains(normDeptKey)) {
-                    // Clean up redundant / duplicate book entry in Firestore
-                    if (b.id != 'online_department') {
-                      _firebaseEmployeeService.deleteKonarBook(
-                        bookId: b.id,
-                        requesterRole: 'ceo',
-                      );
-                    }
-                    continue;
-                  }
-                  seenDepts.add(normDeptKey);
-
-                  if (isOnline) {
-                    if (b.sections.length != 5 || !b.sections.first.title.contains('01 PURPOSE')) {
-                      final fixed = KonarBookModel.defaultOnlineDepartment();
-                      cleanBooks.add(fixed);
-                      _firebaseEmployeeService.saveKonarBook(fixed);
-                      continue;
-                    }
-                  }
-                  cleanBooks.add(b);
+              if (seenDepts.contains(normDeptKey)) {
+                // Clean up redundant / duplicate book entry in Firestore
+                if (canTidy && b.id != 'online_department' && !b.hasPdfAttachment) {
+                  _firebaseEmployeeService.deleteKonarBook(
+                    bookId: b.id,
+                    requesterRole: currentEmployee.isCeo ? 'ceo' : 'hr',
+                  );
                 }
-                _konarBooks = cleanBooks.isNotEmpty ? cleanBooks : [KonarBookModel.defaultOnlineDepartment()];
-                notifyListeners();
+                continue;
               }
-            },
-            onError: (err) {
-              debugPrint('Firestore KONAR Books stream note: $err');
-            },
-          );
+              seenDepts.add(normDeptKey);
+
+              if (isOnline) {
+                // Only an empty / broken Online book is replaced with the
+                // built-in one; an edited book or one with an uploaded
+                // PDF is never overwritten.
+                final broken = b.sections.isEmpty && !b.hasPdfAttachment;
+                if (broken) {
+                  final fixed = KonarBookModel.defaultOnlineDepartment();
+                  cleanBooks.add(fixed);
+                  if (canTidy) _firebaseEmployeeService.saveKonarBook(fixed);
+                  continue;
+                }
+              }
+              cleanBooks.add(b);
+            }
+            _konarBooks = cleanBooks.isNotEmpty ? cleanBooks : [KonarBookModel.defaultOnlineDepartment()];
+            notifyListeners();
+          }
+        },
+        onError: (err) {
+          debugPrint('Firestore KONAR Books stream note: $err');
+        },
+      );
     } catch (e) {
       debugPrint('Firestore KONAR Books stream error: $e');
     }
@@ -5683,10 +5185,7 @@ class EcosystemProvider extends ChangeNotifier {
           await _firebaseEmployeeService.saveEmployeePillar(
             empId: p.enrollNumber,
             pillarKey: 'attendance',
-            data: _attendancePunches
-                .where((e) => e.enrollNumber == p.enrollNumber)
-                .map((e) => e.toJson())
-                .toList(),
+            data: _attendancePunches.where((e) => e.enrollNumber == p.enrollNumber).map((e) => e.toJson()).toList(),
           );
           await OfflineSyncService.removePendingPunch(p.id);
           debugPrint('Synced offline punch ${p.id} to cloud successfully.');
@@ -6185,14 +5684,8 @@ class EcosystemProvider extends ChangeNotifier {
     _tasks = [];
     for (final emp in _employees) {
       if (!seedStandardTasks) break;
-      final code = KonarTaskCatalog.resolveRoleCode(
-        emp.role,
-        emp.email,
-        emp.id,
-      );
-      _tasks.addAll(
-        KonarTaskCatalog.getStandardTasksForEmployee(emp.id, code, emp.name),
-      );
+      final code = KonarTaskCatalog.resolveRoleCode(emp.role, emp.email, emp.id);
+      _tasks.addAll(KonarTaskCatalog.getStandardTasksForEmployee(emp.id, code, emp.name));
     }
     _handovers = [];
     _blockers = [];
@@ -6294,10 +5787,9 @@ class EcosystemProvider extends ChangeNotifier {
     // November; in any other month it would be shown as the wrong month's data.
     // (Tests always load it, so they do not depend on today's month.)
     if (DateTime.now().month == 11 || seedSampleAttendanceSheet) {
-      _hrAttendanceSheet =
-          GoogleSheetsAttendanceService.parseCsvToAttendanceSheet(
-            GoogleSheetsAttendanceService.embeddedNovemberSeedCsv,
-          );
+      _hrAttendanceSheet = GoogleSheetsAttendanceService.parseCsvToAttendanceSheet(
+        GoogleSheetsAttendanceService.embeddedNovemberSeedCsv,
+      );
       _attendanceSheetLastSynced = DateTime.now();
     }
 
@@ -6343,11 +5835,7 @@ class EcosystemProvider extends ChangeNotifier {
         }
       }
 
-      final updated = existing.copyWith(
-        role: newRole,
-        dept: newDept,
-        roleType: newRoleType,
-      );
+      final updated = existing.copyWith(role: newRole, dept: newDept, roleType: newRoleType);
       _employees[idx] = updated;
 
       if (empId == _activeEmpId) {
@@ -6406,8 +5894,7 @@ class EcosystemProvider extends ChangeNotifier {
   List<GroomingAuditItem> getEmployeeGroomingAudits(String empId) =>
       _groomingAudits.where((g) => g.empId == empId).toList();
 
-  int getEmployeeGroomingScore(String empId) =>
-      getEmployeeGroomingPercentage(empId).round();
+  int getEmployeeGroomingScore(String empId) => getEmployeeGroomingPercentage(empId).round();
 
   void recordDailyGroomingAudit({
     required String empId,
@@ -6419,11 +5906,7 @@ class EcosystemProvider extends ChangeNotifier {
   }) {
     final now = DateTime.now();
     _groomingAudits.removeWhere(
-      (a) =>
-          a.empId == empId &&
-          a.date.year == now.year &&
-          a.date.month == now.month &&
-          a.date.day == now.day,
+      (a) => a.empId == empId && a.date.year == now.year && a.date.month == now.month && a.date.day == now.day,
     );
 
     _groomingAudits.insert(
@@ -6446,10 +5929,7 @@ class EcosystemProvider extends ChangeNotifier {
     _firebaseEmployeeService.saveEmployeePillar(
       empId: empId,
       pillarKey: 'grooming',
-      data: _groomingAudits
-          .where((a) => a.empId == empId)
-          .map((a) => a.toMap())
-          .toList(),
+      data: _groomingAudits.where((a) => a.empId == empId).map((a) => a.toMap()).toList(),
     );
   }
 
@@ -6463,9 +5943,7 @@ class EcosystemProvider extends ChangeNotifier {
     final currentPts = getEmployeeGroomingDailyPoints(empId);
     final newPts = (currentPts + pointsChange).clamp(0, 50);
     final isFem = empId == 'MN-004' || empId == 'MN-006';
-    final checklist = isFem
-        ? getFemaleGroomingChecklist()
-        : getMaleGroomingChecklist();
+    final checklist = isFem ? getFemaleGroomingChecklist() : getMaleGroomingChecklist();
     recordDailyGroomingAudit(
       empId: empId,
       followedItems: pointsChange >= 0 ? checklist : [],
@@ -6480,18 +5958,15 @@ class EcosystemProvider extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// IDs of the CEO account(s).
-  Set<String> _ceoIds() => {
-        'MN-CEO01',
-        ..._employees.where((e) => e.isCeo).map((e) => e.id),
-      };
+  Set<String> _ceoIds() => {'MN-CEO01', ..._employees.where((e) => e.isCeo).map((e) => e.id)};
 
   /// IDs of everyone who approves permissions / leave (HR + CEO).
   Set<String> _leaveApproverIds() => {
-        ..._ceoIds(),
-        '7',
-        'MN-HR1001',
-        ..._employees.where((e) => e.isHr).map((e) => e.id),
-      };
+    ..._ceoIds(),
+    '7',
+    'MN-HR1001',
+    ..._employees.where((e) => e.isHr).map((e) => e.id),
+  };
 
   /// Posts a company notification visible (and pushed) only to [targets],
   /// saved to Firestore so it reaches their devices.
@@ -6526,10 +6001,7 @@ class EcosystemProvider extends ChangeNotifier {
     if (empId.isEmpty) return;
     try {
       final remote = await _firebaseEmployeeService.loadEmployeePillars(empId);
-      List<Map<String, dynamic>> merge(
-        String key,
-        Iterable<Map<String, dynamic>> local,
-      ) {
+      List<Map<String, dynamic>> merge(String key, Iterable<Map<String, dynamic>> local) {
         final byId = <String, Map<String, dynamic>>{};
         final remoteList = remote?[key];
         if (remoteList is List) {
@@ -6548,10 +6020,7 @@ class EcosystemProvider extends ChangeNotifier {
       await _firebaseEmployeeService.saveEmployeePillar(
         empId: empId,
         pillarKey: 'permissions',
-        data: merge(
-          'permissions',
-          _permissionRecords.where((p) => p.empId == empId).map((p) => p.toMap()),
-        ),
+        data: merge('permissions', _permissionRecords.where((p) => p.empId == empId).map((p) => p.toMap())),
       );
       // Migrate any prescription image still embedded in a leave record
       // (remote or local) into leave_prescriptions/{id} before stripping it.
@@ -6570,11 +6039,7 @@ class EcosystemProvider extends ChangeNotifier {
       }
       for (final e in embedded.entries.toList()) {
         try {
-          await _firebaseEmployeeService.savePrescription(
-            leaveId: e.key,
-            empId: empId,
-            base64: e.value,
-          );
+          await _firebaseEmployeeService.savePrescription(leaveId: e.key, empId: empId, base64: e.value);
         } catch (err) {
           // Keep the image embedded if it could not be moved
           debugPrint('Prescription migrate note: $err');
@@ -6625,8 +6090,7 @@ class EcosystemProvider extends ChangeNotifier {
     try {
       for (final emp in List<Employee>.from(_employees)) {
         if (emp.id.isEmpty) continue;
-        final pillars =
-            await _firebaseEmployeeService.loadEmployeePillars(emp.id);
+        final pillars = await _firebaseEmployeeService.loadEmployeePillars(emp.id);
         if (pillars == null) continue;
         if (pillars['permissions'] is List) {
           for (final raw in pillars['permissions'] as List) {
@@ -6639,8 +6103,7 @@ class EcosystemProvider extends ChangeNotifier {
         if (pillars['medicalLeaves'] is List) {
           for (final raw in pillars['medicalLeaves'] as List) {
             if (raw is! Map) continue;
-            final m =
-                MedicalLeaveRecord.fromMap(Map<String, dynamic>.from(raw));
+            final m = MedicalLeaveRecord.fromMap(Map<String, dynamic>.from(raw));
             _medicalLeaveRecords.removeWhere((x) => x.id == m.id);
             _medicalLeaveRecords.add(m);
           }
@@ -6701,12 +6164,14 @@ class EcosystemProvider extends ChangeNotifier {
 
     if (!isLeave && permissionHours > 0) {
       final used = _permissionRecords
-          .where((p) =>
-              p.empId == empId &&
-              !p.isCasualLeave &&
-              !_isRejected(p.status) &&
-              p.date.year == start.year &&
-              p.date.month == start.month)
+          .where(
+            (p) =>
+                p.empId == empId &&
+                !p.isCasualLeave &&
+                !_isRejected(p.status) &&
+                p.date.year == start.year &&
+                p.date.month == start.month,
+          )
           .fold(0.0, (sum, p) => sum + p.actualHoursUsed);
       if (used + permissionHours > _monthlyPermissionHoursLimit) {
         String h(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
@@ -6728,11 +6193,9 @@ class EcosystemProvider extends ChangeNotifier {
   }) {
     final now = DateTime.now();
     final currentUsed = totalPermissionHoursUsed;
-    final willExceed =
-        (currentUsed + actualHoursUsed) > _monthlyPermissionHoursLimit;
+    final willExceed = (currentUsed + actualHoursUsed) > _monthlyPermissionHoursLimit;
     final currentCL = casualLeavesUsed;
-    final isSalaryDeduct =
-        isCasualLeave && (currentCL >= _monthlyCasualLeavesLimit);
+    final isSalaryDeduct = isCasualLeave && (currentCL >= _monthlyCasualLeavesLimit);
 
     _permissionRecords.insert(
       0,
@@ -6764,13 +6227,7 @@ class EcosystemProvider extends ChangeNotifier {
   }) {
     final targetDate = date ?? DateTime.now();
     final currentUsed = _permissionRecords
-        .where(
-          (p) =>
-              p.empId == empId &&
-              !p.isCasualLeave &&
-              p.status != 'Rejected' &&
-              _isCurrentMonth(p.date),
-        )
+        .where((p) => p.empId == empId && !p.isCasualLeave && p.status != 'Rejected' && _isCurrentMonth(p.date))
         .fold(0.0, (sum, p) => sum + p.actualHoursUsed);
     final willExceed = (currentUsed + hours) > _monthlyPermissionHoursLimit;
 
@@ -6789,8 +6246,7 @@ class EcosystemProvider extends ChangeNotifier {
     );
     _permissionRecords.insert(0, record);
 
-    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ??
-        currentEmployee;
+    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ?? currentEmployee;
     dispatchAcceptanceNotification(
       requestType: AcceptanceRequestType.permission,
       employeeId: empId,
@@ -6813,18 +6269,15 @@ class EcosystemProvider extends ChangeNotifier {
     DateTime? date,
   }) {
     final targetDate = date ?? DateTime.now();
-    _lastLeaveRequestProblem =
-        leaveRequestProblem(empId: empId, date: targetDate, permissionHours: requestedHours);
+    _lastLeaveRequestProblem = leaveRequestProblem(empId: empId, date: targetDate, permissionHours: requestedHours);
     if (_lastLeaveRequestProblem != null) {
       notifyListeners();
       return _lastLeaveRequestProblem;
     }
     final currentUsed = totalPermissionHoursUsed;
-    final willExceed =
-        (currentUsed + requestedHours) > _monthlyPermissionHoursLimit;
+    final willExceed = (currentUsed + requestedHours) > _monthlyPermissionHoursLimit;
 
-    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ??
-        currentEmployee;
+    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ?? currentEmployee;
     final record = PermissionRecord(
       id: 'PERM-${DateTime.now().millisecondsSinceEpoch}',
       empId: empId,
@@ -6870,31 +6323,20 @@ class EcosystemProvider extends ChangeNotifier {
       notifyListeners();
       return _lastLeaveRequestProblem;
     }
-    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ??
-        currentEmployee;
+    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ?? currentEmployee;
 
     // Tally in 2-hour permission section:
     // If request exceeds 2 hrs OR month used + request exceeds 2 hrs, flag as isOver2Hours (Orange mark)
     final currentMonthUsed = _permissionRecords
-        .where(
-          (p) =>
-              p.empId == empId &&
-              !p.isCasualLeave &&
-              p.status != 'Rejected' &&
-              _isCurrentMonth(p.date),
-        )
+        .where((p) => p.empId == empId && !p.isCasualLeave && p.status != 'Rejected' && _isCurrentMonth(p.date))
         .fold(0.0, (sum, p) => sum + p.actualHoursUsed);
-    final willExceed =
-        (currentMonthUsed + hours) > _monthlyPermissionHoursLimit ||
-        hours > 2.0;
+    final willExceed = (currentMonthUsed + hours) > _monthlyPermissionHoursLimit || hours > 2.0;
 
     final isHrRequester = requesterRole.toLowerCase().contains('hr');
     // HR directly requests from CEO; Employee & TL need HR & CEO approval flow
     final initialStatus = isHrRequester ? 'Pending CEO' : 'Pending HR & CEO';
 
-    final durationFormatted = hours < 1.0
-        ? '${(hours * 60).round()}m'
-        : '${hours.toStringAsFixed(1)}h';
+    final durationFormatted = hours < 1.0 ? '${(hours * 60).round()}m' : '${hours.toStringAsFixed(1)}h';
 
     final record = PermissionRecord(
       id: 'EMERG-PERM-${DateTime.now().millisecondsSinceEpoch}',
@@ -6920,8 +6362,7 @@ class EcosystemProvider extends ChangeNotifier {
     _postTargetedNotice(
       id: 'NOTIF-REQ-${record.id}',
       title: '🚨 Emergency Permission Request ($durationFormatted)',
-      body:
-          '${emp.name} ($requesterRole) requested emergency permission to step out: "$reason".',
+      body: '${emp.name} ($requesterRole) requested emergency permission to step out: "$reason".',
       targets: _leaveApproverIds(),
     );
     notifyListeners();
@@ -6949,8 +6390,7 @@ class EcosystemProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
-    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ??
-        currentEmployee;
+    final emp = _employees.firstWhereOrNull((e) => e.id == empId) ?? currentEmployee;
     final isHrRequester = requesterRole.toLowerCase().contains('hr');
     final initialStatus = isHrRequester ? 'Pending CEO' : 'Pending HR & CEO';
 
@@ -6973,18 +6413,13 @@ class EcosystemProvider extends ChangeNotifier {
     _postTargetedNotice(
       id: 'NOTIF-REQ-${record.id}',
       title: '🚨 Emergency Medical Leave ($days Days)',
-      body:
-          '${emp.name} ($requesterRole) submitted emergency medical leave with prescription: "$reason".',
+      body: '${emp.name} ($requesterRole) submitted emergency medical leave with prescription: "$reason".',
       targets: _leaveApproverIds(),
     );
 
     notifyListeners();
     try {
-      await _firebaseEmployeeService.savePrescription(
-        leaveId: record.id,
-        empId: empId,
-        base64: prescriptionBase64,
-      );
+      await _firebaseEmployeeService.savePrescription(leaveId: record.id, empId: empId, base64: prescriptionBase64);
     } catch (e) {
       debugPrint('Save prescription note: $e');
     }
@@ -7022,13 +6457,13 @@ class EcosystemProvider extends ChangeNotifier {
         hrApprovedBy: '${currentEmployee.name} (HR)',
         ceoApprovedBy: old.ceoApprovedBy,
       );
-      final emp = _employees.firstWhereOrNull((e) => e.id == old.empId) ??
+      final emp =
+          _employees.firstWhereOrNull((e) => e.id == old.empId) ??
           Employee.simple(id: old.empId, name: old.employeeName ?? old.empId, role: '');
       _postTargetedNotice(
         id: 'NOTIF-HR-GRANT-${old.id}',
         title: 'HR Granted Permission: CEO Acceptance Required',
-        body:
-            'HR granted permission for ${emp.name} (${old.actualHoursUsed}h). Final CEO acceptance needed.',
+        body: 'HR granted permission for ${emp.name} (${old.actualHoursUsed}h). Final CEO acceptance needed.',
         targets: {..._ceoIds(), old.empId},
       );
       notifyListeners();
@@ -7066,7 +6501,8 @@ class EcosystemProvider extends ChangeNotifier {
         hrApprovedBy: '${currentEmployee.name} (HR)',
         ceoApprovedBy: old.ceoApprovedBy,
       );
-      final emp = _employees.firstWhereOrNull((e) => e.id == old.empId) ??
+      final emp =
+          _employees.firstWhereOrNull((e) => e.id == old.empId) ??
           Employee.simple(id: old.empId, name: old.employeeName ?? old.empId, role: '');
       dispatchAcceptanceNotification(
         requestType: AcceptanceRequestType.permission,
@@ -7108,7 +6544,8 @@ class EcosystemProvider extends ChangeNotifier {
         hrApprovedBy: old.hrApprovedBy,
         ceoApprovedBy: '${currentEmployee.name} (CEO)',
       );
-      final emp = _employees.firstWhereOrNull((e) => e.id == old.empId) ??
+      final emp =
+          _employees.firstWhereOrNull((e) => e.id == old.empId) ??
           Employee.simple(id: old.empId, name: old.employeeName ?? old.empId, role: '');
       dispatchAcceptanceNotification(
         requestType: AcceptanceRequestType.permission,
@@ -7154,7 +6591,8 @@ class EcosystemProvider extends ChangeNotifier {
         requesterRole: old.requesterRole,
         isOver2Hours: old.isOver2Hours,
       );
-      final emp = _employees.firstWhereOrNull((e) => e.id == old.empId) ??
+      final emp =
+          _employees.firstWhereOrNull((e) => e.id == old.empId) ??
           Employee.simple(id: old.empId, name: old.employeeName ?? old.empId, role: '');
       _postTargetedNotice(
         id: 'NOTIF-REJ-${old.id}',
@@ -7196,8 +6634,7 @@ class EcosystemProvider extends ChangeNotifier {
       _postTargetedNotice(
         id: 'NOTIF-HR-MED-${old.id}',
         title: 'HR Endorsed Medical Leave: CEO Acceptance Required',
-        body:
-            'HR verified prescription for ${old.empName} (${old.days} days). Awaiting CEO approval.',
+        body: 'HR verified prescription for ${old.empName} (${old.days} days). Awaiting CEO approval.',
         targets: {..._ceoIds(), old.empId},
       );
       notifyListeners();
@@ -7271,8 +6708,7 @@ class EcosystemProvider extends ChangeNotifier {
       _postTargetedNotice(
         id: 'NOTIF-MED-REJ-${old.id}',
         title: '❌ Medical Leave Rejected',
-        body:
-            'Emergency medical leave for ${old.empName} was rejected by $rejector.',
+        body: 'Emergency medical leave for ${old.empName} was rejected by $rejector.',
         targets: {old.empId, ..._leaveApproverIds()},
       );
       notifyListeners();
@@ -7321,10 +6757,7 @@ class EcosystemProvider extends ChangeNotifier {
     return null;
   }
 
-  void completeHealthOnboarding({
-    required double heightCm,
-    required double weightKg,
-  }) {
+  void completeHealthOnboarding({required double heightCm, required double weightKg}) {
     if (validateBodyMetrics(heightCm, weightKg) != null) return;
     _userHeightCm = heightCm;
     _userWeightKg = weightKg;
@@ -7358,10 +6791,7 @@ class EcosystemProvider extends ChangeNotifier {
         .catchError((_) {});
   }
 
-  void updateWeightAndHeight({
-    required double heightCm,
-    required double weightKg,
-  }) {
+  void updateWeightAndHeight({required double heightCm, required double weightKg}) {
     if (validateBodyMetrics(heightCm, weightKg) != null) return;
     _userHeightCm = heightCm;
     _userWeightKg = weightKg;
@@ -7446,21 +6876,17 @@ class EcosystemProvider extends ChangeNotifier {
   void setWaterGoalGlasses(int glasses) {
     _waterGoalGlasses = glasses.clamp(1, 30);
     notifyListeners();
-    _firebaseEmployeeService.saveEmployeePillar(
-      empId: _activeEmpId,
-      pillarKey: 'health',
-      data: {'waterGoalGlasses': _waterGoalGlasses},
-    ).catchError((Object e) => debugPrint('Saving water goal failed: $e'));
+    _firebaseEmployeeService
+        .saveEmployeePillar(empId: _activeEmpId, pillarKey: 'health', data: {'waterGoalGlasses': _waterGoalGlasses})
+        .catchError((Object e) => debugPrint('Saving water goal failed: $e'));
   }
 
   void setSleepGoalMinutes(int minutes) {
     _sleepGoalMinutes = minutes.clamp(60, 14 * 60);
     notifyListeners();
-    _firebaseEmployeeService.saveEmployeePillar(
-      empId: _activeEmpId,
-      pillarKey: 'health',
-      data: {'sleepGoalMinutes': _sleepGoalMinutes},
-    ).catchError((Object e) => debugPrint('Saving sleep goal failed: $e'));
+    _firebaseEmployeeService
+        .saveEmployeePillar(empId: _activeEmpId, pillarKey: 'health', data: {'sleepGoalMinutes': _sleepGoalMinutes})
+        .catchError((Object e) => debugPrint('Saving sleep goal failed: $e'));
   }
 
   int getWaterForDate(DateTime d) => _waterGlasses[_stepDayKey(d)] ?? 0;
@@ -7522,9 +6948,7 @@ class EcosystemProvider extends ChangeNotifier {
   ({double protein, double carbs, double fat, double fibre}) macrosForDate(DateTime d) {
     var p = 0.0, c = 0.0, f = 0.0, fi = 0.0;
     for (final log in getFoodLogsForDate(d)) {
-      final food = FoodDatabase.catalog.firstWhereOrNull(
-        (x) => x.name.toLowerCase() == log.foodName.toLowerCase(),
-      );
+      final food = FoodDatabase.catalog.firstWhereOrNull((x) => x.name.toLowerCase() == log.foodName.toLowerCase());
       final prof = _macroProfiles[food?.category] ?? (0.15, 0.55, 0.30, 1.5);
       p += log.calories * prof.$1 / 4;
       c += log.calories * prof.$2 / 4;
@@ -7670,28 +7094,28 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   void _saveHealthSteps() {
-    _firebaseEmployeeService.saveEmployeePillar(
-      empId: _activeEmpId,
-      pillarKey: 'health',
-      data: {
-        'heightCm': _userHeightCm,
-        'weightKg': _userWeightKg,
-        'onboarded': _healthOnboarded,
-        if (_dailyCalorieTarget != null)
-          'dailyCalorieTarget': _dailyCalorieTarget,
-        'dailySteps': _dailyStepsMap,
-        'dailyStepsSource': _stepSources,
-        'dailyWater': _waterGlasses,
-        'dailySleepMinutes': _sleepMinutes,
-        'dailySleepTimes': _sleepTimes,
-      },
-    ).catchError((Object e) => debugPrint('Saving steps failed: $e'));
+    _firebaseEmployeeService
+        .saveEmployeePillar(
+          empId: _activeEmpId,
+          pillarKey: 'health',
+          data: {
+            'heightCm': _userHeightCm,
+            'weightKg': _userWeightKg,
+            'onboarded': _healthOnboarded,
+            if (_dailyCalorieTarget != null) 'dailyCalorieTarget': _dailyCalorieTarget,
+            'dailySteps': _dailyStepsMap,
+            'dailyStepsSource': _stepSources,
+            'dailyWater': _waterGlasses,
+            'dailySleepMinutes': _sleepMinutes,
+            'dailySleepTimes': _sleepTimes,
+          },
+        )
+        .catchError((Object e) => debugPrint('Saving steps failed: $e'));
   }
 
   void recordDailySteps({required DateTime date, required int steps}) {
     steps = steps.clamp(0, 100000);
-    final key =
-        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final key = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
     _dailyStepsMap[key] = steps;
     _stepSources[key] = 'typed';
     notifyListeners();
@@ -7702,8 +7126,7 @@ class EcosystemProvider extends ChangeNotifier {
         'heightCm': _userHeightCm,
         'weightKg': _userWeightKg,
         'onboarded': _healthOnboarded,
-        if (_dailyCalorieTarget != null)
-          'dailyCalorieTarget': _dailyCalorieTarget,
+        if (_dailyCalorieTarget != null) 'dailyCalorieTarget': _dailyCalorieTarget,
         'dailySteps': _dailyStepsMap,
         'dailyStepsSource': _stepSources,
         'dailyWater': _waterGlasses,
@@ -7824,11 +7247,7 @@ class EcosystemProvider extends ChangeNotifier {
     _healthOnboarded = false;
     notifyListeners();
     // Saved, so the reset stays after the app is reopened.
-    _firebaseEmployeeService.saveEmployeePillar(
-      empId: _activeEmpId,
-      pillarKey: 'health',
-      data: {'onboarded': false},
-    );
+    _firebaseEmployeeService.saveEmployeePillar(empId: _activeEmpId, pillarKey: 'health', data: {'onboarded': false});
   }
 
   void setActiveRole(String role) {
@@ -7852,9 +7271,7 @@ class EcosystemProvider extends ChangeNotifier {
     } else if (empId == 'MN-TL1002') {
       _activeRole = 'team_lead';
     } else {
-      final emp = _employees.firstWhereOrNull(
-        (e) => e.id == empId || e.empNo == empId,
-      );
+      final emp = _employees.firstWhereOrNull((e) => e.id == empId || e.empNo == empId);
       // Unknown yet (directory still loading): keep the saved role instead of
       // degrading the session to 'guest'.
       _activeRole = emp?.roleType ?? fallbackRole ?? _activeRole;
@@ -7862,10 +7279,7 @@ class EcosystemProvider extends ChangeNotifier {
     loadEmployeeFourPillars(empId).catchError((_) {}).then((_) => _loadAutoStepsPref());
     _resubscribeChats();
     try {
-      PushNotificationService().syncActiveUserToNative(
-        empId,
-        currentEmployee.name,
-      );
+      PushNotificationService().syncActiveUserToNative(empId, currentEmployee.name);
       FirebaseEmployeeService.currentEmpId = empId;
       PushNotificationService().registerPushToken(empId);
       _loadMutedChats();
@@ -7889,395 +7303,108 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   // 1. Instant corporate directory verification
-  static final Map<
-    String,
-    ({
-      String roleType,
-      String empId,
-      String defaultEmail,
-    })
-  >
-  corporateRegistry = {
-      // 1. CEO Executive CEO (M N Naveenraaj)
-      'ceoofmn@mnjpark.com': (
-        roleType: 'ceo',
-        empId: 'MN-CEO01',
-        defaultEmail: 'ceoofmn@mnjpark.com',
-      ),
-      'ceo@mnj.com': (
-        roleType: 'ceo',
-        empId: 'MN-CEO01',
-        defaultEmail: 'ceoofmn@mnjpark.com',
-      ),
-      'mn-ceo01': (
-        roleType: 'ceo',
-        empId: 'MN-CEO01',
-        defaultEmail: 'ceoofmn@mnjpark.com',
-      ),
-      'ceo': (
-        roleType: 'ceo',
-        empId: 'MN-CEO01',
-        defaultEmail: 'ceoofmn@mnjpark.com',
-      ),
-      'naveenraaj': (
-        roleType: 'ceo',
-        empId: 'MN-CEO01',
-        defaultEmail: 'ceoofmn@mnjpark.com',
-      ),
-      'naveen': (
-        roleType: 'ceo',
-        empId: 'MN-CEO01',
-        defaultEmail: 'ceoofmn@mnjpark.com',
-      ),
-      'ceoofmn': (
-        roleType: 'ceo',
-        empId: 'MN-CEO01',
-        defaultEmail: 'ceoofmn@mnjpark.com',
-      ),
+  static final Map<String, ({String roleType, String empId, String defaultEmail})> corporateRegistry = {
+    // 1. CEO Executive CEO (M N Naveenraaj)
+    'ceoofmn@mnjpark.com': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
+    'ceo@mnj.com': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
+    'mn-ceo01': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
+    'ceo': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
+    'naveenraaj': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
+    'naveen': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
+    'ceoofmn': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
 
-      // 2. Head of Human Resources - Priyanka HR (Emp #7)
-      '7': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
-      'hr@mnj.com': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
-      'priyanka@mnj.com': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
-      'mohankumar@mnj.com': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
-      'mn-hr1001': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
-      'hr': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
-      'priyanka': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
-      'mohankumar': (
-        roleType: 'hr',
-        empId: '7',
-        defaultEmail: 'hr@mnj.com',
-      ),
+    // 2. Head of Human Resources - Priyanka HR (Emp #7)
+    '7': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    'hr@mnj.com': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    'priyanka@mnj.com': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    'mohankumar@mnj.com': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    'mn-hr1001': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    'hr': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    'priyanka': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    'mohankumar': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
 
-      // 3. Team Lead / OTM - Mr. M. Praveen Kumar
-      'praveenkumarotm@mnj.com': (
-        roleType: 'dept_head',
-        empId: 'MN-TL1002',
-        defaultEmail: 'praveenkumarotm@mnj.com',
-      ),
-      'mn-tl1002': (
-        roleType: 'dept_head',
-        empId: 'MN-TL1002',
-        defaultEmail: 'praveenkumarotm@mnj.com',
-      ),
-      'praveen@mnj.com': (
-        roleType: 'dept_head',
-        empId: 'MN-TL1002',
-        defaultEmail: 'praveenkumarotm@mnj.com',
-      ),
-      'otm': (
-        roleType: 'dept_head',
-        empId: 'MN-TL1002',
-        defaultEmail: 'praveenkumarotm@mnj.com',
-      ),
-      'praveen': (
-        roleType: 'dept_head',
-        empId: 'MN-TL1002',
-        defaultEmail: 'praveenkumarotm@mnj.com',
-      ),
+    // 3. Team Lead / OTM - Mr. M. Praveen Kumar
+    'praveenkumarotm@mnj.com': (roleType: 'dept_head', empId: 'MN-TL1002', defaultEmail: 'praveenkumarotm@mnj.com'),
+    'mn-tl1002': (roleType: 'dept_head', empId: 'MN-TL1002', defaultEmail: 'praveenkumarotm@mnj.com'),
+    'praveen@mnj.com': (roleType: 'dept_head', empId: 'MN-TL1002', defaultEmail: 'praveenkumarotm@mnj.com'),
+    'otm': (roleType: 'dept_head', empId: 'MN-TL1002', defaultEmail: 'praveenkumarotm@mnj.com'),
+    'praveen': (roleType: 'dept_head', empId: 'MN-TL1002', defaultEmail: 'praveenkumarotm@mnj.com'),
 
-      // 4. Online Sale Head (OSH) - Mr. K. Gokulakrishnan (Emp #6)
-      '6': (
-        roleType: 'employee',
-        empId: '6',
-        defaultEmail: 'gokulakrishnanosh@mnj.com',
-      ),
-      'gokulakrishnanosh@mnj.com': (
-        roleType: 'employee',
-        empId: '6',
-        defaultEmail: 'gokulakrishnanosh@mnj.com',
-      ),
-      'gokulakrishnan@mnj.com': (
-        roleType: 'employee',
-        empId: '6',
-        defaultEmail: 'gokulakrishnanosh@mnj.com',
-      ),
-      'gokul@mnj.com': (
-        roleType: 'employee',
-        empId: '6',
-        defaultEmail: 'gokulakrishnanosh@mnj.com',
-      ),
-      'osh': (
-        roleType: 'employee',
-        empId: '6',
-        defaultEmail: 'gokulakrishnanosh@mnj.com',
-      ),
-      'gokul': (
-        roleType: 'employee',
-        empId: '6',
-        defaultEmail: 'gokulakrishnanosh@mnj.com',
-      ),
+    // 4. Online Sale Head (OSH) - Mr. K. Gokulakrishnan (Emp #6)
+    '6': (roleType: 'employee', empId: '6', defaultEmail: 'gokulakrishnanosh@mnj.com'),
+    'gokulakrishnanosh@mnj.com': (roleType: 'employee', empId: '6', defaultEmail: 'gokulakrishnanosh@mnj.com'),
+    'gokulakrishnan@mnj.com': (roleType: 'employee', empId: '6', defaultEmail: 'gokulakrishnanosh@mnj.com'),
+    'gokul@mnj.com': (roleType: 'employee', empId: '6', defaultEmail: 'gokulakrishnanosh@mnj.com'),
+    'osh': (roleType: 'employee', empId: '6', defaultEmail: 'gokulakrishnanosh@mnj.com'),
+    'gokul': (roleType: 'employee', empId: '6', defaultEmail: 'gokulakrishnanosh@mnj.com'),
 
-      // 5. Chief Photographer & Video Editor (VPE) - Mr. Y. Aravinda Samy
-      'ext-vpe': (
-        roleType: 'employee',
-        empId: 'EXT-VPE',
-        defaultEmail: 'aravindasamyvpe@mnj.com',
-      ),
-      'aravindasamyvpe@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-VPE',
-        defaultEmail: 'aravindasamyvpe@mnj.com',
-      ),
-      'aravindasamy@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-VPE',
-        defaultEmail: 'aravindasamyvpe@mnj.com',
-      ),
-      'aravind@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-VPE',
-        defaultEmail: 'aravindasamyvpe@mnj.com',
-      ),
-      'vpe': (
-        roleType: 'employee',
-        empId: 'EXT-VPE',
-        defaultEmail: 'aravindasamyvpe@mnj.com',
-      ),
+    // 5. Chief Photographer & Video Editor (VPE) - Mr. Y. Aravinda Samy
+    'ext-vpe': (roleType: 'employee', empId: 'EXT-VPE', defaultEmail: 'aravindasamyvpe@mnj.com'),
+    'aravindasamyvpe@mnj.com': (roleType: 'employee', empId: 'EXT-VPE', defaultEmail: 'aravindasamyvpe@mnj.com'),
+    'aravindasamy@mnj.com': (roleType: 'employee', empId: 'EXT-VPE', defaultEmail: 'aravindasamyvpe@mnj.com'),
+    'aravind@mnj.com': (roleType: 'employee', empId: 'EXT-VPE', defaultEmail: 'aravindasamyvpe@mnj.com'),
+    'vpe': (roleType: 'employee', empId: 'EXT-VPE', defaultEmail: 'aravindasamyvpe@mnj.com'),
 
-      // 6. Assistant Photographer & Videographer (Ass.VPE) - Mrs. M. Mithra (Emp #33)
-      '33': (
-        roleType: 'employee',
-        empId: '33',
-        defaultEmail: 'mithraassvpe@mnj.com',
-      ),
-      'mithraassvpe@mnj.com': (
-        roleType: 'employee',
-        empId: '33',
-        defaultEmail: 'mithraassvpe@mnj.com',
-      ),
-      'mithra@mnj.com': (
-        roleType: 'employee',
-        empId: '33',
-        defaultEmail: 'mithraassvpe@mnj.com',
-      ),
-      'assvpe': (
-        roleType: 'employee',
-        empId: '33',
-        defaultEmail: 'mithraassvpe@mnj.com',
-      ),
-      'ass.vpe': (
-        roleType: 'employee',
-        empId: '33',
-        defaultEmail: 'mithraassvpe@mnj.com',
-      ),
+    // 6. Assistant Photographer & Videographer (Ass.VPE) - Mrs. M. Mithra (Emp #33)
+    '33': (roleType: 'employee', empId: '33', defaultEmail: 'mithraassvpe@mnj.com'),
+    'mithraassvpe@mnj.com': (roleType: 'employee', empId: '33', defaultEmail: 'mithraassvpe@mnj.com'),
+    'mithra@mnj.com': (roleType: 'employee', empId: '33', defaultEmail: 'mithraassvpe@mnj.com'),
+    'assvpe': (roleType: 'employee', empId: '33', defaultEmail: 'mithraassvpe@mnj.com'),
+    'ass.vpe': (roleType: 'employee', empId: '33', defaultEmail: 'mithraassvpe@mnj.com'),
 
-      // 7. E-Commerce Executive (ECE)
-      'ext-ece': (
-        roleType: 'employee',
-        empId: 'EXT-ECE',
-        defaultEmail: 'aashaece@mnj.com',
-      ),
-      'aashaece@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-ECE',
-        defaultEmail: 'aashaece@mnj.com',
-      ),
-      // Old login, kept so it still finds Aasha's record.
-      'ece@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-ECE',
-        defaultEmail: 'aashaece@mnj.com',
-      ),
-      'ece': (
-        roleType: 'employee',
-        empId: 'EXT-ECE',
-        defaultEmail: 'aashaece@mnj.com',
-      ),
+    // 7. E-Commerce Executive (ECE)
+    'ext-ece': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
+    'aashaece@mnj.com': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
+    // Old login, kept so it still finds Aasha's record.
+    'ece@mnj.com': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
+    'ece': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
 
-      // 8. Online Sale Person 1 (OS1) - Ms. Kaaviya (Emp #65)
-      '65': (
-        roleType: 'employee',
-        empId: '65',
-        defaultEmail: 'kaaviyaos1@mnj.com',
-      ),
-      'kaaviyaos1@mnj.com': (
-        roleType: 'employee',
-        empId: '65',
-        defaultEmail: 'kaaviyaos1@mnj.com',
-      ),
-      'kaaviya@mnj.com': (
-        roleType: 'employee',
-        empId: '65',
-        defaultEmail: 'kaaviyaos1@mnj.com',
-      ),
-      'os1': (
-        roleType: 'employee',
-        empId: '65',
-        defaultEmail: 'kaaviyaos1@mnj.com',
-      ),
+    // 8. Online Sale Person 1 (OS1) - Ms. Kaaviya (Emp #65)
+    '65': (roleType: 'employee', empId: '65', defaultEmail: 'kaaviyaos1@mnj.com'),
+    'kaaviyaos1@mnj.com': (roleType: 'employee', empId: '65', defaultEmail: 'kaaviyaos1@mnj.com'),
+    'kaaviya@mnj.com': (roleType: 'employee', empId: '65', defaultEmail: 'kaaviyaos1@mnj.com'),
+    'os1': (roleType: 'employee', empId: '65', defaultEmail: 'kaaviyaos1@mnj.com'),
 
-      // 9. Online Sale Person 2 (OS2) - Ms. Nisha (Emp #67)
-      '67': (
-        roleType: 'employee',
-        empId: '67',
-        defaultEmail: 'nishaos2@mnj.com',
-      ),
-      'nishaos2@mnj.com': (
-        roleType: 'employee',
-        empId: '67',
-        defaultEmail: 'nishaos2@mnj.com',
-      ),
-      'nisha@mnj.com': (
-        roleType: 'employee',
-        empId: '67',
-        defaultEmail: 'nishaos2@mnj.com',
-      ),
-      'os2': (
-        roleType: 'employee',
-        empId: '67',
-        defaultEmail: 'nishaos2@mnj.com',
-      ),
+    // 9. Online Sale Person 2 (OS2) - Ms. Nisha (Emp #67)
+    '67': (roleType: 'employee', empId: '67', defaultEmail: 'nishaos2@mnj.com'),
+    'nishaos2@mnj.com': (roleType: 'employee', empId: '67', defaultEmail: 'nishaos2@mnj.com'),
+    'nisha@mnj.com': (roleType: 'employee', empId: '67', defaultEmail: 'nishaos2@mnj.com'),
+    'os2': (roleType: 'employee', empId: '67', defaultEmail: 'nishaos2@mnj.com'),
 
-      // 10. Online Analytical Consultant (AC) - Mr. J. Midhun Kumar
-      'ext-ac': (
-        roleType: 'employee',
-        empId: 'EXT-AC',
-        defaultEmail: 'midhunkumarac@mnj.com',
-      ),
-      'midhunkumarac@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-AC',
-        defaultEmail: 'midhunkumarac@mnj.com',
-      ),
-      'midhunkumar@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-AC',
-        defaultEmail: 'midhunkumarac@mnj.com',
-      ),
-      'ac': (
-        roleType: 'employee',
-        empId: 'EXT-AC',
-        defaultEmail: 'midhunkumarac@mnj.com',
-      ),
-      'midhun': (
-        roleType: 'employee',
-        empId: 'EXT-AC',
-        defaultEmail: 'midhunkumarac@mnj.com',
-      ),
+    // 10. Online Analytical Consultant (AC) - Mr. J. Midhun Kumar
+    'ext-ac': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
+    'midhunkumarac@mnj.com': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
+    'midhunkumar@mnj.com': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
+    'ac': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
+    'midhun': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
 
-      // 11. Online Support & Strategist (OSS) - Mr. Subash
-      'ext-oss': (
-        roleType: 'employee',
-        empId: 'EXT-OSS',
-        defaultEmail: 'subashoss@mnj.com',
-      ),
-      'subashoss@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-OSS',
-        defaultEmail: 'subashoss@mnj.com',
-      ),
-      'subash@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-OSS',
-        defaultEmail: 'subashoss@mnj.com',
-      ),
-      'oss': (
-        roleType: 'employee',
-        empId: 'EXT-OSS',
-        defaultEmail: 'subashoss@mnj.com',
-      ),
-      'subash': (
-        roleType: 'employee',
-        empId: 'EXT-OSS',
-        defaultEmail: 'subashoss@mnj.com',
-      ),
+    // 11. Online Support & Strategist (OSS) - Mr. Subash
+    'ext-oss': (roleType: 'employee', empId: 'EXT-OSS', defaultEmail: 'subashoss@mnj.com'),
+    'subashoss@mnj.com': (roleType: 'employee', empId: 'EXT-OSS', defaultEmail: 'subashoss@mnj.com'),
+    'subash@mnj.com': (roleType: 'employee', empId: 'EXT-OSS', defaultEmail: 'subashoss@mnj.com'),
+    'oss': (roleType: 'employee', empId: 'EXT-OSS', defaultEmail: 'subashoss@mnj.com'),
+    'subash': (roleType: 'employee', empId: 'EXT-OSS', defaultEmail: 'subashoss@mnj.com'),
 
-      // 12. Developer (DVP) - Mr. K.B. Eshwar
-      'ext-dvp': (
-        roleType: 'employee',
-        empId: 'EXT-DVP',
-        defaultEmail: 'eshwardvp@mnj.com',
-      ),
-      'eshwardvp@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-DVP',
-        defaultEmail: 'eshwardvp@mnj.com',
-      ),
-      'kbeshwar@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-DVP',
-        defaultEmail: 'eshwardvp@mnj.com',
-      ),
-      'dvp': (
-        roleType: 'employee',
-        empId: 'EXT-DVP',
-        defaultEmail: 'eshwardvp@mnj.com',
-      ),
-      'eshwar': (
-        roleType: 'employee',
-        empId: 'EXT-DVP',
-        defaultEmail: 'eshwardvp@mnj.com',
-      ),
+    // 12. Developer (DVP) - Mr. K.B. Eshwar
+    'ext-dvp': (roleType: 'employee', empId: 'EXT-DVP', defaultEmail: 'eshwardvp@mnj.com'),
+    'eshwardvp@mnj.com': (roleType: 'employee', empId: 'EXT-DVP', defaultEmail: 'eshwardvp@mnj.com'),
+    'kbeshwar@mnj.com': (roleType: 'employee', empId: 'EXT-DVP', defaultEmail: 'eshwardvp@mnj.com'),
+    'dvp': (roleType: 'employee', empId: 'EXT-DVP', defaultEmail: 'eshwardvp@mnj.com'),
+    'eshwar': (roleType: 'employee', empId: 'EXT-DVP', defaultEmail: 'eshwardvp@mnj.com'),
 
-      // 13. Content Creator (CC) - Mr. Sam Roy
-      'ext-cc': (
-        roleType: 'employee',
-        empId: 'EXT-CC',
-        defaultEmail: 'samroycc@mnj.com',
-      ),
-      'samroycc@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-CC',
-        defaultEmail: 'samroycc@mnj.com',
-      ),
-      'samroy@mnj.com': (
-        roleType: 'employee',
-        empId: 'EXT-CC',
-        defaultEmail: 'samroycc@mnj.com',
-      ),
-      'cc': (
-        roleType: 'employee',
-        empId: 'EXT-CC',
-        defaultEmail: 'samroycc@mnj.com',
-      ),
-      'sam': (
-        roleType: 'employee',
-        empId: 'EXT-CC',
-        defaultEmail: 'samroycc@mnj.com',
-      ),
-      'samroy': (
-        roleType: 'employee',
-        empId: 'EXT-CC',
-        defaultEmail: 'samroycc@mnj.com',
-      ),
-    };
+    // 13. Content Creator (CC) - Mr. Sam Roy
+    'ext-cc': (roleType: 'employee', empId: 'EXT-CC', defaultEmail: 'samroycc@mnj.com'),
+    'samroycc@mnj.com': (roleType: 'employee', empId: 'EXT-CC', defaultEmail: 'samroycc@mnj.com'),
+    'samroy@mnj.com': (roleType: 'employee', empId: 'EXT-CC', defaultEmail: 'samroycc@mnj.com'),
+    'cc': (roleType: 'employee', empId: 'EXT-CC', defaultEmail: 'samroycc@mnj.com'),
+    'sam': (roleType: 'employee', empId: 'EXT-CC', defaultEmail: 'samroycc@mnj.com'),
+    'samroy': (roleType: 'employee', empId: 'EXT-CC', defaultEmail: 'samroycc@mnj.com'),
+  };
 
   /// Dynamic login connecting Firebase Auth & Cloud Firestore
   /// Returns authenticated activeRole ('hr', 'team_lead', 'employee', 'ceo')
   /// Strictly validates credentials and throws Exception('Email / Password incorrect') on failure.
-  Future<String> loginWithFirebase({
-    required String email,
-    required String password,
-  }) async {
+  Future<String> loginWithFirebase({required String email, required String password}) async {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPass = password.trim();
 
@@ -8291,18 +7418,12 @@ class EcosystemProvider extends ChangeNotifier {
     final reg = corporateRegistry[cleanEmail];
 
     // Authenticate through Firebase Auth and Cloud Firestore (S-01, S-02, S-03, S-04)
-    final userProfile = await _firebaseEmployeeService.authenticateUser(
-      emailOrId: cleanEmail,
-      password: cleanPass,
-    );
+    final userProfile = await _firebaseEmployeeService.authenticateUser(emailOrId: cleanEmail, password: cleanPass);
     if (userProfile == null) {
       throw Exception('Email / Password incorrect');
     }
 
-    final roleType =
-        (userProfile['roleType'] ?? userProfile['role'] ?? 'employee')
-            .toString()
-            .toLowerCase();
+    final roleType = (userProfile['roleType'] ?? userProfile['role'] ?? 'employee').toString().toLowerCase();
     final empId = (userProfile['empId'] ?? reg?.empId ?? '').toString();
 
     final String newRole;
@@ -8329,10 +7450,7 @@ class EcosystemProvider extends ChangeNotifier {
     _activeEmpId = newEmpId;
     _isLoggedIn = true;
     _resubscribeChats();
-    _firebaseEmployeeService.ensureFirebaseAuthSession(
-      cleanEmail,
-      cleanPass,
-    );
+    _firebaseEmployeeService.ensureFirebaseAuthSession(cleanEmail, cleanPass);
     await loadEmployeeFourPillars(_activeEmpId);
     checkAndResetDailySops();
     _loadMutedChats();
@@ -8342,10 +7460,7 @@ class EcosystemProvider extends ChangeNotifier {
     FirebaseEmployeeService.currentEmpId = _activeEmpId;
     PushNotificationService().registerPushToken(_activeEmpId);
     try {
-      PushNotificationService().requestAllPriorPermissions(
-        empId: _activeEmpId,
-        empName: currentEmployee.name,
-      );
+      PushNotificationService().requestAllPriorPermissions(empId: _activeEmpId, empName: currentEmployee.name);
     } catch (_) {}
     notifyListeners();
     return _activeRole;
@@ -8356,10 +7471,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// Sets (or clears, with an empty string) an employee's profile photo.
   /// [avatar] is a small 150x150 PNG data URI produced by AvatarPicker.
   /// Returns null on success or an error message.
-  Future<String?> updateEmployeeAvatar({
-    required String empId,
-    required String avatar,
-  }) async {
+  Future<String?> updateEmployeeAvatar({required String empId, required String avatar}) async {
     final idx = _employees.indexWhere((e) => e.id == empId);
     if (idx == -1) return 'Employee profile not found.';
     final previous = _employees[idx];
@@ -8414,12 +7526,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Checks a phone number, date of birth and email. Returns the first
   /// problem or null. [exceptEmpId] is the person being edited.
-  String? staffDetailsProblem({
-    String? phone,
-    String? dob,
-    String? email,
-    String? exceptEmpId,
-  }) {
+  String? staffDetailsProblem({String? phone, String? dob, String? email, String? exceptEmpId}) {
     final others = _employees.where((e) => e.id != exceptEmpId).toList();
     if (phone != null && phone.trim().isNotEmpty) {
       final digits = _phoneDigits(phone);
@@ -8477,9 +7584,7 @@ class EcosystemProvider extends ChangeNotifier {
           .take(2)
           .join('')
           .toUpperCase();
-      final updatedInitials = newInitials.isNotEmpty
-          ? newInitials
-          : oldEmp.initials;
+      final updatedInitials = newInitials.isNotEmpty ? newInitials : oldEmp.initials;
       final updatedGender = gender ?? oldEmp.gender;
 
       _employees[idx] = oldEmp.copyWith(
@@ -8488,9 +7593,7 @@ class EcosystemProvider extends ChangeNotifier {
         phone: phone,
         dob: dob,
         relationshipStatus: relationshipStatus,
-        anniversaryDate: relationshipStatus == 'Married'
-            ? (anniversaryDate ?? '')
-            : '',
+        anniversaryDate: relationshipStatus == 'Married' ? (anniversaryDate ?? '') : '',
         gender: updatedGender,
       );
       notifyListeners();
@@ -8505,9 +7608,7 @@ class EcosystemProvider extends ChangeNotifier {
             'phone': phone,
             'dob': dob,
             'relationshipStatus': relationshipStatus,
-            'anniversaryDate': relationshipStatus == 'Married'
-                ? (anniversaryDate ?? '')
-                : '',
+            'anniversaryDate': relationshipStatus == 'Married' ? (anniversaryDate ?? '') : '',
             if (updatedGender.isNotEmpty) 'gender': updatedGender,
           },
           email: oldEmp.email,
@@ -8526,12 +7627,7 @@ class EcosystemProvider extends ChangeNotifier {
     required String oldPassword,
     required String newPassword,
   }) async =>
-      await changeEmployeePasswordWithReason(
-        empId: empId,
-        oldPassword: oldPassword,
-        newPassword: newPassword,
-      ) ==
-      null;
+      await changeEmployeePasswordWithReason(empId: empId, oldPassword: oldPassword, newPassword: newPassword) == null;
 
   /// Same as [changeEmployeePassword] but returns `null` on success or a
   /// specific, user-facing reason on failure.
@@ -8548,15 +7644,11 @@ class EcosystemProvider extends ChangeNotifier {
     // Only the signed-in user may change their own password here.
     if (user == null ||
         user.email == null ||
-        (emp.email.isNotEmpty &&
-            user.email!.toLowerCase() != emp.email.trim().toLowerCase())) {
+        (emp.email.isNotEmpty && user.email!.toLowerCase() != emp.email.trim().toLowerCase())) {
       return 'You can only change your own password while signed in.';
     }
     try {
-      final cred = EmailAuthProvider.credential(
-        email: user.email!,
-        password: oldPassword,
-      );
+      final cred = EmailAuthProvider.credential(email: user.email!, password: oldPassword);
       await user.reauthenticateWithCredential(cred);
       await user.updatePassword(newPassword);
       _employees[idx] = emp.copyWith(password: '');
@@ -8651,7 +7743,8 @@ class EcosystemProvider extends ChangeNotifier {
     // Persist to Cloud Firestore
     try {
       // Department or role changed: move the record and update the sign-in role.
-      if (before != null && updated != null &&
+      if (before != null &&
+          updated != null &&
           (Employee.normalizeDept(before.dept) != Employee.normalizeDept(newDept) || before.roleType != newRoleType)) {
         await _firebaseEmployeeService.saveEmployee(updated, previousDept: before.dept);
       }
@@ -8679,8 +7772,7 @@ class EcosystemProvider extends ChangeNotifier {
       final t = _tasks[idx];
       _tasks[idx] = t.copyWith(due: 'Tomorrow 11:00 AM', status: 'postponed');
       _syncTask(_tasks[idx]);
-      _notificationMessage =
-          'Task "${t.title}" shifted to tomorrow by Team Lead.';
+      _notificationMessage = 'Task "${t.title}" shifted to tomorrow by Team Lead.';
       notifyListeners();
     }
   }
@@ -8695,8 +7787,8 @@ class EcosystemProvider extends ChangeNotifier {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx != -1) {
       final t = _tasks[idx];
-      final prevEmp = _employees.firstWhereOrNull((e) => e.id == t.empId) ??
-          Employee.simple(id: t.empId, name: t.empId, role: '');
+      final prevEmp =
+          _employees.firstWhereOrNull((e) => e.id == t.empId) ?? Employee.simple(id: t.empId, name: t.empId, role: '');
       final newEmp = _employees.firstWhereOrNull((e) => e.id == newEmpId);
       if (newEmp == null) return;
 
@@ -8710,14 +7802,12 @@ class EcosystemProvider extends ChangeNotifier {
         status: 'pending',
       );
       _syncTask(_tasks[idx]);
-      _notificationMessage =
-          'Task "${t.title}" reallocated to ${newEmp.name} successfully.';
+      _notificationMessage = 'Task "${t.title}" reallocated to ${newEmp.name} successfully.';
 
       final notif = CompanyNotification(
         id: 'NOTIF-REASSIGN-${DateTime.now().millisecondsSinceEpoch}',
         title: 'Task Reallocated to You: ${t.title}',
-        content:
-            '$byName ($byRole) reallocated: "${t.title}" from ${prevEmp.name} (Absent) to you.',
+        content: '$byName ($byRole) reallocated: "${t.title}" from ${prevEmp.name} (Absent) to you.',
         type: CompanyNotificationType.broadcastNotice,
         timestamp: DateTime.now(),
         senderName: byName,
@@ -8741,7 +7831,8 @@ class EcosystemProvider extends ChangeNotifier {
     String? authorizedByName,
     String? authorizedByRole,
   }) {
-    final fromEmp = _employees.firstWhereOrNull((e) => e.id == fromEmpId) ??
+    final fromEmp =
+        _employees.firstWhereOrNull((e) => e.id == fromEmpId) ??
         Employee.simple(id: fromEmpId, name: fromEmpId, role: '');
     final toEmp = _employees.firstWhereOrNull((e) => e.id == toEmpId);
     if (toEmp == null) return;
@@ -8753,23 +7844,20 @@ class EcosystemProvider extends ChangeNotifier {
       if (_tasks[i].empId == fromEmpId && _tasks[i].status == 'pending') {
         _tasks[i] = _tasks[i].copyWith(
           empId: toEmpId,
-          assignedByName:
-              'Reallocated from ${fromEmp.name} (Absent) by $byName',
+          assignedByName: 'Reallocated from ${fromEmp.name} (Absent) by $byName',
           assignedByRole: byRole,
         );
         _syncTask(_tasks[i]);
         count++;
       }
     }
-    _notificationMessage =
-        '$count tasks reallocated from ${fromEmp.name} to ${toEmp.name}.';
+    _notificationMessage = '$count tasks reallocated from ${fromEmp.name} to ${toEmp.name}.';
 
     if (count > 0) {
       final notif = CompanyNotification(
         id: 'NOTIF-BATCH-${DateTime.now().millisecondsSinceEpoch}',
         title: '$count Tasks Reallocated to You',
-        content:
-            '$byName ($byRole) reallocated all $count pending tasks from ${fromEmp.name} (Absent) to you.',
+        content: '$byName ($byRole) reallocated all $count pending tasks from ${fromEmp.name} (Absent) to you.',
         type: CompanyNotificationType.broadcastNotice,
         timestamp: DateTime.now(),
         senderName: byName,
@@ -8822,9 +7910,7 @@ class EcosystemProvider extends ChangeNotifier {
             _dailyStepGoal = (h['dailyStepGoal'] as num).toInt();
           }
           if (h['dailySteps'] is Map) {
-            _dailyStepsMap = (h['dailySteps'] as Map).map(
-              (k, v) => MapEntry(k.toString(), (v as num).toInt()),
-            );
+            _dailyStepsMap = (h['dailySteps'] as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt()));
           }
           if (h['dailyWater'] is Map) {
             _waterGlasses = (h['dailyWater'] as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt()));
@@ -8842,9 +7928,7 @@ class EcosystemProvider extends ChangeNotifier {
             _sleepMinutes = (h['dailySleepMinutes'] as Map).map((k, v) => MapEntry(k.toString(), (v as num).toInt()));
           }
           if (h['dailyStepsSource'] is Map) {
-            _stepSources = (h['dailyStepsSource'] as Map).map(
-              (k, v) => MapEntry(k.toString(), v.toString()),
-            );
+            _stepSources = (h['dailyStepsSource'] as Map).map((k, v) => MapEntry(k.toString(), v.toString()));
           }
         }
         if (pillars['socialGoals'] is Map) {
@@ -8856,40 +7940,26 @@ class EcosystemProvider extends ChangeNotifier {
         }
         if (pillars['meals'] is List) {
           _dailyFoodLogs = (pillars['meals'] as List)
-              .map(
-                (m) => FoodLogItem.fromMap(Map<String, dynamic>.from(m as Map)),
-              )
+              .map((m) => FoodLogItem.fromMap(Map<String, dynamic>.from(m as Map)))
               .toList();
         }
         if (pillars['workouts'] is List) {
           _dailyWorkoutLogs = (pillars['workouts'] as List)
-              .map(
-                (w) =>
-                    WorkoutLogItem.fromMap(Map<String, dynamic>.from(w as Map)),
-              )
+              .map((w) => WorkoutLogItem.fromMap(Map<String, dynamic>.from(w as Map)))
               .toList();
         }
 
         // 2. Family Pillar
         if (pillars['family'] is List) {
           _familyActivityLogs = (pillars['family'] as List)
-              .map(
-                (f) => FamilyActivityItem.fromMap(
-                  Map<String, dynamic>.from(f as Map),
-                ),
-              )
+              .map((f) => FamilyActivityItem.fromMap(Map<String, dynamic>.from(f as Map)))
               .toList();
         }
 
         // 3. Profile Pillar (Original Documents Custody)
-        if (pillars['documents'] is List &&
-            (pillars['documents'] as List).isNotEmpty) {
+        if (pillars['documents'] is List && (pillars['documents'] as List).isNotEmpty) {
           final loadedDocs = (pillars['documents'] as List)
-              .map(
-                (d) => OriginalDocumentItem.fromMap(
-                  Map<String, dynamic>.from(d as Map),
-                ),
-              )
+              .map((d) => OriginalDocumentItem.fromMap(Map<String, dynamic>.from(d as Map)))
               .toList();
           _employeeDocuments[empId] = loadedDocs;
           if (empId == _activeEmpId) {
@@ -8905,11 +7975,7 @@ class EcosystemProvider extends ChangeNotifier {
         // 4. Attendance Pillar Punches
         if (pillars['attendance'] is List) {
           final loadedPunches = (pillars['attendance'] as List)
-              .map(
-                (p) => AttendancePunchRecord.fromJson(
-                  Map<String, dynamic>.from(p as Map),
-                ),
-              )
+              .map((p) => AttendancePunchRecord.fromJson(Map<String, dynamic>.from(p as Map)))
               .toList();
           for (final p in loadedPunches) {
             if (!_attendancePunches.any((existing) => existing.id == p.id)) {
@@ -8921,11 +7987,7 @@ class EcosystemProvider extends ChangeNotifier {
         // 5. Grooming Audits
         if (pillars['grooming'] is List) {
           final loadedGrooming = (pillars['grooming'] as List)
-              .map(
-                (g) => GroomingAuditItem.fromMap(
-                  Map<String, dynamic>.from(g as Map),
-                ),
-              )
+              .map((g) => GroomingAuditItem.fromMap(Map<String, dynamic>.from(g as Map)))
               .toList();
           for (final g in loadedGrooming) {
             _groomingAudits.removeWhere((existing) => existing.id == g.id);
@@ -8936,9 +7998,7 @@ class EcosystemProvider extends ChangeNotifier {
         // 6. Sales Records
         if (pillars['sales'] is List) {
           final loadedSales = (pillars['sales'] as List)
-              .map(
-                (s) => SalesRecord.fromMap(Map<String, dynamic>.from(s as Map)),
-              )
+              .map((s) => SalesRecord.fromMap(Map<String, dynamic>.from(s as Map)))
               .toList();
           for (final s in loadedSales) {
             _salesRecords.removeWhere((existing) => existing.id == s.id);
@@ -8949,11 +8009,7 @@ class EcosystemProvider extends ChangeNotifier {
         // 7. Permission Records
         if (pillars['permissions'] is List) {
           final loadedPerms = (pillars['permissions'] as List)
-              .map(
-                (p) => PermissionRecord.fromMap(
-                  Map<String, dynamic>.from(p as Map),
-                ),
-              )
+              .map((p) => PermissionRecord.fromMap(Map<String, dynamic>.from(p as Map)))
               .toList();
           for (final p in loadedPerms) {
             _permissionRecords.removeWhere((existing) => existing.id == p.id);
@@ -8964,11 +8020,7 @@ class EcosystemProvider extends ChangeNotifier {
         // 8. Emergency Medical Leaves
         if (pillars['medicalLeaves'] is List) {
           final loadedMed = (pillars['medicalLeaves'] as List)
-              .map(
-                (m) => MedicalLeaveRecord.fromMap(
-                  Map<String, dynamic>.from(m as Map),
-                ),
-              )
+              .map((m) => MedicalLeaveRecord.fromMap(Map<String, dynamic>.from(m as Map)))
               .toList();
           for (final m in loadedMed) {
             _medicalLeaveRecords.removeWhere((existing) => existing.id == m.id);
@@ -9027,9 +8079,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Leadership Inspection (CEO & HR): Load live 4-Pillars input data for any employee
-  Future<Map<String, dynamic>> loadEmployeePillarsForInspection(
-    String empId,
-  ) async {
+  Future<Map<String, dynamic>> loadEmployeePillarsForInspection(String empId) async {
     final now = DateTime.now();
     // If the active user is the inspected employee, return live data from provider
     if (empId == _activeEmpId) {
@@ -9052,8 +8102,7 @@ class EcosystemProvider extends ChangeNotifier {
           'activities': List<FamilyActivityItem>.from(_familyActivityLogs),
           'totalFamilyHoursToday': totalFamilyHoursToday,
           'totalFriendsHoursToday': totalFriendsHoursToday,
-          'totalSocialHoursToday':
-              totalFamilyHoursToday + totalFriendsHoursToday,
+          'totalSocialHoursToday': totalFamilyHoursToday + totalFriendsHoursToday,
         },
       };
     }
@@ -9067,87 +8116,46 @@ class EcosystemProvider extends ChangeNotifier {
 
       final double hCm = (healthMap['heightCm'] as num?)?.toDouble() ?? 0.0;
       final double wKg = (healthMap['weightKg'] as num?)?.toDouble() ?? 0.0;
-      final double bmi = (hCm > 0 && wKg > 0)
-          ? (wKg / ((hCm / 100.0) * (hCm / 100.0)))
-          : 0.0;
+      final double bmi = (hCm > 0 && wKg > 0) ? (wKg / ((hCm / 100.0) * (hCm / 100.0))) : 0.0;
       final String bCategory = bmi <= 0
           ? 'Not Calibrated'
-          : (bmi < 18.5
-                ? 'Underweight'
-                : (bmi < 25.0
-                      ? 'Healthy (Ideal)'
-                      : (bmi < 30.0 ? 'Overweight' : 'Obese')));
+          : (bmi < 18.5 ? 'Underweight' : (bmi < 25.0 ? 'Healthy (Ideal)' : (bmi < 30.0 ? 'Overweight' : 'Obese')));
 
       final mealsList = (pillars != null && pillars['meals'] is List)
-          ? (pillars['meals'] as List)
-                .map(
-                  (m) =>
-                      FoodLogItem.fromMap(Map<String, dynamic>.from(m as Map)),
-                )
-                .toList()
+          ? (pillars['meals'] as List).map((m) => FoodLogItem.fromMap(Map<String, dynamic>.from(m as Map))).toList()
           : <FoodLogItem>[];
 
       final workoutsList = (pillars != null && pillars['workouts'] is List)
           ? (pillars['workouts'] as List)
-                .map(
-                  (w) => WorkoutLogItem.fromMap(
-                    Map<String, dynamic>.from(w as Map),
-                  ),
-                )
+                .map((w) => WorkoutLogItem.fromMap(Map<String, dynamic>.from(w as Map)))
                 .toList()
           : <WorkoutLogItem>[];
 
       final familyList = (pillars != null && pillars['family'] is List)
           ? (pillars['family'] as List)
-                .map(
-                  (f) => FamilyActivityItem.fromMap(
-                    Map<String, dynamic>.from(f as Map),
-                  ),
-                )
+                .map((f) => FamilyActivityItem.fromMap(Map<String, dynamic>.from(f as Map)))
                 .toList()
           : <FamilyActivityItem>[];
 
       final now = DateTime.now();
-      bool isToday(DateTime d) =>
-          d.year == now.year && d.month == now.month && d.day == now.day;
+      bool isToday(DateTime d) => d.year == now.year && d.month == now.month && d.day == now.day;
 
       final todayMeals = mealsList.where((m) => isToday(m.timestamp)).toList();
-      final double todayCalories = todayMeals.fold(
-        0.0,
-        (sum, m) => sum + m.calories,
-      );
+      final double todayCalories = todayMeals.fold(0.0, (sum, m) => sum + m.calories);
 
-      final todayWorkouts = workoutsList
-          .where((w) => isToday(w.timestamp))
-          .toList();
-      final int workoutMins = todayWorkouts.fold(
-        0,
-        (sum, w) => sum + w.durationMinutes,
-      );
+      final todayWorkouts = workoutsList.where((w) => isToday(w.timestamp)).toList();
+      final int workoutMins = todayWorkouts.fold(0, (sum, w) => sum + w.durationMinutes);
 
-      final todayFamily = familyList
-          .where((f) => isToday(f.timestamp) && f.category == 'Family')
-          .toList();
-      final double familyHoursToday = todayFamily.fold(
-        0.0,
-        (sum, f) => sum + f.hoursSpent,
-      );
+      final todayFamily = familyList.where((f) => isToday(f.timestamp) && f.category == 'Family').toList();
+      final double familyHoursToday = todayFamily.fold(0.0, (sum, f) => sum + f.hoursSpent);
 
-      final todayFriends = familyList
-          .where((f) => isToday(f.timestamp) && f.category != 'Family')
-          .toList();
-      final double friendsHoursToday = todayFriends.fold(
-        0.0,
-        (sum, f) => sum + f.hoursSpent,
-      );
+      final todayFriends = familyList.where((f) => isToday(f.timestamp) && f.category != 'Family').toList();
+      final double friendsHoursToday = todayFriends.fold(0.0, (sum, f) => sum + f.hoursSpent);
 
-      final todayKey =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final todayKey = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       int todaySteps = 0;
       if (healthMap['dailySteps'] is Map) {
-        final stepsMap = Map<String, dynamic>.from(
-          healthMap['dailySteps'] as Map,
-        );
+        final stepsMap = Map<String, dynamic>.from(healthMap['dailySteps'] as Map);
         todaySteps = (stepsMap[todayKey] as num?)?.toInt() ?? 0;
       }
 
@@ -9157,11 +8165,9 @@ class EcosystemProvider extends ChangeNotifier {
           'weightKg': wKg,
           'bmi': bmi,
           'bmiCategory': bCategory,
-          'dailyCalorieTarget': (healthMap['dailyCalorieTarget'] as num?)
-              ?.toDouble(),
+          'dailyCalorieTarget': (healthMap['dailyCalorieTarget'] as num?)?.toDouble(),
           'todayCalories': todayCalories,
-          'dailyStepGoal':
-              (healthMap['dailyStepGoal'] as num?)?.toInt() ?? 10000,
+          'dailyStepGoal': (healthMap['dailyStepGoal'] as num?)?.toInt() ?? 10000,
           'todaySteps': todaySteps,
           'waterIntakeMl': (healthMap['waterIntakeMl'] as num?)?.toInt() ?? 0,
           'meals': mealsList,
@@ -9214,9 +8220,7 @@ class EcosystemProvider extends ChangeNotifier {
     DateTime? date,
   }) {
     final now = DateTime.now();
-    final entryDate = date != null
-        ? DateTime(date.year, date.month, date.day, now.hour, now.minute)
-        : now;
+    final entryDate = date != null ? DateTime(date.year, date.month, date.day, now.hour, now.minute) : now;
     final timeStr =
         '${entryDate.day} ${_monthName(entryDate.month)} ${entryDate.year}, ${entryDate.hour % 12 == 0 ? 12 : entryDate.hour % 12}:${entryDate.minute.toString().padLeft(2, '0')} ${entryDate.hour >= 12 ? 'PM' : 'AM'}';
     _familyActivityLogs.insert(
@@ -9261,8 +8265,7 @@ class EcosystemProvider extends ChangeNotifier {
       (a) =>
           identical(a, item) ||
           (cleanId.isNotEmpty && a.id.trim() == cleanId) ||
-          (a.activityName.trim().toLowerCase() ==
-                  item.activityName.trim().toLowerCase() &&
+          (a.activityName.trim().toLowerCase() == item.activityName.trim().toLowerCase() &&
               (a.hoursSpent - item.hoursSpent).abs() < 0.05 &&
               _isSameDayDate(a.timestamp, item.timestamp)),
     );
@@ -9275,8 +8278,7 @@ class EcosystemProvider extends ChangeNotifier {
       // Fallback: match by name and hours
       final fallbackIdx = _familyActivityLogs.indexWhere(
         (a) =>
-            a.activityName.trim().toLowerCase() ==
-                item.activityName.trim().toLowerCase() &&
+            a.activityName.trim().toLowerCase() == item.activityName.trim().toLowerCase() &&
             (a.hoursSpent - item.hoursSpent).abs() < 0.05,
       );
       if (fallbackIdx != -1) {
@@ -9309,16 +8311,13 @@ class EcosystemProvider extends ChangeNotifier {
   // Attendance Pillar 4 Actions: eSSL Biometric Communication
   bool recordThumbImpressionPunch({
     required AttendancePunchType punchType,
-    AttendanceVerifyMethod verifyMethod =
-        AttendanceVerifyMethod.thumbImpression,
+    AttendanceVerifyMethod verifyMethod = AttendanceVerifyMethod.thumbImpression,
     String? empId,
   }) {
     final now = DateTime.now();
 
     // Category 4, Item 14: Debounce throttle (3 seconds)
-    if (_isPunching ||
-        (_lastPunchRecordedAt != null &&
-            now.difference(_lastPunchRecordedAt!).inSeconds < 3)) {
+    if (_isPunching || (_lastPunchRecordedAt != null && now.difference(_lastPunchRecordedAt!).inSeconds < 3)) {
       debugPrint('Punch ignored: debounced within 3 seconds');
       return false;
     }
@@ -9328,13 +8327,9 @@ class EcosystemProvider extends ChangeNotifier {
     // Category 2, Item 9: Defense against client-side device clock rollback
     DateTime verifiedTime = now;
     if (_attendancePunches.isNotEmpty) {
-      final latestPunchTime = _attendancePunches
-          .map((p) => p.timestamp)
-          .reduce((a, b) => a.isAfter(b) ? a : b);
+      final latestPunchTime = _attendancePunches.map((p) => p.timestamp).reduce((a, b) => a.isAfter(b) ? a : b);
       if (verifiedTime.isBefore(latestPunchTime)) {
-        debugPrint(
-          'Warning: Device clock rollback detected ($verifiedTime < $latestPunchTime). Adjusting timestamp.',
-        );
+        debugPrint('Warning: Device clock rollback detected ($verifiedTime < $latestPunchTime). Adjusting timestamp.');
         verifiedTime = latestPunchTime.add(const Duration(seconds: 1));
       }
     }
@@ -9352,25 +8347,14 @@ class EcosystemProvider extends ChangeNotifier {
             .toList()
           ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
-    final hasLogin = todayEmpPunches.any(
-      (p) => p.punchType == AttendancePunchType.login,
-    );
-    final hasLogout = todayEmpPunches.any(
-      (p) => p.punchType == AttendancePunchType.logout,
-    );
+    final hasLogin = todayEmpPunches.any((p) => p.punchType == AttendancePunchType.login);
+    final hasLogout = todayEmpPunches.any((p) => p.punchType == AttendancePunchType.logout);
 
-    final recentLunchOut = todayEmpPunches
-        .where((p) => p.punchType == AttendancePunchType.breakOut)
-        .toList();
-    final recentLunchIn = todayEmpPunches
-        .where((p) => p.punchType == AttendancePunchType.breakIn)
-        .toList();
+    final recentLunchOut = todayEmpPunches.where((p) => p.punchType == AttendancePunchType.breakOut).toList();
+    final recentLunchIn = todayEmpPunches.where((p) => p.punchType == AttendancePunchType.breakIn).toList();
     final isCurrentlyOnLunch =
         recentLunchOut.isNotEmpty &&
-        (recentLunchIn.isEmpty ||
-            recentLunchOut.first.timestamp.isAfter(
-              recentLunchIn.first.timestamp,
-            ));
+        (recentLunchIn.isEmpty || recentLunchOut.first.timestamp.isAfter(recentLunchIn.first.timestamp));
 
     if (punchType == AttendancePunchType.login && hasLogin) {
       _notificationMessage = 'Work Login already recorded for today.';
@@ -9379,8 +8363,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
     if (punchType == AttendancePunchType.logout) {
       if (!hasLogin) {
-        _notificationMessage =
-            'Cannot record Logout: No Work Login punch found for today.';
+        _notificationMessage = 'Cannot record Logout: No Work Login punch found for today.';
         notifyListeners();
         return false;
       }
@@ -9392,14 +8375,12 @@ class EcosystemProvider extends ChangeNotifier {
     }
     if (punchType == AttendancePunchType.breakOut) {
       if (!hasLogin) {
-        _notificationMessage =
-            'Cannot start Lunch Break: You have not punched in for work yet.';
+        _notificationMessage = 'Cannot start Lunch Break: You have not punched in for work yet.';
         notifyListeners();
         return false;
       }
       if (hasLogout) {
-        _notificationMessage =
-            'Cannot start Lunch Break: Already punched out for the day.';
+        _notificationMessage = 'Cannot start Lunch Break: Already punched out for the day.';
         notifyListeners();
         return false;
       }
@@ -9411,27 +8392,22 @@ class EcosystemProvider extends ChangeNotifier {
     }
     if (punchType == AttendancePunchType.breakIn) {
       if (!hasLogin) {
-        _notificationMessage =
-            'Cannot record Lunch In: No Work Login punch found.';
+        _notificationMessage = 'Cannot record Lunch In: No Work Login punch found.';
         notifyListeners();
         return false;
       }
       if (!isCurrentlyOnLunch) {
-        _notificationMessage =
-            'Cannot record Lunch In: You are not currently on Lunch Break.';
+        _notificationMessage = 'Cannot record Lunch In: You are not currently on Lunch Break.';
         notifyListeners();
         return false;
       }
     }
 
     // Debounce duplicate rapid punch: ignore identical punchType within 5 seconds
-    final lastPunchForEmp = _attendancePunches
-        .where((p) => p.enrollNumber == targetId)
-        .firstOrNull;
+    final lastPunchForEmp = _attendancePunches.where((p) => p.enrollNumber == targetId).firstOrNull;
     if (lastPunchForEmp != null &&
         lastPunchForEmp.punchType == punchType &&
-        verifiedTime.difference(lastPunchForEmp.timestamp).inSeconds.abs() <
-            5) {
+        verifiedTime.difference(lastPunchForEmp.timestamp).inSeconds.abs() < 5) {
       debugPrint('Debounced duplicate punch: $punchType within 5s');
       _notificationMessage = 'Punch already recorded just now.';
       notifyListeners();
@@ -9453,28 +8429,20 @@ class EcosystemProvider extends ChangeNotifier {
 
     _attendancePunches.insert(0, newPunch);
     OfflineSyncService.enqueuePunch(newPunch);
-    _esslConfig = _esslConfig.copyWith(
-      lastSyncTime: verifiedTime,
-      totalDeviceLogs: _esslConfig.totalDeviceLogs + 1,
-    );
+    _esslConfig = _esslConfig.copyWith(lastSyncTime: verifiedTime, totalDeviceLogs: _esslConfig.totalDeviceLogs + 1);
     notifyListeners();
 
     _firebaseEmployeeService
         .saveEmployeePillar(
           empId: targetId,
           pillarKey: 'attendance',
-          data: _attendancePunches
-              .where((p) => p.enrollNumber == targetId)
-              .map((p) => p.toJson())
-              .toList(),
+          data: _attendancePunches.where((p) => p.enrollNumber == targetId).map((p) => p.toJson()).toList(),
         )
         .then((_) {
           OfflineSyncService.removePendingPunch(newPunch.id);
         })
         .catchError((err) {
-          debugPrint(
-            'Punch saved locally to offline queue, pending sync: $err',
-          );
+          debugPrint('Punch saved locally to offline queue, pending sync: $err');
         });
 
     // Asynchronously notify bridge server if active
@@ -9484,25 +8452,21 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   void _pushPunchToBridgeServer(AttendancePunchRecord punch) async {
-    final candidateUrls = [
-      'http://127.0.0.1:5055/api/attendance/punch',
-      'http://10.0.2.2:5055/api/attendance/punch',
-    ];
+    final candidateUrls = ['http://127.0.0.1:5055/api/attendance/punch', 'http://10.0.2.2:5055/api/attendance/punch'];
     for (final url in candidateUrls) {
       try {
         await http
-            .post(
-              Uri.parse(url),
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode(punch.toJson()),
-            )
+            .post(Uri.parse(url), headers: {'Content-Type': 'application/json'}, body: jsonEncode(punch.toJson()))
             .timeout(const Duration(milliseconds: 1000));
         break;
       } catch (_) {}
     }
   }
 
-  Future<void> syncFromEsslDevice() async {
+  /// Reads today's punches from the eSSL bridge on the office network.
+  /// Returns how many new punches came in, or null when no device answered
+  /// (then nothing is marked as synced).
+  Future<int?> syncFromEsslDevice() async {
     // Attempt global roster sync first, then fallback to single employee
     final candidateUrls = [
       'http://127.0.0.1:5055/api/attendance/summary/today',
@@ -9512,29 +8476,22 @@ class EcosystemProvider extends ChangeNotifier {
       'http://${_esslConfig.deviceIp}:5055/api/attendance/summary/today',
     ];
 
+    int? added;
     for (final url in candidateUrls) {
       try {
-        final res = await http
-            .get(Uri.parse(url))
-            .timeout(const Duration(milliseconds: 1200));
+        final res = await http.get(Uri.parse(url)).timeout(const Duration(milliseconds: 1200));
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
           if (data['punches'] is List) {
             final List punchList = data['punches'];
             final loaded = punchList
-                .map(
-                  (item) => AttendancePunchRecord.fromJson(
-                    item as Map<String, dynamic>,
-                  ),
-                )
+                .map((item) => AttendancePunchRecord.fromJson(item as Map<String, dynamic>))
                 .toList();
-            if (loaded.isNotEmpty) {
-              for (final p in loaded) {
-                if (!_attendancePunches.any(
-                  (existing) => existing.id == p.id,
-                )) {
-                  _attendancePunches.insert(0, p);
-                }
+            added = 0;
+            for (final p in loaded) {
+              if (!_attendancePunches.any((existing) => existing.id == p.id)) {
+                _attendancePunches.insert(0, p);
+                added = added! + 1;
               }
             }
             break;
@@ -9545,11 +8502,12 @@ class EcosystemProvider extends ChangeNotifier {
       }
     }
 
-    _esslConfig = _esslConfig.copyWith(
-      lastSyncTime: DateTime.now(),
-      isConnected: true,
-    );
+    // Only a device that answered counts as connected / synced.
+    _esslConfig = added == null
+        ? _esslConfig.copyWith(isConnected: false)
+        : _esslConfig.copyWith(lastSyncTime: DateTime.now(), isConnected: true);
     notifyListeners();
+    return added;
   }
 
   /// Universal data refresh across local cache, Firestore, and device punch state
@@ -9583,18 +8541,8 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateEsslConfig({
-    String? ip,
-    int? port,
-    int? machineNumber,
-    String? modelName,
-  }) {
-    _esslConfig = _esslConfig.copyWith(
-      deviceIp: ip,
-      port: port,
-      machineNumber: machineNumber,
-      modelName: modelName,
-    );
+  void updateEsslConfig({String? ip, int? port, int? machineNumber, String? modelName}) {
+    _esslConfig = _esslConfig.copyWith(deviceIp: ip, port: port, machineNumber: machineNumber, modelName: modelName);
     notifyListeners();
   }
 
@@ -9627,9 +8575,7 @@ class EcosystemProvider extends ChangeNotifier {
     final now = DateTime.now();
     final timeStr =
         '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
-    final dateStr =
-        submissionDate ??
-        '${now.day} ${_monthName(now.month)} ${now.year}, $timeStr';
+    final dateStr = submissionDate ?? '${now.day} ${_monthName(now.month)} ${now.year}, $timeStr';
     final newDoc = OriginalDocumentItem(
       id: 'DOC-${DateTime.now().millisecondsSinceEpoch}',
       title: title,
@@ -9658,11 +8604,7 @@ class EcosystemProvider extends ChangeNotifier {
     );
   }
 
-  void updateOriginalDocumentStatus(
-    String id,
-    DocumentSubmissionStatus newStatus, [
-    String? targetEmpId,
-  ]) {
+  void updateOriginalDocumentStatus(String id, DocumentSubmissionStatus newStatus, [String? targetEmpId]) {
     final effectiveEmpId = targetEmpId ?? _activeEmpId;
     final list = _employeeDocuments[effectiveEmpId] ?? _originalDocuments;
     final idx = list.indexWhere((d) => d.id == id);
@@ -9672,8 +8614,7 @@ class EcosystemProvider extends ChangeNotifier {
           '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
       list[idx] = list[idx].copyWith(
         status: newStatus,
-        submissionDate:
-            '${now.day} ${_monthName(now.month)} ${now.year}, $timeStr',
+        submissionDate: '${now.day} ${_monthName(now.month)} ${now.year}, $timeStr',
       );
       _employeeDocuments[effectiveEmpId] = list;
       if (effectiveEmpId == _activeEmpId) {
@@ -9707,20 +8648,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   String _monthName(int m) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     if (m >= 1 && m <= 12) return months[m - 1];
     return '';
   }
@@ -9730,11 +8658,7 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void completeTask(
-    String taskId, {
-    required String proofText,
-    String? photoUrl,
-  }) {
+  void completeTask(String taskId, {required String proofText, String? photoUrl}) {
     final idx = _myTaskIndex(taskId);
     // A postponed to-do is locked until it is brought back to today.
     if (idx != -1 && _tasks[idx].isWaitingPostponed && _tasks[idx].misses.isNotEmpty) return;
@@ -9742,27 +8666,15 @@ class EcosystemProvider extends ChangeNotifier {
     if (idx != -1 && _tasks[idx].needsPhotoProof && (photoUrl ?? '').isEmpty) return;
     if (idx != -1) {
       final now = DateTime.now();
-      final dateStr =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      final dateStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final timeStr =
           '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
       _tasks[idx].status = 'completed';
       _tasks[idx].lastCompletedDate = dateStr;
-      _tasks[idx].proof = TaskProof(
-        type: 'photo',
-        content: proofText,
-        photoUrl: photoUrl ?? '',
-        timestamp: timeStr,
-      );
-      OfflineSyncService.enqueueTaskCompletion(
-        taskId: taskId,
-        proofText: proofText,
-        photoUrl: photoUrl,
-      );
+      _tasks[idx].proof = TaskProof(type: 'photo', content: proofText, photoUrl: photoUrl ?? '', timestamp: timeStr);
+      OfflineSyncService.enqueueTaskCompletion(taskId: taskId, proofText: proofText, photoUrl: photoUrl);
       if (!_tasks[idx].isDefaultSop) {
-        _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((
-          err,
-        ) {
+        _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((err) {
           debugPrint('Firestore complete personal todo note: $err');
         });
       } else {
@@ -9781,8 +8693,7 @@ class EcosystemProvider extends ChangeNotifier {
     konar.syncMyDutyTodos();
     final woke = _wakePostponed();
     final now = DateTime.now();
-    final todayStr =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final todayStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     bool modified = woke;
 
     for (final task in _tasks) {
@@ -9810,22 +8721,14 @@ class EcosystemProvider extends ChangeNotifier {
     }
   }
 
-  void postponeTask(
-    String taskId, {
-    required String reason,
-    required String postponedTo,
-  }) {
+  void postponeTask(String taskId, {required String reason, required String postponedTo}) {
     final idx = _myTaskIndex(taskId);
     if (idx != -1) {
       final now = DateTime.now();
       final timeStr =
           '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
       _tasks[idx].status = 'postponed';
-      _tasks[idx].postponeInfo = PostponeInfo(
-        reason: reason,
-        postponedTo: postponedTo,
-        postponedAt: timeStr,
-      );
+      _tasks[idx].postponeInfo = PostponeInfo(reason: reason, postponedTo: postponedTo, postponedAt: timeStr);
       _syncTask(_tasks[idx]);
       _recordTick(_tasks[idx], 'later');
       notifyListeners();
@@ -9833,13 +8736,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
   }
 
-  void verifyProfileStep(
-    String empId, {
-    bool? photo,
-    bool? address,
-    bool? kyc,
-    bool? sop,
-  }) {
+  void verifyProfileStep(String empId, {bool? photo, bool? address, bool? kyc, bool? sop}) {
     final empIdx = _employees.indexWhere((e) => e.id == empId);
     if (empIdx == -1) return;
     final emp = _employees[empIdx];
@@ -9868,8 +8765,10 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   // ---- Checkpoint 5: assigning a task ----
-  static final _attendanceTaskWords =
-      RegExp(r'attendance|grooming|uniform|thumb|biometric|punch|dress code', caseSensitive: false);
+  static final _attendanceTaskWords = RegExp(
+    r'attendance|grooming|uniform|thumb|biometric|punch|dress code',
+    caseSensitive: false,
+  );
 
   /// A task that must not be given to this person (outside support gets
   /// work tasks only, never attendance or grooming). Null when fine.
@@ -9964,7 +8863,8 @@ class EcosystemProvider extends ChangeNotifier {
     _syncTask(newTask);
 
     final notif = CompanyNotification(
-      id: 'NOTIF-TASK-${DateTime.now().millisecondsSinceEpoch}',
+      // Unique even when several are made at once (group to-dos).
+      id: 'NOTIF-TASK-${_uniqueSuffix()}',
       title: daily ? 'New Daily Task: $title' : 'New Task Directive: $title',
       content:
           '$assignedByName assigned: "$title" | ${daily ? 'Every day at $due' : 'Due: $dueText'} | Priority: $priority',
@@ -10051,8 +8951,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Get only late or overdue blockers that have escalated to executive level
-  List<Blocker> get lateBlockers =>
-      _blockers.where((b) => b.isLate || b.isOverdue).toList();
+  List<Blocker> get lateBlockers => _blockers.where((b) => b.isLate || b.isOverdue).toList();
 
   /// Get blockers strictly involving a specific department (either raised by or blocking)
   List<Blocker> blockersForDepartment(String deptName) {
@@ -10060,10 +8959,7 @@ class EcosystemProvider extends ChangeNotifier {
     return _blockers.where((b) {
       final raised = b.raisedByDept.toLowerCase();
       final blocking = b.blockingDept.toLowerCase();
-      return raised.contains(d) ||
-          blocking.contains(d) ||
-          d.contains(raised) ||
-          d.contains(blocking);
+      return raised.contains(d) || blocking.contains(d) || d.contains(raised) || d.contains(blocking);
     }).toList();
   }
 
@@ -10092,8 +8988,7 @@ class EcosystemProvider extends ChangeNotifier {
     );
     _blockers.insert(0, newBlk);
     _saveBlocker(newBlk);
-    _notificationMessage =
-        'Blocker #${newBlk.id} raised against $blockingDept.';
+    _notificationMessage = 'Blocker #${newBlk.id} raised against $blockingDept.';
     notifyListeners();
   }
 
@@ -10117,8 +9012,7 @@ class EcosystemProvider extends ChangeNotifier {
         b.status = 'resolved';
       }
       _saveBlocker(b);
-      _notificationMessage =
-          'Response recorded for blocker #${b.id} by $respondedByName.';
+      _notificationMessage = 'Response recorded for blocker #${b.id} by $respondedByName.';
       notifyListeners();
     }
   }
@@ -10150,33 +9044,20 @@ class EcosystemProvider extends ChangeNotifier {
       dept.time = dept.signed
           ? '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}'
           : '';
-      _readinessGate.signedCount = _readinessGate.depts
-          .where((d) => d.signed)
-          .length;
+      _readinessGate.signedCount = _readinessGate.depts.where((d) => d.signed).length;
       if (_readinessGate.signedCount == _readinessGate.totalCount) {
         _readinessGate.status = '100% Ready (Green)';
       } else {
-        _readinessGate.status =
-            '${_readinessGate.signedCount}/${_readinessGate.totalCount} Depts Signed';
+        _readinessGate.status = '${_readinessGate.signedCount}/${_readinessGate.totalCount} Depts Signed';
       }
       _saveReadiness();
       notifyListeners();
     }
   }
 
-  void delegateEmergencyLeave({
-    required String absentEmpId,
-    required String coveringEmpId,
-    required String reason,
-  }) {
-    final absentEmp = _employees.firstWhere(
-      (e) => e.id == absentEmpId,
-      orElse: () => _employees.first,
-    );
-    final coveringEmp = _employees.firstWhere(
-      (e) => e.id == coveringEmpId,
-      orElse: () => _employees.first,
-    );
+  void delegateEmergencyLeave({required String absentEmpId, required String coveringEmpId, required String reason}) {
+    final absentEmp = _employees.firstWhere((e) => e.id == absentEmpId, orElse: () => _employees.first);
+    final coveringEmp = _employees.firstWhere((e) => e.id == coveringEmpId, orElse: () => _employees.first);
 
     // Reassign pending tasks
     int movedCount = 0;
@@ -10215,8 +9096,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   bool canManageEmployees() {
     if (!_isLoggedIn) return true;
-    return _activeRole.toLowerCase() == 'hr' ||
-        _activeRole.toLowerCase() == 'ceo';
+    return _activeRole.toLowerCase() == 'hr' || _activeRole.toLowerCase() == 'ceo';
   }
 
   bool removeEmployee(String empId) {
@@ -10229,18 +9109,22 @@ class EcosystemProvider extends ChangeNotifier {
     final emp = _employees.firstWhereOrNull((e) => e.id == empId);
     final ids = {empId, if (emp != null && emp.empNo.isNotEmpty) emp.empNo};
     final openTasks = _tasks
-        .where((t) =>
-            ids.contains(t.empId) &&
-            (t.isPending || t.isPostponed) &&
-            !t.isDefaultSop &&
-            t.category != 'Online Order Workflow')
+        .where(
+          (t) =>
+              ids.contains(t.empId) &&
+              (t.isPending || t.isPostponed) &&
+              !t.isDefaultSop &&
+              t.category != 'Online Order Workflow',
+        )
         .length;
     final orders = _onlineOrders
-        .where((o) =>
-            o.status != 'completed' &&
-            (o.reallocatedToEmpId != null && o.reallocatedToEmpId!.isNotEmpty
-                ? ids.contains(o.reallocatedToEmpId)
-                : ids.contains(o.handledByEmpId)))
+        .where(
+          (o) =>
+              o.status != 'completed' &&
+              (o.reallocatedToEmpId != null && o.reallocatedToEmpId!.isNotEmpty
+                  ? ids.contains(o.reallocatedToEmpId)
+                  : ids.contains(o.handledByEmpId)),
+        )
         .map((o) => '#${o.orderId}')
         .toList();
     return [
@@ -10252,25 +9136,23 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Officially relieve an employee from the company, revoking credentials and removing from rosters
   bool relieveEmployee(String empId) {
-    if (empId == 'MN-CEO01' ||
-        _employees.any(
-          (e) => e.id == empId && e.roleType.toLowerCase() == 'ceo',
-        )) {
-      _notificationMessage =
-          'Action Denied: Executive CEO account cannot be relieved.';
+    if (empId == 'MN-CEO01' || _employees.any((e) => e.id == empId && e.roleType.toLowerCase() == 'ceo')) {
+      _notificationMessage = 'Action Denied: Executive CEO account cannot be relieved.';
       notifyListeners();
       return false;
     }
     if (_isLoggedIn && !canManageEmployees()) {
-      _notificationMessage =
-          'Access Denied: Only HR and CEO have authorization to relieve staff.';
+      _notificationMessage = 'Access Denied: Only HR and CEO have authorization to relieve staff.';
       notifyListeners();
       return false;
     }
     if (_isLoggedIn && !_iAmCeo) {
       final target = _employees.firstWhereOrNull((e) => e.id == empId);
-      final refusal = _perkRefusal((p) => p.canRelieveStaff, 'relieve staff') ??
-          (target != null && !canManageEmployee(target) ? 'This person is outside the departments the CEO has given you.' : null);
+      final refusal =
+          _perkRefusal((p) => p.canRelieveStaff, 'relieve staff') ??
+          (target != null && !canManageEmployee(target)
+              ? 'This person is outside the departments the CEO has given you.'
+              : null);
       if (refusal != null) {
         _notificationMessage = refusal;
         notifyListeners();
@@ -10289,11 +9171,8 @@ class EcosystemProvider extends ChangeNotifier {
         return false;
       }
       final removed = _employees.removeAt(index);
-      final staffIdentifier = removed.empNo.isNotEmpty
-          ? 'EMP #${removed.empNo}'
-          : removed.id;
-      _notificationMessage =
-          'Staff ${removed.name} ($staffIdentifier) officially relieved from MN Jewel Park.';
+      final staffIdentifier = removed.empNo.isNotEmpty ? 'EMP #${removed.empNo}' : removed.id;
+      _notificationMessage = 'Staff ${removed.name} ($staffIdentifier) officially relieved from MN Jewel Park.';
 
       // Clean up assigned tasks
       _tasks.removeWhere((t) => t.empId == empId);
@@ -10312,11 +9191,9 @@ class EcosystemProvider extends ChangeNotifier {
       notifyListeners();
 
       // Background Firestore sync
-      _firebaseEmployeeService
-          .removeEmployee(employeeId: empId, requesterRole: _activeRole)
-          .catchError((err) {
-            debugPrint('Firestore remote delete note: $err');
-          });
+      _firebaseEmployeeService.removeEmployee(employeeId: empId, requesterRole: _activeRole).catchError((err) {
+        debugPrint('Firestore remote delete note: $err');
+      });
       // Switch their sign-in off right away (server side).
       if (removed.email.trim().isNotEmpty) {
         StaffAccessService.disableLogin(removed.email).catchError((Object err) {
@@ -10349,16 +9226,15 @@ class EcosystemProvider extends ChangeNotifier {
     List<String> secondaryDepts = const [],
   }) {
     // Firebase Auth needs >= 6 chars; never fall back to a shared default.
-    final effectivePassword =
-        password.trim().length >= 6 ? password.trim() : generateTemporaryPassword();
+    final effectivePassword = password.trim().length >= 6 ? password.trim() : generateTemporaryPassword();
     if (!canManageEmployees()) {
-      _notificationMessage =
-          'Access Denied: Only HR and CEO have authorization to add users.';
+      _notificationMessage = 'Access Denied: Only HR and CEO have authorization to add users.';
       notifyListeners();
       return _notificationMessage;
     }
     if (_isLoggedIn && !_iAmCeo) {
-      final refusal = _perkRefusal((p) => p.canHireStaff, 'hire staff') ??
+      final refusal =
+          _perkRefusal((p) => p.canHireStaff, 'hire staff') ??
           (canManageDepartment(dept) ? null : 'You can only hire into departments the CEO has given you.') ??
           (roleType == 'hr' ? 'Only the CEO can create HR or Asst. HR accounts.' : null);
       if (refusal != null) {
@@ -10375,34 +9251,22 @@ class EcosystemProvider extends ChangeNotifier {
         return conflict;
       }
     }
-    final initials = name
-        .split(' ')
-        .map((e) => e.isNotEmpty ? e[0] : '')
-        .take(2)
-        .join('')
-        .toUpperCase();
+    final initials = name.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join('').toUpperCase();
 
     final prefix = roleType == 'hr'
         ? 'MN-HR'
-        : (roleType == 'team_lead'
-            ? 'MN-TL'
-            : (roleType == 'external_support' ? 'EXT-' : 'MN-'));
+        : (roleType == 'team_lead' ? 'MN-TL' : (roleType == 'external_support' ? 'EXT-' : 'MN-'));
     final defaultId = '$prefix${1000 + _employees.length}';
     final idToUse = (customEmpId != null && customEmpId.trim().isNotEmpty)
         ? customEmpId.trim()
-        : ((empNo != null && empNo.trim().isNotEmpty)
-              ? empNo.trim()
-              : defaultId);
+        : ((empNo != null && empNo.trim().isNotEmpty) ? empNo.trim() : defaultId);
     final empNoToUse = (empNo != null && empNo.trim().isNotEmpty)
         ? empNo.trim()
-        : ((customEmpId != null && customEmpId.trim().isNotEmpty)
-              ? customEmpId.trim()
-              : '');
+        : ((customEmpId != null && customEmpId.trim().isNotEmpty) ? customEmpId.trim() : '');
 
     final existing = findHiredEmployeeByIdOrEmpNo(idToUse);
     if (existing != null) {
-      _notificationMessage =
-          'Employee ID $idToUse is already registered to ${existing.name}.';
+      _notificationMessage = 'Employee ID $idToUse is already registered to ${existing.name}.';
       notifyListeners();
       return _notificationMessage;
     }
@@ -10413,14 +9277,13 @@ class EcosystemProvider extends ChangeNotifier {
       name: name,
       role: role,
       roleType: roleType,
-      dept: dept.isEmpty
-          ? (roleType == 'hr' ? 'Human Resources' : 'General Operations')
-          : dept,
+      dept: dept.isEmpty ? (roleType == 'hr' ? 'Human Resources' : 'General Operations') : dept,
       phone: phone,
       email: email,
       avatar: '',
       initials: initials.isNotEmpty ? initials : 'MN',
-      doj: '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}',
+      doj:
+          '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}',
       joinedAt: DateTime.now(),
       secondaryDepts: secondaryDepts
           .map((d) => d.trim())
@@ -10455,31 +9318,18 @@ class EcosystemProvider extends ChangeNotifier {
     _employees.add(newEmp);
 
     // Auto-allocate standard Konar SOP tasks for the new hire
-    final code = KonarTaskCatalog.resolveRoleCode(
-      newEmp.role,
-      newEmp.email,
-      newEmp.id,
-      newEmp.dept,
-    );
+    final code = KonarTaskCatalog.resolveRoleCode(newEmp.role, newEmp.email, newEmp.id, newEmp.dept);
     if (seedStandardTasks) {
-      _tasks.addAll(KonarTaskCatalog.getStandardTasksForEmployee(
-        newEmp.id,
-        code,
-        newEmp.name,
-        newEmp.role,
-        newEmp.dept,
-      ));
+      _tasks.addAll(
+        KonarTaskCatalog.getStandardTasksForEmployee(newEmp.id, code, newEmp.name, newEmp.role, newEmp.dept),
+      );
     }
 
     notifyListeners();
 
     // Background Firestore sync with password for auth
     _firebaseEmployeeService
-        .addEmployee(
-          employee: newEmp,
-          requesterRole: _activeRole,
-          password: effectivePassword,
-        )
+        .addEmployee(employee: newEmp, requesterRole: _activeRole, password: effectivePassword)
         .catchError((err) {
           debugPrint('Firestore remote add note: $err');
         });
@@ -10494,9 +9344,7 @@ class EcosystemProvider extends ChangeNotifier {
     if (idx != -1) {
       final notif = _companyNotifications[idx];
       // If notification was personally targeted to active employee, delete upon reading per company policy
-      if (notif.targetEmpId != null &&
-          notif.targetEmpId!.isNotEmpty &&
-          notif.targetEmpId == _activeEmpId) {
+      if (notif.targetEmpId != null && notif.targetEmpId!.isNotEmpty && notif.targetEmpId == _activeEmpId) {
         _companyNotifications.removeAt(idx);
         notifyListeners();
         _firebaseEmployeeService.deleteCompanyNotification(id);
@@ -10507,9 +9355,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (!updatedStaffIds.contains(_activeEmpId)) {
         updatedStaffIds.add(_activeEmpId);
       }
-      _companyNotifications[idx] = notif.copyWith(
-        readByStaffIds: updatedStaffIds,
-      );
+      _companyNotifications[idx] = notif.copyWith(readByStaffIds: updatedStaffIds);
       notifyListeners();
     }
     // Per-user notification read in Cloud Firestore
@@ -10542,15 +9388,11 @@ class EcosystemProvider extends ChangeNotifier {
   void dismissNotification(String id) {
     final idx = _companyNotifications.indexWhere((n) => n.id == id);
     if (idx != -1) {
-      final updatedDismissed = List<String>.from(
-        _companyNotifications[idx].dismissedByStaffIds,
-      );
+      final updatedDismissed = List<String>.from(_companyNotifications[idx].dismissedByStaffIds);
       if (!updatedDismissed.contains(_activeEmpId)) {
         updatedDismissed.add(_activeEmpId);
       }
-      _companyNotifications[idx] = _companyNotifications[idx].copyWith(
-        dismissedByStaffIds: updatedDismissed,
-      );
+      _companyNotifications[idx] = _companyNotifications[idx].copyWith(dismissedByStaffIds: updatedDismissed);
       notifyListeners();
       _saveDismissedNotificationsToLocal();
       _firebaseEmployeeService.markNotificationDismissed(id, _activeEmpId);
@@ -10602,17 +9444,12 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
 
     // Persist to Cloud Firestore
-    _firebaseEmployeeService
-        .updateCompanyNotificationComments(notifId, updatedComments)
-        .catchError((err) {
-          debugPrint('Firestore updateCompanyNotificationComments note: $err');
-        });
+    _firebaseEmployeeService.updateCompanyNotificationComments(notifId, updatedComments).catchError((err) {
+      debugPrint('Firestore updateCompanyNotificationComments note: $err');
+    });
   }
 
-  Future<void> toggleNotificationCommentLike(
-    String notifId,
-    String commentId,
-  ) async {
+  Future<void> toggleNotificationCommentLike(String notifId, String commentId) async {
     final notifIdx = _companyNotifications.indexWhere((n) => n.id == notifId);
     if (notifIdx == -1) return;
 
@@ -10622,12 +9459,8 @@ class EcosystemProvider extends ChangeNotifier {
 
     final comment = notif.comments[commentIdx];
     final updatedLikes = List<String>.from(comment.likedStaffIds);
-    if (updatedLikes.any(
-      (id) => id.toLowerCase() == _activeEmpId.toLowerCase(),
-    )) {
-      updatedLikes.removeWhere(
-        (id) => id.toLowerCase() == _activeEmpId.toLowerCase(),
-      );
+    if (updatedLikes.any((id) => id.toLowerCase() == _activeEmpId.toLowerCase())) {
+      updatedLikes.removeWhere((id) => id.toLowerCase() == _activeEmpId.toLowerCase());
     } else {
       updatedLikes.add(_activeEmpId);
     }
@@ -10641,11 +9474,9 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
 
     // Persist to Cloud Firestore
-    _firebaseEmployeeService
-        .updateCompanyNotificationComments(notifId, updatedComments)
-        .catchError((err) {
-          debugPrint('Firestore toggleCommentLike note: $err');
-        });
+    _firebaseEmployeeService.updateCompanyNotificationComments(notifId, updatedComments).catchError((err) {
+      debugPrint('Firestore toggleCommentLike note: $err');
+    });
   }
 
   // --- Real-time Team Chat Actions & Storage ---
@@ -10665,12 +9496,12 @@ class EcosystemProvider extends ChangeNotifier {
   Future<void>? _muteLoad;
 
   Future<void> _loadMutedChats() => _muteLoad = () async {
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          _mutedChats = (prefs.getStringList(_muteKey) ?? const []).toSet();
-          notifyListeners();
-        } catch (_) {}
-      }();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _mutedChats = (prefs.getStringList(_muteKey) ?? const []).toSet();
+      notifyListeners();
+    } catch (_) {}
+  }();
 
   // ---- 9 PM daily report: each phone publishes its own day ----
   Timer? _reportTimer;
@@ -10744,6 +9575,7 @@ class EcosystemProvider extends ChangeNotifier {
       final d = parseTaskDue('${m['due']}', now: DateTime(2000, 1, 1));
       return d == null ? 24 * 60 : d.hour * 60 + d.minute;
     }
+
     out.sort((a, b) => mins(a).compareTo(mins(b)));
     return out;
   }
@@ -10787,9 +9619,7 @@ class EcosystemProvider extends ChangeNotifier {
       // Whoever has HR's sheet loaded shares today's attendance for everyone.
       if (hrAttendanceSheet != null) {
         final tracked = _employees.where((e) => e.hasAttendanceAndGrooming).map((e) => e.id);
-        final statuses = {
-          for (final x in todayAttendanceFor(tracked).entries) x.key: x.value.name,
-        };
+        final statuses = {for (final x in todayAttendanceFor(tracked).entries) x.key: x.value.name};
         final aj = '$day|${jsonEncode(statuses)}';
         if (aj != _lastAttendanceJson && statuses.isNotEmpty) {
           _lastAttendanceJson = aj;
@@ -10828,9 +9658,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// Returns messages for a specific conversation thread (either 'ALL_HANDS' or a peer empId)
   List<ChatMessage> getConversation(String peerId) {
     if (ChatMessage.isGroupId(peerId)) {
-      final msgs = _chatMessages
-          .where((m) => m.receiverId == peerId)
-          .toList();
+      final msgs = _chatMessages.where((m) => m.receiverId == peerId).toList();
       msgs.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       return msgs;
     }
@@ -10839,8 +9667,7 @@ class EcosystemProvider extends ChangeNotifier {
     final msgs = _chatMessages.where((m) {
       final s = m.senderId.trim().toLowerCase();
       final r = m.receiverId.trim().toLowerCase();
-      return (s == cleanActive && r == cleanPeer) ||
-          (s == cleanPeer && r == cleanActive);
+      return (s == cleanActive && r == cleanPeer) || (s == cleanPeer && r == cleanActive);
     }).toList();
     msgs.sort((a, b) => a.timestamp.compareTo(b.timestamp));
     return msgs;
@@ -10942,9 +9769,7 @@ class EcosystemProvider extends ChangeNotifier {
       return;
     }
     if (cleanText.isEmpty) {
-      cleanText = attachmentType == 'image'
-          ? '📷 Photo'
-          : (attachmentType == 'pdf' ? '📄 Document.pdf' : 'Attachment');
+      cleanText = attachmentType == 'image' ? '📷 Photo' : (attachmentType == 'pdf' ? '📄 Document.pdf' : 'Attachment');
     }
 
     final currentEmp = currentEmployee;
@@ -10984,10 +9809,8 @@ class EcosystemProvider extends ChangeNotifier {
     for (int i = 0; i < _chatMessages.length; i++) {
       final m = _chatMessages[i];
       final isTarget = ChatMessage.isGroupId(peerId)
-          ? (m.receiverId == peerId &&
-                m.senderId.toLowerCase() != cleanActive)
-          : (m.senderId.toLowerCase() == cleanPeer &&
-                m.receiverId.toLowerCase() == cleanActive);
+          ? (m.receiverId == peerId && m.senderId.toLowerCase() != cleanActive)
+          : (m.senderId.toLowerCase() == cleanPeer && m.receiverId.toLowerCase() == cleanActive);
 
       if (isTarget && !m.isReadBy(_activeEmpId)) {
         final updatedReadBy = List<String>.from(m.readBy)..add(_activeEmpId);
@@ -11027,12 +9850,8 @@ class EcosystemProvider extends ChangeNotifier {
 
     final msg = _chatMessages[idx];
     final updatedLikes = List<String>.from(msg.likedBy);
-    if (updatedLikes.any(
-      (id) => id.toLowerCase() == _activeEmpId.toLowerCase(),
-    )) {
-      updatedLikes.removeWhere(
-        (id) => id.toLowerCase() == _activeEmpId.toLowerCase(),
-      );
+    if (updatedLikes.any((id) => id.toLowerCase() == _activeEmpId.toLowerCase())) {
+      updatedLikes.removeWhere((id) => id.toLowerCase() == _activeEmpId.toLowerCase());
     } else {
       updatedLikes.add(_activeEmpId);
     }
@@ -11041,18 +9860,13 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
 
     _saveChatsToLocal();
-    _firebaseEmployeeService
-        .toggleChatMessageLike(messageId, _activeEmpId)
-        .catchError((err) {
-          debugPrint('Firestore toggleChatMessageLike note: $err');
-        });
+    _firebaseEmployeeService.toggleChatMessageLike(messageId, _activeEmpId).catchError((err) {
+      debugPrint('Firestore toggleChatMessageLike note: $err');
+    });
   }
 
   /// Pin a chat message for a specific duration ('8_hours', '1_week', '1_month', 'forever')
-  Future<void> pinChatMessage(
-    String messageId, {
-    required String duration,
-  }) async {
+  Future<void> pinChatMessage(String messageId, {required String duration}) async {
     DateTime? until;
     final now = DateTime.now();
     switch (duration) {
@@ -11079,10 +9893,8 @@ class EcosystemProvider extends ChangeNotifier {
         final m = _chatMessages[i];
         final isSameConvo = target.isGroupChat
             ? m.receiverId == target.receiverId
-            : ((m.senderId == target.senderId &&
-                      m.receiverId == target.receiverId) ||
-                  (m.senderId == target.receiverId &&
-                      m.receiverId == target.senderId));
+            : ((m.senderId == target.senderId && m.receiverId == target.receiverId) ||
+                  (m.senderId == target.receiverId && m.receiverId == target.senderId));
         if (isSameConvo && m.isPinned && m.id != messageId) {
           _chatMessages[i] = m.copyWith(isPinned: false, pinnedUntil: null);
           _firebaseEmployeeService.unpinChatMessage(m.id);
@@ -11098,15 +9910,11 @@ class EcosystemProvider extends ChangeNotifier {
       _saveChatsToLocal();
       notifyListeners();
 
-      _firebaseEmployeeService
-          .pinChatMessage(
-            messageId,
-            until: until,
-            pinnedBy: currentEmployee.name,
-          )
-          .catchError((err) {
-            debugPrint('Firestore pinChatMessage error: $err');
-          });
+      _firebaseEmployeeService.pinChatMessage(messageId, until: until, pinnedBy: currentEmployee.name).catchError((
+        err,
+      ) {
+        debugPrint('Firestore pinChatMessage error: $err');
+      });
     }
   }
 
@@ -11114,11 +9922,7 @@ class EcosystemProvider extends ChangeNotifier {
   Future<void> unpinChatMessage(String messageId) async {
     final idx = _chatMessages.indexWhere((m) => m.id == messageId);
     if (idx != -1) {
-      _chatMessages[idx] = _chatMessages[idx].copyWith(
-        isPinned: false,
-        pinnedUntil: null,
-        pinnedBy: null,
-      );
+      _chatMessages[idx] = _chatMessages[idx].copyWith(isPinned: false, pinnedUntil: null, pinnedBy: null);
       _saveChatsToLocal();
       notifyListeners();
 
@@ -11138,18 +9942,13 @@ class EcosystemProvider extends ChangeNotifier {
       if (ChatMessage.isGroupId(peerId)) {
         return m.receiverId == peerId;
       } else {
-        return (m.senderId.toLowerCase() == cleanPeer &&
-                m.receiverId.toLowerCase() == cleanActive) ||
-            (m.senderId.toLowerCase() == cleanActive &&
-                m.receiverId.toLowerCase() == cleanPeer);
+        return (m.senderId.toLowerCase() == cleanPeer && m.receiverId.toLowerCase() == cleanActive) ||
+            (m.senderId.toLowerCase() == cleanActive && m.receiverId.toLowerCase() == cleanPeer);
       }
     }).toList();
 
     if (matches.isEmpty) return null;
-    matches.sort(
-      (a, b) =>
-          (b.pinnedAt ?? b.timestamp).compareTo(a.pinnedAt ?? a.timestamp),
-    );
+    matches.sort((a, b) => (b.pinnedAt ?? b.timestamp).compareTo(a.pinnedAt ?? a.timestamp));
     return matches.first;
   }
 
@@ -11161,8 +9960,7 @@ class EcosystemProvider extends ChangeNotifier {
     return _chatMessages.where((m) {
       final matchesPeer = ChatMessage.isGroupId(peerId)
           ? m.receiverId == peerId
-          : (m.senderId.toLowerCase() == cleanPeer &&
-                m.receiverId.toLowerCase() == _activeEmpId.toLowerCase());
+          : (m.senderId.toLowerCase() == cleanPeer && m.receiverId.toLowerCase() == _activeEmpId.toLowerCase());
       if (!matchesPeer) return false;
       if (m.isReadBy(_activeEmpId)) return false;
       return m.mentionsUser(_activeEmpId, currentName);
@@ -11181,15 +9979,8 @@ class EcosystemProvider extends ChangeNotifier {
         final decoded = jsonDecode(chatsRaw) as List?;
         if (decoded != null && decoded.isNotEmpty) {
           final loaded = decoded
-              .map(
-                (e) =>
-                    ChatMessage.fromJson(Map<String, dynamic>.from(e as Map)),
-              )
-              .where(
-                (m) =>
-                    !m.id.startsWith('SEED-MSG') &&
-                    !m.text.contains('Online Department is active'),
-              )
+              .map((e) => ChatMessage.fromJson(Map<String, dynamic>.from(e as Map)))
+              .where((m) => !m.id.startsWith('SEED-MSG') && !m.text.contains('Online Department is active'))
               .toList();
           _chatMessages = loaded;
           notifyListeners();
@@ -11204,11 +9995,7 @@ class EcosystemProvider extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cleanMsgs = _chatMessages
-          .where(
-            (m) =>
-                !m.id.startsWith('SEED-MSG') &&
-                !m.text.contains('Online Department is active'),
-          )
+          .where((m) => !m.id.startsWith('SEED-MSG') && !m.text.contains('Online Department is active'))
           .toList();
       final encoded = jsonEncode(cleanMsgs.map((m) => m.toJson()).toList());
       await prefs.setString(_chatsStorageKey, encoded);
@@ -11219,8 +10006,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   // --- Personal Notes Storage & Actions (100% private to _activeEmpId) ---
   static const String _personalNotesStorageKey = 'mn_personal_notes_storage_v1';
-  static const String _dismissedNotifsStorageKey =
-      'mn_dismissed_notifs_storage_v1';
+  static const String _dismissedNotifsStorageKey = 'mn_dismissed_notifs_storage_v1';
 
   Future<void> _loadLocalPersonalNotesAndDismissed() async {
     try {
@@ -11229,12 +10015,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (notesRaw != null && notesRaw.isNotEmpty) {
         final decoded = jsonDecode(notesRaw) as List?;
         if (decoded != null) {
-          _personalNotes = decoded
-              .map(
-                (e) =>
-                    PersonalNote.fromJson(Map<String, dynamic>.from(e as Map)),
-              )
-              .toList();
+          _personalNotes = decoded.map((e) => PersonalNote.fromJson(Map<String, dynamic>.from(e as Map))).toList();
         }
       }
       final dismissedRaw = prefs.getString(_dismissedNotifsStorageKey);
@@ -11246,9 +10027,7 @@ class EcosystemProvider extends ChangeNotifier {
             if (decoded.containsKey(n.id)) {
               final emps = List<String>.from(decoded[n.id] as List? ?? []);
               final merged = {...n.dismissedByStaffIds, ...emps}.toList();
-              _companyNotifications[i] = n.copyWith(
-                dismissedByStaffIds: merged,
-              );
+              _companyNotifications[i] = n.copyWith(dismissedByStaffIds: merged);
             }
           }
         }
@@ -11262,9 +10041,7 @@ class EcosystemProvider extends ChangeNotifier {
   Future<void> _savePersonalNotesToLocal() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final encoded = jsonEncode(
-        _personalNotes.map((n) => n.toJson()).toList(),
-      );
+      final encoded = jsonEncode(_personalNotes.map((n) => n.toJson()).toList());
       await prefs.setString(_personalNotesStorageKey, encoded);
     } catch (e) {
       debugPrint('Error saving personal notes: $e');
@@ -11286,12 +10063,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
   }
 
-  void addPersonalNote({
-    required String title,
-    required String content,
-    int colorIndex = 0,
-    bool isPinned = false,
-  }) {
+  void addPersonalNote({required String title, required String content, int colorIndex = 0, bool isPinned = false}) {
     final now = DateTime.now();
     final note = PersonalNote(
       id: 'NOTE-${now.millisecondsSinceEpoch}',
@@ -11309,22 +10081,12 @@ class EcosystemProvider extends ChangeNotifier {
     _firebaseEmployeeService.savePersonalNote(note.toJson());
   }
 
-  void updatePersonalNote({
-    required String noteId,
-    String? title,
-    String? content,
-    int? colorIndex,
-    bool? isPinned,
-  }) {
-    final idx = _personalNotes.indexWhere(
-      (n) => n.id == noteId && n.ownerEmpId == _activeEmpId,
-    );
+  void updatePersonalNote({required String noteId, String? title, String? content, int? colorIndex, bool? isPinned}) {
+    final idx = _personalNotes.indexWhere((n) => n.id == noteId && n.ownerEmpId == _activeEmpId);
     if (idx != -1) {
       final curr = _personalNotes[idx];
       _personalNotes[idx] = curr.copyWith(
-        title: title != null && title.trim().isNotEmpty
-            ? title.trim()
-            : curr.title,
+        title: title != null && title.trim().isNotEmpty ? title.trim() : curr.title,
         content: content != null ? content.trim() : curr.content,
         colorIndex: colorIndex ?? curr.colorIndex,
         isPinned: isPinned ?? curr.isPinned,
@@ -11337,12 +10099,8 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   void deletePersonalNote(String noteId) {
-    final owned = _personalNotes.any(
-      (n) => n.id == noteId && n.ownerEmpId == _activeEmpId,
-    );
-    _personalNotes.removeWhere(
-      (n) => n.id == noteId && n.ownerEmpId == _activeEmpId,
-    );
+    final owned = _personalNotes.any((n) => n.id == noteId && n.ownerEmpId == _activeEmpId);
+    _personalNotes.removeWhere((n) => n.id == noteId && n.ownerEmpId == _activeEmpId);
     notifyListeners();
     _savePersonalNotesToLocal();
     if (owned) _firebaseEmployeeService.deletePersonalNote(noteId);
@@ -11384,24 +10142,16 @@ class EcosystemProvider extends ChangeNotifier {
     try {
       await prefs?.setStringList(syncedKey, remoteById.keys.toList());
     } catch (_) {}
-    _personalNotes = [
-      ..._personalNotes.where((n) => n.ownerEmpId != me),
-      ...remoteById.values,
-    ];
+    _personalNotes = [..._personalNotes.where((n) => n.ownerEmpId != me), ...remoteById.values];
     notifyListeners();
     _savePersonalNotesToLocal();
   }
 
   void togglePinPersonalNote(String noteId) {
-    final idx = _personalNotes.indexWhere(
-      (n) => n.id == noteId && n.ownerEmpId == _activeEmpId,
-    );
+    final idx = _personalNotes.indexWhere((n) => n.id == noteId && n.ownerEmpId == _activeEmpId);
     if (idx != -1) {
       final curr = _personalNotes[idx];
-      _personalNotes[idx] = curr.copyWith(
-        isPinned: !curr.isPinned,
-        updatedAt: DateTime.now(),
-      );
+      _personalNotes[idx] = curr.copyWith(isPinned: !curr.isPinned, updatedAt: DateTime.now());
       notifyListeners();
       _savePersonalNotesToLocal();
       _firebaseEmployeeService.savePersonalNote(_personalNotes[idx].toJson());
@@ -11416,7 +10166,9 @@ class EcosystemProvider extends ChangeNotifier {
     return {
       if (online) 'MN-TL1002',
       ..._employees
-          .where((e) => e.isTeamLead && (e.dept.trim().toLowerCase() == d || (online && (e.isOtm || isOnlineDept(e.dept)))))
+          .where(
+            (e) => e.isTeamLead && (e.dept.trim().toLowerCase() == d || (online && (e.isOtm || isOnlineDept(e.dept)))),
+          )
           .map((e) => e.id),
     };
   }
@@ -11424,12 +10176,12 @@ class EcosystemProvider extends ChangeNotifier {
   /// Everyone working on an online order: its handler, the person it was
   /// moved to, the online team lead and the CEO.
   Set<String> _orderAudience(OnlineOrderModel order) => {
-        if (order.handledByEmpId.isNotEmpty) order.handledByEmpId,
-        order.primaryResponsibleEmpId,
-        if ((order.reallocatedToEmpId ?? '').isNotEmpty) order.reallocatedToEmpId!,
-        ..._teamLeadIdsFor('Online Department'),
-        ..._ceoIds(),
-      };
+    if (order.handledByEmpId.isNotEmpty) order.handledByEmpId,
+    order.primaryResponsibleEmpId,
+    if ((order.reallocatedToEmpId ?? '').isNotEmpty) order.reallocatedToEmpId!,
+    ..._teamLeadIdsFor('Online Department'),
+    ..._ceoIds(),
+  };
 
   /// Team lead's nudge: goes ONLY to the lead's own team members.
   /// Returns how many people it was sent to.
@@ -11473,8 +10225,7 @@ class EcosystemProvider extends ChangeNotifier {
   }) {
     String cleanSender = senderName;
     String cleanRole = senderRole;
-    if (cleanSender.toLowerCase().contains('senthil') ||
-        cleanSender.toLowerCase().contains('executive ceo')) {
+    if (cleanSender.toLowerCase().contains('senthil') || cleanSender.toLowerCase().contains('executive ceo')) {
       cleanSender = 'M N Naveenraaj';
       cleanRole = 'Managing Director & CEO';
     }
@@ -11508,7 +10259,8 @@ class EcosystemProvider extends ChangeNotifier {
   void requestOrderReassignment(OnlineOrderModel order) {
     postBroadcastNotification(
       title: 'Reassignment Request: Order #${order.orderId}',
-      content: '${currentEmployee.name} asked to reassign ${order.brand} Order #${order.orderId} because the handler is absent.',
+      content:
+          '${currentEmployee.name} asked to reassign ${order.brand} Order #${order.orderId} because the handler is absent.',
       senderName: currentEmployee.name,
       senderRole: currentEmployee.role,
       targetEmpIds: {..._teamLeadIdsFor('Online Department'), ..._ceoIds()}.toList(),
@@ -11538,7 +10290,9 @@ class EcosystemProvider extends ChangeNotifier {
       senderRole: currentEmployee.role,
       targetEmpIds: {
         ..._ceoIds(),
-        ..._employees.where((e) => (isOnlineDept(e.dept) || e.isExternalSupport) && !e.isCeo && !e.isHr).map((e) => e.id),
+        ..._employees
+            .where((e) => (isOnlineDept(e.dept) || e.isExternalSupport) && !e.isCeo && !e.isHr)
+            .map((e) => e.id),
       }.toList(),
     );
   }
@@ -11549,10 +10303,7 @@ class EcosystemProvider extends ChangeNotifier {
     return me.isTeamLead && (me.isOtm || isOnlineDept(me.dept));
   }
 
-  void notifyAllPendingToDosReminder({
-    required String senderName,
-    required String senderRole,
-  }) {
+  void notifyAllPendingToDosReminder({required String senderName, required String senderRole}) {
     final notif = CompanyNotification(
       id: 'NOTIF-TD-${DateTime.now().millisecondsSinceEpoch}',
       title: 'Action Required: Complete Today\'s To-Do List! ⏰',
@@ -11593,11 +10344,9 @@ class EcosystemProvider extends ChangeNotifier {
   bool isPossibleDuplicateSocialCause({required String empId, required String title, DateTime? date}) {
     final d = _dayOnly(date ?? DateTime.now());
     final t = title.trim().toLowerCase();
-    return _socialCauses.any((c) =>
-        c.empId == empId &&
-        c.title.trim().toLowerCase() == t &&
-        _dayOnly(c.date) == d &&
-        !_isRejected(c.status));
+    return _socialCauses.any(
+      (c) => c.empId == empId && c.title.trim().toLowerCase() == t && _dayOnly(c.date) == d && !_isRejected(c.status),
+    );
   }
 
   /// Why a social cause cannot be submitted, or null.
@@ -11649,9 +10398,7 @@ class EcosystemProvider extends ChangeNotifier {
     final ceoHrTargets = <String>{
       'MN-CEO01',
       'MN-HR1001',
-      ..._employees
-          .where((e) => e.roleType == 'ceo' || e.roleType == 'hr')
-          .map((e) => e.id),
+      ..._employees.where((e) => e.roleType == 'ceo' || e.roleType == 'hr').map((e) => e.id),
     };
     _acceptancePopups.insert(
       0,
@@ -11674,14 +10421,11 @@ class EcosystemProvider extends ChangeNotifier {
         targetEmpIds: ceoHrTargets.toList(),
       ),
     );
-    if (isCeo ||
-        activeRole.toLowerCase() == 'ceo' ||
-        activeRole.toLowerCase() == 'hr') {
+    if (isCeo || activeRole.toLowerCase() == 'ceo' || activeRole.toLowerCase() == 'hr') {
       PushNotificationService().showNotification(
         id: 'SC-PEND-${newCause.id}',
         title: '💛 New Social Service: Approval Required',
-        body:
-            '${newCause.employeeName} posted "${newCause.title}". Requires CEO & HR verification.',
+        body: '${newCause.employeeName} posted "${newCause.title}". Requires CEO & HR verification.',
         payload: 'social_cause_pending',
       );
     }
@@ -11697,9 +10441,7 @@ class EcosystemProvider extends ChangeNotifier {
   Future<void> deleteSocialCause(String causeId) async {
     _socialCauses.removeWhere((c) => c.id == causeId);
     _acceptancePopups.removeWhere((p) => p.id.contains(causeId));
-    _companyNotifications.removeWhere(
-      (n) => n.actionTag == causeId || n.id.contains(causeId),
-    );
+    _companyNotifications.removeWhere((n) => n.actionTag == causeId || n.id.contains(causeId));
     notifyListeners();
 
     await _firebaseEmployeeService.deleteSocialCause(causeId);
@@ -11723,9 +10465,7 @@ class EcosystemProvider extends ChangeNotifier {
       final old = _socialCauses[idx];
       // Concurrency guard: if already approved, suppress duplicate push notification
       if (old.status == 'approved') {
-        debugPrint(
-          'Social cause $causeId is already approved. Duplicate notification prevented.',
-        );
+        debugPrint('Social cause $causeId is already approved. Duplicate notification prevented.');
         return;
       }
       _approvingCauseIds.add(causeId);
@@ -11741,18 +10481,12 @@ class EcosystemProvider extends ChangeNotifier {
       );
 
       if (!success) {
-        debugPrint(
-          'Another administrator already approved cause $causeId. Aborting duplicate broadcast.',
-        );
+        debugPrint('Another administrator already approved cause $causeId. Aborting duplicate broadcast.');
         _approvingCauseIds.remove(causeId);
         return;
       }
 
-      _socialCauses[idx] = old.copyWith(
-        status: 'approved',
-        approvedByName: approverLabel,
-        approvedAt: approvedAt,
-      );
+      _socialCauses[idx] = old.copyWith(status: 'approved', approvedByName: approverLabel, approvedAt: approvedAt);
 
       // Notification is broadcast ONLY upon HR / CEO approval
       final notif = CompanyNotification(
@@ -11812,17 +10546,12 @@ class EcosystemProvider extends ChangeNotifier {
         debugPrint('Firestore save notif note: $err');
       });
 
-      _notificationMessage =
-          'Social deed approved! Notification broadcasted to all mobiles.';
+      _notificationMessage = 'Social deed approved! Notification broadcasted to all mobiles.';
       notifyListeners();
     }
   }
 
-  void rejectSocialCause(
-    String causeId, {
-    required String rejectedByName,
-    required String reviewerRole,
-  }) {
+  void rejectSocialCause(String causeId, {required String rejectedByName, required String reviewerRole}) {
     final idx = _socialCauses.indexWhere((c) => c.id == causeId);
     if (idx != -1) {
       final reviewerLabel = '$rejectedByName ($reviewerRole)';
@@ -11867,19 +10596,15 @@ class EcosystemProvider extends ChangeNotifier {
         heartsCount: updatedLikes.length,
         isHeartedByCurrentUser: updatedLikes.contains(_activeEmpId),
       );
-      _firebaseEmployeeService
-          .updateSocialCauseLikes(causeId, updatedLikes)
-          .catchError((e) {
-            debugPrint('Firestore updateSocialCauseLikes note: $e');
-          });
+      _firebaseEmployeeService.updateSocialCauseLikes(causeId, updatedLikes).catchError((e) {
+        debugPrint('Firestore updateSocialCauseLikes note: $e');
+      });
     }
 
     // 2. Synchronize in _companyNotifications where actionTag == causeId or id == causeId
     for (int i = 0; i < _companyNotifications.length; i++) {
       final notif = _companyNotifications[i];
-      if (notif.actionTag == causeId ||
-          notif.id == causeId ||
-          notif.id == 'NOTIF-SC-$causeId') {
+      if (notif.actionTag == causeId || notif.id == causeId || notif.id == 'NOTIF-SC-$causeId') {
         final notifLikes = List<String>.from(notif.likedStaffIds);
         if (notifLikes.contains(userId)) {
           notifLikes.remove(userId);
@@ -11887,11 +10612,9 @@ class EcosystemProvider extends ChangeNotifier {
           notifLikes.add(userId);
         }
         _companyNotifications[i] = notif.copyWith(likedStaffIds: notifLikes);
-        _firebaseEmployeeService
-            .updateCompanyNotificationLikes(notif.id, notifLikes)
-            .catchError((e) {
-              debugPrint('Firestore updateCompanyNotificationLikes note: $e');
-            });
+        _firebaseEmployeeService.updateCompanyNotificationLikes(notif.id, notifLikes).catchError((e) {
+          debugPrint('Firestore updateCompanyNotificationLikes note: $e');
+        });
       }
     }
 
@@ -11936,7 +10659,7 @@ class EcosystemProvider extends ChangeNotifier {
     _tasks.insert(0, newTask);
     _notificationMessage = 'Personal to-do added to your daily tasks list!';
     notifyListeners();
-      saveDaySummaryNow();
+    saveDaySummaryNow();
 
     // Category 1, Item 5: Save personal to-do to Cloud Firestore for cross-device sync
     _firebaseEmployeeService.savePersonalTodo(newTask).catchError((err) {
@@ -11958,8 +10681,7 @@ class EcosystemProvider extends ChangeNotifier {
         _tasks[idx].proof = null;
       } else {
         final now = DateTime.now();
-        final dateStr =
-            '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+        final dateStr = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
         final timeStr =
             '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
         _tasks[idx].status = 'completed';
@@ -11972,9 +10694,7 @@ class EcosystemProvider extends ChangeNotifier {
         );
       }
       if (!_tasks[idx].isDefaultSop) {
-        _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((
-          err,
-        ) {
+        _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((err) {
           debugPrint('Firestore toggle personal todo note: $err');
         });
       } else {
@@ -12113,9 +10833,7 @@ class EcosystemProvider extends ChangeNotifier {
       _tasks[idx].lastCompletedDate = null;
       _tasks[idx].postponeInfo = null;
       if (!_tasks[idx].isDefaultSop) {
-        _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((
-          err,
-        ) {
+        _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((err) {
           debugPrint('Firestore revert personal todo note: $err');
         });
       } else {
@@ -12142,16 +10860,11 @@ class EcosystemProvider extends ChangeNotifier {
     return false;
   }
 
-  bool deleteEmployeeTodo({
-    required String taskId,
-    required String authorizedByName,
-    required String authorizedRole,
-  }) {
+  bool deleteEmployeeTodo({required String taskId, required String authorizedByName, required String authorizedRole}) {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx != -1) {
       _tasks.removeAt(idx);
-      _notificationMessage =
-          'To-Do removed by $authorizedByName ($authorizedRole)';
+      _notificationMessage = 'To-Do removed by $authorizedByName ($authorizedRole)';
       notifyListeners();
 
       // Category 1, Item 5: Delete personal to-do from Cloud Firestore
@@ -12163,11 +10876,6 @@ class EcosystemProvider extends ChangeNotifier {
     return false;
   }
 
-  void sendRoutineNudge(String title, String message) {
-    _notificationMessage = '$title: $message';
-    notifyListeners();
-  }
-
   void clearNotification() {
     _notificationMessage = null;
     notifyListeners();
@@ -12175,14 +10883,9 @@ class EcosystemProvider extends ChangeNotifier {
 
   String exportAuditCsv() {
     final buffer = StringBuffer();
-    buffer.writeln(
-      'Task ID,Employee Name,Department,Task Title,Category,Priority,Status,Due Time,Assigned By',
-    );
+    buffer.writeln('Task ID,Employee Name,Department,Task Title,Category,Priority,Status,Due Time,Assigned By');
     for (var t in _tasks) {
-      final emp = _employees.firstWhere(
-        (e) => e.id == t.empId,
-        orElse: () => _employees.first,
-      );
+      final emp = _employees.firstWhere((e) => e.id == t.empId, orElse: () => _employees.first);
       buffer.writeln(
         '"${t.id}","${emp.name}","${emp.dept}","${t.title}","${t.category}","${t.priority}","${t.status}","${t.due}","${t.assignedByName}"',
       );
@@ -12207,7 +10910,7 @@ class EcosystemProvider extends ChangeNotifier {
             _notifiedOverdueStageKeys.add(notifyKey);
             final notifTitle = 'OVERDUE: Online Order #${order.orderId}';
             final notifContent =
-                'SLA Overdue: Stage "${stage.stageName}" for ${order.brand} (Customer: ${order.customerName}) was due on ${stage.dueDate} and remains incomplete. Immediate action required by ${order.primaryResponsibleRole}, TL Praveenkumar, and CEO.';
+                'SLA Overdue: Stage "${stage.stageName}" for ${order.brand} (Customer: ${order.customerName}) was due on ${stage.dueDate} and remains incomplete. Immediate action required by ${order.handledByName} (${order.primaryResponsibleRole}), the online team lead and the CEO.';
             postBroadcastNotification(
               title: notifTitle,
               content: notifContent,
@@ -12235,12 +10938,8 @@ class EcosystemProvider extends ChangeNotifier {
         'Online Order #${order.orderId} created for ${order.brand} (${order.primaryResponsibleRole})!';
 
     // Automatically add as a new task in assigned staff's today's To-Do list
-    final targetEmpId = order.handledByEmpId.isNotEmpty
-        ? order.handledByEmpId
-        : order.primaryResponsibleEmpId;
-    final staffEmp = _employees.firstWhereOrNull(
-      (e) => e.id == targetEmpId || e.empNo == targetEmpId,
-    );
+    final targetEmpId = order.handledByEmpId.isNotEmpty ? order.handledByEmpId : order.primaryResponsibleEmpId;
+    final staffEmp = _employees.firstWhereOrNull((e) => e.id == targetEmpId || e.empNo == targetEmpId);
     final orderTaskId = 'task_order_${order.orderId}';
     _tasks.removeWhere((t) => t.id == orderTaskId);
     _tasks.insert(
@@ -12248,15 +10947,12 @@ class EcosystemProvider extends ChangeNotifier {
       TaskItem(
         id: orderTaskId,
         empId: staffEmp?.id ?? targetEmpId,
-        title:
-            '📦 Process Online Order #${order.orderId} (${order.brand} - ${order.customerName})',
+        title: '📦 Process Online Order #${order.orderId} (${order.brand} - ${order.customerName})',
         category: 'Online Order Workflow',
         isDefaultSop: false,
         assignedByRole: _activeRole,
         assignedByName: currentEmployee.name,
-        due: order.expectedDeliveryDate.isNotEmpty
-            ? order.expectedDeliveryDate
-            : 'Today',
+        due: order.expectedDeliveryDate.isNotEmpty ? order.expectedDeliveryDate : 'Today',
         priority: 'High',
         status: 'pending',
         isImmutable: false,
@@ -12285,25 +10981,17 @@ class EcosystemProvider extends ChangeNotifier {
 
     final order = _onlineOrders[idx];
     final isVadivam = order.brand == 'Vadivam';
-    final primaryHandlerId = isVadivam
-        ? '67'
-        : '65'; // OS2 Nisha (#67) vs OS1 Kaaviya (#65)
+    final primaryHandlerId = isVadivam ? '67' : '65'; // OS2 Nisha (#67) vs OS1 Kaaviya (#65)
     final primaryHandlerName = isVadivam ? 'OS2 (Nisha)' : 'OS1 (Kaaviya)';
 
     final isPrimaryAbsent = isEmployeeAbsent(primaryHandlerId);
     final isReallocatedToMe = order.reallocatedToEmpId == actingEmpId;
     final isManager =
-        actingEmpId == 'MN-TL1002' ||
-        actingEmpId == 'MN-CEO01' ||
-        _activeRole == 'dept_head' ||
-        _activeRole == 'ceo';
+        actingEmpId == 'MN-TL1002' || actingEmpId == 'MN-CEO01' || _activeRole == 'dept_head' || _activeRole == 'ceo';
 
     // Requirement: If OS1 tries to update Vadivam when OS2 is absent (or vice versa), show crisp red message
-    if (isPrimaryAbsent &&
-        actingEmpId != primaryHandlerId &&
-        !isReallocatedToMe &&
-        !isManager) {
-      return '$primaryHandlerName is absent today. Please approach Team Lead (TL Praveenkumar) to reassign this work to someone else.';
+    if (isPrimaryAbsent && actingEmpId != primaryHandlerId && !isReallocatedToMe && !isManager) {
+      return '$primaryHandlerName is absent today. Please ask the online team lead to reassign this work to someone else.';
     }
 
     final itemIdx = order.checklist.indexWhere((c) => c.id == itemId);
@@ -12324,8 +11012,7 @@ class EcosystemProvider extends ChangeNotifier {
     if (order.completedCount == order.totalCount) {
       if (order.status != 'completed') _addOrderReviewTodo(order);
       order.status = 'completed';
-      _notificationMessage =
-          '🎉 Order #${order.orderId} marked COMPLETED in system!';
+      _notificationMessage = '🎉 Order #${order.orderId} marked COMPLETED in system!';
     } else {
       order.status = 'active';
     }
@@ -12346,7 +11033,8 @@ class EcosystemProvider extends ChangeNotifier {
   String? orderStepProblem(OnlineOrderModel order, String itemId) {
     final item = order.checklist.firstWhereOrNull((c) => c.id == itemId);
     if (item == null) return null;
-    int stageNo(String stageId) => order.stages[stageId]?.index ?? (int.tryParse(stageId.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+    int stageNo(String stageId) =>
+        order.stages[stageId]?.index ?? (int.tryParse(stageId.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
     String stageName(String stageId) => order.stages[stageId]?.stageName ?? stageId;
     final k = stageNo(item.stageId);
     if (!item.isCompleted) {
@@ -12389,15 +11077,12 @@ class EcosystemProvider extends ChangeNotifier {
       order.status = 'reallocated';
       _onlineOrders[idx] = order;
 
-      final taskIdx = _tasks.indexWhere(
-        (t) => t.id == 'task_order_${order.orderId}',
-      );
+      final taskIdx = _tasks.indexWhere((t) => t.id == 'task_order_${order.orderId}');
       if (taskIdx != -1) {
         _tasks[taskIdx] = _tasks[taskIdx].copyWith(empId: newEmpId);
       }
 
-      _notificationMessage =
-          'Order #${order.orderId} reallocated to $newEmpName by $authorizedBy.';
+      _notificationMessage = 'Order #${order.orderId} reallocated to $newEmpName by $authorizedBy.';
       notifyListeners();
 
       _firebaseEmployeeService.saveOnlineOrder(order).catchError((err) {
@@ -12416,11 +11101,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Update stage due date
-  void updateOrderStageDueDate(
-    String orderId,
-    String stageId,
-    String newDueDate,
-  ) {
+  void updateOrderStageDueDate(String orderId, String stageId, String newDueDate) {
     final idx = _onlineOrders.indexWhere((o) => o.orderId == orderId);
     if (idx != -1) {
       final order = _onlineOrders[idx];
@@ -12480,10 +11161,7 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
 
     // 1. Save directly into Cloud Firestore with automatic chunking for PDFs
-    await _firebaseEmployeeService.saveKonarBook(
-      updatedBook,
-      onProgress: onProgress,
-    );
+    await _firebaseEmployeeService.saveKonarBook(updatedBook, onProgress: onProgress);
 
     // 2. Targeted Push Notification Routing:
     // Dynamic rule for Online Team or ANY future department added:
@@ -12493,9 +11171,7 @@ class EcosystemProvider extends ChangeNotifier {
     // - All employees of that specific department receive push notification (unless that employee was the updater)
     // - Never send push notification to other unrelated departments
     // - Never send push notification to the updater / sender themselves
-    final String activeId = (updaterEmpId != null && updaterEmpId.isNotEmpty)
-        ? updaterEmpId
-        : _activeEmpId;
+    final String activeId = (updaterEmpId != null && updaterEmpId.isNotEmpty) ? updaterEmpId : _activeEmpId;
     final String deptName = updatedBook.department.trim().toLowerCase();
 
     final targetIds = <String>{};
@@ -12509,11 +11185,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     // HR
     for (final e in _employees) {
-      if (e.isHr ||
-          e.roleType.toLowerCase() == 'hr' ||
-          e.id == 'MN-HR001' ||
-          e.id == 'MN-HR1001' ||
-          e.id == '7') {
+      if (e.isHr || e.roleType.toLowerCase() == 'hr' || e.id == 'MN-HR001' || e.id == 'MN-HR1001' || e.id == '7') {
         targetIds.add(e.id);
         targetIds.add('MN-HR001');
       }
@@ -12526,8 +11198,7 @@ class EcosystemProvider extends ChangeNotifier {
           empDept == deptName ||
           (empDept.isNotEmpty && deptName.contains(empDept)) ||
           (deptName.isNotEmpty && empDept.contains(deptName)) ||
-          (deptName.contains('online') &&
-              (e.id == 'MN-TL1002' || e.isOtm || empDept.contains('online')));
+          (deptName.contains('online') && (e.id == 'MN-TL1002' || e.isOtm || empDept.contains('online')));
 
       if (isMatchingDept) {
         targetIds.add(e.id);
@@ -12585,9 +11256,7 @@ class EcosystemProvider extends ChangeNotifier {
     );
 
     _companyNotifications.insert(0, newNotif);
-    _firebaseEmployeeService.saveCompanyNotification(newNotif).catchError((
-      err,
-    ) {
+    _firebaseEmployeeService.saveCompanyNotification(newNotif).catchError((err) {
       debugPrint('Firestore save konar notification note: $err');
     });
 
@@ -12615,12 +11284,13 @@ class EcosystemProvider extends ChangeNotifier {
 
   bool get isFamilyLoggedToday {
     final now = DateTime.now();
-    return getFamilyActivitiesForDate(now).isNotEmpty ||
-        totalFamilyHoursToday > 0;
+    return getFamilyActivitiesForDate(now).isNotEmpty || totalFamilyHoursToday > 0;
   }
 
+  /// To-dos still open for today: not done, not planned for a later day,
+  /// and not postponed to another day.
   int get todayPendingTodosCount {
-    return currentEmployeeTasks.where((t) => t.status != 'completed').length;
+    return currentEmployeeTasksToday.where((t) => !t.isCompleted && !t.isWaitingPostponed).length;
   }
 
   int get pendingSocialCausesCount => pendingSocialCauses.length;
@@ -12628,8 +11298,7 @@ class EcosystemProvider extends ChangeNotifier {
   int get healthPillarBadgeCount => isHealthLoggedToday ? 0 : 1;
   int get familyPillarBadgeCount => isFamilyLoggedToday ? 0 : 1;
   int get workPillarBadgeCount => todayPendingTodosCount;
-  int get socialCausePillarBadgeCount =>
-      (isCeo || isHr) ? pendingSocialCausesCount : 0;
+  int get socialCausePillarBadgeCount => (isCeo || isHr) ? pendingSocialCausesCount : 0;
 
   @override
   void dispose() {
@@ -12690,11 +11359,11 @@ class AttendancePublishReport {
 
   /// One plain line per problem, for the review dialog.
   List<String> get lines => [
-        if (sheetMissing) 'The attendance sheet is not loaded. Sync it first.',
-        if (futureDate != null) '$futureDate is in the future.',
-        for (final n in staffMissing) '$n is not in the sheet.',
-        for (final e in blankDays.entries)
-          '${e.key}: ${e.value.length == 1 ? 'day' : 'days'} ${e.value.join(', ')} left blank (shows "Yet to update").',
-        for (final u in unknownNumbers) 'Employee $u is in the sheet but not in the app.',
-      ];
+    if (sheetMissing) 'The attendance sheet is not loaded. Sync it first.',
+    if (futureDate != null) '$futureDate is in the future.',
+    for (final n in staffMissing) '$n is not in the sheet.',
+    for (final e in blankDays.entries)
+      '${e.key}: ${e.value.length == 1 ? 'day' : 'days'} ${e.value.join(', ')} left blank (shows "Yet to update").',
+    for (final u in unknownNumbers) 'Employee $u is in the sheet but not in the app.',
+  ];
 }

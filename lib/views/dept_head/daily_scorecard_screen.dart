@@ -315,16 +315,27 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
       m.publishedAt = DateTime.now();
     }
     final online = await DailyScorecardService.save(m);
-    if (publish) eco.notifyDailyScorecardPublished(_label(m.date), m.totalScore);
+    // Published only when the server has it; otherwise it stays a draft and
+    // nobody is told.
+    if (publish && !online) {
+      m.status = 'draft';
+      m.publishedBy = null;
+      m.publishedAt = null;
+      await DailyScorecardService.save(m);
+    }
+    if (publish && online) eco.notifyDailyScorecardPublished(_label(m.date), m.totalScore);
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _dirty = false;
+      _dirty = publish && !online;
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      backgroundColor: online ? null : const Color(0xFFDC2626),
       content: Text(publish
-          ? 'Published and shared with the team and the CEO.'
-          : (online ? 'Draft saved.' : 'Draft saved on this phone (offline).')),
+          ? (online
+              ? 'Published and shared with the team and the CEO.'
+              : 'Not published: it could not reach the server. Saved as a draft on this phone; try again.')
+          : (online ? 'Draft saved.' : 'Draft saved on this phone only (not on the server yet).')),
     ));
   }
 

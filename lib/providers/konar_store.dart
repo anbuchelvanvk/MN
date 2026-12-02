@@ -610,7 +610,7 @@ class KonarStore extends ChangeNotifier {
 
   int _finished(String key, DateTime month, {String? brand}) => eco.workflows
       .where((w) =>
-          w.templateKey == key && !w.cancelled && sameMonth(w.finishedAt, month) && (brand == null || w.brand == brand))
+          w.templateKey == key && sameMonth(w.finishedAt, month) && (brand == null || w.brand == brand))
       .length;
 
   /// This month's Konar targets with what the app counted.
@@ -703,7 +703,7 @@ class KonarStore extends ChangeNotifier {
     int done(String key) => eco.workflows
         .where((w) {
           final f = w.finishedAt;
-          return w.templateKey == key && !w.cancelled && f != null && konarDayKey(f) == konarDayKey(day);
+          return w.templateKey == key && f != null && konarDayKey(f) == konarDayKey(day);
         })
         .length;
     return {

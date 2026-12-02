@@ -33,7 +33,9 @@ class MonthlyScorecardPdfService {
   /// Generates the complete PDF using the authentic template from the user
   /// with exact aspect ratio (595.276 x 2229.74 pt), authentic icons, zero extra space,
   /// and dynamic data overlay.
-  static Future<Uint8List> generatePdf(MonthlyScorecardModel model) async {
+  /// [names] maps a member slot (Gokul, Kaaviya, Nisha, Asha) to the person
+  /// holding that role now, for the "best performer" text.
+  static Future<Uint8List> generatePdf(MonthlyScorecardModel model, {Map<String, String> names = const {}}) async {
     Uint8List bgBytes;
     try {
       final data = await rootBundle.load('assets/scorecard_template_bg.png');
@@ -282,9 +284,10 @@ class MonthlyScorecardPdfService {
                   width: 100,
                   child: pw.Center(
                     child: pw.Text(
-                      model.topPerformer.isNotEmpty
-                          ? model.topPerformer[0].toUpperCase() + model.topPerformer.substring(1)
-                          : 'Gokul',
+                      names[model.topPerformer] ??
+                          (model.topPerformer.isNotEmpty
+                              ? model.topPerformer[0].toUpperCase() + model.topPerformer.substring(1)
+                              : 'Gokul'),
                       style: pw.TextStyle(fontSize: 14.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
                     ),
                   ),

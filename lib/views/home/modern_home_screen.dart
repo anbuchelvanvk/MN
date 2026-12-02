@@ -1,3 +1,4 @@
+import '../../core/app_version.dart';
 import '../../core/widgets/work_dept.dart';
 import '../../core/widgets/add_todo_dialog.dart';
 import '../../core/widgets/carry_note.dart';
@@ -2061,7 +2062,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                'MN Family • v1.1',
+                'MN Family • v$appVersion',
                 style: GoogleFonts.outfit(
                   fontSize: 11,
                   color: const Color(0xFF94A3B8),

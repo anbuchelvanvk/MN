@@ -38,7 +38,7 @@ class EmployeeHubScreen extends StatelessWidget {
     final causes = eco.currentEmployeeSocialCauses
         .where((c) => c.date.year == now.year && c.date.month == now.month)
         .length;
-    final isOnline = EcosystemProvider.isOnlineDept(eco.workingDept);
+    final isOnline = EcosystemProvider.isNamedOnlineDept(eco.workingDept);
 
     final tools = <HubTool>[
       HubTool(Icons.checklist_rounded, 'My Tasks', '$open to do', AppColors.primary,

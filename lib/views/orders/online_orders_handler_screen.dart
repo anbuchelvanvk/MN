@@ -1076,8 +1076,12 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             final isVadivam = brand == 'Vadivam';
-            final autoHandlerId = isVadivam ? '67' : '65';
-            final autoHandlerName = isVadivam ? 'Nisha (OS2)' : 'Kaaviya (OS1)';
+            // Whoever holds the brand's sales role now (OS1 / OS2).
+            final handler = eco.orderHandlerFor(brand);
+            final mnHandler = eco.orderHandlerFor('MN Jewel Park')?.name.split(' ').first ?? 'not set';
+            final vadivamHandler = eco.orderHandlerFor('Vadivam')?.name.split(' ').first ?? 'not set';
+            final autoHandlerId = handler?.id ?? (isVadivam ? '67' : '65');
+            final autoHandlerName = '${handler?.name ?? 'Not set'} (${isVadivam ? 'OS2' : 'OS1'})';
 
             Map<String, dynamic> buildCurrentCategoryData() {
               if (selectedCategory == 'Pendant') {
@@ -1255,9 +1259,9 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         fillColor: AppColors.cardSurface,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'MN Jewel Park', child: Text('MN Jewel Park (Handled by OS1 Kaaviya)')),
-                        DropdownMenuItem(value: 'Vadivam', child: Text('Vadivam (Handled by OS2 Nisha)')),
+                      items: [
+                        DropdownMenuItem(value: 'MN Jewel Park', child: Text('MN Jewel Park (Handled by OS1 $mnHandler)')),
+                        DropdownMenuItem(value: 'Vadivam', child: Text('Vadivam (Handled by OS2 $vadivamHandler)')),
                       ],
                       onChanged: (v) {
                         if (v != null) setModalState(() => brand = v);
@@ -1800,8 +1804,9 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                           customerName: customerCtrl.text.trim(),
                           salesChannel: salesChannel,
                           handledByEmpId: autoHandlerId,
-                          handledByName: eco.employees.firstWhereOrNull((e) => e.id == autoHandlerId)?.name ??
-                              (isVadivam ? 'Nisha' : 'Kaaviya'),
+                          handledByName: handler?.name ??
+                              eco.employees.firstWhereOrNull((e) => e.id == autoHandlerId)?.name ??
+                              (isVadivam ? 'OS2' : 'OS1'),
                           brand: brand,
                           jewelleryCategory: selectedCategory,
                           jewelleryRequirements: reqMap,

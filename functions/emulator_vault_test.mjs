@@ -51,6 +51,11 @@ await db.doc('mn_team_chats/C1').set({ text: 'hi', senderId: 'E1' });
 await db.doc('monthly_scorecards/2026-11').set({ month: 11 });
 await db.doc('monthly_scorecards/2026-11/rows/r1').set({ score: 9 });
 await db.doc('password_resets/P1').set({ codeHash: 'abc' });
+await db.doc('app_settings/konar').set({ targets: { content_reels: 30 } });
+await db.doc('recurring_duties/D1').set({ name: 'Gold rate' });
+await db.doc('workflow_templates/T1').set({ name: 'Reel + model' });
+await db.doc('push_tokens/E1').set({ tokens: ['t'] });
+await db.doc('workflow_photos/W_0_E1').set({ dataUrl: 'data:image/jpeg;base64,AA' });
 await getAuth().createUser({ email: 'ceoofmn@mnjpark.com', password: 'ceopass1' });
 await getAuth().createUser({ email: 'staff@test.com', password: 'staffpass' });
 const ceo = await token('ceoofmn@mnjpark.com', 'ceopass1');
@@ -69,6 +74,7 @@ ok(backup.counts.social_causes === 1 && backup.counts.mn_team_chats === 1, 'back
 ok(!text.includes('"password"') && !text.includes('secret'), 'no passwords in the backup');
 ok(!('password_resets' in backup.collections), 'no reset secrets in the backup');
 ok(!text.includes('pdf_chunks'), 'Konar PDF chunks left out');
+ok(!('workflow_photos' in backup.collections) && !('push_tokens' in backup.collections), 'step photos and push tokens left out');
 ok(backup.collections.monthly_scorecards[0].subcollections?.rows?.length === 1, 'sub-collections included');
 ok(backup.collections.social_causes[0].data.date.__type === 'timestamp', 'dates kept as timestamps');
 
@@ -86,6 +92,9 @@ ok(emp.exists && emp.get('name') === 'Test Staff' && emp.get('email') === 'staff
 ok(emp.get('fourPillars') === undefined, 'pillar activity cleared from profiles');
 ok((await db.doc('konar_books/online_department/pdf_chunks/0').get()).exists, 'Konar handbook kept');
 ok((await db.doc('departments/online').get()).exists, 'departments kept');
+for (const p of ['app_settings/konar', 'recurring_duties/D1', 'workflow_templates/T1', 'push_tokens/E1']) {
+  ok((await db.doc(p).get()).exists, `set-up kept on delete: ${p}`);
+}
 
 // Restore
 ok((await call('restoreBackup', { backup: { hello: 1 } }, ceo)).error?.status === 'INVALID_ARGUMENT', 'rejects a non-backup file');

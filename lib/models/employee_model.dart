@@ -572,7 +572,7 @@ class Employee {
 
   String get mobile => phone;
   String get department => dept;
-  bool get isCeo => roleType.toLowerCase() == 'ceo' || id == 'MN-CEO01' || name.toLowerCase().contains('naveenraaj');
+  bool get isCeo => _isCeoRecord;
   bool get isHr => (roleType.toLowerCase() == 'hr' || id == '7' || id == 'MN-HR1001') && !isCeo;
   bool get isTeamLead =>
       roleType.toLowerCase() == 'team_lead' ||
@@ -639,32 +639,41 @@ class Employee {
   bool get canAccessTierPillar => permissions.canAccessTierPillar;
   bool get canAccessWorkPillar => permissions.canAccessWorkPillar;
 
-  /// Straight-cut short role acronym (e.g. 'CEO', 'HR', 'OTM', 'OSH', 'OS1', 'OS2', 'VPE', 'Ass.VPE', 'AC', 'OSS', 'DVP', 'CC')
-  String get roleAcronym {
-    final rt = roleType.toLowerCase();
-    final r = role.toLowerCase();
-    final e = email.toLowerCase();
-    final i = id.toUpperCase();
+  /// True when [text] has [word] as a whole word (so "Accountant" is not
+  /// "AC" and "Shroff" is not "HR").
+  static bool _hasWord(String text, String word) =>
+      RegExp('(^|[^a-z0-9.])${RegExp.escape(word.toLowerCase())}(\$|[^a-z0-9])').hasMatch(text.toLowerCase());
 
-    if (rt == 'ceo' || i == 'MN-CEO01' || r.contains('ceo') || e.contains('ceoofmn') || name.toLowerCase().contains('naveenraaj')) return 'CEO';
-    if ((rt == 'hr' || i == '7' || i == 'MN-HR1001' || r.contains('hr') || e.contains('hr@')) && !name.toLowerCase().contains('naveenraaj')) return 'HR';
-    if (i == 'MN-TL1002' || e.contains('praveenkumarotm') || r.contains('team manager') || r.contains('otm')) return 'OTM';
-    if (e.contains('gokul') || r.contains('sale head') || r.contains('osh')) return 'OSH';
-    if (e.contains('mithra') || r.contains('assistant photographer') || r.contains('ass.vpe')) return 'Ass.VPE';
-    if (e.contains('aravind') || r.contains('chief photographer') || r.contains('vpe')) return 'VPE';
-    if (e.contains('kaaviya') || r.contains('person 1') || r.contains('os1')) return 'OS1';
-    if (e.contains('nisha') || r.contains('person 2') || r.contains('os2')) return 'OS2';
-    if (e.contains('midhun') || r.contains('analytical') || r.contains('ac')) return 'AC';
-    if (e.contains('subash') || r.contains('strategist') || r.contains('oss')) return 'OSS';
-    if (e.contains('eshwar') || r.contains('developer') || r.contains('dvp')) return 'DVP';
-    if (e.contains('samroy') || r.contains('content creator') || r.contains('cc')) return 'CC';
-    if (r.contains('ece')) return 'ECE';
+  bool get _isCeoRecord => roleType.toLowerCase() == 'ceo' || id.toUpperCase() == 'MN-CEO01' || email.toLowerCase() == 'ceoofmn@mnjpark.com';
+  bool get _isHrRecord => !_isCeoRecord && (roleType.toLowerCase() == 'hr' || id == '7' || id.toUpperCase() == 'MN-HR1001');
+  bool get _isLeadRecord => roleType.toLowerCase() == 'team_lead' || roleType.toLowerCase() == 'dept_head' || id.toUpperCase() == 'MN-TL1002';
+
+  /// Straight-cut short role acronym (e.g. 'CEO', 'HR', 'OTM', 'OSH', 'OS1', 'OS2', 'VPE', 'Ass.VPE', 'AC', 'OSS', 'DVP', 'CC')
+  /// From the role type and role code first; the job title is only read for
+  /// whole words or clear phrases.
+  String get roleAcronym {
+    final r = role.toLowerCase();
+    if (_isCeoRecord) return 'CEO';
+    if (_isHrRecord) return 'HR';
+    final code = roleCode.trim();
+    if (code.isNotEmpty) return code.toUpperCase() == 'ASS.VPE' ? 'Ass.VPE' : code.toUpperCase();
+    if (id.toUpperCase() == 'MN-TL1002' || r.contains('team manager') || _hasWord(r, 'otm')) return 'OTM';
+    if (r.contains('sale head') || r.contains('sales head') || _hasWord(r, 'osh')) return 'OSH';
+    if (r.contains('assistant photographer') || _hasWord(r, 'ass.vpe')) return 'Ass.VPE';
+    if (r.contains('chief photographer') || _hasWord(r, 'vpe')) return 'VPE';
+    if (_hasWord(r, 'os1')) return 'OS1';
+    if (_hasWord(r, 'os2')) return 'OS2';
+    if (r.contains('analytical') || _hasWord(r, 'ac')) return 'AC';
+    if (r.contains('strategist') || _hasWord(r, 'oss')) return 'OSS';
+    if (r.contains('developer') || _hasWord(r, 'dvp')) return 'DVP';
+    if (r.contains('content creator') || _hasWord(r, 'cc')) return 'CC';
+    if (r.contains('e-commerce') || _hasWord(r, 'ece')) return 'ECE';
 
     // Extract inside parentheses if available, e.g. "Online Sale Person 1 (OS1)" -> "OS1"
     final parenMatch = RegExp(r'\(([^)]+)\)').firstMatch(role);
     if (parenMatch != null) {
-      final code = parenMatch.group(1)!.trim();
-      if (code.isNotEmpty && code.length <= 8) return code;
+      final c = parenMatch.group(1)!.trim();
+      if (c.isNotEmpty && c.length <= 8) return c;
     }
 
     return straightCutRole;
@@ -672,22 +681,19 @@ class Employee {
 
   /// Straight-cut short role name for headers, badges & strips (never wraps)
   String get straightCutRole {
-    final rt = roleType.toLowerCase();
     final r = role.toLowerCase();
-    if (rt == 'ceo' || id == 'MN-CEO01' || r.contains('ceo')) return 'CEO';
-    if (rt == 'hr' || id == '7' || id == 'MN-HR1001' || r.contains('hr')) return 'HR Manager';
-    if (rt == 'team_lead' || rt == 'dept_head' || id == 'MN-TL1002' || r.contains('lead') || r.contains('manager')) {
-      return 'Team Lead';
-    }
+    if (_isCeoRecord) return 'CEO';
+    if (_isHrRecord) return 'HR Manager';
+    if (_isLeadRecord) return 'Team Lead';
     if (roleCode.isNotEmpty && ['VPE', 'AC', 'OSS', 'DVP', 'CC', 'ECE', 'OSH', 'OS1', 'OS2', 'Ass.VPE'].contains(roleCode)) {
       return roleCode;
     }
     if (isExternalSupport) {
-      if (r.contains('vpe') || r.contains('videographer') || r.contains('video') || r.contains('photographer')) return 'VPE';
-      if (r.contains('ac') || r.contains('analytical')) return 'AC';
-      if (r.contains('oss') || r.contains('strategist')) return 'OSS';
-      if (r.contains('dvp') || r.contains('developer')) return 'DVP';
-      if (r.contains('cc') || r.contains('content creator')) return 'CC';
+      if (_hasWord(r, 'vpe') || r.contains('videographer') || r.contains('video') || r.contains('photographer')) return 'VPE';
+      if (_hasWord(r, 'ac') || r.contains('analytical')) return 'AC';
+      if (_hasWord(r, 'oss') || r.contains('strategist')) return 'OSS';
+      if (_hasWord(r, 'dvp') || r.contains('developer')) return 'DVP';
+      if (_hasWord(r, 'cc') || r.contains('content creator')) return 'CC';
       return 'External Support';
     }
     return role;
@@ -695,20 +701,19 @@ class Employee {
 
   /// Straight-cut clean official designation without verbose department suffixes
   String get straightCutDesignation {
-    final rt = roleType.toLowerCase();
     final r = role.toLowerCase();
-    if (rt == 'ceo' || id == 'MN-CEO01' || r.contains('ceo')) return 'Managing Director & CEO';
-    if (rt == 'hr' || id == '7' || id == 'MN-HR1001' || r.contains('hr')) return 'HR Manager';
-    if (rt == 'team_lead' || rt == 'dept_head' || id == 'MN-TL1002' || r.contains('lead')) return 'Team Lead';
+    if (_isCeoRecord) return 'Managing Director & CEO';
+    if (_isHrRecord) return 'HR Manager';
+    if (_isLeadRecord) return 'Team Lead';
     if (isExternalSupport) {
-      if (r.contains('vpe') || r.contains('videographer') || r.contains('photographer') || r.contains('video editor')) {
+      if (_hasWord(r, 'vpe') || r.contains('videographer') || r.contains('photographer') || r.contains('video editor')) {
         return 'Chief Photographer & Video Editor (VPE)';
       }
-      if (r.contains('e-commerce') || r.contains('ecommerce') || r.contains('ece')) return 'E-Commerce Executive (ECE)';
-      if (r.contains('ac') || r.contains('analytical')) return 'Online Analytical Consultant (AC)';
-      if (r.contains('oss') || r.contains('strategist')) return 'Online Support & Strategist (OSS)';
-      if (r.contains('dvp') || r.contains('developer')) return 'Developer (DVP)';
-      if (r.contains('cc') || r.contains('content creator')) return 'Content Creator (CC)';
+      if (r.contains('e-commerce') || r.contains('ecommerce') || _hasWord(r, 'ece')) return 'E-Commerce Executive (ECE)';
+      if (_hasWord(r, 'ac') || r.contains('analytical')) return 'Online Analytical Consultant (AC)';
+      if (_hasWord(r, 'oss') || r.contains('strategist')) return 'Online Support & Strategist (OSS)';
+      if (_hasWord(r, 'dvp') || r.contains('developer')) return 'Developer (DVP)';
+      if (_hasWord(r, 'cc') || r.contains('content creator')) return 'Content Creator (CC)';
       return 'External Support Staff [Online]';
     }
     return role;

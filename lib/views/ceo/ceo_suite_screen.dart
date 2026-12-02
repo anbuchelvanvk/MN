@@ -2988,12 +2988,14 @@ class _CeoSuiteScreenState extends State<CeoSuiteScreen> {
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () async {
-                  await eco.syncFromEsslDevice();
+                  final added = await eco.syncFromEsslDevice();
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      backgroundColor: Color(0xFF10B981),
-                      content: Text('Attendance refreshed across all departments!'),
+                    SnackBar(
+                      backgroundColor: added == null ? const Color(0xFFDC2626) : const Color(0xFF10B981),
+                      content: Text(added == null
+                          ? 'The eSSL device did not answer. Attendance shown is from the last sheet sync.'
+                          : 'eSSL synced: $added new punch${added == 1 ? '' : 'es'}.'),
                     ),
                   );
                 },

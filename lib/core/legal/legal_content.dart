@@ -30,7 +30,7 @@ class LegalRows extends LegalBlock {
   const LegalRows(this.rows);
 }
 
-/// Contact details with placeholders to fill in.
+/// Contact details shown as a card.
 class LegalContact extends LegalBlock {
   final String heading;
   final List<(String, String)> lines;
@@ -59,10 +59,10 @@ class LegalDocument {
 }
 
 const _contactLines = [
-  ('Name', '[Officer name]'),
-  ('Email', '[privacy@your-domain.com]'),
-  ('Phone', '[+91 phone number]'),
-  ('Address', '[Street address], Vellore, Tamil Nadu, India'),
+  ('Name', 'Naveenraaj MN'),
+  ('Email', 'mnjewelparkdigital@gmail.com'),
+  ('Phone', '+91 95007 96179'),
+  ('Address', '23, Arni Rd, Velapadi, Vellore, Tamil Nadu 632001, India'),
 ];
 
 const privacyPolicy = LegalDocument(
@@ -70,7 +70,7 @@ const privacyPolicy = LegalDocument(
   lead: 'MN Family is the internal staff app of MN Jewel Park. This policy explains what information the app '
       'collects about you, why, who can see it, and the choices you have.',
   effective: '26 November 2026',
-  updated: '26 November 2026',
+  updated: '2 December 2026',
   sections: [
     LegalSection('Who we are', [
       LegalPara('The MN Family app ("the app") is operated by MN Jewel Park, Vellore, Tamil Nadu, India '
@@ -274,7 +274,7 @@ const termsAndConditions = LegalDocument(
   lead: 'These terms set out the rules for using the MN Family app. They sit alongside your employment or '
       'engagement terms with MN Jewel Park and our company policies.',
   effective: '26 November 2026',
-  updated: '26 November 2026',
+  updated: '2 December 2026',
   sections: [
     LegalSection('Accepting these terms', [
       LegalPara('The MN Family app ("the app") is provided by MN Jewel Park, Vellore, Tamil Nadu, India ("we", '
@@ -422,12 +422,7 @@ const termsAndConditions = LegalDocument(
           'changes we will tell you in the app. If you keep using the app after a change, you accept the new terms.'),
     ]),
     LegalSection('Contact us', [
-      LegalContact('MN Jewel Park: HR & Grievance Officer', [
-        ('Name', '[Officer name]'),
-        ('Email', '[hr@your-domain.com]'),
-        ('Phone', '[+91 phone number]'),
-        ('Address', '[Street address], Vellore, Tamil Nadu, India'),
-      ]),
+      LegalContact('MN Jewel Park: Grievance Officer', _contactLines),
     ]),
   ],
 );

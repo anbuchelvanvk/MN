@@ -43,7 +43,7 @@ class _HrPortalScreenState extends State<HrPortalScreen> {
       final eco = context.read<EcosystemProvider>();
       // M N Naveenraaj is the Managing Director & CEO, strictly not HR.
       // If CEO credentials are active, seamlessly redirect to the Executive CEO Suite.
-      if ((eco.activeEmpId == 'MN-CEO01' || eco.currentEmployee.isCeo || eco.currentEmployee.name.toLowerCase().contains('naveenraaj')) &&
+      if ((eco.activeEmpId == 'MN-CEO01' || eco.currentEmployee.isCeo) &&
           (eco.activeRole == 'ceo' || eco.isCeo)) {
         Navigator.pushReplacement(
           context,
@@ -66,7 +66,7 @@ class _HrPortalScreenState extends State<HrPortalScreen> {
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
-    final isCeo = eco.currentEmployee.isCeo || eco.activeRole == 'ceo' || eco.activeEmpId == 'MN-CEO01' || eco.currentEmployee.name.toLowerCase().contains('naveenraaj');
+    final isCeo = eco.currentEmployee.isCeo || eco.activeRole == 'ceo' || eco.activeEmpId == 'MN-CEO01';
     final hrEmp = eco.employees.firstWhere(
       (e) => (e.roleType == 'hr' || e.id == '7' || e.id == 'MN-HR1001' || e.name.toLowerCase().contains('mohankumar')) && !e.isCeo,
       orElse: () {
