@@ -206,5 +206,23 @@ ok(await write(tok['MN-TL1002'], 'workflow_templates/saved_1', { key: 'saved_1',
   'OTM saves a template');
 ok(await write(tok['65'], 'workflow_templates/saved_2', { key: 'saved_2' }) === 403, 'staff cannot save templates');
 
+// --- tightened rules (audit) ---
+ok(await write(tok['65'], 'company_notifications/N-1', { id: 'N-1', title: 'Hello', content: 'x', senderEmpId: '65', likedStaffIds: [] }) === 200,
+  'staff post a notice');
+ok(await write(tok['33'], 'company_notifications/N-1', { likedStaffIds: ['33'] }, ['likedStaffIds']) === 200, 'others like it');
+ok(await write(tok['33'], 'company_notifications/N-1', { title: 'Changed' }, ['title']) === 403, "others cannot change someone's notice");
+ok(await write(tok['65'], 'company_notifications/N-1', { title: 'Fixed typo' }, ['title']) === 200, 'the sender can edit their notice');
+ok(await write(tok['65'], 'social_causes/S-1', { id: 'S-1', empId: '65', title: 'Food', status: 'pending' }) === 200, 'a good deed is added as pending');
+ok(await write(tok['65'], 'social_causes/S-2', { id: 'S-2', empId: '65', title: 'Food', status: 'approved' }) === 403, 'nobody adds one already approved');
+ok(await write(tok['65'], 'social_causes/S-1', { status: 'approved' }, ['status']) === 403, 'nobody approves their own good deed');
+ok(await write(tok['65'], 'social_causes/S-1', { title: 'Food donation' }, ['title']) === 200, 'the owner edits the details');
+ok(await write(tok['33'], 'social_causes/S-1', { likedEmpIds: ['33'], heartsCount: 1 }, ['likedEmpIds', 'heartsCount']) === 200, 'others heart it');
+ok(await write(tok['33'], 'social_causes/S-1', { title: 'Hijack' }, ['title']) === 403, "others cannot edit someone's good deed");
+ok(await write(tok['MN-CEO01'], 'social_causes/S-1', { status: 'approved' }, ['status']) === 200, 'the CEO approves it');
+ok(await write(tok['33'], 'design_requests/DSN-1', { teamRating: 5 }, ['teamRating']) === 200, 'the requester rates the design');
+ok(await write(tok['33'], 'design_requests/DSN-1', { status: 'new' }, ['status']) === 403, 'the requester cannot change its status');
+ok(await write(tok['65'], 'design_requests/DSN-1', { teamRating: 1 }, ['teamRating']) === 403, "staff cannot rate someone else's design");
+ok(await write(tok['EXT-VPE'], 'design_requests/DSN-1', { status: 'in_progress' }, ['status']) === 200, 'outside support (designers) work on it');
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

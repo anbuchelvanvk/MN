@@ -77,7 +77,6 @@ function buildNudges({ workflows, leads, designs, acReports, otmIds, acIds, desi
   const slot = ist(now).getUTCHours() < 13 ? 'am' : 'pm';
 
   for (const w of workflows) {
-    if (w.cancelled) continue;
     const steps = stepsOf(w);
     const a = activeIndex(steps);
     if (a === -1) continue;

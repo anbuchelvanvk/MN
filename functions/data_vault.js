@@ -6,7 +6,8 @@
 //
 // Always kept (never deleted, never overwritten by a restore):
 //   users/, every *_employees collection (staff details), departments,
-//   system_metadata and the Konar handbooks.
+//   system_metadata, the Konar handbooks, and the app's set-up (settings,
+//   duties, workflow templates, team settings, push tokens).
 // Never put in a backup file: passwords, password-reset secrets, and the
 // Konar PDF chunks (handbooks are kept in the database instead).
 
@@ -17,8 +18,20 @@ const FORMAT = 'mn-family-backup';
 const VERSION = 1;
 
 const isStaffCollection = (id) => id === 'users' || id.endsWith('_employees');
-const KEEP_ON_WIPE = new Set(['departments', 'deleted_departments', 'system_metadata', 'konar_books']);
-const SKIP_IN_BACKUP = new Set(['password_resets']);
+// Set-up, not activity: kept so the app keeps working the same after a wipe
+// (opening quote and Konar targets, duties, saved templates, team settings,
+// and the phones' push tokens).
+const KEEP_ON_WIPE = new Set([
+  'departments', 'deleted_departments', 'system_metadata', 'konar_books',
+  'app_settings', 'recurring_duties', 'workflow_templates', 'team_settings', 'push_tokens',
+]);
+// Not in a backup file: reset secrets, phone push tokens (each phone saves
+// its own again when it opens), and connected to-do step photos (large
+// images that would make the file too big to download).
+const SKIP_IN_BACKUP = new Set(['password_resets', 'push_tokens', 'workflow_photos']);
+
+// A callable reply has a size limit; stay well under it and say so clearly.
+const MAX_BACKUP_BYTES = 24 * 1024 * 1024;
 const SKIP_SUBCOLLECTIONS = new Set(['pdf_chunks']);
 const SECRET_KEYS = new Set(['password', 'passwordHash', 'tokenHash', 'codeHash']);
 
@@ -110,7 +123,7 @@ exports.exportBackup = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (
     collections[col.id] = await dumpCollection(col);
     counts[col.id] = collections[col.id].length;
   }
-  return {
+  const backup = {
     format: FORMAT,
     version: VERSION,
     createdAt: new Date().toISOString(),
@@ -118,7 +131,17 @@ exports.exportBackup = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (
     project: process.env.GCLOUD_PROJECT || '',
     counts,
     collections,
+    notIncluded: [...SKIP_IN_BACKUP].filter((c) => c !== 'password_resets'),
   };
+  const size = Buffer.byteLength(JSON.stringify(backup));
+  if (size > MAX_BACKUP_BYTES) {
+    throw new HttpsError(
+      'resource-exhausted',
+      `The backup is ${(size / 1048576).toFixed(1)} MB, too big to download in one go. ` +
+        'Please ask the developer to switch backups to a file link.',
+    );
+  }
+  return backup;
 });
 
 /** Delete everything except staff details (and the kept collections above). */

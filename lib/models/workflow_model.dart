@@ -34,9 +34,6 @@ class WorkflowStepTemplate {
   /// Head have logins, the OSH ticks for them.
   final List<String> checkRoles;
 
-  /// Left out for orders of in-stock pieces (design and CADD stages).
-  final bool skipWhenInStock;
-
   const WorkflowStepTemplate(
     this.title,
     this.items,
@@ -44,7 +41,6 @@ class WorkflowStepTemplate {
     this.type = WorkflowStepType.work,
     bool? needsPhoto,
     this.checkRoles = const [],
-    this.skipWhenInStock = false,
   }) : needsPhoto = needsPhoto ?? type == WorkflowStepType.work;
 
   bool get isApproval => type == WorkflowStepType.approval;
@@ -459,68 +455,6 @@ class WorkflowStep {
       );
 }
 
-/// A problem on an order (Konar p23): weight mismatch, product damage, out of
-/// stock, or a cancel and refund (which goes to the Manager, MD and CEO).
-class OrderException {
-  static const types = {
-    'weight_mismatch': 'Weight mismatch',
-    'damage': 'Product damage',
-    'out_of_stock': 'Out of stock',
-    'cancel_refund': 'Cancel and refund',
-  };
-  final String type;
-  final String note;
-  final String by;
-  final String byName;
-  final String at;
-
-  /// 'open', 'resolved' or 'cancelled'.
-  final String status;
-  final String resolution;
-  const OrderException({
-    required this.type,
-    required this.note,
-    required this.by,
-    required this.byName,
-    required this.at,
-    this.status = 'open',
-    this.resolution = '',
-  });
-
-  String get label => types[type] ?? type;
-  bool get isOpen => status == 'open';
-
-  OrderException close(String status, String resolution) => OrderException(
-        type: type,
-        note: note,
-        by: by,
-        byName: byName,
-        at: at,
-        status: status,
-        resolution: resolution,
-      );
-
-  Map<String, dynamic> toMap() => {
-        'type': type,
-        'note': note,
-        'by': by,
-        'byName': byName,
-        'at': at,
-        'status': status,
-        'resolution': resolution,
-      };
-
-  factory OrderException.fromMap(Map<String, dynamic> m) => OrderException(
-        type: '${m['type'] ?? ''}',
-        note: '${m['note'] ?? ''}',
-        by: '${m['by'] ?? ''}',
-        byName: '${m['byName'] ?? ''}',
-        at: '${m['at'] ?? ''}',
-        status: '${m['status'] ?? 'open'}',
-        resolution: '${m['resolution'] ?? ''}',
-      );
-}
-
 class Workflow {
   final String id;
   final String templateKey;
@@ -535,18 +469,8 @@ class Workflow {
   /// 'process' or 'order'.
   final String kind;
 
-  /// Orders: brand, in stock or made to order, customer, value (₹), channel,
-  /// the lead it came from, and any problem reported.
+  /// The brand a website listing is for (MN Jewel Park or Vadivam).
   final String brand;
-  final bool inStock;
-  final String customer;
-  final num value;
-  final String source;
-  final String leadId;
-  final OrderException? exception;
-
-  /// Cancelled (orders, after a cancel and refund is approved).
-  final bool cancelled;
 
   const Workflow({
     required this.id,
@@ -560,13 +484,6 @@ class Workflow {
     required this.steps,
     this.kind = 'process',
     this.brand = '',
-    this.inStock = false,
-    this.customer = '',
-    this.value = 0,
-    this.source = '',
-    this.leadId = '',
-    this.exception,
-    this.cancelled = false,
   });
 
   WorkflowTemplate? get template => WorkflowTemplate.byKey(templateKey);
@@ -590,7 +507,7 @@ class Workflow {
   }
 
   bool get isComplete => activeIndex == -1;
-  bool get isActive => !cancelled && !isComplete;
+  bool get isActive => !isComplete;
 
   /// When the last step was finished.
   DateTime? get finishedAt => isComplete && steps.isNotEmpty ? steps.last.lastTickAt ?? createdAt : null;
@@ -606,14 +523,14 @@ class Workflow {
 
   bool get hasLateStep {
     final a = activeIndex;
-    return a != -1 && !cancelled && steps[a].isLate();
+    return a != -1 && steps[a].isLate();
   }
 
   /// Stuck: the current stage is past its due time, or (with no due time)
   /// has not moved for [limit].
   bool isStuck({Duration limit = const Duration(hours: 48), DateTime? now}) {
     final a = activeIndex;
-    if (a == -1 || cancelled) return false;
+    if (a == -1) return false;
     final n = now ?? DateTime.now();
     if (steps[a].dueAt != null) return steps[a].isLate(n);
     return n.difference(activeSince(a)) > limit;
@@ -632,7 +549,7 @@ class Workflow {
   /// The step [empId] should act on now, if any (their part, or their check).
   int? myActionStep(String empId) {
     final a = activeIndex;
-    if (a == -1 || cancelled) return null;
+    if (a == -1) return null;
     final s = steps[a];
     if (s.assignees.contains(empId) && !s.isDoneBy(empId)) return a;
     if (s.checkers.contains(empId) && s.waitingForCheck && !s.checkedBy.containsKey(empId)) return a;
@@ -648,11 +565,6 @@ class Workflow {
   Workflow copyWith({
     String? title,
     List<WorkflowStep>? steps,
-    OrderException? exception,
-    bool clearException = false,
-    bool? cancelled,
-    num? value,
-    String? customer,
   }) =>
       Workflow(
         id: id,
@@ -666,13 +578,6 @@ class Workflow {
         steps: steps ?? this.steps,
         kind: kind,
         brand: brand,
-        inStock: inStock,
-        customer: customer ?? this.customer,
-        value: value ?? this.value,
-        source: source,
-        leadId: leadId,
-        exception: clearException ? null : (exception ?? this.exception),
-        cancelled: cancelled ?? this.cancelled,
       );
 
   Map<String, dynamic> toMap() => {
@@ -690,13 +595,6 @@ class Workflow {
         'memberIds': memberIds,
         'kind': kind,
         if (brand.isNotEmpty) 'brand': brand,
-        if (isOrder) 'inStock': inStock,
-        if (customer.isNotEmpty) 'customer': customer,
-        if (value != 0) 'value': value,
-        if (source.isNotEmpty) 'source': source,
-        if (leadId.isNotEmpty) 'leadId': leadId,
-        if (exception != null) 'exception': exception!.toMap(),
-        if (cancelled) 'cancelled': true,
       };
 
   factory Workflow.fromMap(Map<String, dynamic> m) {
@@ -725,15 +623,6 @@ class Workflow {
       steps: steps,
       kind: '${m['kind'] ?? 'process'}',
       brand: '${m['brand'] ?? ''}',
-      inStock: m['inStock'] == true,
-      customer: '${m['customer'] ?? ''}',
-      value: (m['value'] is num) ? m['value'] as num : num.tryParse('${m['value'] ?? ''}') ?? 0,
-      source: '${m['source'] ?? ''}',
-      leadId: '${m['leadId'] ?? ''}',
-      exception: m['exception'] is Map
-          ? OrderException.fromMap(Map<String, dynamic>.from(m['exception'] as Map))
-          : null,
-      cancelled: m['cancelled'] == true,
     );
   }
 }

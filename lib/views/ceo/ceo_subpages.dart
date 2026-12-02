@@ -2002,12 +2002,14 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   ),
                   onPressed: () async {
-                    await eco.syncFromEsslDevice();
+                    final added = await eco.syncFromEsslDevice();
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('eSSL Biometric synchronized!'),
-                        backgroundColor: Color(0xFF10B981),
+                      SnackBar(
+                        content: Text(added == null
+                            ? 'The eSSL device did not answer. Check it is on the office network.'
+                            : 'eSSL synced: $added new punch${added == 1 ? '' : 'es'}.'),
+                        backgroundColor: added == null ? const Color(0xFFDC2626) : const Color(0xFF10B981),
                       ),
                     );
                   },

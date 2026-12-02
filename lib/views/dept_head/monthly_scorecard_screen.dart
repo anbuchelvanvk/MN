@@ -20,6 +20,25 @@ import '../../core/theme/app_colors.dart';
 import '../../services/firebase_employee_service.dart';
 import '../../providers/ecosystem_provider.dart';
 
+/// The four member slots stay the same in storage (and on the PDF
+/// template); each belongs to a sales role, and the screen shows whoever
+/// holds that role now.
+const scorecardSlotRoles = {'Gokul': 'OSH', 'Kaaviya': 'OS1', 'Nisha': 'OS2', 'Asha': 'ECE'};
+
+String scorecardSlotName(BuildContext context, String slot) {
+  final role = scorecardSlotRoles[slot];
+  try {
+    final e = context
+        .read<EcosystemProvider>()
+        .allEmployees
+        .where((x) => EcosystemProvider.workflowRoleOf(x) == role)
+        .firstOrNull;
+    return e == null ? slot : '${e.name.split(' ').first} · $role';
+  } catch (_) {
+    return slot; // a sheet opened outside the provider: the slot name
+  }
+}
+
 class MonthlyScorecardScreen extends StatefulWidget {
   const MonthlyScorecardScreen({super.key});
 
@@ -28,6 +47,9 @@ class MonthlyScorecardScreen extends StatefulWidget {
 }
 
 class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
+  Map<String, String> get _slotNames =>
+      {for (final k in scorecardSlotRoles.keys) k: scorecardSlotName(context, k).split(' · ').first};
+
   int _selectedMonth = DateTime.now().month;
   int _selectedYear = DateTime.now().year;
   int _publishedDays = 0;
@@ -106,23 +128,32 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
     await prefs.setString(key, jsonEncode(_model.toJson()));
 
     // 1. Save to Cloud Firestore for cross-device visibility (CEO & Team)
+    var saved = false;
     if (FirebaseEmployeeService.isFirebaseAvailable) {
       try {
         await FirebaseFirestore.instance
             .collection('monthly_scorecards')
             .doc('${_selectedYear}_$_selectedMonth')
             .set(_model.toJson(), SetOptions(merge: true));
+        saved = true;
       } catch (e) {
-        debugPrint('Firestore save monthly scorecard: $e');
+        // Shows the "Not saved" banner instead of failing quietly.
+        FirebaseEmployeeService.reportWriteError('monthly scorecard', e);
       }
     }
 
-    // 2. Tell the CEO and the online team (not the whole company)
+    // 2. Tell the CEO and the online team, only once the server has it.
     try {
-      if (mounted) {
+      if (mounted && saved) {
         context.read<EcosystemProvider>().notifyScorecardUpdated('${_model.monthName} ${_model.year}');
       }
     } catch (_) {}
+    if (mounted && !saved && FirebaseEmployeeService.isFirebaseAvailable) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        backgroundColor: Color(0xFFDC2626),
+        content: Text('Not saved to the server. It is kept on this phone; try again.'),
+      ));
+    }
 
     if (mounted) {
       setState(() {});
@@ -159,7 +190,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             subtitle: '${_model.monthName} ${_model.year}',
           ),
           body: PdfPreview(
-            build: (format) => MonthlyScorecardPdfService.generatePdf(_model),
+            build: (format) => MonthlyScorecardPdfService.generatePdf(_model, names: _slotNames),
             allowPrinting: true,
             allowSharing: true,
             canChangeOrientation: false,
@@ -174,7 +205,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   /// Shares the monthly scorecard as a PNG image.
   Future<void> _shareImage() async {
     try {
-      final pdf = await MonthlyScorecardPdfService.generatePdf(_model);
+      final pdf = await MonthlyScorecardPdfService.generatePdf(_model, names: _slotNames);
       final png = await DailyScorecardPdfService.toPng(pdf, dpi: 110);
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/Monthly_Scorecard_${_model.monthName}_${_model.year}.png');
@@ -189,7 +220,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
 
   Future<void> _downloadPdf() async {
     try {
-      final bytes = await MonthlyScorecardPdfService.generatePdf(_model);
+      final bytes = await MonthlyScorecardPdfService.generatePdf(_model, names: _slotNames);
       final fileName = 'Monthly_Scorecard_${_model.monthName}_${_model.year}.pdf';
 
       if (kIsWeb) {
@@ -1267,13 +1298,13 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _buildMemberStat('Gokul', _model.gokulSales, _model.gokulSchemes, _model.gokulGold),
+                      _buildMemberStat(scorecardSlotName(context, 'Gokul'), _model.gokulSales, _model.gokulSchemes, _model.gokulGold),
                       const SizedBox(width: 14),
-                      _buildMemberStat('Kaaviya', _model.kaaviyaSales, _model.kaaviyaSchemes, _model.kaaviyaGold),
+                      _buildMemberStat(scorecardSlotName(context, 'Kaaviya'), _model.kaaviyaSales, _model.kaaviyaSchemes, _model.kaaviyaGold),
                       const SizedBox(width: 14),
-                      _buildMemberStat('Nisha', _model.nishaSales, _model.nishaSchemes, _model.nishaGold),
+                      _buildMemberStat(scorecardSlotName(context, 'Nisha'), _model.nishaSales, _model.nishaSchemes, _model.nishaGold),
                       const SizedBox(width: 14),
-                      _buildMemberStat('Asha', _model.ashaSales, _model.ashaSchemes, _model.ashaGold),
+                      _buildMemberStat(scorecardSlotName(context, 'Asha'), _model.ashaSales, _model.ashaSchemes, _model.ashaGold),
                     ],
                   ),
                 ),
@@ -2365,11 +2396,11 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                               ),
-                              items: const [
-                                DropdownMenuItem(value: 'Gokul', child: Text('Gokul')),
-                                DropdownMenuItem(value: 'Kaaviya', child: Text('Kaaviya')),
-                                DropdownMenuItem(value: 'Nisha', child: Text('Nisha')),
-                                DropdownMenuItem(value: 'Asha', child: Text('Asha')),
+                              items: [
+                                DropdownMenuItem(value: 'Gokul', child: Text(scorecardSlotName(context, 'Gokul'))),
+                                DropdownMenuItem(value: 'Kaaviya', child: Text(scorecardSlotName(context, 'Kaaviya'))),
+                                DropdownMenuItem(value: 'Nisha', child: Text(scorecardSlotName(context, 'Nisha'))),
+                                DropdownMenuItem(value: 'Asha', child: Text(scorecardSlotName(context, 'Asha'))),
                               ],
                               onChanged: (val) {
                                 if (val != null) setState(() => _topPerformer = val);
@@ -2379,19 +2410,19 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text('Gokul', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(scorecardSlotName(context, 'Gokul'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
                       const SizedBox(height: 4),
                       _buildTripleInput('Sales (Rs)', _gokulSales, 'Schemes (Rs)', _gokulSchemes, 'Gold (g)', _gokulGold),
                       const SizedBox(height: 12),
-                      Text('Kaaviya', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(scorecardSlotName(context, 'Kaaviya'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
                       const SizedBox(height: 4),
                       _buildTripleInput('Sales (Rs)', _kaaviyaSales, 'Schemes (Rs)', _kaaviyaSchemes, 'Gold (g)', _kaaviyaGold),
                       const SizedBox(height: 12),
-                      Text('Nisha', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(scorecardSlotName(context, 'Nisha'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
                       const SizedBox(height: 4),
                       _buildTripleInput('Sales (Rs)', _nishaSales, 'Schemes (Rs)', _nishaSchemes, 'Gold (g)', _nishaGold),
                       const SizedBox(height: 12),
-                      Text('Asha', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(scorecardSlotName(context, 'Asha'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
                       const SizedBox(height: 4),
                       _buildTripleInput('Sales (Rs)', _ashaSales, 'Schemes (Rs)', _ashaSchemes, 'Gold (g)', _ashaGold),
                     ],

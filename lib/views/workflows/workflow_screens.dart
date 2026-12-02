@@ -200,23 +200,18 @@ class WorkflowCard extends StatelessWidget {
                 ),
               ),
               KitPill(
-                w.cancelled ? 'Cancelled' : (w.isComplete ? 'Done' : 'Step ${a + 1}/$total'),
-                w.cancelled
-                    ? const Color(0xFF64748B)
-                    : (w.isComplete ? const Color(0xFF059669) : _stateColor(w.stateOf(a))),
+                w.isComplete ? 'Done' : 'Step ${a + 1}/$total',
+                w.isComplete ? const Color(0xFF059669) : _stateColor(w.stateOf(a)),
               ),
             ],
           ),
-          if (w.hasLateStep || (w.exception?.isOpen ?? false)) ...[
+          if (w.hasLateStep) ...[
             const SizedBox(height: 6),
-            Wrap(spacing: 6, children: [
-              if (w.hasLateStep) const KitPill('Late', Color(0xFFDC2626)),
-              if (w.exception?.isOpen ?? false) KitPill('⚠ ${w.exception!.label}', const Color(0xFFB45309)),
-            ]),
+            const KitPill('Late', Color(0xFFDC2626)),
           ],
           const SizedBox(height: 10),
           KitBar(progress: w.stepsDone / total, color: const Color(0xFF059669), height: 6),
-          if (!w.isComplete && !w.cancelled) ...[
+          if (!w.isComplete) ...[
             const SizedBox(height: 8),
             Text('Now: ${w.steps[a].title} · ${_stateLabel(w, a)}', style: kitBody(12.5)),
           ],
@@ -943,7 +938,7 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      if (!w.isComplete && !w.cancelled)
+                      if (!w.isComplete)
                         OutlinedButton.icon(
                           key: const Key('wf_edit_steps'),
                           onPressed: () => Navigator.push(
@@ -1016,9 +1011,9 @@ class _RoadmapStep extends StatelessWidget {
     final color = _stateColor(state);
     final locked = state == WorkflowStepState.locked;
     final mine = step.assignees.contains(me);
-    final canAct = mine && index == w.activeIndex && !w.cancelled;
+    final canAct = mine && index == w.activeIndex;
     final iDid = step.isDoneBy(me);
-    final current = index == w.activeIndex && !w.cancelled;
+    final current = index == w.activeIndex;
     final canCheck = current && step.checkers.contains(me) && step.waitingForCheck && !step.checkedBy.containsKey(me);
 
     return IntrinsicHeight(

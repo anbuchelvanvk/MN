@@ -885,6 +885,11 @@ class KonarTaskCatalog {
     final i = id.toUpperCase().trim();
     final d = (dept ?? '').toLowerCase().trim();
 
+    // 0. A title that states its code wins over the old name / id guesses,
+    //    e.g. "Online Sale Person 2 (OS2)".
+    final stated = RegExp(r'\((OTM|OSH|OS1|OS2|ASS\.VPE|VPE|AC|OSS|DVP|CC|ECE)\)', caseSensitive: false).firstMatch(role);
+    if (stated != null) return stated.group(1)!.toUpperCase();
+
     // 1. CEO (Managing Director & CEO - M N Naveenraaj)
     if (e == 'ceoofmn@mnjpark.com' ||
         e.startsWith('ceo@') ||

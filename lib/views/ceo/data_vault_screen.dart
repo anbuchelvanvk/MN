@@ -219,7 +219,7 @@ class _DataVaultScreenState extends State<DataVaultScreen> {
                 color: AppColors.primary,
                 title: 'Download full backup',
                 body: 'Saves everything in the app — social services, attendance, notifications, chats, tasks, '
-                    'pillar commitment activity and staff details — as one file. Passwords are never included.',
+                    'pillar commitment activity and staff details — as one file. Passwords, push tokens and connected to-do step photos are not included.',
                 button: 'Download backup',
                 onTap: _busy ? null : _download,
                 footnote: _lastBackupAt == null ? null : 'Last backup saved ${_fmtDate(_lastBackupAt!)}',
@@ -243,7 +243,7 @@ class _DataVaultScreenState extends State<DataVaultScreen> {
                 color: AppColors.ragRed,
                 title: 'Delete everything',
                 body: 'Permanently deletes social services, attendance, notifications, chats, tasks, notes, orders, '
-                    'scorecards and pillar commitment activity from Firebase. Staff details, logins, departments and Konar books are kept.',
+                    'scorecards and pillar commitment activity from Firebase. Staff details, logins, departments, Konar books and app settings (quote, targets, duties, templates) are kept.',
                 button: 'Delete everything…',
                 danger: true,
                 onTap: _busy ? null : _deleteEverything,
@@ -391,7 +391,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               style: GoogleFonts.outfit(fontSize: 13.5, height: 1.45, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 10),
-            Text('Kept: staff details, logins, departments, Konar books.',
+            Text('Kept: staff details, logins, departments, Konar books, app settings.',
                 style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ragGreen)),
             if (!widget.hasRecentBackup) ...[
               const SizedBox(height: 12),

@@ -164,21 +164,10 @@ service cloud.firestore {
       );
     }
 
-    match /tasks/{taskId} {
-      allow read: if signedIn();
-      allow create, update: if isAdmin() || isLead();
-      allow delete: if isAdmin();
-    }
-
     // ------------------------------------------------------------ operations
     match /online_orders/{orderId} {
       allow read, create, update: if signedIn();
       allow delete: if isAdmin() || isLead();
-    }
-
-    match /attendance_punches/{punchId} {
-      allow read, create, update: if signedIn();
-      allow delete: if isAdmin();
     }
 
     // Creative media review board: anyone signed in submits and comments;
@@ -276,7 +265,11 @@ service cloud.firestore {
     match /design_requests/{id} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.requesterId == myEmpId();
-      allow update: if signedIn();
+      // Designers (the OTM and outside support) and leads work on it; the
+      // person who asked only gives the ratings.
+      allow update: if isAdmin() || isLead() || isOTM() || myRole() == 'external_support'
+        || (signedIn() && resource.data.requesterId == myEmpId()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teamRating', 'customerRating']));
       allow delete: if isAdmin() || isLead();
     }
 
@@ -342,14 +335,31 @@ service cloud.firestore {
     // ---------------------------------------------------- company-wide feeds
     match /company_notifications/{notifId} {
       allow read: if signedIn();
-      // Any staff member can post requests/notices and react / mark read.
-      allow create, update: if signedIn();
+      allow create: if signedIn();
+      // Everyone can read, like, dismiss and comment; only the sender,
+      // leads and admins can change a notice itself.
+      allow update: if isAdmin() || isLead()
+        || (signedIn() && resource.data.get('senderEmpId', '') == myEmpId())
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['readByStaffIds', 'likedStaffIds', 'dismissedByStaffIds', 'comments', 'isRead']));
       allow delete: if isAdmin();
     }
 
     match /social_causes/{causeId} {
       allow read: if signedIn();
-      allow create, update: if signedIn();
+      // A good deed is added as pending in your own name.
+      allow create: if isAdmin() || isLead()
+        || (signedIn() && request.resource.data.empId == myEmpId()
+            && request.resource.data.get('status', 'pending') == 'pending');
+      // Others may heart it or (approvers) decide on it; nobody approves
+      // their own good deed.
+      allow update: if isAdmin() || isLead()
+        || (signedIn() && resource.data.empId != myEmpId()
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['heartsCount', 'likedEmpIds', 'status', 'approvedByName', 'approvedAt']))
+        || (signedIn() && resource.data.empId == myEmpId()
+            && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['status', 'approvedByName', 'approvedAt', 'empId']));
       allow delete: if isAdmin() || (signedIn() && resource.data.empId == myEmpId());
     }
 

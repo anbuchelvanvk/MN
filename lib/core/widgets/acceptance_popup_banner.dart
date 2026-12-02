@@ -459,7 +459,7 @@ class AcceptanceNotificationDetailModal extends StatelessWidget {
                   const SizedBox(height: 8),
                   _checklistRow('HR Department', true),
                   _checklistRow('Executive CEO', true),
-                  _checklistRow('Team Lead (Praveenkumar M)', true),
+                  _checklistRow('Team Lead', true),
                   _checklistRow('Applicant Staff (${popup.employeeName})', true),
                 ],
               ),

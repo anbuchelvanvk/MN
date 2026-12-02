@@ -108,8 +108,11 @@ class OnlineOrderModel {
   });
 
   /// Check if Vadivam (OS2 Nisha) or MN Jewel Park (OS1 Kaaviya) is responsible
-  String get primaryResponsibleRole => brand == 'Vadivam' ? 'OS2 (Nisha)' : 'OS1 (Kaaviya)';
-  String get primaryResponsibleEmpId => brand == 'Vadivam' ? '67' : '65';
+  /// The sales role that handles this brand (Vadivam: OS2, MN Jewel Park: OS1).
+  String get primaryResponsibleRole => brand == 'Vadivam' ? 'OS2' : 'OS1';
+
+  /// The person handling it (chosen by role when the order was made).
+  String get primaryResponsibleEmpId => handledByEmpId;
 
   int get completedCount => checklist.where((c) => c.isCompleted).length;
   int get totalCount => checklist.length; // 38 total items
