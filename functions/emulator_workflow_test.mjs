@@ -143,5 +143,15 @@ ok(await write(tok['65'], 'personal_todos/TODO-9', { id: 'TODO-9', empId: '65', 
   forDate: '2026-12-03', misses: [{ on: '2026-12-01', to: '2026-12-03', reason: 'Model unavailable' }] }) === 200,
   'a "not completed" reason is saved on the to-do');
 
+// --- workflow step comments and photos ---
+ok(await write(tok['33'], 'workflows/WF-1', {
+  'steps.0.doneBy.33': '2026-12-02T10:00:00Z', 'steps.0.notes.33': 'Shot done', 'steps.0.photos.33': true,
+}, ['steps.0.doneBy.33', 'steps.0.notes.33', 'steps.0.photos.33']) === 200, 'a member saves their comment and photo mark');
+ok(await write(tok['33'], 'workflow_photos/WF-1_0_33', { workflowId: 'WF-1', step: 0, empId: '33', dataUrl: 'data:image/jpeg;base64,AA' }) === 200,
+  'a member saves their own step photo');
+ok(await write(tok['33'], 'workflow_photos/WF-1_0_65', { workflowId: 'WF-1', step: 0, empId: '65', dataUrl: 'x' }) === 403,
+  "nobody saves a photo in someone else's name");
+ok(await read(tok['MN-CEO01'], 'workflow_photos/WF-1_0_33') === 200, 'the CEO sees the step photo');
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

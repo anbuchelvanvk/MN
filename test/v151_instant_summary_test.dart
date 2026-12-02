@@ -40,7 +40,8 @@ void main() {
 
     eco.addEmployeePersonalTodo(empId: eco.activeEmpId, title: 'Courier ring', dueTime: '04:00 PM', forDay: day);
     final c = eco.tasks.firstWhere((x) => x.title == 'Courier ring');
-    expect(eco.markTaskNotCompleted(c.id, reason: 'Pickup missed'), isNull);
+    expect(eco.markTaskNotCompleted(c.id, reason: 'Pickup missed', moveTo: DateTime.now().add(const Duration(days: 2))),
+        isNull);
     if (today) {
       final row = summaryTasks(eco).firstWhere((x) => x['title'] == 'Courier ring');
       expect(row['status'], 'notdone');

@@ -6,6 +6,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/pillar_kit.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../services/image_optimization_service.dart';
 import '../../models/workflow_model.dart';
 import '../../providers/ecosystem_provider.dart';
 
@@ -192,6 +194,8 @@ class _Draft {
 
   /// Ticks already given (kept when a running workflow is edited).
   final Map<String, String> doneBy;
+  final Map<String, String> notes;
+  final List<String> photoBy;
 
   /// A finished step of a running workflow: shown, not editable.
   final bool locked;
@@ -203,9 +207,13 @@ class _Draft {
     this.roles,
     this.showAll = false,
     Map<String, String>? doneBy,
+    Map<String, String>? notes,
+    List<String>? photoBy,
     this.locked = false,
   })  : picked = picked ?? <String>{},
-        doneBy = doneBy ?? <String, String>{};
+        doneBy = doneBy ?? <String, String>{},
+        notes = notes ?? <String, String>{},
+        photoBy = photoBy ?? <String>[];
 
   WorkflowStep toStep() => WorkflowStep(
         title: title,
@@ -215,6 +223,11 @@ class _Draft {
           for (final e in doneBy.entries)
             if (picked.contains(e.key)) e.key: e.value,
         },
+        notes: {
+          for (final e in notes.entries)
+            if (picked.contains(e.key)) e.key: e.value,
+        },
+        photoBy: photoBy.where(picked.contains).toList(),
       );
 }
 
@@ -602,6 +615,8 @@ class _WorkflowEditScreenState extends State<WorkflowEditScreen> {
           picked: w.steps[i].assignees.toSet(),
           roles: rolesFor(w.steps[i].title),
           doneBy: Map.of(w.steps[i].doneBy),
+          notes: Map.of(w.steps[i].notes),
+          photoBy: List.of(w.steps[i].photoBy),
           locked: i < w.stepsDone,
         ),
     ];
@@ -813,17 +828,30 @@ class _RoadmapStep extends StatelessWidget {
                           for (final id in step.assignees) _person(eco, id, step.isDoneBy(id), id == me),
                         ],
                       ),
+                      // What each person wrote, with their photo.
+                      for (final id in step.assignees)
+                        if ((step.notes[id] ?? '').isNotEmpty || step.photoBy.contains(id))
+                          _StepComment(workflowId: w.id, step: index, empId: id, isMe: id == me),
+                      if (!locked && step.doneCount > 0 && !step.hasPhoto)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.photo_camera_outlined, size: 15, color: Color(0xFFD97706)),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text('This step needs at least one photo before it is done.',
+                                    style: kitBody(11.5).copyWith(color: const Color(0xFFB45309))),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (canAct) ...[
                         const SizedBox(height: 10),
                         if (!iDid)
                           FilledButton.icon(
                             key: Key('wf_done_$index'),
-                            onPressed: () {
-                              final err = eco.markWorkflowStep(w.id, index);
-                              if (err != null) {
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
-                              }
-                            },
+                            onPressed: () => showMarkStepSheet(context, w, index),
                             icon: const Icon(Icons.check_rounded),
                             label: const Text('Mark my part done'),
                           )
@@ -834,10 +862,18 @@ class _RoadmapStep extends StatelessWidget {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  'Your part is done. Waiting for ${step.assignees.length - step.doneCount} more.',
+                                  step.everyoneDone
+                                      ? 'Everyone is done. A photo is still needed.'
+                                      : 'Your part is done. Waiting for ${step.assignees.length - step.doneCount} more.',
                                   style: kitBody(12.5),
                                 ),
                               ),
+                              if (step.everyoneDone && !step.hasPhoto)
+                                TextButton(
+                                  key: Key('wf_add_photo_$index'),
+                                  onPressed: () => showMarkStepSheet(context, w, index),
+                                  child: const Text('Add photo'),
+                                ),
                               TextButton(
                                 key: Key('wf_undo_$index'),
                                 onPressed: () => eco.markWorkflowStep(w.id, index, done: false),
@@ -883,6 +919,244 @@ class _RoadmapStep extends StatelessWidget {
             color: done ? const Color(0xFF059669) : const Color(0xFF94A3B8),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One person's comment on a step, with a button to see their photo.
+class _StepComment extends StatelessWidget {
+  final String workflowId;
+  final int step;
+  final String empId;
+  final bool isMe;
+  const _StepComment({required this.workflowId, required this.step, required this.empId, required this.isMe});
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.read<EcosystemProvider>();
+    final s = eco.workflows.where((x) => x.id == workflowId).firstOrNull?.steps[step];
+    if (s == null) return const SizedBox.shrink();
+    final name = isMe ? 'You' : (eco.allEmployees.where((x) => x.id == empId).firstOrNull?.name.split(' ').first ?? empId);
+    final hasPhoto = s.photoBy.contains(empId);
+    return Container(
+      key: Key('wf_comment_${step}_$empId'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '$name: ', style: const TextStyle(fontWeight: FontWeight.w700)),
+                TextSpan(text: s.notes[empId] ?? ''),
+              ]),
+              style: kitBody(12.5),
+            ),
+          ),
+          if (hasPhoto)
+            InkWell(
+              key: Key('wf_photo_${step}_$empId'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (_) => Dialog(
+                  clipBehavior: Clip.antiAlias,
+                  child: FutureBuilder<String?>(
+                    future: eco.workflowPhoto(workflowId, step, empId),
+                    builder: (_, snap) {
+                      if (snap.connectionState != ConnectionState.done) {
+                        return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+                      }
+                      final url = snap.data;
+                      if (url == null) {
+                        return const Padding(padding: EdgeInsets.all(24), child: Text('Photo could not be loaded.'));
+                      }
+                      return ImageOptimizationService.buildImageWidget(url, fit: BoxFit.contain);
+                    },
+                  ),
+                ),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.photo_rounded, size: 16, color: Color(0xFF2563EB)),
+                  SizedBox(width: 3),
+                  Text('Photo', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                ]),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Mark my part done": everyone writes a comment; the step needs at least
+/// one photo, so the last person must add one if nobody has.
+Future<void> showMarkStepSheet(BuildContext context, Workflow w, int index) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (_) => _MarkStepSheet(workflowId: w.id, index: index),
+  );
+}
+
+class _MarkStepSheet extends StatefulWidget {
+  final String workflowId;
+  final int index;
+  const _MarkStepSheet({required this.workflowId, required this.index});
+
+  @override
+  State<_MarkStepSheet> createState() => _MarkStepSheetState();
+}
+
+class _MarkStepSheetState extends State<_MarkStepSheet> {
+  late final TextEditingController _comment;
+  CompressedImageResult? _photo;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final eco = context.read<EcosystemProvider>();
+    final step = eco.workflows.where((x) => x.id == widget.workflowId).firstOrNull?.steps[widget.index];
+    _comment = TextEditingController(text: step?.notes[eco.currentEmployee.id] ?? '');
+  }
+
+  @override
+  void dispose() {
+    _comment.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick(ImageSource src) async {
+    final res = await ImageOptimizationService.pickAndCompressImage(source: src);
+    if (!mounted || res == null) return;
+    setState(() {
+      _photo = res;
+      _error = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.watch<EcosystemProvider>();
+    final w = eco.workflows.where((x) => x.id == widget.workflowId).firstOrNull;
+    if (w == null) return const SizedBox.shrink();
+    final step = w.steps[widget.index];
+    final me = eco.currentEmployee.id;
+    final othersDone = step.assignees.where((x) => x != me).every(step.doneBy.containsKey);
+    final photoNeeded = othersDone && !step.hasPhoto;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text('Step ${widget.index + 1} · ${step.title}', style: kitTitle(17)),
+            const SizedBox(height: 4),
+            Text(w.title, style: kitBody(12.5)),
+            const SizedBox(height: 16),
+            Text('YOUR COMMENT (REQUIRED)',
+                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: AppColors.textMuted)),
+            const SizedBox(height: 6),
+            TextField(
+              key: const Key('wf_comment_field'),
+              controller: _comment,
+              minLines: 2,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'What did you do in this step?',
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              ),
+              onChanged: (_) => setState(() => _error = null),
+            ),
+            const SizedBox(height: 16),
+            Text(photoNeeded ? 'PHOTO (REQUIRED: NOBODY HAS ADDED ONE YET)' : 'PHOTO (AT LEAST ONE PERSON ADDS ONE)',
+                style: GoogleFonts.outfit(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: photoNeeded ? const Color(0xFFB45309) : AppColors.textMuted)),
+            const SizedBox(height: 6),
+            if (_photo == null)
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('wf_take_photo'),
+                      onPressed: () => _pick(ImageSource.camera),
+                      icon: const Icon(Icons.camera_alt_outlined, size: 18),
+                      label: const Text('Take photo'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('wf_choose_photo'),
+                      onPressed: () => _pick(ImageSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined, size: 18),
+                      label: const Text('Choose image'),
+                    ),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.memory(_photo!.bytes, width: 56, height: 56, fit: BoxFit.cover),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Photo added', style: kitBody(13))),
+                  TextButton(onPressed: () => setState(() => _photo = null), child: const Text('Remove')),
+                ],
+              ),
+            if (step.hasPhoto && !photoNeeded)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('A photo is already added for this step. Yours is optional.', style: kitBody(11.5)),
+              ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(_error!, style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
+              ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              key: const Key('wf_save_done'),
+              onPressed: () {
+                final err = eco.markWorkflowStep(w.id, widget.index,
+                    comment: _comment.text, photoDataUrl: _photo?.dataUrl);
+                if (err != null) {
+                  setState(() => _error = err);
+                  return;
+                }
+                Navigator.pop(context);
+              },
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('Mark my part done'),
+            ),
+          ],
+        ),
       ),
     );
   }

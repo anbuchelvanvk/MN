@@ -137,25 +137,47 @@ class WorkflowStep {
   /// empId -> when they marked their part done (ISO time).
   final Map<String, String> doneBy;
 
+  /// empId -> the comment they wrote when marking their part done.
+  final Map<String, String> notes;
+
+  /// People on this step who attached a photo (the photo itself is stored
+  /// separately). A step needs at least one photo to be complete.
+  final List<String> photoBy;
+
   const WorkflowStep({
     required this.title,
     required this.items,
     required this.assignees,
     this.doneBy = const {},
+    this.notes = const {},
+    this.photoBy = const [],
   });
 
-  bool get isComplete => assignees.isNotEmpty && assignees.every(doneBy.containsKey);
+  bool get everyoneDone => assignees.isNotEmpty && assignees.every(doneBy.containsKey);
+  bool get hasPhoto => photoBy.any(assignees.contains);
+
+  /// Done = everyone on the step marked their part AND there is a photo.
+  bool get isComplete => everyoneDone && hasPhoto;
   int get doneCount => assignees.where(doneBy.containsKey).length;
   bool isDoneBy(String empId) => doneBy.containsKey(empId);
 
-  WorkflowStep copyWith({Map<String, String>? doneBy}) =>
-      WorkflowStep(title: title, items: items, assignees: assignees, doneBy: doneBy ?? this.doneBy);
+  WorkflowStep copyWith({Map<String, String>? doneBy, Map<String, String>? notes, List<String>? photoBy}) =>
+      WorkflowStep(
+        title: title,
+        items: items,
+        assignees: assignees,
+        doneBy: doneBy ?? this.doneBy,
+        notes: notes ?? this.notes,
+        photoBy: photoBy ?? this.photoBy,
+      );
 
   Map<String, dynamic> toMap() => {
         'title': title,
         'items': items,
         'assignees': assignees,
         'doneBy': doneBy,
+        'notes': notes,
+        'photos': {for (final p in photoBy) p: true},
       };
 
   factory WorkflowStep.fromMap(Map<String, dynamic> m) => WorkflowStep(
@@ -165,6 +187,10 @@ class WorkflowStep {
         doneBy: (m['doneBy'] is Map)
             ? (m['doneBy'] as Map).map((k, v) => MapEntry('$k', '$v'))
             : const {},
+        notes: (m['notes'] is Map) ? (m['notes'] as Map).map((k, v) => MapEntry('$k', '$v')) : const {},
+        photoBy: (m['photos'] is Map)
+            ? [for (final e in (m['photos'] as Map).entries) if (e.value == true) '${e.key}']
+            : const [],
       );
 }
 

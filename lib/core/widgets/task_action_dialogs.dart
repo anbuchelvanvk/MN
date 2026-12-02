@@ -24,105 +24,206 @@ class TaskActionDialogs {
     );
   }
 
-  /// "Not completed": a reason (required) and the day it moves to
-  /// (tomorrow, or a date they pick). Returns true when saved.
+  /// "Not completed": a reason (required) and the day it is postponed to,
+  /// which the person must pick (no default). Returns true when saved.
   static Future<bool> showNotCompleted(BuildContext context, EcosystemProvider eco, TaskItem task) async {
     final reason = TextEditingController();
     final now = DateTime.now();
     final tomorrow = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
-    var moveTo = tomorrow;
+    DateTime? moveTo;
     String? error;
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    String label(DateTime d) =>
-        d == tomorrow ? 'Tomorrow, ${d.day} ${m[d.month - 1]}' : '${d.day} ${m[d.month - 1]} ${d.year}';
+    const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    String label(DateTime d) => '${d == tomorrow ? 'Tomorrow' : wd[d.weekday - 1]}, ${d.day} ${m[d.month - 1]}';
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Not completed',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textDark)),
-                const SizedBox(height: 4),
-                Text(task.title, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                const SizedBox(height: 14),
-                TextField(
-                  key: const Key('not_completed_reason'),
-                  controller: reason,
-                  autofocus: true,
-                  minLines: 2,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  onChanged: (_) => set(() => error = null),
-                  decoration: InputDecoration(
-                    labelText: 'Why was it not completed? (required)',
-                    hintText: 'e.g. Model was not available, shoot moved',
-                    border: const OutlineInputBorder(),
-                    errorText: error,
+        builder: (ctx, set) {
+          Widget quick(String key, String text, DateTime d) {
+            final on = moveTo == d;
+            return ChoiceChip(
+              key: Key(key),
+              label: Text(text),
+              selected: on,
+              onSelected: (_) => set(() {
+                moveTo = d;
+                error = null;
+              }),
+            );
+          }
+
+          final picked = moveTo != null && moveTo != tomorrow && moveTo != tomorrow.add(const Duration(days: 1));
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Not completed: postpone',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textDark)),
+                  const SizedBox(height: 4),
+                  Text(task.title, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    key: const Key('not_completed_reason'),
+                    controller: reason,
+                    autofocus: true,
+                    minLines: 2,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    onChanged: (_) => set(() => error = null),
+                    decoration: const InputDecoration(
+                      labelText: 'Why was it not completed? (required)',
+                      hintText: 'e.g. Model was not available, shoot moved',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                if (task.isDefaultSop)
-                  const Text('This is an every-day to-do: it comes back on your list tomorrow.',
-                      style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary))
-                else ...[
-                  const Text('Move it to', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 14),
+                  const Text('Postpone to (pick a day)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  OutlinedButton.icon(
-                    key: const Key('not_completed_date'),
-                    icon: const Icon(Icons.event_rounded, size: 18),
-                    label: Text(label(moveTo)),
-                    onPressed: () async {
-                      final p = await showDatePicker(
-                        context: ctx,
-                        initialDate: moveTo,
-                        firstDate: tomorrow,
-                        lastDate: tomorrow.add(const Duration(days: 365)),
-                      );
-                      if (p != null) set(() => moveTo = p);
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      quick('postpone_tomorrow', label(tomorrow), tomorrow),
+                      quick('postpone_day_after', label(tomorrow.add(const Duration(days: 1))),
+                          tomorrow.add(const Duration(days: 1))),
+                      ActionChip(
+                        key: const Key('not_completed_date'),
+                        avatar: const Icon(Icons.event_rounded, size: 16),
+                        label: Text(picked ? label(moveTo!) : 'Other day'),
+                        backgroundColor: picked ? const Color(0xFFE0E7FF) : null,
+                        onPressed: () async {
+                          final p = await showDatePicker(
+                            context: ctx,
+                            initialDate: moveTo ?? tomorrow,
+                            firstDate: tomorrow,
+                            lastDate: tomorrow.add(const Duration(days: 365)),
+                          );
+                          if (p != null) {
+                            set(() {
+                              moveTo = DateTime(p.year, p.month, p.day);
+                              error = null;
+                            });
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if (task.isDefaultSop) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                        'This is an every-day to-do: it still comes on your list every day. Today\'s one goes to the day you pick as a pending to-do.',
+                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  ],
+                  const SizedBox(height: 8),
+                  const Text('Your team lead and the CEO can see the reason. Until that day it is locked; you can bring it back to today any time.',
+                      style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  if (error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(error!, key: const Key('not_completed_error'),
+                        style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
+                  ],
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    key: const Key('not_completed_save'),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                    onPressed: () {
+                      final err = eco.markTaskNotCompleted(task.id, reason: reason.text, moveTo: moveTo);
+                      if (err != null) {
+                        set(() => error = err);
+                        return;
+                      }
+                      Navigator.pop(ctx, true);
                     },
+                    child: Text(moveTo == null ? 'Postpone' : 'Postpone to ${label(moveTo!)}'),
                   ),
                 ],
-                const SizedBox(height: 8),
-                const Text('Your team lead and the CEO can see the reason.',
-                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                const SizedBox(height: 14),
-                FilledButton(
-                  key: const Key('not_completed_save'),
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
-                  onPressed: () {
-                    final err = eco.markTaskNotCompleted(task.id, reason: reason.text, moveTo: moveTo);
-                    if (err != null) {
-                      set(() => error = err);
-                      return;
-                    }
-                    Navigator.pop(ctx, true);
-                  },
-                  child: const Text('Save'),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
-    if (ok == true && context.mounted) {
+    if (ok == true && context.mounted && moveTo != null) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(task.isDefaultSop
-              ? 'Marked not completed. It is back tomorrow.'
-              : 'Moved to ${label(moveTo)}. Reason saved.'),
-        ),
+        SnackBar(content: Text('Postponed to ${label(moveTo!)}. Reason saved.')),
       );
     }
     return ok == true;
+  }
+
+  /// A postponed to-do: it cannot be completed until its day, but it can be
+  /// brought back to today ("Prepone to today") and then completed.
+  static Future<void> showPostponed(BuildContext context, EcosystemProvider eco, TaskItem task) async {
+    final miss = task.lastMiss ?? const <String, String>{};
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String day(String? k) {
+      final d = DateTime.tryParse(k ?? '');
+      return d == null ? '' : '${d.day} ${m[d.month - 1]}';
+    }
+
+    final preponed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.schedule_rounded, color: Color(0xFF4F46E5)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Postponed to ${day(miss['to'])}',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textDark)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(task.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(12)),
+              child: Text(
+                'Not completed on ${day(miss['on'])}${(miss['at'] ?? '').isEmpty ? '' : ' (${miss['at']})'}.\nReason: ${miss['reason'] ?? ''}',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF3730A3), height: 1.35),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text('It cannot be completed until that day. Bring it back to today to complete it now.',
+                style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const Key('prepone_today'),
+              icon: const Icon(Icons.today_rounded),
+              onPressed: () {
+                final err = eco.preponeTask(task.id);
+                if (err != null) {
+                  ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(SnackBar(content: Text(err)));
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              label: const Text('Prepone to today'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep it postponed')),
+          ],
+        ),
+      ),
+    );
+    if (preponed == true && context.mounted) {
+      final fresh = eco.tasks.where((x) => x.id == task.id).firstOrNull;
+      if (fresh != null && !fresh.isCompleted) showCompletionModal(context, eco, fresh);
+    }
   }
 
   /// Show uncheck / revert warning dialog for completed tasks
@@ -234,6 +335,8 @@ class TaskActionDialogs {
 
     if (task.isCompleted) {
       showRevertDialog(context, eco, task);
+    } else if (task.isWaitingPostponed && task.misses.isNotEmpty) {
+      showPostponed(context, eco, task);
     } else {
       showCompletionModal(context, eco, task);
     }

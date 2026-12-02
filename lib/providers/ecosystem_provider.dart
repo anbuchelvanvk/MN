@@ -3547,6 +3547,7 @@ class EcosystemProvider extends ChangeNotifier {
     final remoteIds = remoteTodos.map((t) => t.id).toSet();
     final defaultSops = _tasks.where((t) => t.isDefaultSop && !remoteIds.contains(t.id)).toList();
     _tasks = [...remoteTodos, ...defaultSops];
+    _wakePostponed();
     // Re-applies today's ticks to every-day to-dos (their saved copy says
     // "pending"; the tick record says whether today's is done).
     ensureAllWorkforceStandardTasks();
@@ -3810,11 +3811,16 @@ class EcosystemProvider extends ChangeNotifier {
                 title: steps[i].title.trim(),
                 items: steps[i].items.where((x) => x.trim().isNotEmpty).toList(),
                 assignees: steps[i].assignees.toSet().toList(),
-                // Keep ticks only for people still on the step.
+                // Keep ticks, comments and photos only for people still on the step.
                 doneBy: {
                   for (final e in steps[i].doneBy.entries)
                     if (steps[i].assignees.contains(e.key)) e.key: e.value,
                 },
+                notes: {
+                  for (final e in steps[i].notes.entries)
+                    if (steps[i].assignees.contains(e.key)) e.key: e.value,
+                },
+                photoBy: steps[i].photoBy.where(steps[i].assignees.contains).toList(),
               ),
     ];
     final updated = Workflow(
@@ -3861,7 +3867,21 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// The signed-in person marks (or un-marks) their part of the current step.
   /// When the last person finishes, the next step unlocks for its people.
-  String? markWorkflowStep(String workflowId, int stepIndex, {bool done = true}) {
+  /// Photos added on workflow steps, by "workflowId/step/empId" (this phone's
+  /// copy; others load from the server when opened).
+  final Map<String, String> _workflowPhotos = {};
+
+  Future<String?> workflowPhoto(String workflowId, int step, String empId) async {
+    final key = '$workflowId/$step/$empId';
+    final local = _workflowPhotos[key];
+    if (local != null) return local;
+    final remote = await _firebaseEmployeeService.loadWorkflowPhoto(workflowId, step, empId);
+    if (remote != null) _workflowPhotos[key] = remote;
+    return remote;
+  }
+
+  String? markWorkflowStep(String workflowId, int stepIndex,
+      {bool done = true, String comment = '', String? photoDataUrl}) {
     final idx = _workflows.indexWhere((w) => w.id == workflowId);
     if (idx == -1) return 'Workflow not found.';
     final w = _workflows[idx];
@@ -3873,17 +3893,40 @@ class EcosystemProvider extends ChangeNotifier {
     }
     final step = w.steps[stepIndex];
     if (!step.assignees.contains(me)) return 'You are not part of this step.';
+    final note = comment.trim();
+    final hasNewPhoto = photoDataUrl != null && photoDataUrl.isNotEmpty;
+    if (done) {
+      // Everyone writes what they did.
+      if (note.length < 2) return 'Write a short comment about your part.';
+      // The step needs at least one photo: the last person must add one if
+      // nobody has yet.
+      final othersDone = step.assignees.where((x) => x != me).every(step.doneBy.containsKey);
+      if (othersDone && !step.hasPhoto && !hasNewPhoto) {
+        return 'This step needs at least one photo. Please add a photo.';
+      }
+    }
     final map = Map<String, String>.from(step.doneBy);
+    final notes = Map<String, String>.from(step.notes);
+    final photos = List<String>.from(step.photoBy);
     if (done) {
       map[me] = DateTime.now().toIso8601String();
+      notes[me] = note;
+      if (hasNewPhoto && !photos.contains(me)) photos.add(me);
     } else {
       map.remove(me);
+      notes.remove(me);
+      photos.remove(me);
     }
-    final updated = w.copyWithStep(stepIndex, step.copyWith(doneBy: map));
+    final updated = w.copyWithStep(stepIndex, step.copyWith(doneBy: map, notes: notes, photoBy: photos));
     _workflows[idx] = updated;
+    if (done && hasNewPhoto) {
+      _workflowPhotos['$workflowId/$stepIndex/$me'] = photoDataUrl;
+      _firebaseEmployeeService.saveWorkflowPhoto(workflowId, stepIndex, me, photoDataUrl);
+    }
     notifyListeners();
     _firebaseEmployeeService
-        .setWorkflowStepDone(workflowId, stepIndex, me, done ? map[me] : null)
+        .setWorkflowStepDone(workflowId, stepIndex, me, done ? map[me] : null,
+            note: note, photo: photos.contains(me))
         .catchError((e) => debugPrint('Workflow tick note: $e'));
     if (done && updated.steps[stepIndex].isComplete) {
       if (updated.isComplete) {
@@ -9326,6 +9369,8 @@ class EcosystemProvider extends ChangeNotifier {
     String? photoUrl,
   }) {
     final idx = _myTaskIndex(taskId);
+    // A postponed to-do is locked until it is brought back to today.
+    if (idx != -1 && _tasks[idx].isWaitingPostponed && _tasks[idx].misses.isNotEmpty) return;
     if (idx != -1) {
       final now = DateTime.now();
       final dateStr =
@@ -9364,10 +9409,11 @@ class EcosystemProvider extends ChangeNotifier {
   /// Category 2, Item 8: Automatic Midnight Rollover Reset for standard SOP tasks
   void checkAndResetDailySops() {
     ensureAllWorkforceStandardTasks();
+    final woke = _wakePostponed();
     final now = DateTime.now();
     final todayStr =
         '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    bool modified = false;
+    bool modified = woke;
 
     for (final task in _tasks) {
       if (task.isDefaultSop &&
@@ -11476,6 +11522,8 @@ class EcosystemProvider extends ChangeNotifier {
   /// Toggle completion state for any task or personal to-do
   void toggleTaskCompletion(String taskId) {
     final idx = _myTaskIndex(taskId);
+    // A postponed to-do is locked until it is brought back to today.
+    if (idx != -1 && _tasks[idx].isWaitingPostponed && _tasks[idx].misses.isNotEmpty) return;
     if (idx != -1) {
       final isComp = _tasks[idx].status == 'completed';
       if (isComp) {
@@ -11518,15 +11566,14 @@ class EcosystemProvider extends ChangeNotifier {
   String? markTaskNotCompleted(String taskId, {required String reason, DateTime? moveTo}) {
     final why = reason.trim();
     if (why.length < 3) return 'Please write why it was not completed.';
+    if (moveTo == null) return 'Pick the day to move it to.';
     final idx = _myTaskIndex(taskId);
     if (idx == -1) return 'To-do not found.';
     final t = _tasks[idx];
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
-    var target = moveTo == null ? tomorrow : DateTime(moveTo.year, moveTo.month, moveTo.day);
+    final target = DateTime(moveTo.year, moveTo.month, moveTo.day);
     if (!target.isAfter(today)) return 'Pick a day after today.';
-    if (t.isDefaultSop) target = tomorrow; // a daily to-do comes back tomorrow anyway
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final toLabel = '${target.day} ${m[target.month - 1]}';
     final at =
@@ -11538,8 +11585,9 @@ class EcosystemProvider extends ChangeNotifier {
       'by': currentEmployee.name,
       'at': at,
     };
+    // Postponed = locked until its day (or until brought back to today).
     final updated = t.copyWith(
-      status: t.isDefaultSop ? 'postponed' : 'pending',
+      status: 'postponed',
       forDate: t.isDefaultSop ? t.forDate : TaskItem.dayKey(target),
       misses: [...t.misses.where((x) => x['on'] != miss['on']), miss],
       postponeInfo: PostponeInfo(reason: why, postponedTo: toLabel, postponedAt: at),
@@ -11547,13 +11595,86 @@ class EcosystemProvider extends ChangeNotifier {
     updated.proof = null;
     _tasks[idx] = updated;
     _syncTask(updated);
-    if (updated.isDefaultSop) _recordTick(updated, 'later');
-    _notificationMessage = t.isDefaultSop
-        ? 'Marked not completed today. It is back on your list tomorrow.'
-        : 'Moved to $toLabel. Your reason is saved.';
+    if (updated.isDefaultSop) {
+      _recordTick(updated, 'later');
+      // An every-day to-do still comes back as usual tomorrow; today's
+      // undone one goes to the chosen day as "yesterday's pending".
+      final copy = TaskItem(
+        id: 'TODO-${DateTime.now().millisecondsSinceEpoch}-p',
+        empId: t.empId,
+        title: t.title,
+        description: t.description,
+        category: 'Pending from ${today.day} ${m[today.month - 1]}',
+        isDefaultSop: false,
+        assignedByRole: t.assignedByRole,
+        assignedByName: t.assignedByName,
+        due: t.due,
+        priority: t.priority,
+        status: 'postponed',
+        isImmutable: false,
+        forDate: TaskItem.dayKey(target),
+        misses: [miss],
+        copyOf: t.id,
+        postponeInfo: PostponeInfo(reason: why, postponedTo: toLabel, postponedAt: at),
+      );
+      _tasks.insert(0, copy);
+      _syncTask(copy);
+    }
+    _notificationMessage = 'Postponed to $toLabel. Your reason is saved.';
     notifyListeners();
-      saveDaySummaryNow();
+    saveDaySummaryNow();
     return null;
+  }
+
+  /// Brings a postponed to-do back to today so it can be completed now.
+  String? preponeTask(String taskId) {
+    final idx = _myTaskIndex(taskId);
+    if (idx == -1) return 'To-do not found.';
+    final t = _tasks[idx];
+    if (!t.isWaitingPostponed) return 'This to-do is not postponed.';
+    final today = TaskItem.dayKey(DateTime.now());
+    final misses = [
+      for (var i = 0; i < t.misses.length; i++)
+        i == t.misses.length - 1 ? {...t.misses[i], 'preponed': today} : t.misses[i],
+    ];
+    final updated = t.copyWith(status: 'pending', forDate: t.isDefaultSop ? t.forDate : today, misses: misses);
+    updated.postponeInfo = null;
+    _tasks[idx] = updated;
+    _syncTask(updated);
+    if (t.isDefaultSop) {
+      _recordTick(updated, null);
+      // Done today after all: drop the "yesterday's pending" copy.
+      final copies = _tasks.where((x) => x.copyOf == t.id && x.isWaitingPostponed).toList();
+      for (final c in copies) {
+        _tasks.remove(c);
+        _firebaseEmployeeService.deletePersonalTodo(c.id).catchError((e) => debugPrint('Copy delete note: $e'));
+      }
+    }
+    _notificationMessage = 'Brought back to today. You can complete it now.';
+    notifyListeners();
+    saveDaySummaryNow();
+    return null;
+  }
+
+  /// One-day to-dos postponed to a day that has now come: they become normal
+  /// to-dos again (the "Postponed from ..." note stays).
+  bool _wakePostponed() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final me = {_activeEmpId, currentEmployee.id};
+    var changed = false;
+    for (var i = 0; i < _tasks.length; i++) {
+      final t = _tasks[i];
+      if (t.isDefaultSop || !t.isWaitingPostponed) continue;
+      final day = t.plannedDay;
+      if (day == null || day.isAfter(today)) continue;
+      final woke = t.copyWith(status: 'pending');
+      woke.postponeInfo = null;
+      _tasks[i] = woke;
+      if (me.contains(t.empId)) _syncTask(woke);
+      changed = true;
+    }
+    return changed;
   }
 
   void revertTask(String taskId) {

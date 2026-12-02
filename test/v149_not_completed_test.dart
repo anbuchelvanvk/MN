@@ -34,15 +34,18 @@ void main() {
     test('a reason is required', () {
       expect(eco.markTaskNotCompleted(todo.id, reason: ''), isNotNull);
       expect(eco.markTaskNotCompleted(todo.id, reason: 'ok'), isNotNull);
+      expect(eco.markTaskNotCompleted(todo.id, reason: 'Model was not available'), contains('Pick the day'),
+          reason: 'the day must be picked; there is no default');
     });
 
     test('moves the to-do to tomorrow and keeps the reason', () {
       final now = DateTime.now();
       final tomorrow = DateTime(now.year, now.month, now.day + 1);
-      expect(eco.markTaskNotCompleted(todo.id, reason: 'Model was not available'), isNull);
+      expect(eco.markTaskNotCompleted(todo.id, reason: 'Model was not available', moveTo: tomorrow), isNull);
       final t = eco.tasks.firstWhere((x) => x.id == todo.id);
       expect(t.forDate, day(tomorrow));
       expect(t.isCompleted, isFalse);
+      expect(t.isWaitingPostponed, isTrue);
       expect(t.lastMiss!['reason'], 'Model was not available');
       expect(t.lastMiss!['on'], day(now));
       expect(t.lastMiss!['by'], eco.currentEmployee.name);
@@ -66,7 +69,9 @@ void main() {
     test('an every-day to-do is missed today and back tomorrow', () {
       eco.addEmployeePersonalTodo(empId: eco.activeEmpId, title: 'Gold rate post', dueTime: '10:30 AM', daily: true);
       final d = eco.tasks.firstWhere((t) => t.title == 'Gold rate post');
-      expect(eco.markTaskNotCompleted(d.id, reason: 'Rate came late'), isNull);
+      final now = DateTime.now();
+      expect(eco.markTaskNotCompleted(d.id, reason: 'Rate came late', moveTo: DateTime(now.year, now.month, now.day + 1)),
+          isNull);
       var t = eco.tasks.firstWhere((x) => x.id == d.id);
       expect(t.status, 'postponed');
       // Next day: pretend the miss was yesterday, then the daily reset runs.
@@ -110,6 +115,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Please write why it was not completed.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('not_completed_reason')), 'Courier pickup missed');
+    await tester.tap(find.byKey(const Key('not_completed_save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick the day to move it to.'), findsOneWidget, reason: 'no default day');
+    await tester.tap(find.byKey(const Key('postpone_tomorrow')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('not_completed_save')));
     await tester.pumpAndSettle();
     final t = eco.tasks.firstWhere((x) => x.id == task.id);
