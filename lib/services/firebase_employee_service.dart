@@ -62,6 +62,29 @@ class FirebaseEmployeeService {
         .map((snap) => snap.docs.map((d) => {...d.data(), 'id': d.data()['id'] ?? d.id}).toList());
   }
 
+  /// Reads one field of one document (null when missing or not allowed).
+  Future<String?> loadDocField(String col, String id, String field) async {
+    if (!isFirebaseAvailable) return null;
+    try {
+      final d = await _firestore.collection(col).doc(id).get();
+      final v = d.data()?[field];
+      return v?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Field-level update of a workflow (ticks, checks, problems), so people
+  /// acting at the same time never overwrite each other.
+  Future<void> updateWorkflowFields(String id, Map<String, dynamic> fields) async {
+    if (!isFirebaseAvailable) return;
+    try {
+      await _firestore.collection('workflows').doc(id).update(fields);
+    } catch (e) {
+      reportWriteError('workflow update', e);
+    }
+  }
+
   Stream<Map<String, dynamic>?> streamDoc(String col, String id) {
     if (!isFirebaseAvailable) return const Stream.empty();
     return _firestore.collection(col).doc(id).snapshots().map((d) => d.data());

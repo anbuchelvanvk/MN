@@ -54,6 +54,10 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
   DateTime _newDate = TaskItem.planningDay();
   bool _newDaily = false;
 
+  /// "Allocate as group": the same to-do for two or more people.
+  bool _asGroup = false;
+  final Set<String> _groupIds = {};
+
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   String get _newDateLabel {
     final n = DateTime.now();
@@ -1362,10 +1366,45 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
           ),
           const SizedBox(height: 14),
 
+          // One person, or the same to-do for a group.
+          SwitchListTile(
+            key: const Key('assign_as_group'),
+            contentPadding: EdgeInsets.zero,
+            value: _asGroup,
+            activeColor: AppColors.magentaPrimary,
+            onChanged: (v) => setState(() => _asGroup = v),
+            title: const Text('Allocate as group',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+            subtitle: Text(
+              _asGroup
+                  ? '${_groupIds.length} picked · each person gets the same to-do and sees who else has it'
+                  : 'Give the same to-do to two or more people',
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+          ),
+          if (_asGroup) ...[
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in staffList)
+                  FilterChip(
+                    key: Key('assign_group_${e.id}'),
+                    label: Text(e.name, style: const TextStyle(fontSize: 12)),
+                    selected: _groupIds.contains(e.id),
+                    selectedColor: AppColors.magentaPrimary.withOpacity(0.15),
+                    onSelected: (on) => setState(() => on ? _groupIds.add(e.id) : _groupIds.remove(e.id)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           // Assignee dropdown
+          if (!_asGroup) ...[
           const Text('Assign To Colleague', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
-          if (staffList.isNotEmpty)
+          ],
+          if (staffList.isNotEmpty && !_asGroup)
             Builder(
               builder: (context) {
                 final newAssigneeVal = _resolveDefaultAssigneeId(
@@ -1402,7 +1441,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 );
               },
             )
-          else
+          else if (staffList.isEmpty)
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -1549,10 +1588,41 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
           const SizedBox(height: 10),
 
           LiquidGlassButton(
-            label: 'Dispatch Task',
+            label: _asGroup ? 'Give to the group' : 'Dispatch Task',
             icon: Icons.send,
             height: 42,
             onPressed: () async {
+              if (_asGroup) {
+                if (_newDue == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Pick the time this task is due.')),
+                  );
+                  return;
+                }
+                final err = eco.assignTaskToGroup(
+                  empIds: _groupIds.toList(),
+                  title: _newTitleController.text.trim(),
+                  category: 'Group To-Do',
+                  priority: _newPriority,
+                  due: _newDue!,
+                  assignedByRole: activeEmp.role,
+                  assignedByName: '${activeEmp.name} (${activeEmp.straightCutRole})',
+                  daily: _newDaily,
+                  forDay: _newDate,
+                );
+                if (err != null && (err.startsWith('Pick') || err.startsWith('Write'))) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+                  return;
+                }
+                final messenger = ScaffoldMessenger.of(context);
+                final n = _groupIds.length;
+                Navigator.pop(context);
+                messenger.showSnackBar(SnackBar(
+                  content: Text(err ?? 'Group to-do given to $n people.'),
+                  backgroundColor: err == null ? AppColors.ragGreen : AppColors.ragRed,
+                ));
+                return;
+              }
               if (_newTitleController.text.trim().isEmpty || _newAssigneeId == null) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Please enter task description and select assignee.')),

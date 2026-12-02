@@ -273,3 +273,6 @@ Object.assign(exports, require('./push'));
 const dailyReport = require('./daily_report');
 exports.dailyReport9pm = dailyReport.dailyReport9pm;
 exports.postDailyReportsNow = dailyReport.postDailyReportsNow;
+
+// Konar reminders: late steps, shoot days, follow-ups, designs, AC report.
+exports.konarNudges = require('./konar_nudges').konarNudges;

@@ -109,6 +109,30 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
     });
   }
 
+  /// Puts in what the app counted for this day (finished reels, stories,
+  /// carousels, listings and blogs), never lowering a number typed in.
+  void _fillFromApp() {
+    final m = _m;
+    if (m == null) return;
+    final counts = context.read<EcosystemProvider>().konar.dayCounts(_date);
+    var changed = 0;
+    for (final c in m.channels) {
+      for (final i in c.items) {
+        final v = counts['${c.key}.${i.key}'];
+        if (v != null && v > i.done) {
+          i.done = v;
+          changed++;
+        }
+      }
+    }
+    setState(() => _dirty = _dirty || changed > 0);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(changed == 0
+          ? 'Nothing new from the app for this day.'
+          : '$changed number${changed == 1 ? '' : 's'} filled from finished workflows. Save to keep them.'),
+    ));
+  }
+
   Future<void> _goToDay(DateTime day) async {
     final d = DateTime(day.year, day.month, day.day);
     if (d == _date) return;
@@ -591,6 +615,16 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Text('Tap a circle to change its numbers, a score pill to set the channel score.',
                           textAlign: TextAlign.center, style: kitBody(12)),
+                    ),
+                  if (_canEdit)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: OutlinedButton.icon(
+                        key: const Key('scorecard_fill_from_app'),
+                        onPressed: _fillFromApp,
+                        icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                        label: const Text('Fill from the app (finished workflows)'),
+                      ),
                     ),
                   if (!canEditRole && !m.isPublished)
                     const Padding(
