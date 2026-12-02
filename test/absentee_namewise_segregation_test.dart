@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mn_family_app/views/shell/team_todo_board_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
-import 'package:mn_family_app/views/dept_head/dept_head_portal_screen.dart';
 import 'package:mn_family_app/views/dept_head/dept_head_subpages.dart';
 import 'package:mn_family_app/core/widgets/assign_tasks_to_others_modal.dart';
 import 'package:mn_family_app/views/ceo/ceo_subpages.dart';
@@ -11,8 +11,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Absentee List Name-Wise (A to Z) Segregation Tests', () {
-    testWidgets('DeptHeadPortalScreen renders team tasks segregated Name-wise alphabetically (A to Z)', (tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
+    testWidgets('Team To-Dos (from the TL portal) lists the team A to Z', (tester) async {
+      tester.view.physicalSize = const Size(1080, 4800);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
         tester.view.resetPhysicalSize();
@@ -20,37 +20,21 @@ void main() {
       });
 
       final eco = EcosystemProvider();
-      eco.setActiveEmployee('MN-TL1002'); // Praveenkumaar M (Team Lead)
+      eco.setActiveEmployee('MN-TL1002');
 
       await tester.pumpWidget(
         MaterialApp(
           home: ChangeNotifierProvider<EcosystemProvider>.value(
             value: eco,
-            child: const DeptHeadPortalScreen(),
+            child: const TeamTodoBoardScreen(),
           ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      // Dismiss dialog if open
-      if (find.byType(Dialog).evaluate().isNotEmpty) {
-        final navigator = Navigator.of(tester.element(find.byType(Dialog)));
-        navigator.pop();
-        await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-      }
-
-      // Open Team Tasks subpage
-      await tester.tap(find.text('Team Tasks'));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-
-      // Check the subheader for staff dropdown selector
-      expect(find.text('Select a team member from the dropdown below to view their to-do list'), findsOneWidget);
-
-      // Verify that dropdown selector exists for team members
-      expect(find.byType(DropdownButton<String>), findsOneWidget);
+      final names = eco.myTeamWithSupport.where((e) => !e.isExternalSupport).map((e) => e.name).toList()..sort();
+      expect(names.length, greaterThan(1));
+      final ys = [for (final n in names) tester.getTopLeft(find.text(n).first).dy];
+      expect(ys, orderedEquals([...ys]..sort()), reason: 'staff are listed A to Z');
     });
 
     testWidgets('DeptHeadPortalScreen Absentees tab renders Section letter headers for multiple absentees', (tester) async {

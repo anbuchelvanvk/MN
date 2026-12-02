@@ -54,7 +54,7 @@ void main() {
       expect(find.text('Staff Directory'), findsWidgets);
       expect(find.text('Personal To-Dos'), findsOneWidget);
       expect(find.text('Social Services'), findsOneWidget);
-      expect(find.text('Staff Tasks'), findsOneWidget);
+      expect(find.text('Team To-Dos'), findsOneWidget);
       expect(find.text('Blocker Tickets'), findsOneWidget);
       expect(find.text('Attendance'), findsWidgets);
       expect(find.text('Grooming Audit'), findsOneWidget);

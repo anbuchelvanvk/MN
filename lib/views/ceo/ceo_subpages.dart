@@ -1640,29 +1640,6 @@ class CeoSocialCausesScreen extends StatelessWidget {
   }
 }
 
-// 6. STAFF TASKS SUBPAGE
-class CeoStaffTasksScreen extends StatelessWidget {
-  const CeoStaffTasksScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final eco = context.watch<EcosystemProvider>();
-    final ceoEmp = eco.employees.firstWhere(
-      (e) => e.id == 'MN-CEO01' || e.roleType == 'ceo',
-      orElse: () => eco.currentEmployee,
-    );
-
-    return CeoSubpageScaffold(
-      title: 'Staff Tasks',
-      subtitle: 'Workforce Operational Tasks & Reallocation',
-      body: HrEmployeeTodoManagementSection(
-        authorizedName: ceoEmp.name,
-        authorizedRole: ceoEmp.role,
-      ),
-    );
-  }
-}
-
 // 7. BIOMETRIC ATTENDANCE SUBPAGE
 class CeoAttendanceScreen extends StatefulWidget {
   final String initialFilter;

@@ -14,6 +14,7 @@ import 'package:mn_family_app/views/hr/hr_biometric_punch_audit_screen.dart';
 import 'package:mn_family_app/views/pillars/profile_pillar_screen.dart';
 import 'package:mn_family_app/views/ceo/ceo_subpages.dart';
 import 'package:mn_family_app/views/dept_head/dept_head_subpages.dart';
+import 'package:mn_family_app/views/shell/team_todo_board_screen.dart';
 import 'package:mn_family_app/views/employee/employee_subpages.dart';
 
 Widget wrapWithApp({required Widget child, EcosystemProvider? eco, double textScale = 1.0}) {
@@ -333,7 +334,7 @@ void main() {
         expect(err, isNull);
       });
 
-      testWidgets('TlTeamTasksScreen does not overflow', (tester) async {
+      testWidgets('TeamTodoBoardScreen does not overflow', (tester) async {
         final eco = EcosystemProvider();
         eco.setActiveEmpId('MN-TL1002');
 
@@ -341,7 +342,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
 
-        await tester.pumpWidget(wrapWithApp(child: const TlTeamTasksScreen(), eco: eco));
+        await tester.pumpWidget(wrapWithApp(child: const TeamTodoBoardScreen(), eco: eco));
         await tester.pumpAndSettle();
 
         final err = tester.takeException();

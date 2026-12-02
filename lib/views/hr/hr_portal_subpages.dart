@@ -1730,25 +1730,6 @@ class HrSocialCausesScreen extends StatelessWidget {
 }
 
 // ============================================================================
-// 5. STAFF TASKS SCREEN
-// ============================================================================
-class HrStaffTasksScreen extends StatelessWidget {
-  const HrStaffTasksScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return HrSubpageScaffold(
-      title: 'Staff Tasks',
-      subtitle: 'Task Allocation & Operations',
-      body: HrEmployeeTodoManagementSection(
-        authorizedName: '${context.read<EcosystemProvider>().currentEmployee.name} (HR)',
-        authorizedRole: 'HR Manager & Custodian',
-      ),
-    );
-  }
-}
-
-// ============================================================================
 // 6. BLOCKER TICKETS SCREEN
 // ============================================================================
 class HrBlockerTicketsScreen extends StatelessWidget {

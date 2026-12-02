@@ -1,3 +1,4 @@
+import '../shell/team_todo_board_screen.dart';
 import '../../core/widgets/export_audit_modal.dart';
 import '../../core/widgets/team_announcement_sheet.dart';
 import '../../core/widgets/logout_confirm_dialog.dart';
@@ -301,7 +302,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                         '',
                       ),
                       const SizedBox(height: 8),
-                      _verticalTabTile(const TlTeamTasksScreen(), 'Team Tasks', Icons.assignment_outlined, opsTasks.isNotEmpty ? '${opsTasks.length}' : ''),
+                      _verticalTabTile(const TeamTodoBoardScreen(), 'Team To-Dos', Icons.assignment_outlined, opsTasks.isNotEmpty ? '${opsTasks.length}' : ''),
                       const SizedBox(height: 8),
                       _verticalTabTile(const TlMyTasksScreen(), 'My Tasks', Icons.task_alt_outlined, ''),
                       const SizedBox(height: 8),
@@ -334,7 +335,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                       MaterialPageRoute(
                         builder: (_) => ChangeNotifierProvider<EcosystemProvider>.value(
                           value: eco,
-                          child: const TlTeamTasksScreen(),
+                          child: const TeamTodoBoardScreen(),
                         ),
                       ),
                     );
@@ -353,7 +354,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                       MaterialPageRoute(
                         builder: (_) => ChangeNotifierProvider<EcosystemProvider>.value(
                           value: eco,
-                          child: const TlTeamTasksScreen(),
+                          child: const TeamTodoBoardScreen(),
                         ),
                       ),
                     );

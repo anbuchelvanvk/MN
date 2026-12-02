@@ -14,12 +14,16 @@ import 'task_assign_check.dart';
 class AssignTasksToOthersModal extends StatefulWidget {
   final String? initialAbsentEmpId;
 
+  /// Opens straight on the "new task" form for this person.
+  final String? initialAssigneeId;
+
   const AssignTasksToOthersModal({
     super.key,
     this.initialAbsentEmpId,
+    this.initialAssigneeId,
   });
 
-  static Future<void> show(BuildContext context, {String? defaultAbsentEmpId}) {
+  static Future<void> show(BuildContext context, {String? defaultAbsentEmpId, String? assignTo}) {
     final eco = Provider.of<EcosystemProvider>(context, listen: false);
     return showModalBottomSheet(
       context: context,
@@ -27,7 +31,7 @@ class AssignTasksToOthersModal extends StatefulWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => ChangeNotifierProvider<EcosystemProvider>.value(
         value: eco,
-        child: AssignTasksToOthersModal(initialAbsentEmpId: defaultAbsentEmpId),
+        child: AssignTasksToOthersModal(initialAbsentEmpId: defaultAbsentEmpId, initialAssigneeId: assignTo),
       ),
     );
   }
@@ -73,6 +77,10 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
   void initState() {
     super.initState();
     _selectedAbsentEmpId = widget.initialAbsentEmpId;
+    if (widget.initialAssigneeId != null) {
+      _showNewTaskForm = true;
+      _newAssigneeId = widget.initialAssigneeId;
+    }
   }
 
   @override
@@ -1485,6 +1493,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                     const Text('Priority', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       value: _newPriority,
                       dropdownColor: AppColors.burgundySurface,
                       style: const TextStyle(color: AppColors.textDark, fontSize: 12),
