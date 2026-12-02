@@ -13,6 +13,7 @@ import '../workflows/workflow_screens.dart';
 import 'assets_duties.dart';
 import 'design_ac.dart';
 import 'leads_orders.dart';
+import '../orders/online_orders_handler_screen.dart';
 
 const konarMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -57,9 +58,7 @@ class OnlineTeamHubScreen extends StatelessWidget {
     final followUps = k.dueFollowUps;
     final toAssign = k.canAssignLeads ? k.adLeadsToAssign : const <KonarLead>[];
     final low = k.lowStock;
-    final stuck = eco.orderWorkflows.where((w) => w.isStuck()).length;
-    final problems = eco.orderWorkflows.where((w) => w.exception?.isOpen ?? false).length;
-    final lateSteps = eco.processWorkflows.where((w) => w.hasLateStep).length;
+    final overdueOrders = eco.overdueOnlineOrders.length;
     final openDesigns = k.designs.where((d) => !d.isDelivered).toList();
     final unrated = k.myUnratedDesign;
     final met = metrics.where((m) => m.met).length;
@@ -70,11 +69,10 @@ class OnlineTeamHubScreen extends StatelessWidget {
       HubTool(Icons.person_search_rounded, 'Lead Board', '${k.leads.where((l) => !l.isClosed && !l.isConverted).length} open',
           const Color(0xFFDB2777), () => openHubScreen(context, const LeadBoardScreen()),
           badge: followUps.length + toAssign.length),
-      HubTool(Icons.receipt_long_rounded, 'Order Board', '${eco.orderWorkflows.where((w) => w.isActive).length} running',
-          const Color(0xFFEA580C), () => openHubScreen(context, const OrderBoardScreen()),
-          badge: stuck + problems),
-      HubTool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
-          () => openHubScreen(context, const WorkflowListScreen()), badge: lateSteps),
+      // The original Online Orders page (same orders, same database).
+      HubTool(Icons.shopping_bag_rounded, 'Online Orders', '${eco.onlineOrders.where((o) => o.status != 'completed').length} running',
+          const Color(0xFFEA580C), () => openHubScreen(context, const OnlineOrdersHandlerScreen()),
+          badge: overdueOrders),
       HubTool(Icons.inventory_2_rounded, 'Asset Master', low.isEmpty ? 'Stock is fine' : '${low.length} below minimum',
           const Color(0xFF0F766E), () => openHubScreen(context, const AssetMasterScreen()), badge: low.length),
       HubTool(Icons.alarm_on_rounded, 'Duties', '${k.duties.where((d) => d.active).length} on the clock',
@@ -140,14 +138,14 @@ class OnlineTeamHubScreen extends StatelessWidget {
             ),
             const SizedBox(height: 10),
           ],
-          if (stuck + problems > 0 && eco.canManageOrders) ...[
+          if (overdueOrders > 0) ...[
             HubAlertBanner(
               icon: Icons.warning_amber_rounded,
               color: const Color(0xFFB45309),
-              title: '$stuck stuck · $problems with a problem',
-              subtitle: 'Orders that need the OSH or the OTM.',
+              title: '$overdueOrders online order${overdueOrders == 1 ? '' : 's'} overdue',
+              subtitle: 'A stage is past its due date.',
               actionLabel: 'See',
-              onAction: () => openHubScreen(context, const OrderBoardScreen(initialFilter: 'attention')),
+              onAction: () => openHubScreen(context, const OnlineOrdersHandlerScreen()),
             ),
             const SizedBox(height: 10),
           ],

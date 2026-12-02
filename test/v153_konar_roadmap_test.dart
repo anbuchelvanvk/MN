@@ -88,79 +88,46 @@ void main() {
     });
   });
 
-  group('Orders (13 stages)', () {
-    test('OS1 starts an order; in-stock skips design and CADD; the OSH check closes a stage', () async {
-      final eco = await as(os1);
-      expect(eco.canStartOrders, isTrue);
-      expect(eco.canStartWorkflows, isFalse);
-      final t = WorkflowTemplate.byKey('order_mn')!;
-      final full = eco.stepsFromTemplate(t);
-      final inStock = eco.stepsFromTemplate(t, inStock: true);
-      expect(full, hasLength(13));
-      expect(inStock, hasLength(11));
-      expect(inStock.map((s) => s.title), isNot(contains('CADD Confirmation')));
-      final orderConf = full.firstWhere((s) => s.title == 'Order Confirmation');
-      expect(orderConf.checkers, ['6'], reason: 'the OSH ticks "(Check)" stages');
-
-      final steps = [for (final s in inStock) s.copyWith(assignees: ['65'])];
-      expect(
-          eco.createWorkflow(
-              templateKey: 'order_mn', title: 'Order · Priya', steps: steps, inStock: true, customer: 'Priya', phone: '98765', value: 85000),
-          isNull);
+  group('Delete a connected to-do', () {
+    test('the OTM deletes it for everyone; staff cannot', () async {
+      final eco = await as(otm);
+      eco.createWorkflow(templateKey: 'custom', title: 'Old banner job', steps: [step('Design', ['33'])]);
       final id = eco.workflows.first.id;
-      expect(eco.workflows.first.isOrder, isTrue);
-      expect(eco.workflows.first.brand, 'MN Jewel Park');
-      // Lead and Estimation Sent (no checker; design was skipped).
-      for (var i = 0; i < 2; i++) {
-        expect(eco.markWorkflowStep(id, i, comment: 'ok', photoDataUrl: pic), isNull);
-      }
-      // Order Confirmation: done by OS1, then waiting for the OSH.
-      expect(eco.workflows.first.steps[2].title, 'Order Confirmation');
-      expect(eco.markWorkflowStep(id, 2, comment: 'Confirmed'), isNull);
-      var w = eco.workflows.first;
-      expect(w.steps[2].waitingForCheck, isTrue);
-      expect(w.activeIndex, 2);
-      expect(eco.checkWorkflowStep(id, 2), contains('not the checker'));
-      await as(osh, eco);
-      expect(eco.myWorkflowActions.map((a) => a.$2), contains(2), reason: 'the check is in the OSH\'s to-dos');
-      expect(eco.checkWorkflowStep(id, 2, comment: 'Matches the estimate'), isNull);
-      w = eco.workflows.first;
-      expect(w.activeIndex, 3);
-      expect(await eco.customerPhone(id), '98765');
+      await as(mithra, eco);
+      expect(eco.markWorkflowStep(id, 0, comment: 'Draft', photoDataUrl: pic), isNull);
+      expect(eco.deleteWorkflow(id), contains('OTM'));
+      expect(eco.workflows.any((w) => w.id == id), isTrue);
+      await as(otm, eco);
+      expect(eco.deleteWorkflow(id), isNull);
+      expect(eco.workflows.any((w) => w.id == id), isFalse);
+      expect(eco.companyNotifications.first.title, contains('Removed'));
+      expect(eco.companyNotifications.first.targetEmpIds, contains('33'));
     });
 
-    test('a problem goes to the OSH, OTM and CEO; only the CEO approves a cancel', () async {
-      final eco = await as(os1);
-      final t = WorkflowTemplate.byKey('order_vadivam')!;
-      eco.createWorkflow(
-          templateKey: 'order_vadivam',
-          title: 'Order · Ravi',
-          steps: [for (final s in eco.stepsFromTemplate(t)) s.copyWith(assignees: ['65'])]);
+    testWidgets('the roadmap has a Delete button for the OTM', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      late EcosystemProvider eco;
+      await tester.runAsync(() async {
+        eco = await as(otm);
+        eco.createWorkflow(templateKey: 'custom', title: 'Temp job', steps: [step('Do', ['33'])]);
+      });
       final id = eco.workflows.first.id;
-      expect(eco.reportOrderException(id, 'cancel_refund', ''), contains('Write'));
-      expect(eco.reportOrderException(id, 'cancel_refund', 'Customer changed mind'), isNull);
-      final notice = eco.companyNotifications.first;
-      expect(notice.title, contains('Cancel and refund'));
-      expect(notice.targetEmpIds, containsAll(['6', 'MN-TL1002', 'MN-CEO01']));
-      await as(osh, eco);
-      expect(eco.resolveOrderException(id, cancel: true), contains('CEO'));
-      await as(ceo, eco);
-      expect(eco.resolveOrderException(id, cancel: true, note: 'Refund done'), isNull);
-      final w = eco.workflows.first;
-      expect(w.cancelled, isTrue);
-      expect(w.exception!.status, 'cancelled');
-      expect(eco.markWorkflowStep(id, 0, comment: 'x'), contains('cancelled'));
-    });
-
-    test('after delivery the sales person gets a "send the Google review link" to-do', () async {
-      final eco = await as(os1);
-      eco.createWorkflow(templateKey: 'order_mn', title: 'Order · Meena', customer: 'Meena', steps: [
-        step('Delivery Confirmation', ['65'], photo: false),
-        step('Happy Customer', ['65']),
-      ]);
-      final id = eco.workflows.first.id;
-      expect(eco.markWorkflowStep(id, 0, comment: 'Received'), isNull);
-      expect(eco.tasks.any((t) => t.title.contains('Google review link') && t.title.contains('Meena') && t.empId == '65'), isTrue);
+      await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: eco,
+        child: MaterialApp(home: Builder(builder: (c) => TextButton(
+          onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => WorkflowRoadmapScreen(workflowId: id))),
+          child: const Text('open'),
+        ))),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wf_delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wf_delete_confirm')));
+      await tester.pumpAndSettle();
+      expect(eco.workflows.any((w) => w.id == id), isFalse);
+      expect(find.byType(WorkflowRoadmapScreen), findsNothing, reason: 'back to the list');
     });
   });
 
@@ -179,14 +146,19 @@ void main() {
       expect(k.updateLead(lead.id, ownerId: '67'), contains('OSH'), reason: 'only the OSH / OTM / CEO assign');
       expect(k.updateLead(lead.id, label: 'Hot Lead', nextFollowUp: DateTime.now().subtract(const Duration(minutes: 1))), isNull);
       expect(k.dueFollowUps.map((l) => l.id), contains(lead.id));
-      expect(k.convertLead(lead.id, value: 120000), isNull);
+      final before = eco.onlineOrders.length;
+      expect(k.convertLead(lead.id, value: 120000, category: 'Chain'), isNull);
       final converted = k.leadById(lead.id)!;
       expect(converted.isConverted, isTrue);
-      final order = eco.workflows.firstWhere((w) => w.id == converted.orderId);
-      expect(order.isOrder, isTrue);
-      expect(order.leadId, lead.id);
-      expect(order.value, 120000);
-      expect(order.steps.first.assignees, ['65'], reason: 'the lead owner runs the sales stages');
+      // The order goes to the original Online Orders page (same stages and checklist).
+      expect(eco.onlineOrders.length, before + 1);
+      final order = eco.onlineOrders.firstWhere((o) => o.orderId == converted.orderId);
+      expect(order.customerName, 'Priya');
+      expect(order.handledByEmpId, '65', reason: 'the lead owner handles it');
+      expect(order.salesChannel, 'WhatsApp');
+      expect(order.jewelleryCategory, 'Chain');
+      expect(order.checklist, isNotEmpty);
+      expect(eco.workflows.where((w) => w.isOrder), isEmpty, reason: 'orders are not workflows');
       expect(k.convertLead(lead.id), contains('already'));
       // The OSH can assign the ad lead.
       await as(osh, eco);
@@ -242,8 +214,8 @@ void main() {
     });
   });
 
-  group('Asset Master', () {
-    test('a content workflow fills the stock, publishing takes it out, low stock alerts the OTM', () async {
+  group('Asset Master (= Media Review library)', () {
+    test('a content workflow puts its asset in Media Review; publishing takes it out; low stock alerts the OTM', () async {
       final eco = await as(otm);
       final k = eco.konar;
       eco.createWorkflow(templateKey: 'content_reel', title: 'Temple reel', steps: [
@@ -253,16 +225,19 @@ void main() {
       final id = eco.workflows.first.id;
       expect(k.readyCount('content_reel'), 0);
       eco.markWorkflowStep(id, 0, comment: 'Files in the library');
+      final media = eco.mediaAssets.firstWhere((m) => m.id == 'MEDIA-$id');
+      expect(media.isApprovedByCeo, isTrue);
+      expect(media.category, 'Content Reel');
       expect(k.readyCount('content_reel'), 1);
       expect(k.lowStock.containsKey('content_reel'), isTrue, reason: '1 of 7');
       for (var i = 0; i < 7; i++) {
-        k.addAsset(type: 'content_reel', brand: 'MN Jewel Park', title: 'Reel $i');
+        eco.addApprovedMediaAsset(id: 'M$i', title: 'Reel $i', category: 'Content Reel');
       }
       expect(k.lowStock.containsKey('content_reel'), isFalse);
       eco.markWorkflowStep(id, 1, comment: 'Posted');
-      expect(k.assets.firstWhere((a) => a.id == 'AST-$id').isReady, isFalse);
+      expect(eco.mediaAssets.firstWhere((m) => m.id == 'MEDIA-$id').isPublished, isTrue);
       expect(k.readyCount('content_reel'), 7);
-      k.publishAsset(k.assets.firstWhere((a) => a.isReady).id);
+      k.publishAsset('M0');
       expect(eco.companyNotifications.first.title, contains('Low stock'));
     });
   });
@@ -368,7 +343,7 @@ void main() {
       await tester.pumpWidget(ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: OnlineTeamHubScreen())));
       await tester.pump();
       expect(find.byKey(const Key('konar_targets_card')), findsOneWidget);
-      for (final label in ['Targets', 'Lead Board', 'Order Board', 'Asset Master', 'Duties', 'Design Desk', 'AC Report']) {
+      for (final label in ['Targets', 'Lead Board', 'Online Orders', 'Asset Master', 'Duties', 'Design Desk', 'AC Report']) {
         expect(find.text(label), findsWidgets, reason: label);
       }
     });

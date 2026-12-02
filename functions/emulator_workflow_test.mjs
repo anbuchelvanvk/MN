@@ -61,6 +61,10 @@ async function write(token, docPath, data, mask) {
   });
   return r.status;
 }
+async function del(token, docPath) {
+  const r = await fetch(`${FS}/${docPath}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+  return r.status;
+}
 async function read(token, docPath) {
   const r = await fetch(`${FS}/${docPath}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   return r.status;
@@ -156,19 +160,11 @@ ok(await write(tok['33'], 'workflow_photos/WF-1_0_65', { workflowId: 'WF-1', ste
 ok(await read(tok['MN-CEO01'], 'workflow_photos/WF-1_0_33') === 200, 'the CEO sees the step photo');
 
 // --- Konar online-team records ---
-const order = { id: 'WF-O1', kind: 'order', templateKey: 'order_mn', title: 'Order · Priya', createdBy: '65',
-  createdByName: 'Kaaviya', createdAt: new Date().toISOString(), brand: 'MN Jewel Park', customer: 'Priya', value: 85000,
-  steps: { 0: { title: 'Lead', items: [], assignees: ['65'], doneBy: {}, checkers: [] },
-           1: { title: 'Order Confirmation', items: [], assignees: ['65'], doneBy: {}, checkers: ['6'], checkedBy: {} } },
-  stepCount: 2, memberIds: ['65', '6'] };
-ok(await write(tok['65'], 'workflows/WF-O1', order) === 200, 'OS1 starts an order in her own name');
-ok(await write(tok['65'], 'workflows/WF-X2', { ...order, id: 'WF-X2', kind: 'process' }) === 403, 'OS1 cannot start a process workflow');
-ok(await write(tok['33'], 'workflows/WF-X3', { ...order, id: 'WF-X3', createdBy: '65' }) === 403,
-  "nobody starts an order in someone else's name");
-ok(await write(tok['6'], 'workflows/WF-O1', { 'steps.1.checkedBy.6': new Date().toISOString() }, ['steps.1.checkedBy.6']) === 200,
-  'the OSH gives the check tick');
-ok(await write(tok['65'], 'workflows/WF-O1', { exception: { type: 'damage', note: 'Stone loose', status: 'open' } }, ['exception']) === 200,
-  'the sales person reports a problem on the order');
+ok(await write(tok['65'], 'workflows/WF-X2', { ...wf, id: 'WF-X2', kind: 'order', createdBy: '65' }) === 403,
+  'staff cannot start a workflow, not even an "order" one');
+ok(await write(tok['MN-TL1002'], 'workflows/WF-DEL', { ...wf, id: 'WF-DEL' }) === 200, 'OTM starts one more');
+ok(await del(tok['65'], 'workflows/WF-DEL') === 403, 'staff cannot delete a connected to-do');
+ok(await del(tok['MN-TL1002'], 'workflows/WF-DEL') === 200, 'the OTM deletes a connected to-do');
 
 ok(await write(tok['65'], 'leads/LEAD-1', { id: 'LEAD-1', createdBy: '65', ownerId: '65', customerName: 'Priya', label: 'New Lead' }) === 200,
   'OS1 adds a lead');
@@ -192,8 +188,8 @@ ok(await write(tok['65'], 'recurring_duties/D-2', { id: 'D-2', name: 'x' }) === 
 ok(await write(tok['65'], 'personal_todos/DUTY-D-1-2026-12-02-1030AM', { id: 'DUTY-D-1-2026-12-02-1030AM', empId: '65',
   title: 'Gold rate', status: 'pending', category: 'Konar duty' }) === 200, "a duty becomes the owner's to-do");
 
-ok(await write(tok['EXT-VPE'], 'konar_assets/AST-1', { id: 'AST-1', type: 'content_reel', status: 'ready' }) === 200,
-  'the team adds a ready asset');
+ok(await write(tok['MN-TL1002'], 'media_assets/MEDIA-WF-1', { id: 'MEDIA-WF-1', creatorId: 'MN-TL1002', status: 'approved_by_ceo', category: 'Content Reel' }) === 200,
+  'a finished content workflow adds its asset to Media Review (Asset Master stock)');
 ok(await write(tok['33'], 'design_requests/DSN-1', { id: 'DSN-1', requesterId: '33', requirement: 'Diwali banner' }) === 200,
   'anyone asks for a design in their own name');
 ok(await write(tok['33'], 'design_requests/DSN-2', { id: 'DSN-2', requesterId: '65', requirement: 'x' }) === 403,

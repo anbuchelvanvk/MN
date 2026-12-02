@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/creative_media_asset_model.dart';
 import '../models/employee_model.dart';
 import '../models/konar_models.dart';
+import '../models/online_order_model.dart';
 import '../models/task_model.dart';
 import '../models/workflow_model.dart';
 import '../services/firebase_employee_service.dart';
@@ -22,14 +24,12 @@ class KonarStore extends ChangeNotifier {
 
   List<KonarLead> _leads = [];
   List<RecurringDuty> _duties = [];
-  List<KonarAsset> _assets = [];
   List<DesignRequest> _designs = [];
   List<AcReport> _acReports = [];
   KonarSettings _settings = const KonarSettings();
 
   List<KonarLead> get leads => List.unmodifiable(_leads);
   List<RecurringDuty> get duties => List.unmodifiable(_duties);
-  List<KonarAsset> get assets => List.unmodifiable(_assets);
   List<DesignRequest> get designs => List.unmodifiable(_designs);
   List<AcReport> get acReports => List.unmodifiable(_acReports);
   KonarSettings get settings => _settings;
@@ -63,10 +63,6 @@ class KonarStore extends ChangeNotifier {
       _duties = [for (final r in rows) RecurringDuty.fromMap(r)]..sort((a, b) => a.name.compareTo(b.name));
       notifyListeners();
       syncMyDutyTodos();
-    });
-    listen('konar_assets', (rows) {
-      _assets = [for (final r in rows) KonarAsset.fromMap(r)]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      notifyListeners();
     });
     listen('design_requests', (rows) {
       _designs = [for (final r in rows) DesignRequest.fromMap(r)]..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
@@ -232,70 +228,75 @@ class KonarStore extends ChangeNotifier {
     return null;
   }
 
-  /// A converted lead starts its order workflow (13 stages, brand track).
-  String? convertLead(String id, {bool inStock = false, num? value}) {
+  /// When an online order was completed (its last ticked checklist item).
+  static DateTime? orderFinishedAt(OnlineOrderModel o) {
+    DateTime? best;
+    for (final c in o.checklist) {
+      final d = DateTime.tryParse(c.completedAt ?? '');
+      if (d != null && (best == null || d.isAfter(best))) best = d;
+    }
+    return best;
+  }
+
+  /// Old order channels in the Online Orders page.
+  static String orderChannelFor(String source) {
+    if (source.startsWith('WhatsApp')) return 'WhatsApp';
+    if (source == 'Instagram' || source == 'Facebook') return 'Instagram';
+    if (source == 'Call / Walk-in') return 'Direct Call';
+    return 'Website';
+  }
+
+  /// A converted lead becomes an order in the Online Orders page (the same
+  /// stages and checklist as orders made there), handled by the lead owner
+  /// when they are OS1 / OS2, else by the brand's sales person.
+  String? convertLead(String id, {String category = 'Pendant', DateTime? delivery, num? value}) {
     final i = _leads.indexWhere((l) => l.id == id);
     if (i == -1) return 'Lead not found.';
     final l = _leads[i];
     if (l.isConverted) return 'This lead is already an order.';
     if (!_canEditLead(l)) return 'Only the lead owner, the OSH, the OTM or the CEO can convert it.';
-    final key = WorkflowTemplate.orderKeyFor(l.brand);
-    final t = WorkflowTemplate.byKey(key)!;
-    final steps = eco.stepsFromTemplate(t, inStock: inStock);
-    final filled = [
-      for (var s = 0; s < steps.length; s++) steps[s].copyWith(assignees: _orderPeople(t, steps[s], l.ownerId)),
-    ];
-    final before = eco.workflows.length;
-    final err = eco.createWorkflow(
-      templateKey: key,
-      title: 'Order · ${l.customerName}',
-      steps: filled,
-      inStock: inStock,
-      customer: l.customerName,
-      value: value ?? l.value,
-      source: l.source,
-      leadId: l.id,
+    final owner = eco.allEmployees.where((e) => e.id == l.ownerId).firstOrNull;
+    final ownerRole = owner == null ? '' : EcosystemProvider.workflowRoleOf(owner);
+    final vadivam = l.brand == 'Vadivam';
+    final handler = (ownerRole == 'OS1' || ownerRole == 'OS2')
+        ? owner!
+        : (salesPeople(l.brand).firstOrNull ?? owner);
+    String day(DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    var orderId = 'L${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
+    while (eco.onlineOrders.any((o) => o.orderId.toLowerCase() == orderId.toLowerCase())) {
+      orderId = '${orderId}x';
+    }
+    final order = OnlineOrderModel(
+      orderId: orderId,
+      customerName: l.customerName,
+      salesChannel: orderChannelFor(l.source),
+      handledByEmpId: handler?.id ?? (vadivam ? '67' : '65'),
+      handledByName: handler?.name ?? (vadivam ? 'Nisha' : 'Kaaviya'),
+      brand: l.brand,
+      jewelleryCategory: category,
+      jewelleryRequirements: {if (l.requirement.isNotEmpty) 'notes': l.requirement, 'fromLead': l.id},
+      expectedDeliveryDate: day(delivery ?? DateTime.now().add(const Duration(days: 7))),
+      createdAt: day(DateTime.now()),
+      stages: OnlineOrderModel.createDefaultStages(),
+      checklist: OnlineOrderModel.createDefaultChecklist(),
     );
-    if (err != null) return err;
-    final orderId = eco.workflows.length > before ? eco.workflows.first.id : '';
+    if (!eco.createOnlineOrder(order)) return 'Could not create the order.';
     final updated = l.copyWith(
       label: 'Order Confirmation',
-      orderId: orderId,
+      orderId: order.orderId,
       value: value ?? l.value,
       clearFollowUp: true,
       history: [
         ...l.history,
         {'at': _nowIso, 'by': _me.name, 'text': 'Converted to order'},
+        {'at': _nowIso, 'by': _me.name, 'text': 'Online order #${order.orderId}'},
       ],
     );
     _leads[i] = updated;
     notifyListeners();
     _svc.saveDoc('leads', id, updated.toMap(), what: 'lead');
-    // The order's people can see the customer's number too.
-    eco.customerPhone(l.id).then((p) {
-      if (p != null && p.isNotEmpty && orderId.isNotEmpty) {
-        final w = eco.workflows.where((x) => x.id == orderId).firstOrNull;
-        eco.saveCustomerPhone(orderId, p, {l.ownerId, ...?w?.memberIds}.toList());
-      }
-    });
     return null;
-  }
-
-  /// Default people for an order stage: the lead owner when their role fits
-  /// the stage, else the first person with the stage's main role.
-  List<String> _orderPeople(WorkflowTemplate t, WorkflowStep s, String ownerId) {
-    final tmpl = t.steps.where((x) => x.title == s.title).firstOrNull;
-    final roles = tmpl?.roles ?? const <String>[];
-    final owner = eco.allEmployees.where((e) => e.id == ownerId).firstOrNull;
-    if (owner != null && roles.contains(EcosystemProvider.workflowRoleOf(owner))) {
-      // OSH-led stages keep the OSH; sales stages go to the owner.
-      if (roles.first == EcosystemProvider.workflowRoleOf(owner) || roles.first != 'OSH') return [owner.id];
-    }
-    for (final r in roles) {
-      final p = eco.peopleWithRoles([r]);
-      if (p.isNotEmpty) return [p.first];
-    }
-    return [ownerId];
   }
 
   List<KonarLead> get myLeads => _leads.where((l) => l.ownerId == _me.id).toList();
@@ -398,35 +399,52 @@ class KonarStore extends ChangeNotifier {
   }
 
   // --------------------------------------------------------- Asset Master ---
+  // The Asset Master is the Media Review board's library (media_assets):
+  // CEO-approved = ready stock, published = out. No separate records.
 
-  String? addAsset({required String type, required String brand, required String title, String link = ''}) {
-    if (!KonarAsset.types.containsKey(type)) return 'Pick the asset type.';
-    if (title.trim().isEmpty) return 'Name the asset.';
-    final a = KonarAsset(
-      id: _id('AST'),
-      type: type,
-      brand: brand,
-      title: title.trim(),
-      link: link.trim(),
-      createdBy: _me.id,
-      createdByName: _me.name,
-      createdAt: DateTime.now(),
-    );
-    _assets.insert(0, a);
-    notifyListeners();
-    _svc.saveDoc('konar_assets', a.id, a.toMap(), what: 'asset');
-    return null;
-  }
+  /// Media category -> Konar asset type (older "Reel" uploads count as
+  /// content reels).
+  static String? assetTypeOf(CreativeMediaAsset m) => switch (m.category) {
+        'Content Reel' || 'Reel' => 'content_reel',
+        'Product Reel' => 'product_reel',
+        'Story' => 'story',
+        'Carousel Post' => 'carousel',
+        'Photoshoot' => 'photo',
+        _ => null,
+      };
 
-  String? publishAsset(String id, {List<String> platforms = const [], String link = ''}) {
-    final i = _assets.indexWhere((a) => a.id == id);
-    if (i == -1) return 'Asset not found.';
-    if (!_assets[i].isReady) return 'Already published.';
-    final type = _assets[i].type;
-    final before = readyCount(type);
-    _assets[i] = _assets[i].publish(platforms: platforms, link: link.trim().isEmpty ? null : link.trim());
-    notifyListeners();
-    _svc.saveDoc('konar_assets', id, _assets[i].toMap(), what: 'asset');
+  /// Konar asset type -> the category used in Media Review.
+  static const categoryOf = {
+    'content_reel': 'Content Reel',
+    'product_reel': 'Product Reel',
+    'story': 'Story',
+    'carousel': 'Carousel Post',
+    'photo': 'Photoshoot',
+  };
+
+  List<CreativeMediaAsset> get readyAssets =>
+      eco.mediaAssets.where((m) => m.isApprovedByCeo && assetTypeOf(m) != null).toList();
+  List<CreativeMediaAsset> get publishedAssets =>
+      eco.mediaAssets.where((m) => m.isPublished && assetTypeOf(m) != null).toList();
+
+  int readyCount(String type) => readyAssets.where((m) => assetTypeOf(m) == type).length;
+
+  /// Types below the Konar minimum: type -> (ready, minimum).
+  Map<String, (int, int)> get lowStock => {
+        for (final t in KonarSettings.defaultMinimums.keys)
+          if (readyCount(t) < _settings.minimum(t)) t: (readyCount(t), _settings.minimum(t)),
+      };
+
+  /// Marks a ready asset published (in Media Review) and alerts the OTM when
+  /// that type drops below its minimum.
+  String? publishAsset(String mediaId, {String link = ''}) {
+    final m = eco.mediaAssets.where((x) => x.id == mediaId).firstOrNull;
+    if (m == null) return 'Asset not found.';
+    if (!m.isApprovedByCeo) return 'Only CEO-approved assets can be published.';
+    final type = assetTypeOf(m);
+    final before = type == null ? 0 : readyCount(type);
+    eco.markMediaAssetPublished(assetId: mediaId, publishedUrl: link.trim().isEmpty ? 'All platforms' : link.trim());
+    if (type == null) return null;
     final min = _settings.minimum(type);
     if (min > 0 && before >= min && readyCount(type) < min) {
       eco.postBroadcastNotification(
@@ -440,37 +458,23 @@ class KonarStore extends ChangeNotifier {
     return null;
   }
 
-  int readyCount(String type) => _assets.where((a) => a.type == type && a.isReady).length;
-
-  /// Types below the Konar minimum: type -> (ready, minimum).
-  Map<String, (int, int)> get lowStock => {
-        for (final t in KonarSettings.defaultMinimums.keys)
-          if (readyCount(t) < _settings.minimum(t)) t: (readyCount(t), _settings.minimum(t)),
-      };
-
-  /// Workflow hooks: the Asset Master step adds the asset; publishing marks
-  /// it published (so the stock counts itself).
+  /// Workflow hooks: the Asset Master step puts the finished asset in Media
+  /// Review as CEO-approved (the workflow had the CEO's approval); publishing
+  /// marks it published.
   void onStepComplete(Workflow w, int i) {
     final type = KonarAsset.fromTemplate[w.templateKey];
     if (type == null) return;
     final title = w.steps[i].title;
-    final id = 'AST-${w.id}';
-    if (title == 'Asset Master' && !_assets.any((a) => a.id == id)) {
-      final a = KonarAsset(
+    final id = 'MEDIA-${w.id}';
+    if (title == 'Asset Master') {
+      eco.addApprovedMediaAsset(
         id: id,
-        type: type,
-        brand: w.brand.isEmpty ? 'MN Jewel Park' : w.brand,
         title: w.title,
-        workflowId: w.id,
-        createdBy: _me.id,
-        createdByName: _me.name,
-        createdAt: DateTime.now(),
+        category: categoryOf[type]!,
+        description: 'From the connected to-do "${w.title}"',
       );
-      _assets.insert(0, a);
-      notifyListeners();
-      _svc.saveDoc('konar_assets', a.id, a.toMap(), what: 'asset');
     } else if (title == 'Content Publishing') {
-      if (_assets.any((a) => a.id == id && a.isReady)) publishAsset(id, platforms: const ['All platforms']);
+      if (eco.mediaAssets.any((m) => m.id == id && m.isApprovedByCeo)) publishAsset(id);
     }
   }
 
@@ -612,8 +616,10 @@ class KonarStore extends ChangeNotifier {
   /// This month's Konar targets with what the app counted.
   List<KonarMetric> metricsFor(DateTime month) {
     final t = _settings.target;
-    final orders = eco.workflows.where((w) => w.isOrder && !w.cancelled);
-    final finishedOrders = orders.where((w) => sameMonth(w.finishedAt, month)).toList();
+    // Orders come from the Online Orders page (online_orders).
+    final orders = eco.onlineOrders;
+    final finishedOrders = orders.where((o) => o.status == 'completed' && sameMonth(orderFinishedAt(o), month)).toList();
+    final finishedIds = {for (final o in finishedOrders) o.orderId};
     final monthLeads = _leads.where((l) => sameMonth(l.createdAt, month)).toList();
     final converted = _leads
         .where((l) => l.history.any((h) => h['text'] == 'Converted to order' && sameMonth(DateTime.tryParse(h['at'] ?? ''), month)))
@@ -632,7 +638,8 @@ class KonarStore extends ChangeNotifier {
           area: 'Sales',
           label: 'Order & sale value',
           target: t('sales_value'),
-          actual: finishedOrders.fold<num>(0, (s, w) => s + w.value),
+          // Value of the leads whose order was completed this month.
+          actual: _leads.where((l) => finishedIds.contains(l.orderId)).fold<num>(0, (s, l) => s + l.value),
           unit: '₹'),
       KonarMetric(key: 'conversations', area: 'Sales', label: 'New conversations', target: t('conversations'), actual: monthLeads.length),
       KonarMetric(key: 'conversions', area: 'Sales', label: 'Leads converted', target: t('conversions'), actual: converted),
@@ -655,7 +662,7 @@ class KonarStore extends ChangeNotifier {
           area: 'Website',
           label: 'Online orders',
           target: t('online_orders'),
-          actual: orders.where((w) => sameMonth(w.createdAt, month) && w.source != 'Mobile App').length),
+          actual: orders.where((o) => sameMonth(DateTime.tryParse(o.createdAt), month)).length),
       KonarMetric(
           key: 'whatsapp_leads',
           area: 'WhatsApp',
@@ -667,7 +674,9 @@ class KonarStore extends ChangeNotifier {
           area: 'Mobile app',
           label: 'App orders',
           target: t('app_orders'),
-          actual: orders.where((w) => sameMonth(w.createdAt, month) && w.source == 'Mobile App').length),
+          actual: _leads
+              .where((l) => l.source == 'Mobile App' && l.isConverted && sameMonth(l.updatedAt, month))
+              .length),
       KonarMetric(key: 'schemes', area: 'Mobile app', label: 'Scheme conversions', target: t('schemes'), actual: _finished('app_scheme', month)),
       KonarMetric(
           key: 'google_leads',
@@ -722,10 +731,13 @@ class KonarStore extends ChangeNotifier {
             if (sameMonth(DateTime.tryParse(v), month)) steps++;
           }
         }
-        if (w.isOrder && !w.cancelled && sameMonth(w.finishedAt, month) && (w.createdBy == e.id || w.memberIds.contains(e.id))) {
-          orders++;
-        }
       }
+      orders = eco.onlineOrders
+          .where((o) =>
+              o.status == 'completed' &&
+              sameMonth(orderFinishedAt(o), month) &&
+              (o.reallocatedToEmpId ?? o.handledByEmpId) == e.id)
+          .length;
       final leads = _leads.where((l) => l.createdBy == e.id && sameMonth(l.createdAt, month)).length;
       final designs = _designs.where((d) => d.designerId == e.id && d.isDelivered && sameMonth(d.deliveredAt, month)).length;
       final duties = eco.tasks

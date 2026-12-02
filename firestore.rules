@@ -218,10 +218,7 @@ service cloud.firestore {
     // the people on a workflow tick their own part; everyone signed in reads.
     match /workflows/{wfId} {
       allow read: if signedIn();
-      // Processes: OTM / CEO. Orders: the sales people too (they convert leads).
-      allow create: if isCEO() || isLead()
-        || (signedIn() && request.resource.data.get('kind', 'process') == 'order'
-            && request.resource.data.createdBy == myEmpId());
+      allow create: if isCEO() || isLead();
       allow update: if isAdmin() || isLead()
         || (signedIn() && resource.data.memberIds.hasAny([myEmpId()]));
       allow delete: if isAdmin() || isLead();
@@ -272,13 +269,6 @@ service cloud.firestore {
     match /recurring_duties/{id} {
       allow read: if signedIn();
       allow write: if isCEO() || isLead() || isOTM();
-    }
-
-    // Asset Master stock: the team adds and publishes; leads delete.
-    match /konar_assets/{id} {
-      allow read: if signedIn();
-      allow create, update: if signedIn();
-      allow delete: if isAdmin() || isLead();
     }
 
     // Design desk: anyone asks in their own name; designers deliver and the

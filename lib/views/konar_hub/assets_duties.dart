@@ -9,9 +9,11 @@ import '../../models/konar_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../workflows/workflow_screens.dart';
 import 'online_team_hub.dart';
+import '../media/creative_media_review_board_screen.dart';
+import '../shell/role_hub_widgets.dart';
 
 // ===========================================================================
-// Asset Master stock
+// Asset Master stock (the Media Review library, counted against the minimum)
 // ===========================================================================
 class AssetMasterScreen extends StatefulWidget {
   const AssetMasterScreen({super.key});
@@ -23,85 +25,29 @@ class AssetMasterScreen extends StatefulWidget {
 class _AssetMasterScreenState extends State<AssetMasterScreen> {
   int _tab = 0; // ready, published
 
-  Future<void> _add(EcosystemProvider eco) async {
-    var type = KonarAsset.types.keys.first;
-    var brand = 'MN Jewel Park';
-    final title = TextEditingController();
-    final link = TextEditingController();
-    String? error;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Add a ready asset', style: kitTitle(18)),
-              const SizedBox(height: 10),
-              Wrap(spacing: 6, runSpacing: 4, children: [
-                for (final e in KonarAsset.types.entries)
-                  ChoiceChip(
-                      key: Key('asset_type_${e.key}'),
-                      label: Text(e.value),
-                      selected: type == e.key,
-                      onSelected: (_) => set(() => type = e.key)),
-              ]),
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, children: [
-                for (final b in const ['MN Jewel Park', 'Vadivam'])
-                  ChoiceChip(label: Text(b), selected: brand == b, onSelected: (_) => set(() => brand = b)),
-              ]),
-              const SizedBox(height: 8),
-              TextField(
-                  key: const Key('asset_title'),
-                  controller: title,
-                  decoration: InputDecoration(labelText: 'Name', errorText: error, border: const OutlineInputBorder())),
-              const SizedBox(height: 8),
-              TextField(
-                  controller: link,
-                  decoration: const InputDecoration(labelText: 'Drive / file link (optional)', border: OutlineInputBorder())),
-              const SizedBox(height: 12),
-              FilledButton(
-                key: const Key('asset_save'),
-                onPressed: () {
-                  final err = eco.konar.addAsset(type: type, brand: brand, title: title.text, link: link.text);
-                  if (err != null) {
-                    set(() => error = err);
-                    return;
-                  }
-                  Navigator.pop(ctx);
-                },
-                child: const Text('Add to stock'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final k = eco.konar;
-    final shown = k.assets.where((a) => _tab == 0 ? a.isReady : !a.isReady).toList();
+    final shown = _tab == 0 ? k.readyAssets : k.publishedAssets;
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'Asset Master', subtitle: 'Ready, approved assets vs the Konar minimum'),
+      appBar: const MnAppBar(title: 'Asset Master', subtitle: 'CEO-approved assets vs the Konar minimum'),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('asset_add'),
-        onPressed: () => _add(eco),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add asset'),
+        onPressed: () => openHubScreen(context, const CreativeMediaReviewBoardScreen()),
+        icon: const Icon(Icons.video_collection_rounded),
+        label: const Text('Media Review'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
         children: [
+          Text(
+            'Counted from Media Review: an asset approved by the CEO is ready stock until it is published. '
+            'Upload new assets in Media Review.',
+            style: kitBody(12.5),
+          ),
+          const SizedBox(height: 10),
           for (final t in KonarSettings.defaultMinimums.keys)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -139,8 +85,8 @@ class _AssetMasterScreenState extends State<AssetMasterScreen> {
           const SizedBox(height: 6),
           KitSegmented(
             options: [
-              (Icons.inventory_2_rounded, 'Ready (${k.assets.where((a) => a.isReady).length})'),
-              (Icons.public_rounded, 'Published (${k.assets.where((a) => !a.isReady).length})'),
+              (Icons.inventory_2_rounded, 'Ready (${k.readyAssets.length})'),
+              (Icons.public_rounded, 'Published (${k.publishedAssets.length})'),
             ],
             selected: _tab,
             onSelected: (i) => setState(() => _tab = i),
@@ -150,7 +96,7 @@ class _AssetMasterScreenState extends State<AssetMasterScreen> {
             const KitEmptyState(
               icon: Icons.inventory_2_rounded,
               title: 'Nothing here',
-              message: 'Assets are added when a content workflow finishes its Asset Master step, or with "Add asset".',
+              message: 'Approved assets from Media Review (and finished content workflows) show here.',
             ),
           for (final a in shown)
             Padding(
@@ -165,22 +111,16 @@ class _AssetMasterScreenState extends State<AssetMasterScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(a.title, style: kitTitle(14)),
-                          Text(
-                            [a.typeLabel, a.brand, if (a.workflowId.isNotEmpty) 'from a workflow', 'by ${a.createdByName.split(' ').first}']
-                                .join(' · '),
-                            style: kitBody(12),
-                          ),
-                          if (a.publishedAt != null)
-                            Text('Published ${konarWhen(a.publishedAt!)}${a.platforms.isEmpty ? '' : ' · ${a.platforms.join(', ')}'}',
-                                style: kitBody(12)),
+                          Text('${a.category} · by ${a.creatorName.split(' ').first} · ${konarWhen(a.updatedAt)}',
+                              style: kitBody(12)),
                         ],
                       ),
                     ),
-                    if (a.isReady)
+                    if (a.isApprovedByCeo)
                       TextButton(
                         key: Key('asset_publish_${a.id}'),
                         onPressed: () {
-                          final err = k.publishAsset(a.id, platforms: const ['Instagram', 'Website', 'WhatsApp']);
+                          final err = k.publishAsset(a.id);
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'Marked published.')));
                         },
                         child: const Text('Published'),

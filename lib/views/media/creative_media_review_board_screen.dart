@@ -1029,7 +1029,7 @@ class _CreativeMediaReviewBoardScreenState
     final descController = TextEditingController();
     final driveController = TextEditingController();
     final captionController = TextEditingController();
-    String category = 'Reel';
+    String category = 'Content Reel';
     String collectionTag = '';
     List<String> targetChannels = ['Instagram'];
     bool isUploadingToDrive = false;
@@ -1133,7 +1133,7 @@ class _CreativeMediaReviewBoardScreenState
                         fontSize: 12, color: AppColors.textDark),
                     decoration: const InputDecoration(
                         border: OutlineInputBorder()),
-                    items: ['Reel', 'Photoshoot', 'Catalog Banner', 'Story']
+                    items: ['Content Reel', 'Product Reel', 'Story', 'Carousel Post', 'Reel', 'Photoshoot', 'Catalog Banner']
                         .map((c) => DropdownMenuItem(
                             value: c, child: Text(c)))
                         .toList(),
