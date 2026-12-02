@@ -1,0 +1,766 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/employee_model.dart';
+import '../models/konar_models.dart';
+import '../models/task_model.dart';
+import '../models/workflow_model.dart';
+import '../services/firebase_employee_service.dart';
+import 'ecosystem_provider.dart';
+
+/// The online team's Konar records (leads, duties, Asset Master, design desk,
+/// AC reports, targets) kept in step with the database. Owned by
+/// [EcosystemProvider] (`eco.konar`); every change also refreshes screens
+/// watching the provider.
+class KonarStore extends ChangeNotifier {
+  KonarStore(this.eco);
+
+  final EcosystemProvider eco;
+  final FirebaseEmployeeService _svc = FirebaseEmployeeService();
+  final List<StreamSubscription> _subs = [];
+
+  List<KonarLead> _leads = [];
+  List<RecurringDuty> _duties = [];
+  List<KonarAsset> _assets = [];
+  List<DesignRequest> _designs = [];
+  List<AcReport> _acReports = [];
+  KonarSettings _settings = const KonarSettings();
+
+  List<KonarLead> get leads => List.unmodifiable(_leads);
+  List<RecurringDuty> get duties => List.unmodifiable(_duties);
+  List<KonarAsset> get assets => List.unmodifiable(_assets);
+  List<DesignRequest> get designs => List.unmodifiable(_designs);
+  List<AcReport> get acReports => List.unmodifiable(_acReports);
+  KonarSettings get settings => _settings;
+
+  Employee get _me => eco.currentEmployee;
+  String get _role => EcosystemProvider.workflowRoleOf(_me);
+  /// Unique even when several are made in the same instant (the phone's
+  /// clock is not fine enough on its own).
+  static int _seq = 0;
+  String _id(String prefix) => '$prefix-${DateTime.now().millisecondsSinceEpoch}-${(_seq++).toRadixString(36)}';
+  String _nameOf(String id) => eco.allEmployees.where((e) => e.id == id).firstOrNull?.name ?? id;
+  String get _nowIso => DateTime.now().toIso8601String();
+
+  // ------------------------------------------------------------ sync ---
+
+  void subscribe() {
+    cancel();
+    void listen(String col, void Function(List<Map<String, dynamic>>) onRows) {
+      try {
+        _subs.add(_svc.streamCollection(col).listen(onRows, onError: (e) => debugPrint('$col stream note: $e')));
+      } catch (e) {
+        debugPrint('$col stream error: $e');
+      }
+    }
+
+    listen('leads', (rows) {
+      _leads = [for (final r in rows) KonarLead.fromMap(r)]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      notifyListeners();
+    });
+    listen('recurring_duties', (rows) {
+      _duties = [for (final r in rows) RecurringDuty.fromMap(r)]..sort((a, b) => a.name.compareTo(b.name));
+      notifyListeners();
+      syncMyDutyTodos();
+    });
+    listen('konar_assets', (rows) {
+      _assets = [for (final r in rows) KonarAsset.fromMap(r)]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      notifyListeners();
+    });
+    listen('design_requests', (rows) {
+      _designs = [for (final r in rows) DesignRequest.fromMap(r)]..sort((a, b) => b.receivedAt.compareTo(a.receivedAt));
+      notifyListeners();
+    });
+    listen('ac_reports', (rows) {
+      _acReports = [for (final r in rows) AcReport.fromMap(r)]..sort((a, b) => b.id.compareTo(a.id));
+      notifyListeners();
+    });
+    listen('workflow_templates', (rows) {
+      WorkflowTemplate.savedTemplates
+        ..clear()
+        ..addEntries([
+          for (final r in rows)
+            if ('${r['key'] ?? r['id'] ?? ''}'.isNotEmpty) MapEntry('${r['key'] ?? r['id']}', WorkflowTemplate.fromMap(r)),
+        ]);
+      notifyListeners();
+    });
+    try {
+      _subs.add(_svc.streamDoc('app_settings', 'konar').listen((m) {
+        _settings = KonarSettings.fromMap(m);
+        notifyListeners();
+      }, onError: (e) => debugPrint('Konar settings note: $e')));
+    } catch (_) {}
+  }
+
+  void cancel() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+  }
+
+  // ------------------------------------------------------- permissions ---
+
+  bool get isOnlineOrSupport =>
+      _me.isCeo || _me.isExternalSupport || _me.dept.toLowerCase().contains('online') || eco.canStartWorkflows;
+  bool get canManage => eco.canStartWorkflows; // OTM + CEO
+  bool get canAddLeads => const {'OS1', 'OS2', 'OSH', 'OTM', 'CEO'}.contains(_role) || canManage;
+  bool get isOsh => _role == 'OSH';
+  bool get canAssignLeads => isOsh || canManage;
+  bool get isAc => _role == 'AC';
+
+  /// Designers (Konar decision): the OTM and the outside support staff.
+  List<Employee> get designers => eco.allEmployees
+      .where((e) => !e.isCeo && (e.isOtm || e.isExternalSupport || EcosystemProvider.workflowRoleOf(e) == 'OTM'))
+      .toList()
+    ..sort((a, b) => a.name.compareTo(b.name));
+  bool get isDesigner => designers.any((e) => e.id == _me.id);
+
+  List<Employee> salesPeople([String? brand]) {
+    final roles = brand == null ? {'OS1', 'OS2', 'OSH'} : (brand == 'Vadivam' ? {'OS2'} : {'OS1'});
+    return eco.allEmployees.where((e) => roles.contains(EcosystemProvider.workflowRoleOf(e))).toList();
+  }
+
+  // --------------------------------------------------------------- leads ---
+
+  String? addLead({
+    required String customerName,
+    String phone = '',
+    required String source,
+    required String brand,
+    String requirement = '',
+    bool isAd = false,
+    num value = 0,
+    DateTime? nextFollowUp,
+    String? ownerId,
+  }) {
+    if (!canAddLeads) return 'Only OS1, OS2, the OSH, the OTM or the CEO add leads.';
+    if (customerName.trim().length < 2) return 'Write the customer name.';
+    if (!KonarLead.sources.contains(source)) return 'Pick where the lead came from.';
+    // Ad leads go to the OSH first, who assigns them (Konar p32).
+    final osh = eco.peopleWithRoles(['OSH']);
+    final owner = isAd && osh.isNotEmpty ? osh.first : (ownerId ?? _me.id);
+    final lead = KonarLead(
+      id: _id('LEAD'),
+      source: source,
+      brand: brand,
+      customerName: customerName.trim(),
+      requirement: requirement.trim(),
+      label: 'New Lead',
+      ownerId: owner,
+      ownerName: _nameOf(owner),
+      nextFollowUp: nextFollowUp,
+      value: value,
+      isAd: isAd,
+      createdBy: _me.id,
+      createdByName: _me.name,
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      history: [
+        {'at': _nowIso, 'by': _me.name, 'text': 'Lead added from $source${isAd ? ' (ad)' : ''}'},
+      ],
+    );
+    _leads.insert(0, lead);
+    notifyListeners();
+    _svc.saveDoc('leads', lead.id, lead.toMap(), what: 'lead');
+    if (phone.trim().isNotEmpty) eco.saveCustomerPhone(lead.id, phone, {owner, _me.id}.toList());
+    if (owner != _me.id) {
+      eco.postBroadcastNotification(
+        title: isAd ? '📣 Ad lead to assign: ${lead.customerName}' : '🧲 New lead for you: ${lead.customerName}',
+        content: '${lead.brand} · $source${requirement.trim().isEmpty ? '' : ' · ${requirement.trim()}'}',
+        senderName: _me.name,
+        senderRole: _me.role,
+        targetEmpIds: [owner],
+      );
+    }
+    return null;
+  }
+
+  KonarLead? leadById(String id) => _leads.where((l) => l.id == id).firstOrNull;
+
+  bool _canEditLead(KonarLead l) => l.ownerId == _me.id || l.createdBy == _me.id || canAssignLeads;
+
+  /// Change a lead's label, owner (OSH / OTM / CEO), next follow-up, value
+  /// or requirement, with a line in its history.
+  String? updateLead(
+    String id, {
+    String? label,
+    String? ownerId,
+    DateTime? nextFollowUp,
+    bool clearFollowUp = false,
+    num? value,
+    String? note,
+  }) {
+    final i = _leads.indexWhere((l) => l.id == id);
+    if (i == -1) return 'Lead not found.';
+    final l = _leads[i];
+    if (!_canEditLead(l)) return 'Only the lead owner, the OSH, the OTM or the CEO can change it.';
+    if (ownerId != null && ownerId != l.ownerId && !canAssignLeads) return 'Only the OSH, the OTM or the CEO assign leads.';
+    if (label != null && !KonarLead.labels.contains(label)) return 'Unknown label.';
+    final lines = <String>[
+      if (label != null && label != l.label) 'Label: $label',
+      if (ownerId != null && ownerId != l.ownerId) 'Assigned to ${_nameOf(ownerId)}',
+      if (nextFollowUp != null) 'Follow up ${_fmt(nextFollowUp)}',
+      if (value != null && value != l.value) 'Value ₹$value',
+      if ((note ?? '').trim().isNotEmpty) note!.trim(),
+    ];
+    final updated = l.copyWith(
+      label: label,
+      ownerId: ownerId,
+      ownerName: ownerId == null ? null : _nameOf(ownerId),
+      nextFollowUp: nextFollowUp,
+      clearFollowUp: clearFollowUp,
+      value: value,
+      history: [
+        ...l.history,
+        if (lines.isNotEmpty) {'at': _nowIso, 'by': _me.name, 'text': lines.join(' · ')},
+      ],
+    );
+    _leads[i] = updated;
+    notifyListeners();
+    _svc.saveDoc('leads', id, updated.toMap(), what: 'lead');
+    if (ownerId != null && ownerId != l.ownerId) {
+      eco.postBroadcastNotification(
+        title: '🧲 Lead assigned to you: ${l.customerName}',
+        content: '${l.brand} · ${l.source} · ${updated.label}',
+        senderName: _me.name,
+        senderRole: _me.role,
+        targetEmpIds: [ownerId],
+      );
+    }
+    return null;
+  }
+
+  /// A converted lead starts its order workflow (13 stages, brand track).
+  String? convertLead(String id, {bool inStock = false, num? value}) {
+    final i = _leads.indexWhere((l) => l.id == id);
+    if (i == -1) return 'Lead not found.';
+    final l = _leads[i];
+    if (l.isConverted) return 'This lead is already an order.';
+    if (!_canEditLead(l)) return 'Only the lead owner, the OSH, the OTM or the CEO can convert it.';
+    final key = WorkflowTemplate.orderKeyFor(l.brand);
+    final t = WorkflowTemplate.byKey(key)!;
+    final steps = eco.stepsFromTemplate(t, inStock: inStock);
+    final filled = [
+      for (var s = 0; s < steps.length; s++) steps[s].copyWith(assignees: _orderPeople(t, steps[s], l.ownerId)),
+    ];
+    final before = eco.workflows.length;
+    final err = eco.createWorkflow(
+      templateKey: key,
+      title: 'Order · ${l.customerName}',
+      steps: filled,
+      inStock: inStock,
+      customer: l.customerName,
+      value: value ?? l.value,
+      source: l.source,
+      leadId: l.id,
+    );
+    if (err != null) return err;
+    final orderId = eco.workflows.length > before ? eco.workflows.first.id : '';
+    final updated = l.copyWith(
+      label: 'Order Confirmation',
+      orderId: orderId,
+      value: value ?? l.value,
+      clearFollowUp: true,
+      history: [
+        ...l.history,
+        {'at': _nowIso, 'by': _me.name, 'text': 'Converted to order'},
+      ],
+    );
+    _leads[i] = updated;
+    notifyListeners();
+    _svc.saveDoc('leads', id, updated.toMap(), what: 'lead');
+    // The order's people can see the customer's number too.
+    eco.customerPhone(l.id).then((p) {
+      if (p != null && p.isNotEmpty && orderId.isNotEmpty) {
+        final w = eco.workflows.where((x) => x.id == orderId).firstOrNull;
+        eco.saveCustomerPhone(orderId, p, {l.ownerId, ...?w?.memberIds}.toList());
+      }
+    });
+    return null;
+  }
+
+  /// Default people for an order stage: the lead owner when their role fits
+  /// the stage, else the first person with the stage's main role.
+  List<String> _orderPeople(WorkflowTemplate t, WorkflowStep s, String ownerId) {
+    final tmpl = t.steps.where((x) => x.title == s.title).firstOrNull;
+    final roles = tmpl?.roles ?? const <String>[];
+    final owner = eco.allEmployees.where((e) => e.id == ownerId).firstOrNull;
+    if (owner != null && roles.contains(EcosystemProvider.workflowRoleOf(owner))) {
+      // OSH-led stages keep the OSH; sales stages go to the owner.
+      if (roles.first == EcosystemProvider.workflowRoleOf(owner) || roles.first != 'OSH') return [owner.id];
+    }
+    for (final r in roles) {
+      final p = eco.peopleWithRoles([r]);
+      if (p.isNotEmpty) return [p.first];
+    }
+    return [ownerId];
+  }
+
+  List<KonarLead> get myLeads => _leads.where((l) => l.ownerId == _me.id).toList();
+  List<KonarLead> get dueFollowUps =>
+      _leads.where((l) => l.isFollowUpDue() && (l.ownerId == _me.id || canAssignLeads)).toList()
+        ..sort((a, b) => a.nextFollowUp!.compareTo(b.nextFollowUp!));
+  List<KonarLead> get adLeadsToAssign => _leads.where((l) => l.isAd && !l.isConverted && eco.peopleWithRoles(['OSH']).contains(l.ownerId) && l.label == 'New Lead').toList();
+
+  // ----------------------------------------------------- recurring duties ---
+
+  String? saveDuty({
+    String? id,
+    required String name,
+    String note = '',
+    required List<String> ownerIds,
+    required List<String> times,
+    int everyDays = 1,
+    bool needsProof = true,
+    bool active = true,
+  }) {
+    if (!canManage) return 'Only the OTM or the CEO set duties.';
+    if (name.trim().isEmpty) return 'Name the duty.';
+    if (ownerIds.isEmpty) return 'Pick who does it.';
+    if (times.isEmpty) return 'Add at least one time.';
+    final existing = id == null ? null : _duties.where((d) => d.id == id).firstOrNull;
+    final duty = existing?.copyWith(
+          name: name.trim(),
+          note: note.trim(),
+          ownerIds: ownerIds,
+          times: times,
+          everyDays: everyDays,
+          needsProof: needsProof,
+          active: active,
+        ) ??
+        RecurringDuty(
+          id: _id('DUTY'),
+          name: name.trim(),
+          note: note.trim(),
+          ownerIds: ownerIds,
+          times: times,
+          everyDays: everyDays,
+          startDay: konarDayKey(DateTime.now()),
+          needsProof: needsProof,
+          active: active,
+        );
+    _duties = [..._duties.where((d) => d.id != duty.id), duty]..sort((a, b) => a.name.compareTo(b.name));
+    notifyListeners();
+    _svc.saveDoc('recurring_duties', duty.id, duty.toMap(), what: 'duty');
+    syncMyDutyTodos();
+    return null;
+  }
+
+  void deleteDuty(String id) {
+    if (!canManage) return;
+    _duties.removeWhere((d) => d.id == id);
+    notifyListeners();
+    _svc.deleteDoc('recurring_duties', id, what: 'duty');
+  }
+
+  /// The duties from the Konar book (p22, p26, p33, p35), with owners by role.
+  int addKonarDuties() {
+    if (!canManage) return 0;
+    List<String> by(List<String> roles) => eco.peopleWithRoles(roles);
+    final plan = <(String, String, List<String>, List<String>, int)>[
+      ('Gold rate: website & app', 'Update the gold rate on the website and the app', by(['ECE']), ['10:30 AM', '04:00 PM'], 1),
+      ('Gold rate: WhatsApp channel', 'Post the gold rate on the WhatsApp channel', by(['OSS']), ['10:30 AM', '04:00 PM'], 1),
+      ('App push notification', 'Send the day\'s push notification', by(['ECE']), ['11:00 AM'], 1),
+      ('Website banner change', 'Change the website banner', by(['ECE']), ['12:00 PM'], 7),
+      ('App banner change', 'Change the app banner', by(['ECE']), ['12:00 PM'], 3),
+      ('Counter product check', 'Counter-wise product selection with the counter salespeople', by(['VPE', 'ASS.VPE']),
+          ['11:30 AM'], 3),
+    ];
+    var added = 0;
+    for (final p in plan) {
+      if (_duties.any((d) => d.name == p.$1)) continue;
+      if (p.$3.isEmpty) continue;
+      if (saveDuty(name: p.$1, note: p.$2, ownerIds: p.$3, times: p.$4, everyDays: p.$5) == null) added++;
+    }
+    return added;
+  }
+
+  /// Puts today's duties of the signed-in person on their to-do list (once:
+  /// the to-do id is fixed per duty, day and time).
+  void syncMyDutyTodos() {
+    final me = _me.id;
+    if (me.isEmpty) return;
+    final today = DateTime.now();
+    for (final d in _duties) {
+      if (!d.ownerIds.contains(me) || !d.isDueOn(today)) continue;
+      for (final t in d.times) {
+        eco.ensureDutyTodo(
+          id: d.todoId(today, t),
+          title: d.name,
+          due: t,
+          description: [if (d.note.isNotEmpty) d.note, if (d.needsProof) 'Photo needed as proof.'].join(' '),
+          needsProof: d.needsProof,
+        );
+      }
+    }
+  }
+
+  // --------------------------------------------------------- Asset Master ---
+
+  String? addAsset({required String type, required String brand, required String title, String link = ''}) {
+    if (!KonarAsset.types.containsKey(type)) return 'Pick the asset type.';
+    if (title.trim().isEmpty) return 'Name the asset.';
+    final a = KonarAsset(
+      id: _id('AST'),
+      type: type,
+      brand: brand,
+      title: title.trim(),
+      link: link.trim(),
+      createdBy: _me.id,
+      createdByName: _me.name,
+      createdAt: DateTime.now(),
+    );
+    _assets.insert(0, a);
+    notifyListeners();
+    _svc.saveDoc('konar_assets', a.id, a.toMap(), what: 'asset');
+    return null;
+  }
+
+  String? publishAsset(String id, {List<String> platforms = const [], String link = ''}) {
+    final i = _assets.indexWhere((a) => a.id == id);
+    if (i == -1) return 'Asset not found.';
+    if (!_assets[i].isReady) return 'Already published.';
+    final type = _assets[i].type;
+    final before = readyCount(type);
+    _assets[i] = _assets[i].publish(platforms: platforms, link: link.trim().isEmpty ? null : link.trim());
+    notifyListeners();
+    _svc.saveDoc('konar_assets', id, _assets[i].toMap(), what: 'asset');
+    final min = _settings.minimum(type);
+    if (min > 0 && before >= min && readyCount(type) < min) {
+      eco.postBroadcastNotification(
+        title: '📉 Low stock: ${KonarAsset.types[type]}',
+        content: 'Only ${readyCount(type)} ready (minimum $min). Start a new workflow to refill the Asset Master.',
+        senderName: 'Asset Master',
+        senderRole: 'Konar',
+        targetEmpIds: eco.peopleWithRoles(['OTM']),
+      );
+    }
+    return null;
+  }
+
+  int readyCount(String type) => _assets.where((a) => a.type == type && a.isReady).length;
+
+  /// Types below the Konar minimum: type -> (ready, minimum).
+  Map<String, (int, int)> get lowStock => {
+        for (final t in KonarSettings.defaultMinimums.keys)
+          if (readyCount(t) < _settings.minimum(t)) t: (readyCount(t), _settings.minimum(t)),
+      };
+
+  /// Workflow hooks: the Asset Master step adds the asset; publishing marks
+  /// it published (so the stock counts itself).
+  void onStepComplete(Workflow w, int i) {
+    final type = KonarAsset.fromTemplate[w.templateKey];
+    if (type == null) return;
+    final title = w.steps[i].title;
+    final id = 'AST-${w.id}';
+    if (title == 'Asset Master' && !_assets.any((a) => a.id == id)) {
+      final a = KonarAsset(
+        id: id,
+        type: type,
+        brand: w.brand.isEmpty ? 'MN Jewel Park' : w.brand,
+        title: w.title,
+        workflowId: w.id,
+        createdBy: _me.id,
+        createdByName: _me.name,
+        createdAt: DateTime.now(),
+      );
+      _assets.insert(0, a);
+      notifyListeners();
+      _svc.saveDoc('konar_assets', a.id, a.toMap(), what: 'asset');
+    } else if (title == 'Content Publishing') {
+      if (_assets.any((a) => a.id == id && a.isReady)) publishAsset(id, platforms: const ['All platforms']);
+    }
+  }
+
+  // ------------------------------------------------------------ Design desk ---
+
+  /// p56: someone with a delivered design they have not rated cannot ask
+  /// for the next one.
+  DesignRequest? get myUnratedDesign =>
+      _designs.where((d) => d.requesterId == _me.id && d.awaitingRating).firstOrNull;
+
+  String? requestDesign({required String requirement, String customerName = '', String? team}) {
+    final unrated = myUnratedDesign;
+    if (unrated != null) return 'Please rate your last design first (${_short(unrated.requirement)}).';
+    if (requirement.trim().length < 5) return 'Describe the design you need.';
+    final r = DesignRequest(
+      id: _id('DSN'),
+      requesterId: _me.id,
+      requesterName: _me.name,
+      team: team ?? (_me.dept.isEmpty ? _me.role : _me.dept),
+      requirement: requirement.trim(),
+      customerName: customerName.trim(),
+      receivedAt: DateTime.now(),
+    );
+    _designs.insert(0, r);
+    notifyListeners();
+    _svc.saveDoc('design_requests', r.id, r.toMap(), what: 'design request');
+    eco.postBroadcastNotification(
+      title: '🎨 New design request (24 h)',
+      content: '${_me.name}: ${_short(r.requirement)}',
+      senderName: _me.name,
+      senderRole: _me.role,
+      targetEmpIds: [for (final d in designers) d.id],
+    );
+    return null;
+  }
+
+  String? _updateDesign(String id, DesignRequest Function(DesignRequest) change, {String? Function(DesignRequest)? guard}) {
+    final i = _designs.indexWhere((d) => d.id == id);
+    if (i == -1) return 'Request not found.';
+    final g = guard?.call(_designs[i]);
+    if (g != null) return g;
+    _designs[i] = change(_designs[i]);
+    notifyListeners();
+    _svc.saveDoc('design_requests', id, _designs[i].toMap(), what: 'design request');
+    return null;
+  }
+
+  /// A designer takes the request (or the OTM gives it to one).
+  String? takeDesign(String id, {String? designerId}) {
+    final who = designerId ?? _me.id;
+    if (designerId != null && designerId != _me.id && !canManage) return 'Only the OTM assigns designs.';
+    if (!designers.any((e) => e.id == who)) return 'Only the OTM and the outside support staff design.';
+    return _updateDesign(id, (d) => d.copyWith(designerId: who, designerName: _nameOf(who), status: 'in_progress'),
+        guard: (d) => d.isDelivered ? 'Already delivered.' : null);
+  }
+
+  String? deliverDesign(String id, String note) {
+    if (!isDesigner && !canManage) return 'Only the OTM and the outside support staff deliver designs.';
+    if (note.trim().length < 2) return 'Write what you delivered (link or note).';
+    final err = _updateDesign(
+      id,
+      (d) => d.copyWith(status: 'delivered', deliveredAt: DateTime.now(), deliveryNote: note.trim(),
+          designerId: d.designerId.isEmpty ? _me.id : null, designerName: d.designerId.isEmpty ? _me.name : null),
+      guard: (d) => d.isDelivered
+          ? 'Already delivered.'
+          : (d.designerId.isNotEmpty && d.designerId != _me.id && !canManage ? 'Another designer has this one.' : null),
+    );
+    if (err != null) return err;
+    final d = _designs.firstWhere((x) => x.id == id);
+    eco.postBroadcastNotification(
+      title: '🎨 Your design is ready',
+      content: '${_short(d.requirement)} · ${d.onTime ? 'on time' : 'late'}. Please rate it.',
+      senderName: _me.name,
+      senderRole: _me.role,
+      targetEmpIds: [d.requesterId],
+    );
+    return null;
+  }
+
+  String? rateDesign(String id, {required int team, int customer = 0}) {
+    if (team < 1 || team > 5) return 'Give 1 to 5 stars.';
+    return _updateDesign(id, (d) => d.copyWith(teamRating: team, customerRating: customer),
+        guard: (d) => !d.isDelivered
+            ? 'Rate it after it is delivered.'
+            : (d.requesterId != _me.id && !canManage ? 'Only the person who asked rates it.' : null));
+  }
+
+  // ------------------------------------------------------- AC weekly report ---
+
+  bool get canSubmitAc => isAc || canManage;
+  AcReport? reportForWeek(String week) => _acReports.where((r) => r.id == week).firstOrNull;
+  bool get acDueThisWeek => isAc && reportForWeek(konarWeekKey(DateTime.now())) == null;
+
+  String? submitAcReport({required String week, required List<AcChannelRow> rows, String note = ''}) {
+    if (!canSubmitAc) return 'Only the AC (or the OTM / CEO) submits this report.';
+    if (rows.every((r) => r.allocated == 0 && r.used == 0 && r.leads == 0)) return 'Fill in at least one channel.';
+    for (final r in rows) {
+      if (r.used > r.allocated && r.allocated > 0) return '${r.channel}: used is more than allocated.';
+      if (r.conversions > r.leads) return '${r.channel}: more conversions than leads.';
+    }
+    final rep = AcReport(
+      id: week,
+      rows: rows,
+      note: note.trim(),
+      submittedBy: _me.id,
+      submittedByName: _me.name,
+      submittedAt: DateTime.now(),
+    );
+    _acReports = [..._acReports.where((r) => r.id != week), rep]..sort((a, b) => b.id.compareTo(a.id));
+    notifyListeners();
+    _svc.saveDoc('ac_reports', week, rep.toMap(), what: 'AC report');
+    eco.postBroadcastNotification(
+      title: '📊 AC weekly report: week of ${_fmtDay(week)}',
+      content: 'Budget ₹${rep.used} of ₹${rep.allocated} · ${rep.leads} leads · ${rep.conversions} conversions',
+      senderName: _me.name,
+      senderRole: _me.role,
+      targetEmpIds: [for (final e in eco.allEmployees) if (e.isCeo) e.id],
+    );
+    return null;
+  }
+
+  // ------------------------------------------------------------ settings ---
+
+  String? saveSettings(KonarSettings s) {
+    if (!canManage) return 'Only the OTM or the CEO change targets.';
+    _settings = s;
+    notifyListeners();
+    _svc.saveDoc('app_settings', 'konar', s.toMap(), what: 'Konar targets');
+    return null;
+  }
+
+  // ------------------------------------------------------------- targets ---
+
+  int _finished(String key, DateTime month, {String? brand}) => eco.workflows
+      .where((w) =>
+          w.templateKey == key && !w.cancelled && sameMonth(w.finishedAt, month) && (brand == null || w.brand == brand))
+      .length;
+
+  /// This month's Konar targets with what the app counted.
+  List<KonarMetric> metricsFor(DateTime month) {
+    final t = _settings.target;
+    final orders = eco.workflows.where((w) => w.isOrder && !w.cancelled);
+    final finishedOrders = orders.where((w) => sameMonth(w.finishedAt, month)).toList();
+    final monthLeads = _leads.where((l) => sameMonth(l.createdAt, month)).toList();
+    final converted = _leads
+        .where((l) => l.history.any((h) => h['text'] == 'Converted to order' && sameMonth(DateTime.tryParse(h['at'] ?? ''), month)))
+        .length;
+    final delivered = _designs.where((d) => d.isDelivered && sameMonth(d.deliveredAt, month)).toList();
+    final avgHours = delivered.isEmpty
+        ? 0
+        : (delivered.fold<double>(0, (s, d) => s + (d.hoursTaken ?? 0)) / delivered.length * 10).round() / 10;
+    final acWeeks = _acReports.where((r) => sameMonth(DateTime.tryParse(r.id), month)).length;
+    int listings(String brand) =>
+        _finished('website_listing', month, brand: brand) +
+        (brand == 'MN Jewel Park' ? _finished('website_listing', month, brand: '') : 0);
+    return [
+      KonarMetric(
+          key: 'sales_value',
+          area: 'Sales',
+          label: 'Order & sale value',
+          target: t('sales_value'),
+          actual: finishedOrders.fold<num>(0, (s, w) => s + w.value),
+          unit: '₹'),
+      KonarMetric(key: 'conversations', area: 'Sales', label: 'New conversations', target: t('conversations'), actual: monthLeads.length),
+      KonarMetric(key: 'conversions', area: 'Sales', label: 'Leads converted', target: t('conversions'), actual: converted),
+      KonarMetric(
+          key: 'happy_customers',
+          area: 'Sales',
+          label: 'Happy customers',
+          target: t('happy_customers'),
+          actual: finishedOrders.length),
+      KonarMetric(
+          key: 'content_reels', area: 'Instagram', label: 'Content reels', target: t('content_reels'), actual: _finished('content_reel', month)),
+      KonarMetric(
+          key: 'product_reels', area: 'Instagram', label: 'Product reels', target: t('product_reels'), actual: _finished('product_reel', month)),
+      KonarMetric(key: 'stories', area: 'Instagram', label: 'Stories', target: t('stories'), actual: _finished('stories', month)),
+      KonarMetric(key: 'carousels', area: 'Instagram', label: 'Carousel posts', target: t('carousels'), actual: _finished('carousel', month)),
+      KonarMetric(key: 'listings_mn', area: 'Website', label: 'MN Jewel Park listings', target: t('listings_mn'), actual: listings('MN Jewel Park')),
+      KonarMetric(key: 'listings_vadivam', area: 'Website', label: 'Vadivam listings', target: t('listings_vadivam'), actual: listings('Vadivam')),
+      KonarMetric(
+          key: 'online_orders',
+          area: 'Website',
+          label: 'Online orders',
+          target: t('online_orders'),
+          actual: orders.where((w) => sameMonth(w.createdAt, month) && w.source != 'Mobile App').length),
+      KonarMetric(
+          key: 'whatsapp_leads',
+          area: 'WhatsApp',
+          label: 'WhatsApp enquiries',
+          target: t('whatsapp_leads'),
+          actual: monthLeads.where((l) => l.source.startsWith('WhatsApp')).length),
+      KonarMetric(
+          key: 'app_orders',
+          area: 'Mobile app',
+          label: 'App orders',
+          target: t('app_orders'),
+          actual: orders.where((w) => sameMonth(w.createdAt, month) && w.source == 'Mobile App').length),
+      KonarMetric(key: 'schemes', area: 'Mobile app', label: 'Scheme conversions', target: t('schemes'), actual: _finished('app_scheme', month)),
+      KonarMetric(
+          key: 'google_leads',
+          area: 'Google',
+          label: 'Google leads',
+          target: t('google_leads'),
+          actual: monthLeads.where((l) => l.source == 'Google').length),
+      KonarMetric(key: 'blogs', area: 'Google', label: 'SEO blogs', target: t('blogs'), actual: _finished('blog', month)),
+      KonarMetric(
+          key: 'design_hours',
+          area: 'Design',
+          label: 'Average design time',
+          target: t('design_hours'),
+          actual: avgHours,
+          unit: 'h',
+          lowerIsBetter: true,
+          hasData: delivered.isNotEmpty),
+      KonarMetric(key: 'ac_reports', area: 'Reports', label: 'AC weekly reports', target: t('ac_reports'), actual: acWeeks),
+    ];
+  }
+
+  /// What the app counted for one day, by scorecard item ("channel.item").
+  Map<String, int> dayCounts(DateTime day) {
+    int done(String key) => eco.workflows
+        .where((w) {
+          final f = w.finishedAt;
+          return w.templateKey == key && !w.cancelled && f != null && konarDayKey(f) == konarDayKey(day);
+        })
+        .length;
+    return {
+      'instagram.contentReel': done('content_reel'),
+      'instagram.productReel': done('product_reel'),
+      'instagram.stories': done('stories'),
+      'instagram.carousel': done('carousel'),
+      'listing.website': done('website_listing'),
+      'google.blog': done('blog'),
+    };
+  }
+
+  /// Who moved which number this month.
+  List<KonarContribution> contributions(DateTime month) {
+    final out = <KonarContribution>[];
+    for (final e in eco.allEmployees) {
+      var steps = 0;
+      var orders = 0;
+      for (final w in eco.workflows) {
+        for (final s in w.steps) {
+          for (final v in [
+            for (final x in s.doneBy.entries) if (x.key == e.id) x.value,
+            for (final x in s.checkedBy.entries) if (x.key == e.id) x.value,
+          ]) {
+            if (sameMonth(DateTime.tryParse(v), month)) steps++;
+          }
+        }
+        if (w.isOrder && !w.cancelled && sameMonth(w.finishedAt, month) && (w.createdBy == e.id || w.memberIds.contains(e.id))) {
+          orders++;
+        }
+      }
+      final leads = _leads.where((l) => l.createdBy == e.id && sameMonth(l.createdAt, month)).length;
+      final designs = _designs.where((d) => d.designerId == e.id && d.isDelivered && sameMonth(d.deliveredAt, month)).length;
+      final duties = eco.tasks
+          .where((t) => t.empId == e.id && t.id.startsWith('DUTY-') && t.isCompleted && sameMonth(DateTime.tryParse(t.forDate ?? ''), month))
+          .length;
+      final c = KonarContribution(
+        empId: e.id,
+        name: e.name,
+        stepsDone: steps,
+        leadsAdded: leads,
+        ordersDone: orders,
+        designsDelivered: designs,
+        dutiesDone: duties,
+      );
+      if (c.total > 0) out.add(c);
+    }
+    out.sort((a, b) => b.total.compareTo(a.total));
+    return out;
+  }
+
+  // ------------------------------------------------------------- helpers ---
+
+  static String _short(String s) => s.length > 60 ? '${s.substring(0, 57)}...' : s;
+  static const _m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _fmt(DateTime d) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '${d.day} ${_m[d.month - 1]} $h:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  static String _fmtDay(String key) {
+    final d = DateTime.tryParse(key);
+    return d == null ? key : '${d.day} ${_m[d.month - 1]}';
+  }
+
+  /// For tests: today's to-dos made from duties for [empId].
+  @visibleForTesting
+  List<TaskItem> dutyTodosOf(String empId) => eco.tasks.where((t) => t.empId == empId && t.id.startsWith('DUTY-')).toList();
+}

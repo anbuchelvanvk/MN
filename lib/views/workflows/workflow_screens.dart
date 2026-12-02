@@ -8,6 +8,7 @@ import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/pillar_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../services/image_optimization_service.dart';
+import '../../models/konar_models.dart';
 import '../../models/workflow_model.dart';
 import '../../providers/ecosystem_provider.dart';
 
@@ -26,45 +27,87 @@ String _stateLabel(Workflow w, int i) {
   final step = w.steps[i];
   return switch (s) {
     WorkflowStepState.done => 'Done',
-    WorkflowStepState.partial => 'Partially done · ${step.doneCount} of ${step.assignees.length}',
+    WorkflowStepState.partial => step.waitingForCheck
+        ? 'Waiting for the check'
+        : (step.everyoneDone && !step.photoOk
+            ? 'Photo needed'
+            : 'Partially done · ${step.doneCount} of ${step.assignees.length}'),
     WorkflowStepState.active => 'In progress · 0 of ${step.assignees.length}',
     WorkflowStepState.locked => 'Locked',
   };
 }
 
-/// Opens the template picker, then the start screen (OTM / CEO).
-Future<void> startWorkflowFlow(BuildContext context, {String? templateKey}) async {
+/// Opens the template picker, then the start screen. The OTM and CEO see
+/// every process, saved templates and "Custom"; sales people see orders.
+Future<void> startWorkflowFlow(BuildContext context, {String? templateKey, bool ordersOnly = false}) async {
+  final eco = context.read<EcosystemProvider>();
   final key = templateKey ??
       await showModalBottomSheet<String>(
         context: context,
         backgroundColor: Colors.white,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        builder: (ctx) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('What are you starting?', style: kitTitle(18)),
-                const SizedBox(height: 4),
-                Text('Each type comes with its steps from the Konar book.', style: kitBody(12.5)),
-                const SizedBox(height: 10),
-                for (final t in WorkflowTemplate.all)
-                  ListTile(
-                    key: Key('wf_template_${t.key}'),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    leading: Text(t.emoji, style: const TextStyle(fontSize: 26)),
-                    title: Text(t.name, style: kitTitle(15)),
-                    subtitle: Text('${t.steps.length} steps · ${t.description}', style: kitBody(12)),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Navigator.pop(ctx, t.key),
-                  ),
-              ],
+        builder: (ctx) {
+          final processes = eco.canStartWorkflows && !ordersOnly
+              ? WorkflowTemplate.builtIn.where((t) => !t.isOrder).toList()
+              : <WorkflowTemplate>[];
+          final orders = eco.canStartOrders ? WorkflowTemplate.builtIn.where((t) => t.isOrder).toList() : <WorkflowTemplate>[];
+          final saved = eco.canStartWorkflows && !ordersOnly ? WorkflowTemplate.savedTemplates.values.toList() : <WorkflowTemplate>[];
+          Widget tile(WorkflowTemplate t, {Widget? trailing}) => ListTile(
+                key: Key('wf_template_${t.key}'),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: Text(t.emoji, style: const TextStyle(fontSize: 26)),
+                title: Text(t.name, style: kitTitle(15)),
+                subtitle: Text(
+                    t.key == WorkflowTemplate.customKey ? t.description : '${t.steps.length} steps · ${t.description}',
+                    style: kitBody(12)),
+                trailing: trailing ?? const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.pop(ctx, t.key),
+              );
+          Widget head(String text) => Padding(
+                padding: const EdgeInsets.fromLTRB(4, 14, 4, 2),
+                child: Text(text,
+                    style: GoogleFonts.outfit(
+                        fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.textMuted)),
+              );
+          return SafeArea(
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.8,
+              maxChildSize: 0.95,
+              builder: (_, scroll) => ListView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                children: [
+                  Text('What are you starting?', style: kitTitle(18)),
+                  const SizedBox(height: 4),
+                  Text('Each type comes with its steps from the Konar book. Pick Custom to make your own.',
+                      style: kitBody(12.5)),
+                  if (eco.canStartWorkflows && !ordersOnly) ...[
+                    head('ONE-TIME'),
+                    tile(WorkflowTemplate.custom),
+                  ],
+                  if (processes.isNotEmpty) head('KONAR PROCESSES'),
+                  for (final t in processes) tile(t),
+                  if (saved.isNotEmpty) head('SAVED TEMPLATES'),
+                  for (final t in saved)
+                    tile(t,
+                        trailing: IconButton(
+                          key: Key('wf_template_delete_${t.key}'),
+                          tooltip: 'Delete template',
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: () {
+                            eco.deleteWorkflowTemplate(t.key);
+                            Navigator.pop(ctx);
+                          },
+                        )),
+                  if (orders.isNotEmpty) head('ONLINE ORDERS'),
+                  for (final t in orders) tile(t),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       );
   if (key == null || !context.mounted) return;
   await Navigator.push(context, MaterialPageRoute(builder: (_) => WorkflowCreateScreen(templateKey: key)));
@@ -86,12 +129,13 @@ class _WorkflowListScreenState extends State<WorkflowListScreen> {
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
-    final all = eco.myWorkflows;
+    // Orders have their own board; this list is the processes.
+    final all = eco.myWorkflows.where((w) => !w.isOrder).toList();
     final shown = all.where((w) => _tab == 0 ? !w.isComplete : w.isComplete).toList();
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: const MnAppBar(title: 'Workflows', subtitle: 'Connected to-dos, step by step'),
-      floatingActionButton: eco.canStartWorkflows
+      floatingActionButton: eco.canStartWorkflows || eco.canStartOrders
           ? FloatingActionButton.extended(
               key: const Key('wf_start'),
               onPressed: () => startWorkflowFlow(context),
@@ -148,7 +192,7 @@ class WorkflowCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(w.template?.emoji ?? '🧭', style: const TextStyle(fontSize: 22)),
+              Text(w.emoji, style: const TextStyle(fontSize: 22)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -165,14 +209,23 @@ class WorkflowCard extends StatelessWidget {
                 ),
               ),
               KitPill(
-                w.isComplete ? 'Done' : 'Step ${a + 1}/$total',
-                w.isComplete ? const Color(0xFF059669) : _stateColor(w.stateOf(a)),
+                w.cancelled ? 'Cancelled' : (w.isComplete ? 'Done' : 'Step ${a + 1}/$total'),
+                w.cancelled
+                    ? const Color(0xFF64748B)
+                    : (w.isComplete ? const Color(0xFF059669) : _stateColor(w.stateOf(a))),
               ),
             ],
           ),
+          if (w.hasLateStep || (w.exception?.isOpen ?? false)) ...[
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, children: [
+              if (w.hasLateStep) const KitPill('Late', Color(0xFFDC2626)),
+              if (w.exception?.isOpen ?? false) KitPill('⚠ ${w.exception!.label}', const Color(0xFFB45309)),
+            ]),
+          ],
           const SizedBox(height: 10),
           KitBar(progress: w.stepsDone / total, color: const Color(0xFF059669), height: 6),
-          if (!w.isComplete) ...[
+          if (!w.isComplete && !w.cancelled) ...[
             const SizedBox(height: 8),
             Text('Now: ${w.steps[a].title} · ${_stateLabel(w, a)}', style: kitBody(12.5)),
           ],
@@ -192,10 +245,14 @@ class _Draft {
   List<String>? roles;
   bool showAll;
 
-  /// Ticks already given (kept when a running workflow is edited).
-  final Map<String, String> doneBy;
-  final Map<String, String> notes;
-  final List<String> photoBy;
+  /// 'work' or 'approval'; photo needed; when it should be done.
+  String type;
+  bool needsPhoto;
+  DateTime? dueAt;
+
+  /// Checkers ("(Check)" stages) and what a running step already holds.
+  final List<String> checkers;
+  final WorkflowStep? base;
 
   /// A finished step of a running workflow: shown, not editable.
   final bool locked;
@@ -206,80 +263,175 @@ class _Draft {
     Set<String>? picked,
     this.roles,
     this.showAll = false,
-    Map<String, String>? doneBy,
-    Map<String, String>? notes,
-    List<String>? photoBy,
+    this.type = WorkflowStepType.work,
+    bool? needsPhoto,
+    this.dueAt,
+    List<String>? checkers,
+    this.base,
     this.locked = false,
   })  : picked = picked ?? <String>{},
-        doneBy = doneBy ?? <String, String>{},
-        notes = notes ?? <String, String>{},
-        photoBy = photoBy ?? <String>[];
+        needsPhoto = needsPhoto ?? type == WorkflowStepType.work,
+        checkers = checkers ?? <String>[];
 
-  WorkflowStep toStep() => WorkflowStep(
-        title: title,
-        items: items,
-        assignees: picked.toList(),
-        doneBy: {
-          for (final e in doneBy.entries)
-            if (picked.contains(e.key)) e.key: e.value,
-        },
-        notes: {
-          for (final e in notes.entries)
-            if (picked.contains(e.key)) e.key: e.value,
-        },
-        photoBy: photoBy.where(picked.contains).toList(),
+  factory _Draft.fromStep(WorkflowStep s, {List<String>? roles, bool locked = false}) => _Draft(
+        title: s.title,
+        items: List.of(s.items),
+        picked: s.assignees.toSet(),
+        roles: roles,
+        type: s.type,
+        needsPhoto: s.needsPhoto,
+        dueAt: s.dueAt,
+        checkers: List.of(s.checkers),
+        base: s,
+        locked: locked,
       );
+
+  bool get isApproval => type == WorkflowStepType.approval;
+
+  WorkflowStep toStep() {
+    final b = base;
+    return WorkflowStep(
+      title: title,
+      items: items,
+      assignees: picked.toList(),
+      type: type,
+      needsPhoto: needsPhoto,
+      dueAt: dueAt,
+      checkers: checkers,
+      doneBy: {
+        if (b != null)
+          for (final e in b.doneBy.entries)
+            if (picked.contains(e.key)) e.key: e.value,
+      },
+      notes: {
+        if (b != null)
+          for (final e in b.notes.entries)
+            if (picked.contains(e.key) || e.key.startsWith('check_')) e.key: e.value,
+      },
+      photoBy: b == null ? const [] : b.photoBy.where(picked.contains).toList(),
+      checkedBy: b == null ? const {} : {for (final e in b.checkedBy.entries) if (checkers.contains(e.key)) e.key: e.value},
+      returnNote: b?.returnNote ?? '',
+    );
+  }
 }
 
-/// Rename a step and edit its checklist (one item per line).
+String _dueLabel(DateTime d) {
+  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  return '${_d(d)}, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
+}
+
+/// Rename a step, edit its checklist (one item per line), and set its kind
+/// (work or approval), whether a photo is needed and when it is due.
 Future<bool> _editDraft(BuildContext context, _Draft d, {required bool isNew}) async {
   final title = TextEditingController(text: d.title);
   final items = TextEditingController(text: d.items.join('\n'));
+  var type = d.type;
+  var photo = d.needsPhoto;
+  var due = d.dueAt;
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-    builder: (ctx) => Padding(
-      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(isNew ? 'New step' : 'Edit step', style: kitTitle(18)),
-          const SizedBox(height: 12),
-          TextField(
-            key: const Key('wf_step_title'),
-            controller: title,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Step name', border: OutlineInputBorder()),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(isNew ? 'New step' : 'Edit step', style: kitTitle(18)),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('wf_step_title'),
+                controller: title,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Step name', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('wf_step_items'),
+                controller: items,
+                minLines: 2,
+                maxLines: 6,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Checklist (one per line, optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<String>(
+                key: const Key('wf_step_type'),
+                segments: const [
+                  ButtonSegment(value: WorkflowStepType.work, icon: Icon(Icons.handyman_rounded), label: Text('Work')),
+                  ButtonSegment(
+                      value: WorkflowStepType.approval, icon: Icon(Icons.verified_rounded), label: Text('Approval')),
+                ],
+                selected: {type},
+                onSelectionChanged: (v) => set(() {
+                  type = v.first;
+                  if (type == WorkflowStepType.approval) photo = false;
+                }),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                type == WorkflowStepType.approval
+                    ? 'The people you pick approve the work, or send it back to the step before with a note.'
+                    : 'Everyone picked marks their part done with a comment.',
+                style: kitBody(12),
+              ),
+              SwitchListTile(
+                key: const Key('wf_step_photo'),
+                contentPadding: EdgeInsets.zero,
+                value: photo,
+                onChanged: (v) => set(() => photo = v),
+                title: const Text('Photo needed'),
+                subtitle: const Text('At least one person adds a photo or screenshot'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('wf_step_due'),
+                icon: const Icon(Icons.alarm_rounded, size: 18),
+                label: Text(due == null ? 'Due time (optional)' : 'Due ${_dueLabel(due!)}'),
+                onPressed: () async {
+                  final n = DateTime.now();
+                  final day = await showDatePicker(
+                    context: ctx,
+                    initialDate: due ?? n,
+                    firstDate: DateTime(n.year, n.month, n.day),
+                    lastDate: DateTime(n.year + 1, n.month, n.day),
+                  );
+                  if (day == null || !ctx.mounted) return;
+                  final time = await showTimePicker(
+                    context: ctx,
+                    initialTime: due == null ? const TimeOfDay(hour: 18, minute: 0) : TimeOfDay.fromDateTime(due!),
+                  );
+                  if (time == null) return;
+                  set(() => due = DateTime(day.year, day.month, day.day, time.hour, time.minute));
+                },
+              ),
+              if (due != null)
+                TextButton(onPressed: () => set(() => due = null), child: const Text('Remove due time')),
+              const SizedBox(height: 10),
+              FilledButton(
+                key: const Key('wf_step_save'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save step'),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const Key('wf_step_items'),
-            controller: items,
-            minLines: 3,
-            maxLines: 6,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Checklist (one per line, optional)',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            key: const Key('wf_step_save'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save step'),
-          ),
-        ],
+        ),
       ),
     ),
   );
   if (ok == true && title.text.trim().isNotEmpty) {
     d.title = title.text.trim();
     d.items = items.text.split('\n').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+    d.type = type;
+    d.needsPhoto = photo;
+    d.dueAt = due;
     return true;
   }
   return false;
@@ -335,7 +487,7 @@ class _StepsEditorState extends State<_StepsEditor> {
   Widget _card(EcosystemProvider eco, int i, int editable) {
     final d = _d[i];
     final people = d.showAll || d.roles == null
-        ? (eco.allEmployees.where((e) => !e.isCeo).toList()..sort((a, b) => a.name.compareTo(b.name)))
+        ? (eco.allEmployees.where((e) => !e.isCeo || d.isApproval).toList()..sort((a, b) => a.name.compareTo(b.name)))
         : eco.eligibleForWorkflowStep(WorkflowStepTemplate(d.title, d.items, d.roles!));
     // Keep anyone already picked visible even if they are outside the filter.
     final shown = [
@@ -380,7 +532,7 @@ class _StepsEditorState extends State<_StepsEditor> {
                         }
                       },
                       itemBuilder: (_) => [
-                        const PopupMenuItem(value: 'edit', child: Text('Rename / edit checklist')),
+                        const PopupMenuItem(value: 'edit', child: Text('Edit step (name, checklist, type, photo, due)')),
                         const PopupMenuItem(value: 'add', child: Text('Add a step after this')),
                         if (editable > 1) const PopupMenuItem(value: 'remove', child: Text('Remove this step')),
                       ],
@@ -394,6 +546,20 @@ class _StepsEditorState extends State<_StepsEditor> {
                   child: Text(d.items.join(' · '), style: kitBody(12)),
                 ),
               ],
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (d.isApproval) const KitPill('Approval', Color(0xFF7C3AED)),
+                  if (d.needsPhoto) const KitPill('📷 Photo needed', Color(0xFF0369A1)),
+                  if (d.dueAt != null) KitPill('⏰ ${_dueLabel(d.dueAt!)}', const Color(0xFFB45309)),
+                  if (d.checkers.isNotEmpty)
+                    KitPill(
+                        '☑ Check: ${d.checkers.map((id) => eco.allEmployees.where((e) => e.id == id).firstOrNull?.name.split(' ').first ?? id).join(', ')}',
+                        const Color(0xFF059669)),
+                ],
+              ),
               if (!d.locked) ...[
                 Row(
                   children: [
@@ -463,38 +629,89 @@ class WorkflowCreateScreen extends StatefulWidget {
 class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
   final _title = TextEditingController();
   final _note = TextEditingController();
+  final _templateName = TextEditingController();
+  // Orders.
+  final _customer = TextEditingController();
+  final _phone = TextEditingController();
+  final _value = TextEditingController();
+  String _source = 'WhatsApp 1';
+  bool _inStock = false;
+  String? _brand;
+  bool _saveTemplate = false;
   DateTime? _due;
-  late final List<_Draft> _drafts;
+  List<_Draft> _drafts = [];
   String? _error;
+  bool _ready = false;
 
   WorkflowTemplate get _t => WorkflowTemplate.byKey(widget.templateKey)!;
+  bool get _custom => _t.key == WorkflowTemplate.customKey;
+  bool get _brandPick => _t.key == 'website_listing';
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_ready) return;
+    _ready = true;
+    _buildDrafts(context.read<EcosystemProvider>());
+  }
+
+  /// The template's steps with people filled in where the book is clear:
+  /// approval steps go to the CEO, order stages to the brand's sales person,
+  /// and "(Check)" stages get the OSH as checker.
+  void _buildDrafts(EcosystemProvider eco) {
+    final steps = _t.steps.where((s) => !(_inStock && s.skipWhenInStock)).toList();
     _drafts = [
-      for (final s in _t.steps) _Draft(title: s.title, items: List.of(s.items), roles: s.roles),
+      for (final s in steps)
+        _Draft(
+          title: s.title,
+          items: List.of(s.items),
+          roles: s.roles,
+          type: s.type,
+          needsPhoto: s.needsPhoto,
+          checkers: eco.peopleWithRoles(s.checkRoles),
+          picked: {
+            if (s.isApproval && s.roles.contains('CEO')) ...eco.peopleWithRoles(['CEO']),
+            if (_t.isOrder && s.roles.isNotEmpty) ...eco.peopleWithRoles([s.roles.first]).take(1),
+          },
+        ),
     ];
   }
 
   @override
   void dispose() {
-    _title.dispose();
-    _note.dispose();
+    for (final c in [_title, _note, _templateName, _customer, _phone, _value]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   void _start(EcosystemProvider eco) {
+    final steps = [for (final d in _drafts) d.toStep()];
     final err = eco.createWorkflow(
       templateKey: _t.key,
-      title: _title.text,
+      title: _t.isOrder && _title.text.trim().isEmpty && _customer.text.trim().isNotEmpty
+          ? 'Order · ${_customer.text.trim()}'
+          : _title.text,
       note: _note.text,
       dueDate: _due,
-      steps: [for (final d in _drafts) d.toStep()],
+      steps: steps,
+      inStock: _inStock,
+      customer: _customer.text,
+      phone: _phone.text,
+      value: num.tryParse(_value.text.replaceAll(',', '').trim()) ?? 0,
+      source: _t.isOrder ? _source : '',
+      brand: _brandPick ? (_brand ?? 'MN Jewel Park') : null,
     );
     if (err != null) {
       setState(() => _error = err);
       return;
+    }
+    if (_saveTemplate) {
+      eco.saveWorkflowTemplate(
+        name: _templateName.text.trim().isEmpty ? _title.text.trim() : _templateName.text.trim(),
+        emoji: _custom ? '🧩' : _t.emoji,
+        steps: steps,
+      );
     }
     final w = eco.workflows.first;
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => WorkflowRoadmapScreen(workflowId: w.id)));
@@ -503,41 +720,96 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
     );
   }
 
+  InputDecoration _dec(String label, {String? hint}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: const OutlineInputBorder(),
+        filled: true,
+        fillColor: Colors.white,
+      );
+
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final t = _t;
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: MnAppBar(title: '${t.emoji} ${t.name}', subtitle: '${_drafts.length} connected steps'),
+      appBar: MnAppBar(
+        title: _custom ? '🧩 Custom connected to-do' : '${t.emoji} ${t.name}',
+        subtitle: '${_drafts.length} connected steps',
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
+          if (_custom)
+            KitCard(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                'A one-time connected to-do: add the steps in order, pick the people for each, '
+                'and choose whether a step is work or an approval. Tick "Save as a template" to use it again.',
+                style: kitBody(12.5),
+              ),
+            ),
+          if (_custom) const SizedBox(height: 12),
+          if (t.isOrder) ...[
+            KitSectionHeader('${t.brand} order', subtitle: 'The customer\'s number is only seen by the order\'s people, the OSH, the OTM and the CEO.'),
+            const SizedBox(height: 8),
+            TextField(key: const Key('wf_customer'), controller: _customer, textCapitalization: TextCapitalization.words, decoration: _dec('Customer name')),
+            const SizedBox(height: 10),
+            TextField(key: const Key('wf_phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: _dec('Customer phone (private)')),
+            const SizedBox(height: 10),
+            TextField(key: const Key('wf_value'), controller: _value, keyboardType: TextInputType.number, decoration: _dec('Order value (₹)')),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              key: const Key('wf_source'),
+              value: _source,
+              decoration: _dec('Came from'),
+              items: [for (final x in KonarLead.sources) DropdownMenuItem(value: x, child: Text(x))],
+              onChanged: (v) => setState(() => _source = v ?? _source),
+            ),
+            SwitchListTile(
+              key: const Key('wf_instock'),
+              contentPadding: EdgeInsets.zero,
+              value: _inStock,
+              title: const Text('In-stock piece'),
+              subtitle: const Text('Skips the design and CADD stages'),
+              onChanged: (v) => setState(() {
+                _inStock = v;
+                _buildDrafts(eco);
+              }),
+            ),
+            const SizedBox(height: 6),
+          ],
           TextField(
             key: const Key('wf_title'),
             controller: _title,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: 'Name',
-              hintText: 'e.g. ${t.name} – Diwali necklace',
-              border: const OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.white,
-            ),
+            decoration: _dec(t.isOrder ? 'Order name (optional)' : 'Name',
+                hint: t.isOrder ? 'e.g. Order · Priya bridal set' : 'e.g. ${_custom ? 'Showroom launch' : t.name} – Diwali'),
           ),
           const SizedBox(height: 10),
+          if (_brandPick) ...[
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final b in WorkflowTemplate.brands)
+                  ChoiceChip(
+                    key: Key('wf_brand_$b'),
+                    label: Text(b),
+                    selected: (_brand ?? 'MN Jewel Park') == b,
+                    onSelected: (_) => setState(() => _brand = b),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           TextField(
             key: const Key('wf_note'),
             controller: _note,
             minLines: 1,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Notes for the team (optional)',
-              border: OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.white,
-            ),
+            decoration: _dec('Notes for the team (optional)'),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
@@ -556,10 +828,30 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
             label: Text(_due == null ? 'Target date (optional)' : 'Target: ${_d(_due!)} ${_due!.year}'),
           ),
           const SizedBox(height: 16),
-          const KitSectionHeader('Steps and people',
-              subtitle: 'Use ⋮ to rename, add a step after, or remove. Pick anyone with "Show everyone".'),
+          KitSectionHeader(_custom ? 'Your steps' : 'Steps and people',
+              subtitle: 'Use ⋮ to edit a step (type, photo, due time), add one after it, or remove it.'),
           const SizedBox(height: 8),
           _StepsEditor(drafts: _drafts, onChanged: () => setState(() => _error = null)),
+          if (eco.canStartWorkflows) ...[
+            CheckboxListTile(
+              key: const Key('wf_save_template'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _saveTemplate,
+              onChanged: (v) => setState(() => _saveTemplate = v ?? false),
+              title: const Text('Save these steps as a template'),
+              subtitle: const Text('It shows under "Saved templates" next time'),
+            ),
+            if (_saveTemplate)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: TextField(
+                  key: const Key('wf_template_name'),
+                  controller: _templateName,
+                  decoration: _dec('Template name', hint: 'e.g. Reel with model booking'),
+                ),
+              ),
+          ],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -569,7 +861,7 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
             key: const Key('wf_create'),
             onPressed: () => _start(eco),
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Start workflow'),
+            label: Text(t.isOrder ? 'Start order' : 'Start workflow'),
           ),
         ],
       ),
@@ -609,16 +901,7 @@ class _WorkflowEditScreenState extends State<WorkflowEditScreen> {
 
     _drafts ??= [
       for (var i = 0; i < w.steps.length; i++)
-        _Draft(
-          title: w.steps[i].title,
-          items: List.of(w.steps[i].items),
-          picked: w.steps[i].assignees.toSet(),
-          roles: rolesFor(w.steps[i].title),
-          doneBy: Map.of(w.steps[i].doneBy),
-          notes: Map.of(w.steps[i].notes),
-          photoBy: List.of(w.steps[i].photoBy),
-          locked: i < w.stepsDone,
-        ),
+        _Draft.fromStep(w.steps[i], roles: rolesFor(w.steps[i].title), locked: i < w.stepsDone),
     ];
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -676,7 +959,7 @@ class WorkflowRoadmapScreen extends StatelessWidget {
     final me = eco.currentEmployee.id;
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: MnAppBar(title: w.title, subtitle: '${w.template?.name ?? 'Workflow'} · roadmap'),
+      appBar: MnAppBar(title: w.title, subtitle: '${w.template?.name ?? (w.isOrder ? 'Order' : 'Workflow')} · roadmap'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
@@ -687,7 +970,7 @@ class WorkflowRoadmapScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(w.template?.emoji ?? '🧭', style: const TextStyle(fontSize: 26)),
+                    Text(w.emoji, style: const TextStyle(fontSize: 26)),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -707,7 +990,7 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(w.note, style: kitBody(13)),
                 ],
-                if (eco.canStartWorkflows && !w.isComplete) ...[
+                if ((w.isOrder ? eco.canManageOrders : eco.canStartWorkflows) && !w.isComplete && !w.cancelled) ...[
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -725,6 +1008,10 @@ class WorkflowRoadmapScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (w.isOrder) ...[
+            const SizedBox(height: 12),
+            _OrderPanel(workflow: w),
+          ],
           const SizedBox(height: 14),
           for (var i = 0; i < w.steps.length; i++)
             _RoadmapStep(workflow: w, index: i, me: me, isLast: i == w.steps.length - 1),
@@ -750,8 +1037,10 @@ class _RoadmapStep extends StatelessWidget {
     final color = _stateColor(state);
     final locked = state == WorkflowStepState.locked;
     final mine = step.assignees.contains(me);
-    final canAct = mine && index == w.activeIndex;
+    final canAct = mine && index == w.activeIndex && !w.cancelled;
     final iDid = step.isDoneBy(me);
+    final current = index == w.activeIndex && !w.cancelled;
+    final canCheck = current && step.checkers.contains(me) && step.waitingForCheck && !step.checkedBy.containsKey(me);
 
     return IntrinsicHeight(
       child: Row(
@@ -807,6 +1096,25 @@ class _RoadmapStep extends StatelessWidget {
                           KitPill(_stateLabel(w, index), color),
                         ],
                       ),
+                      if (step.isApproval || step.needsPhoto || step.dueAt != null) ...[
+                        const SizedBox(height: 6),
+                        Wrap(spacing: 6, runSpacing: 4, children: [
+                          if (step.isApproval) const KitPill('Approval', Color(0xFF7C3AED)),
+                          if (step.needsPhoto) const KitPill('📷 Photo', Color(0xFF0369A1)),
+                          if (step.dueAt != null)
+                            KitPill(step.isLate() ? 'Late · was due ${_dueLabel(step.dueAt!)}' : 'Due ${_dueLabel(step.dueAt!)}',
+                                step.isLate() ? const Color(0xFFDC2626) : const Color(0xFFB45309)),
+                        ]),
+                      ],
+                      if (step.returnNote.isNotEmpty && current)
+                        Container(
+                          key: Key('wf_returned_$index'),
+                          margin: const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(10)),
+                          child: Text('↩️ Sent back · ${step.returnNote}',
+                              style: kitBody(12.5).copyWith(color: const Color(0xFFB91C1C), fontWeight: FontWeight.w600)),
+                        ),
                       const SizedBox(height: 6),
                       for (final it in step.items)
                         Padding(
@@ -832,7 +1140,41 @@ class _RoadmapStep extends StatelessWidget {
                       for (final id in step.assignees)
                         if ((step.notes[id] ?? '').isNotEmpty || step.photoBy.contains(id))
                           _StepComment(workflowId: w.id, step: index, empId: id, isMe: id == me),
-                      if (!locked && step.doneCount > 0 && !step.hasPhoto)
+                      for (final c in step.checkers)
+                        if ((step.notes['check_$c'] ?? '').isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text('☑ ${eco.allEmployees.where((e) => e.id == c).firstOrNull?.name.split(' ').first ?? c}: ${step.notes['check_$c']}',
+                                style: kitBody(12)),
+                          ),
+                      if (step.checkers.isNotEmpty && !locked) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(step.checkersDone ? Icons.fact_check_rounded : Icons.pending_actions_rounded,
+                                size: 16, color: step.checkersDone ? const Color(0xFF059669) : const Color(0xFF64748B)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Check by ${step.checkers.map((c) => c == me ? 'you' : (eco.allEmployees.where((e) => e.id == c).firstOrNull?.name.split(' ').first ?? c)).join(', ')}'
+                                '${step.checkersDone ? ' · done' : ''}',
+                                style: kitBody(12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (canCheck) ...[
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          key: Key('wf_check_$index'),
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0F766E)),
+                          onPressed: () => _check(context, eco, w, index),
+                          icon: const Icon(Icons.fact_check_rounded),
+                          label: const Text('Checked, all good'),
+                        ),
+                      ],
+                      if (!locked && step.needsPhoto && step.doneCount > 0 && !step.hasPhoto)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Row(
@@ -848,7 +1190,32 @@ class _RoadmapStep extends StatelessWidget {
                         ),
                       if (canAct) ...[
                         const SizedBox(height: 10),
-                        if (!iDid)
+                        if (!iDid && step.isApproval)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: FilledButton.icon(
+                                  key: Key('wf_done_$index'),
+                                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF059669)),
+                                  onPressed: () => showMarkStepSheet(context, w, index),
+                                  icon: const Icon(Icons.verified_rounded),
+                                  label: const Text('Approve'),
+                                ),
+                              ),
+                              if (index > 0) ...[
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    key: Key('wf_sendback_$index'),
+                                    onPressed: () => _sendBack(context, eco, w, index),
+                                    icon: const Icon(Icons.undo_rounded),
+                                    label: const Text('Send back'),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+                        else if (!iDid)
                           FilledButton.icon(
                             key: Key('wf_done_$index'),
                             onPressed: () => showMarkStepSheet(context, w, index),
@@ -862,13 +1229,15 @@ class _RoadmapStep extends StatelessWidget {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  step.everyoneDone
-                                      ? 'Everyone is done. A photo is still needed.'
-                                      : 'Your part is done. Waiting for ${step.assignees.length - step.doneCount} more.',
+                                  step.waitingForCheck
+                                      ? 'Everyone is done. Waiting for the check.'
+                                      : (step.everyoneDone
+                                          ? 'Everyone is done. A photo is still needed.'
+                                          : 'Your part is done. Waiting for ${step.assignees.length - step.doneCount} more.'),
                                   style: kitBody(12.5),
                                 ),
                               ),
-                              if (step.everyoneDone && !step.hasPhoto)
+                              if (step.everyoneDone && !step.photoOk)
                                 TextButton(
                                   key: Key('wf_add_photo_$index'),
                                   onPressed: () => showMarkStepSheet(context, w, index),
@@ -891,6 +1260,66 @@ class _RoadmapStep extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _sendBack(BuildContext context, EcosystemProvider eco, Workflow w, int index) async {
+    final note = TextEditingController();
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text('Send back to "${w.steps[index - 1].title}"'),
+          content: TextField(
+            key: const Key('wf_sendback_note'),
+            controller: note,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(labelText: 'What needs to change?', errorText: error),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              key: const Key('wf_sendback_save'),
+              onPressed: () {
+                final err = eco.sendBackWorkflowStep(w.id, index, note.text);
+                if (err != null) {
+                  set(() => error = err);
+                  return;
+                }
+                Navigator.pop(ctx);
+              },
+              child: const Text('Send back'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _check(BuildContext context, EcosystemProvider eco, Workflow w, int index) async {
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Check "${w.steps[index].title}"'),
+        content: TextField(
+          key: const Key('wf_check_note'),
+          controller: note,
+          decoration: const InputDecoration(labelText: 'Note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(key: const Key('wf_check_save'), onPressed: () => Navigator.pop(ctx, true), child: const Text('Checked')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final err = eco.checkWorkflowStep(w.id, index, comment: note.text);
+    if (err != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+    }
   }
 
   Widget _person(EcosystemProvider eco, String id, bool done, bool isMe) {
@@ -1051,7 +1480,8 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
     final step = w.steps[widget.index];
     final me = eco.currentEmployee.id;
     final othersDone = step.assignees.where((x) => x != me).every(step.doneBy.containsKey);
-    final photoNeeded = othersDone && !step.hasPhoto;
+    final approval = step.isApproval;
+    final photoNeeded = step.needsPhoto && othersDone && !step.hasPhoto;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
@@ -1071,7 +1501,7 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
             const SizedBox(height: 4),
             Text(w.title, style: kitBody(12.5)),
             const SizedBox(height: 16),
-            Text('YOUR COMMENT (REQUIRED)',
+            Text(approval ? 'APPROVAL NOTE (REQUIRED)' : 'YOUR COMMENT (REQUIRED)',
                 style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: AppColors.textMuted)),
             const SizedBox(height: 6),
             TextField(
@@ -1081,15 +1511,18 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: 'What did you do in this step?',
+                hintText: approval ? 'e.g. Approved, looks good' : 'What did you do in this step?',
                 filled: true,
                 fillColor: const Color(0xFFF8FAFC),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
               ),
               onChanged: (_) => setState(() => _error = null),
             ),
+            if (!approval) ...[
             const SizedBox(height: 16),
-            Text(photoNeeded ? 'PHOTO (REQUIRED: NOBODY HAS ADDED ONE YET)' : 'PHOTO (AT LEAST ONE PERSON ADDS ONE)',
+            Text(photoNeeded
+                ? 'PHOTO (REQUIRED: NOBODY HAS ADDED ONE YET)'
+                : (step.needsPhoto ? 'PHOTO (AT LEAST ONE PERSON ADDS ONE)' : 'PHOTO (OPTIONAL)'),
                 style: GoogleFonts.outfit(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -1135,6 +1568,7 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text('A photo is already added for this step. Yours is optional.', style: kitBody(11.5)),
               ),
+            ],
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
@@ -1152,11 +1586,194 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
                 }
                 Navigator.pop(context);
               },
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('Mark my part done'),
+              icon: Icon(approval ? Icons.verified_rounded : Icons.check_rounded),
+              label: Text(approval ? 'Approve' : 'Mark my part done'),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Order details on the roadmap: brand, customer, value, the private phone
+/// number, and problems (report / resolve / cancel).
+class _OrderPanel extends StatefulWidget {
+  final Workflow workflow;
+  const _OrderPanel({required this.workflow});
+
+  @override
+  State<_OrderPanel> createState() => _OrderPanelState();
+}
+
+class _OrderPanelState extends State<_OrderPanel> {
+  String? _phone;
+  bool _loading = false;
+
+  Future<void> _report(EcosystemProvider eco) async {
+    var type = OrderException.types.keys.first;
+    final note = TextEditingController();
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Report a problem'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final e in OrderException.types.entries)
+                RadioListTile<String>(
+                  key: Key('order_ex_${e.key}'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: e.key,
+                  groupValue: type,
+                  title: Text(e.value),
+                  onChanged: (v) => set(() => type = v ?? type),
+                ),
+              TextField(
+                key: const Key('order_ex_note'),
+                controller: note,
+                minLines: 2,
+                maxLines: 3,
+                decoration: InputDecoration(labelText: 'What happened?', errorText: error),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              key: const Key('order_ex_save'),
+              onPressed: () {
+                final err = eco.reportOrderException(widget.workflow.id, type, note.text);
+                if (err != null) {
+                  set(() => error = err);
+                  return;
+                }
+                Navigator.pop(ctx);
+              },
+              child: const Text('Report'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _resolve(EcosystemProvider eco, {required bool cancel}) async {
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(cancel ? 'Approve cancel and refund?' : 'Mark the problem solved'),
+        content: TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (optional)')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
+          FilledButton(
+            key: const Key('order_ex_resolve_save'),
+            style: cancel ? FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)) : null,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(cancel ? 'Cancel the order' : 'Solved'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final err = eco.resolveOrderException(widget.workflow.id, cancel: cancel, note: note.text);
+    if (err != null && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.watch<EcosystemProvider>();
+    final w = widget.workflow;
+    final ex = w.exception;
+    final me = eco.currentEmployee.id;
+    final onOrder = w.memberIds.contains(me) || w.createdBy == me || eco.canManageOrders;
+    return KitCard(
+      key: const Key('order_panel'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            KitPill(w.brand, w.brand == 'Vadivam' ? const Color(0xFF7C3AED) : AppColors.primary),
+            KitPill(w.inStock ? 'In stock' : 'Made to order', const Color(0xFF0369A1)),
+            if (w.source.isNotEmpty) KitPill(w.source, const Color(0xFF64748B)),
+            if (w.cancelled) const KitPill('Cancelled', Color(0xFFDC2626)),
+          ]),
+          const SizedBox(height: 8),
+          if (w.customer.isNotEmpty) Text('Customer: ${w.customer}', style: kitTitle(14)),
+          if (w.value != 0) Text('Value: ${rupees(w.value)}', style: kitBody(13)),
+          if (onOrder)
+            Row(
+              children: [
+                Expanded(child: Text(_phone == null ? 'Phone: hidden' : 'Phone: ${_phone!.isEmpty ? 'not saved' : _phone}', style: kitBody(13))),
+                TextButton(
+                  key: const Key('order_show_phone'),
+                  onPressed: _loading
+                      ? null
+                      : () async {
+                          setState(() => _loading = true);
+                          final p = await eco.customerPhone(w.id);
+                          if (mounted) {
+                            setState(() {
+                              _phone = p ?? '';
+                              _loading = false;
+                            });
+                          }
+                        },
+                  child: const Text('Show phone'),
+                ),
+              ],
+            ),
+          if (ex != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('order_exception'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: ex.isOpen ? const Color(0xFFFFFBEB) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('⚠ ${ex.label}${ex.isOpen ? '' : ' · ${ex.status}'}',
+                      style: kitTitle(13.5).copyWith(color: const Color(0xFFB45309))),
+                  Text('${ex.byName}: ${ex.note}', style: kitBody(12.5)),
+                  if (ex.resolution.isNotEmpty) Text('Outcome: ${ex.resolution}', style: kitBody(12.5)),
+                  if (ex.isOpen && eco.canManageOrders)
+                    Wrap(spacing: 8, children: [
+                      TextButton(
+                        key: const Key('order_ex_resolve'),
+                        onPressed: () => _resolve(eco, cancel: false),
+                        child: const Text('Mark solved'),
+                      ),
+                      if (ex.type == 'cancel_refund' && eco.currentEmployee.isCeo)
+                        TextButton(
+                          key: const Key('order_ex_cancel'),
+                          onPressed: () => _resolve(eco, cancel: true),
+                          child: const Text('Approve cancel', style: TextStyle(color: Color(0xFFDC2626))),
+                        ),
+                    ]),
+                ],
+              ),
+            ),
+          ],
+          if (onOrder && !w.cancelled && !w.isComplete && !(ex?.isOpen ?? false))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('order_report_problem'),
+                onPressed: () => _report(eco),
+                icon: const Icon(Icons.report_gmailerrorred_rounded, size: 18),
+                label: const Text('Report a problem'),
+              ),
+            ),
+        ],
       ),
     );
   }

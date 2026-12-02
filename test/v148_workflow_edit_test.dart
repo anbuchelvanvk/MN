@@ -108,14 +108,14 @@ void main() {
       child: const MaterialApp(home: WorkflowCreateScreen(templateKey: 'content_reel')),
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('wf_draft_4')), findsOneWidget);
+    expect(find.byKey(const Key('wf_draft_5')), findsOneWidget);
 
-    // Remove step 5 (Response to Leads).
-    await tester.tap(find.byKey(const Key('wf_menu_4')));
+    // Remove step 6 (Response to Leads).
+    await tester.tap(find.byKey(const Key('wf_menu_5')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove this step').last);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('wf_draft_4')), findsNothing);
+    expect(find.byKey(const Key('wf_draft_5')), findsNothing);
 
     // Add "Model booking" after step 1.
     await tester.tap(find.byKey(const Key('wf_menu_0')));
@@ -137,7 +137,8 @@ void main() {
 
     // Pick one person per step and start.
     await tester.enterText(find.byKey(const Key('wf_title')), 'Bridal reel');
-    for (final key in ['wf_pick_0_65', 'wf_pick_1_67', 'wf_pick_2_EXT-VPE', 'wf_pick_3_EXT-CC', 'wf_pick_4_EXT-OSS']) {
+    // The CEO approval step (now 4th) is already given to the CEO.
+    for (final key in ['wf_pick_0_65', 'wf_pick_1_67', 'wf_pick_2_EXT-VPE', 'wf_pick_4_EXT-CC', 'wf_pick_5_EXT-OSS']) {
       await tester.ensureVisible(find.byKey(Key(key)));
       await tester.tap(find.byKey(Key(key)));
       await tester.pump();
@@ -147,7 +148,9 @@ void main() {
     await tester.pumpAndSettle();
     final w = eco.workflows.first;
     expect(w.steps.map((s) => s.title),
-        ['Content Planning', 'Model booking', 'Content Production', 'Asset Master', 'Content Publishing']);
+        ['Content Planning', 'Model booking', 'Content Production', 'CEO Approval', 'Asset Master', 'Content Publishing']);
+    expect(w.steps[3].isApproval, isTrue);
+    expect(w.steps[3].assignees, ['MN-CEO01']);
     expect(find.byType(WorkflowRoadmapScreen), findsOneWidget);
     expect(find.byKey(const Key('wf_edit_steps')), findsOneWidget, reason: 'the OTM can edit later');
   });

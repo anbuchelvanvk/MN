@@ -81,9 +81,27 @@ class TaskItem {
   /// every-day to-do it came from.
   final String? copyOf;
 
+  /// Everyone given the same to-do together ("allocate as group").
+  final List<String> groupIds;
+
   /// Postponed and waiting for its day: it cannot be completed until it is
   /// brought back ("prepone to today").
   bool get isWaitingPostponed => status == 'postponed';
+
+  /// A Konar duty on the clock (gold rate, push, banner ...), made fresh for
+  /// each day; a missed one is not carried to the next day.
+  bool get isDuty => id.startsWith('DUTY-');
+
+  /// Needs a photo as proof before it can be completed.
+  bool get needsPhotoProof => category == 'Konar duty';
+
+  bool isPastDuty([DateTime? now]) {
+    if (!isDuty) return false;
+    final day = plannedDay;
+    if (day == null) return false;
+    final n = now ?? DateTime.now();
+    return day.isBefore(DateTime(n.year, n.month, n.day));
+  }
 
   /// The latest "Not completed" entry, if any.
   Map<String, String>? get lastMiss => misses.isEmpty ? null : misses.last;
@@ -119,6 +137,7 @@ class TaskItem {
     this.description,
     this.misses = const [],
     this.copyOf,
+    this.groupIds = const [],
   });
 
   TaskItem copyWith({
@@ -140,6 +159,7 @@ class TaskItem {
     String? description,
     List<Map<String, String>>? misses,
     String? copyOf,
+    List<String>? groupIds,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -160,6 +180,7 @@ class TaskItem {
       description: description ?? this.description,
       misses: misses ?? this.misses,
       copyOf: copyOf ?? this.copyOf,
+      groupIds: groupIds ?? this.groupIds,
     );
   }
 
@@ -211,7 +232,7 @@ class TaskItem {
   /// When a one-day to-do was not finished on its day, the day it came
   /// from (it now shows on today's list). Null when it is not carried.
   DateTime? carriedFrom([DateTime? now]) {
-    if (isDefaultSop || isCompleted) return null;
+    if (isDefaultSop || isCompleted || isDuty) return null;
     final day = plannedDay;
     if (day == null) return null;
     final n = now ?? DateTime.now();
@@ -261,6 +282,7 @@ class TaskItem {
     if (description != null && description!.trim().isNotEmpty) 'description': description,
     if (misses.isNotEmpty) 'misses': misses,
     if (copyOf != null) 'copyOf': copyOf,
+    if (groupIds.isNotEmpty) 'groupIds': groupIds,
   };
 
   factory TaskItem.fromMap(Map<String, dynamic> map) => TaskItem(
@@ -287,5 +309,6 @@ class TaskItem {
             .toList()
         : const [],
     copyOf: map['copyOf']?.toString(),
+    groupIds: map['groupIds'] is List ? [for (final x in map['groupIds'] as List) '$x'] : const [],
   );
 }

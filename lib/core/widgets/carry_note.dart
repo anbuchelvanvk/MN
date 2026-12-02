@@ -118,6 +118,7 @@ class TodoMetaLine extends StatelessWidget {
       if (task.isDefaultSop) 'Daily',
       if (!task.isWaitingPostponed && task.futureDayLabel() != null) task.futureDayLabel()!,
       if (cat.isNotEmpty && task.copyOf == null && cat.toLowerCase() != 'daily') cat,
+      if (task.groupIds.length > 1) 'Group of ${task.groupIds.length}',
     ];
     if (parts.isEmpty) return const SizedBox.shrink();
     return Padding(

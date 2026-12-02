@@ -1,3 +1,4 @@
+import '../konar_hub/online_team_hub.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -205,6 +206,8 @@ class CeoHubScreen extends StatelessWidget {
       classicPortal: const CeoSuiteScreen(embedded: true),
       topAction: const _TeamsButton(),
       tools: (context, eco) => [
+        HubTool(Icons.hub_rounded, 'Online Team', 'Targets, leads, orders', const Color(0xFF1D4ED8),
+            () => openHubScreen(context, const OnlineTeamHubScreen())),
         HubTool(Icons.badge_rounded, 'Staff Dossiers', '${eco.employees.length} people', AppColors.primary,
             () => openHubScreen(context, const CeoStaffDossiersScreen())),
         HubTool(Icons.fingerprint_rounded, 'Attendance', 'Daily status', const Color(0xFF059669),

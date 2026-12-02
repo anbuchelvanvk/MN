@@ -10,6 +10,7 @@ import 'package:mn_family_app/views/workflows/workflow_screens.dart';
 /// Content Reel: step people, by Konar role (VPE, Ass.VPE, CC, OSH, OS1 ...).
 const step1 = ['EXT-VPE', '33']; // VPE + Ass.VPE
 const step2 = ['EXT-VPE', '65']; // VPE + OS1
+const approve = ['MN-CEO01']; // CEO approval (the CEO approves everything)
 const step3 = ['EXT-CC'];
 const step4 = ['EXT-AC', 'EXT-OSS'];
 const step5 = ['6', '67']; // OSH + OS2
@@ -20,7 +21,7 @@ Future<EcosystemProvider> otmStartsReel() async {
   final err = eco.createWorkflow(
     templateKey: 'content_reel',
     title: 'Diwali necklace reel',
-    assignees: [step1, step2, step3, step4, step5],
+    assignees: [step1, step2, approve, step3, step4, step5],
   );
   expect(err, isNull);
   return eco;
@@ -37,11 +38,12 @@ void main() {
     PushNotificationService.clearTestLogs();
   });
 
-  test('Content Reel has the 5 Konar steps with their roles', () {
+  test('Content Reel has the Konar steps with the CEO approval before publishing', () {
     final t = WorkflowTemplate.byKey('content_reel')!;
     expect(t.steps.map((s) => s.title), [
       'Content Planning',
       'Content Production',
+      'CEO Approval',
       'Asset Master',
       'Content Publishing',
       'Response to Leads',
@@ -64,10 +66,10 @@ void main() {
     final eco = EcosystemProvider();
     await signInAs(eco, 'kaaviyaos1@mnj.com');
     expect(eco.canStartWorkflows, isFalse);
-    expect(eco.createWorkflow(templateKey: 'content_reel', title: 'x', assignees: [step1, step2, step3, step4, step5]),
+    expect(eco.createWorkflow(templateKey: 'content_reel', title: 'x', assignees: [step1, step2, approve, step3, step4, step5]),
         isNotNull);
     await signInAs(eco, 'praveenkumarotm@mnj.com');
-    expect(eco.createWorkflow(templateKey: 'content_reel', title: 'x', assignees: [step1, [], step3, step4, step5]),
+    expect(eco.createWorkflow(templateKey: 'content_reel', title: 'x', assignees: [step1, [], approve, step3, step4, step5]),
         contains('Content Production'));
   });
 
@@ -127,8 +129,9 @@ void main() {
       'EXT-OSS': 'subashoss@mnj.com',
       '6': 'gokulakrishnanosh@mnj.com',
       '67': 'nishaos2@mnj.com',
+      'MN-CEO01': 'ceoofmn@mnjpark.com',
     };
-    final plan = [step1, step2, step3, step4, step5];
+    final plan = [step1, step2, approve, step3, step4, step5];
     for (var i = 0; i < plan.length; i++) {
       for (final emp in plan[i]) {
         await signInAs(eco, emails[emp]!);
@@ -138,7 +141,7 @@ void main() {
     }
     final w = eco.workflows.first;
     expect(w.isComplete, isTrue);
-    expect(w.stepsDone, 5);
+    expect(w.stepsDone, 6);
     expect(eco.companyNotifications.first.title, startsWith('✅ Completed'));
     expect(Workflow.fromMap(w.toMap()).isComplete, isTrue, reason: 'saved and read back');
   });
@@ -157,11 +160,11 @@ void main() {
       child: MaterialApp(home: WorkflowRoadmapScreen(workflowId: id)),
     ));
     await tester.pumpAndSettle();
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < 6; i++) {
       expect(find.byKey(Key('wf_step_$i')), findsOneWidget);
     }
-    expect(find.text('Locked'), findsNWidgets(4));
-    expect(find.text('0 of 5 steps done'), findsOneWidget);
+    expect(find.text('Locked'), findsNWidgets(5));
+    expect(find.text('0 of 6 steps done'), findsOneWidget);
     await tester.tap(find.byKey(const Key('wf_done_0')));
     await tester.pumpAndSettle();
     // The sheet asks for a comment first.

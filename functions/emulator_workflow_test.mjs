@@ -73,6 +73,8 @@ const people = [
   { email: 'aravindasamyvpe@mnj.com', empId: 'EXT-VPE', roleType: 'external_support', roleCode: 'VPE' },
   { email: 'kaaviyaos1@mnj.com', empId: '65', roleType: 'employee', roleCode: 'OS1' },
   { email: 'ceoofmn@mnjpark.com', empId: 'MN-CEO01', roleType: 'ceo', roleCode: 'CEO' },
+  { email: 'gokulakrishnanosh@mnj.com', empId: '6', roleType: 'employee', roleCode: 'OSH' },
+  { email: 'midhunkumarac@mnj.com', empId: 'EXT-AC', roleType: 'external_support', roleCode: 'AC' },
 ];
 const tok = {};
 for (const p of people) {
@@ -152,6 +154,61 @@ ok(await write(tok['33'], 'workflow_photos/WF-1_0_33', { workflowId: 'WF-1', ste
 ok(await write(tok['33'], 'workflow_photos/WF-1_0_65', { workflowId: 'WF-1', step: 0, empId: '65', dataUrl: 'x' }) === 403,
   "nobody saves a photo in someone else's name");
 ok(await read(tok['MN-CEO01'], 'workflow_photos/WF-1_0_33') === 200, 'the CEO sees the step photo');
+
+// --- Konar online-team records ---
+const order = { id: 'WF-O1', kind: 'order', templateKey: 'order_mn', title: 'Order · Priya', createdBy: '65',
+  createdByName: 'Kaaviya', createdAt: new Date().toISOString(), brand: 'MN Jewel Park', customer: 'Priya', value: 85000,
+  steps: { 0: { title: 'Lead', items: [], assignees: ['65'], doneBy: {}, checkers: [] },
+           1: { title: 'Order Confirmation', items: [], assignees: ['65'], doneBy: {}, checkers: ['6'], checkedBy: {} } },
+  stepCount: 2, memberIds: ['65', '6'] };
+ok(await write(tok['65'], 'workflows/WF-O1', order) === 200, 'OS1 starts an order in her own name');
+ok(await write(tok['65'], 'workflows/WF-X2', { ...order, id: 'WF-X2', kind: 'process' }) === 403, 'OS1 cannot start a process workflow');
+ok(await write(tok['33'], 'workflows/WF-X3', { ...order, id: 'WF-X3', createdBy: '65' }) === 403,
+  "nobody starts an order in someone else's name");
+ok(await write(tok['6'], 'workflows/WF-O1', { 'steps.1.checkedBy.6': new Date().toISOString() }, ['steps.1.checkedBy.6']) === 200,
+  'the OSH gives the check tick');
+ok(await write(tok['65'], 'workflows/WF-O1', { exception: { type: 'damage', note: 'Stone loose', status: 'open' } }, ['exception']) === 200,
+  'the sales person reports a problem on the order');
+
+ok(await write(tok['65'], 'leads/LEAD-1', { id: 'LEAD-1', createdBy: '65', ownerId: '65', customerName: 'Priya', label: 'New Lead' }) === 200,
+  'OS1 adds a lead');
+ok(await write(tok['65'], 'leads/LEAD-2', { id: 'LEAD-2', createdBy: '6', ownerId: '6', customerName: 'X' }) === 403,
+  "nobody adds a lead in someone else's name");
+ok(await write(tok['6'], 'leads/LEAD-1', { id: 'LEAD-1', createdBy: '65', ownerId: '65', customerName: 'Priya', label: 'Hot Lead' }) === 200,
+  'the OSH relabels / assigns a lead');
+ok(await write(tok['33'], 'leads/LEAD-1', { id: 'LEAD-1', createdBy: '65', ownerId: '33', customerName: 'Priya' }) === 403,
+  'someone else cannot take over a lead');
+
+ok(await write(tok['65'], 'customer_contacts/LEAD-1', { id: 'LEAD-1', phone: '9876543210', ownerIds: ['65'] }) === 200,
+  "the lead owner saves the customer's phone");
+ok(await read(tok['65'], 'customer_contacts/LEAD-1') === 200, 'the owner reads the phone');
+ok(await read(tok['6'], 'customer_contacts/LEAD-1') === 200, 'the OSH reads the phone');
+ok(await read(tok['MN-CEO01'], 'customer_contacts/LEAD-1') === 200, 'the CEO reads the phone');
+ok(await read(tok['33'], 'customer_contacts/LEAD-1') === 403, 'others cannot read the phone');
+
+ok(await write(tok['MN-TL1002'], 'recurring_duties/D-1', { id: 'D-1', name: 'Gold rate', ownerIds: ['65'], times: ['10:30 AM'] }) === 200,
+  'OTM sets a duty');
+ok(await write(tok['65'], 'recurring_duties/D-2', { id: 'D-2', name: 'x' }) === 403, 'staff cannot set duties');
+ok(await write(tok['65'], 'personal_todos/DUTY-D-1-2026-12-02-1030AM', { id: 'DUTY-D-1-2026-12-02-1030AM', empId: '65',
+  title: 'Gold rate', status: 'pending', category: 'Konar duty' }) === 200, "a duty becomes the owner's to-do");
+
+ok(await write(tok['EXT-VPE'], 'konar_assets/AST-1', { id: 'AST-1', type: 'content_reel', status: 'ready' }) === 200,
+  'the team adds a ready asset');
+ok(await write(tok['33'], 'design_requests/DSN-1', { id: 'DSN-1', requesterId: '33', requirement: 'Diwali banner' }) === 200,
+  'anyone asks for a design in their own name');
+ok(await write(tok['33'], 'design_requests/DSN-2', { id: 'DSN-2', requesterId: '65', requirement: 'x' }) === 403,
+  "nobody asks in someone else's name");
+ok(await write(tok['MN-TL1002'], 'design_requests/DSN-1', { id: 'DSN-1', requesterId: '33', status: 'delivered' }) === 200,
+  'a designer delivers');
+
+ok(await write(tok['EXT-AC'], 'ac_reports/2026-11-30', { id: '2026-11-30', rows: [] }) === 200, 'AC submits the weekly report');
+ok(await write(tok['65'], 'ac_reports/2026-11-30', { id: '2026-11-30', rows: [] }) === 403, 'staff cannot write the AC report');
+ok(await write(tok['MN-TL1002'], 'app_settings/konar', { targets: { content_reels: 30 } }) === 200, 'OTM sets the targets');
+ok(await write(tok['65'], 'app_settings/konar', { targets: {} }) === 403, 'staff cannot change the targets');
+ok(await read(tok['65'], 'app_settings/konar') === 200, 'everyone signed in reads the targets');
+ok(await write(tok['MN-TL1002'], 'workflow_templates/saved_1', { key: 'saved_1', name: 'Reel + model', steps: [] }) === 200,
+  'OTM saves a template');
+ok(await write(tok['65'], 'workflow_templates/saved_2', { key: 'saved_2' }) === 403, 'staff cannot save templates');
 
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -57,6 +57,20 @@ service cloud.firestore {
       return isCEO() || isHR();
     }
 
+    function myRoleCode() {
+      return hasUserDoc() ? get(userDocPath()).data.get('roleCode', '').upper() : '';
+    }
+
+    // Online Sale Head: runs the order board, assigns ad leads, ticks the
+    // Konar "(Check)" stages until the checkers have their own logins.
+    function isOSH() {
+      return signedIn() && myRoleCode() == 'OSH';
+    }
+
+    function isOTM() {
+      return signedIn() && (myEmail() == 'praveenkumarotm@mnj.com' || myRoleCode() == 'OTM');
+    }
+
     function isLead() {
       return signedIn() && (
         myRole() == 'team_lead' ||
@@ -204,7 +218,10 @@ service cloud.firestore {
     // the people on a workflow tick their own part; everyone signed in reads.
     match /workflows/{wfId} {
       allow read: if signedIn();
-      allow create: if isCEO() || isLead();
+      // Processes: OTM / CEO. Orders: the sales people too (they convert leads).
+      allow create: if isCEO() || isLead()
+        || (signedIn() && request.resource.data.get('kind', 'process') == 'order'
+            && request.resource.data.createdBy == myEmpId());
       allow update: if isAdmin() || isLead()
         || (signedIn() && resource.data.memberIds.hasAny([myEmpId()]));
       allow delete: if isAdmin() || isLead();
@@ -218,6 +235,71 @@ service cloud.firestore {
         && request.resource.data.empId == myEmpId()
         && photoId.matches('.*_' + myEmpId());
       allow delete: if signedIn() && (resource.data.empId == myEmpId() || isAdmin() || isLead());
+    }
+
+    // --------------------------------------------- Konar online-team records
+    // Saved workflow templates (OTM / CEO).
+    match /workflow_templates/{id} {
+      allow read: if signedIn();
+      allow write: if isCEO() || isLead() || isOTM();
+    }
+
+    // Leads: OS1 / OS2 (and the OSH, OTM, CEO) add them in their own name;
+    // the owner, the person who added it, the OSH and the leads change them.
+    match /leads/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == myEmpId();
+      allow update: if signedIn() && (
+        resource.data.ownerId == myEmpId() || resource.data.createdBy == myEmpId()
+        || isOSH() || isLead() || isAdmin()
+      );
+      allow delete: if isAdmin() || isLead();
+    }
+
+    // Customer phone numbers: only the people on the lead / order, the OSH,
+    // the OTM and the CEO.
+    match /customer_contacts/{id} {
+      allow read: if signedIn() && (
+        myEmpId() in resource.data.ownerIds || isOSH() || isLead() || isAdmin()
+      );
+      allow create, update: if signedIn() && (
+        myEmpId() in request.resource.data.ownerIds || isOSH() || isLead() || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Duties on the clock: set by the OTM / CEO, read by everyone.
+    match /recurring_duties/{id} {
+      allow read: if signedIn();
+      allow write: if isCEO() || isLead() || isOTM();
+    }
+
+    // Asset Master stock: the team adds and publishes; leads delete.
+    match /konar_assets/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn();
+      allow delete: if isAdmin() || isLead();
+    }
+
+    // Design desk: anyone asks in their own name; designers deliver and the
+    // person who asked rates.
+    match /design_requests/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.requesterId == myEmpId();
+      allow update: if signedIn();
+      allow delete: if isAdmin() || isLead();
+    }
+
+    // AC weekly report: the AC (or the OTM / CEO) writes, everyone signed in reads.
+    match /ac_reports/{week} {
+      allow read: if signedIn();
+      allow write: if signedIn() && (myRoleCode() == 'AC' || isOTM() || isCEO());
+    }
+
+    // Konar targets, minimum stock, review link, reply template.
+    match /app_settings/konar {
+      allow read: if signedIn();
+      allow write: if isCEO() || isOTM();
     }
 
     // Opening-screen quote: everyone reads it (the opening screen shows

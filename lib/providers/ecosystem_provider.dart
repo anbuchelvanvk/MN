@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'konar_store.dart';
 import 'package:flutter/material.dart';
 import '../core/utils/attendance_date_label.dart';
 import 'package:http/http.dart' as http;
@@ -3548,6 +3549,7 @@ class EcosystemProvider extends ChangeNotifier {
     final defaultSops = _tasks.where((t) => t.isDefaultSop && !remoteIds.contains(t.id)).toList();
     _tasks = [...remoteTodos, ...defaultSops];
     _wakePostponed();
+    konar.syncMyDutyTodos();
     // Re-applies today's ticks to every-day to-dos (their saved copy says
     // "pending"; the tick record says whether today's is done).
     ensureAllWorkforceStandardTasks();
@@ -3627,6 +3629,7 @@ class EcosystemProvider extends ChangeNotifier {
       }
     }
 
+    konar.subscribe();
     listen(_firebaseEmployeeService.streamCollection('media_assets'), (rows) {
       final list = <CreativeMediaAsset>[];
       for (final r in rows) {
@@ -3681,6 +3684,38 @@ class EcosystemProvider extends ChangeNotifier {
   void _saveReadiness() => _firebaseEmployeeService.saveDoc(
       'readiness_gate', TaskItem.dayKey(DateTime.now()), _readinessGate.toMap(), what: 'readiness sign-off');
 
+  // ---- Konar online-team records (leads, duties, assets, designs, AC) ----
+  late final KonarStore konar = KonarStore(this)..addListener(notifyListeners);
+
+  /// Puts a Konar duty on the signed-in person's to-do list for today (once).
+  void ensureDutyTodo({
+    required String id,
+    required String title,
+    required String due,
+    String? description,
+    bool needsProof = true,
+  }) {
+    if (_tasks.any((t) => t.id == id)) return;
+    final t = TaskItem(
+      id: id,
+      empId: currentEmployee.id,
+      title: title,
+      category: needsProof ? 'Konar duty' : 'Konar duty (no photo)',
+      isDefaultSop: false,
+      assignedByRole: 'system',
+      assignedByName: 'Konar duty',
+      due: due,
+      priority: 'High Priority',
+      status: 'pending',
+      isImmutable: false,
+      forDate: TaskItem.dayKey(DateTime.now()),
+      description: (description ?? '').trim().isEmpty ? null : description!.trim(),
+    );
+    _tasks.insert(0, t);
+    notifyListeners();
+    _firebaseEmployeeService.savePersonalTodo(t).catchError((e) => debugPrint('Duty to-do note: $e'));
+  }
+
   // ---- Connected to-dos (workflows) ----
   List<Workflow> _workflows = [];
   StreamSubscription<List<Workflow>>? _workflowsSubscription;
@@ -3688,9 +3723,12 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// The Konar role code a person is picked by in workflow steps.
   static String workflowRoleOf(Employee e) {
+    if (e.isCeo) return 'CEO';
     if (e.isOtm || e.roleCode.toUpperCase() == 'OTM') return 'OTM';
     return e.roleCode.toUpperCase();
   }
+
+  String get myKonarRole => workflowRoleOf(currentEmployee);
 
   /// The OTM (and the CEO) start workflows and choose who does each step.
   bool get canStartWorkflows {
@@ -3698,19 +3736,44 @@ class EcosystemProvider extends ChangeNotifier {
     return me.isCeo || me.isOtm || me.roleCode.toUpperCase() == 'OTM';
   }
 
-  /// People who can be picked for a step (by their Konar role).
+  /// Orders are started by the sales people (OS1, OS2), the OSH, the OTM
+  /// and the CEO.
+  bool get canStartOrders => canStartWorkflows || const {'OS1', 'OS2', 'OSH'}.contains(myKonarRole);
+
+  /// OSH, OTM and CEO run the order board and resolve problems.
+  bool get canManageOrders => canStartWorkflows || myKonarRole == 'OSH';
+
+  /// People who can be picked for a step (by their Konar role). An empty
+  /// role list (custom steps) means anyone.
   List<Employee> eligibleForWorkflowStep(WorkflowStepTemplate step) {
     final roles = step.roles.map((r) => r.toUpperCase()).toSet();
-    return _employees.where((e) => !e.isCeo && roles.contains(workflowRoleOf(e))).toList()
+    return _employees
+        .where((e) => roles.isEmpty ? true : roles.contains(workflowRoleOf(e)))
+        .where((e) => !e.isCeo || roles.contains('CEO') || roles.isEmpty)
+        .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
   }
 
-  /// Workflows the signed-in person is part of (or started).
+  /// Everyone holding one of [roles] (for checkers and default picks).
+  List<String> peopleWithRoles(Iterable<String> roles) {
+    final r = roles.map((x) => x.toUpperCase()).toSet();
+    return [
+      for (final e in _employees)
+        if (r.contains(workflowRoleOf(e))) e.id,
+    ];
+  }
+
+  /// Workflows the signed-in person is part of (or started). The OSH sees
+  /// every order.
   List<Workflow> get myWorkflows {
     final me = currentEmployee.id;
     if (canStartWorkflows) return workflows;
-    return workflows.where((w) => w.createdBy == me || w.memberIds.contains(me)).toList();
+    final osh = myKonarRole == 'OSH';
+    return workflows.where((w) => w.createdBy == me || w.memberIds.contains(me) || (osh && w.isOrder)).toList();
   }
+
+  List<Workflow> get orderWorkflows => _workflows.where((w) => w.isOrder).toList();
+  List<Workflow> get processWorkflows => _workflows.where((w) => !w.isOrder).toList();
 
   /// Steps waiting for the signed-in person right now: (workflow, step index).
   List<(Workflow, int)> get myWorkflowActions {
@@ -3723,6 +3786,28 @@ class EcosystemProvider extends ChangeNotifier {
 
   String _wfName(String empId) => _employees.firstWhereOrNull((e) => e.id == empId)?.name ?? empId;
 
+  /// Builds the steps of [t] with default people: [assignees] (one list per
+  /// step) when given, checkers from the template's check roles, and the
+  /// in-stock rule for orders.
+  List<WorkflowStep> stepsFromTemplate(WorkflowTemplate t,
+      {List<List<String>> assignees = const [], bool inStock = false}) {
+    final out = <WorkflowStep>[];
+    var i = 0;
+    for (final s in t.steps) {
+      if (inStock && s.skipWhenInStock) continue;
+      out.add(WorkflowStep(
+        title: s.title,
+        items: s.items,
+        assignees: i < assignees.length ? assignees[i].toSet().toList() : const [],
+        type: s.type,
+        needsPhoto: s.needsPhoto,
+        checkers: peopleWithRoles(s.checkRoles),
+      ));
+      i++;
+    }
+    return out;
+  }
+
   /// Starts a workflow from [templateKey]. [assignees] has one list of empIds
   /// per step. Returns an error message, or null when started.
   String? createWorkflow({
@@ -3732,26 +3817,30 @@ class EcosystemProvider extends ChangeNotifier {
     DateTime? dueDate,
     List<List<String>> assignees = const [],
     List<WorkflowStep>? steps,
+    // Orders.
+    bool inStock = false,
+    String customer = '',
+    String phone = '',
+    num value = 0,
+    String source = '',
+    String leadId = '',
+    String? brand,
   }) {
     final t = WorkflowTemplate.byKey(templateKey);
     if (t == null) return 'Unknown workflow type.';
-    if (!canStartWorkflows) return 'Only the OTM or the CEO can start a workflow.';
+    if (t.isOrder ? !canStartOrders : !canStartWorkflows) {
+      return t.isOrder
+          ? 'Only OS1, OS2, the OSH, the OTM or the CEO can start an order.'
+          : 'Only the OTM or the CEO can start a workflow.';
+    }
     if (title.trim().isEmpty) return 'Give it a name, e.g. "Diwali necklace reel".';
     // Steps as edited by the OTM (renamed, added, removed), or the template's.
-    final planned = steps ??
-        [
-          for (var i = 0; i < t.steps.length; i++)
-            WorkflowStep(
-              title: t.steps[i].title,
-              items: t.steps[i].items,
-              assignees: i < assignees.length ? assignees[i].toSet().toList() : const [],
-            ),
-        ];
+    final planned = steps ?? stepsFromTemplate(t, assignees: assignees, inStock: inStock);
     final problem = _workflowStepsProblem(planned);
     if (problem != null) return problem;
     final me = currentEmployee;
     final w = Workflow(
-      id: 'WF-${DateTime.now().millisecondsSinceEpoch}',
+      id: 'WF-${_uniqueSuffix()}',
       templateKey: t.key,
       title: title.trim(),
       note: note.trim(),
@@ -3759,9 +3848,16 @@ class EcosystemProvider extends ChangeNotifier {
       createdByName: me.name,
       createdAt: DateTime.now(),
       dueDate: dueDate,
+      kind: t.kind,
+      brand: brand ?? t.brand,
+      inStock: inStock,
+      customer: customer.trim(),
+      value: value,
+      source: source.trim(),
+      leadId: leadId,
       steps: [
         for (final s in planned)
-          WorkflowStep(
+          s.copyWith(
             title: s.title.trim(),
             items: s.items.where((x) => x.trim().isNotEmpty).toList(),
             assignees: s.assignees.toSet().toList(),
@@ -3771,6 +3867,9 @@ class EcosystemProvider extends ChangeNotifier {
     _workflows.insert(0, w);
     notifyListeners();
     _firebaseEmployeeService.saveWorkflow(w).catchError((e) => debugPrint('Save workflow note: $e'));
+    if (phone.trim().isNotEmpty) {
+      saveCustomerPhone(w.id, phone, {w.createdBy, ...w.memberIds}.toList());
+    }
     _notifyStep(w, 0, started: true);
     return null;
   }
@@ -3792,8 +3891,8 @@ class EcosystemProvider extends ChangeNotifier {
   String? updateWorkflowSteps(String workflowId, List<WorkflowStep> steps) {
     final idx = _workflows.indexWhere((w) => w.id == workflowId);
     if (idx == -1) return 'Workflow not found.';
-    if (!canStartWorkflows) return 'Only the OTM or the CEO can change the steps.';
     final old = _workflows[idx];
+    if (!(old.isOrder ? canManageOrders : canStartWorkflows)) return 'Only the OTM or the CEO can change the steps.';
     final done = old.stepsDone;
     if (steps.length < done) return 'Finished steps cannot be removed.';
     for (var i = 0; i < done; i++) {
@@ -3807,7 +3906,7 @@ class EcosystemProvider extends ChangeNotifier {
       for (var i = 0; i < steps.length; i++)
         i < done
             ? old.steps[i]
-            : WorkflowStep(
+            : steps[i].copyWith(
                 title: steps[i].title.trim(),
                 items: steps[i].items.where((x) => x.trim().isNotEmpty).toList(),
                 assignees: steps[i].assignees.toSet().toList(),
@@ -3821,19 +3920,13 @@ class EcosystemProvider extends ChangeNotifier {
                     if (steps[i].assignees.contains(e.key)) e.key: e.value,
                 },
                 photoBy: steps[i].photoBy.where(steps[i].assignees.contains).toList(),
+                checkedBy: {
+                  for (final e in steps[i].checkedBy.entries)
+                    if (steps[i].checkers.contains(e.key)) e.key: e.value,
+                },
               ),
     ];
-    final updated = Workflow(
-      id: old.id,
-      templateKey: old.templateKey,
-      title: old.title,
-      note: old.note,
-      createdBy: old.createdBy,
-      createdByName: old.createdByName,
-      createdAt: old.createdAt,
-      dueDate: old.dueDate,
-      steps: cleaned,
-    );
+    final updated = old.copyWith(steps: cleaned);
     _workflows[idx] = updated;
     notifyListeners();
     _firebaseEmployeeService.saveWorkflow(updated).catchError((e) => debugPrint('Save workflow edit note: $e'));
@@ -3854,19 +3947,11 @@ class EcosystemProvider extends ChangeNotifier {
         );
       }
     } else if (old.activeIndex != -1) {
-      postBroadcastNotification(
-        title: '✅ Completed: ${updated.title}',
-        content: 'All ${updated.steps.length} steps of "${updated.title}" are done.',
-        senderName: currentEmployee.name,
-        senderRole: currentEmployee.role,
-        targetEmpIds: {updated.createdBy, ...updated.memberIds}.toList(),
-      );
+      _notifyFinished(updated);
     }
     return null;
   }
 
-  /// The signed-in person marks (or un-marks) their part of the current step.
-  /// When the last person finishes, the next step unlocks for its people.
   /// Photos added on workflow steps, by "workflowId/step/empId" (this phone's
   /// copy; others load from the server when opened).
   final Map<String, String> _workflowPhotos = {};
@@ -3880,11 +3965,15 @@ class EcosystemProvider extends ChangeNotifier {
     return remote;
   }
 
+  /// The signed-in person marks (or un-marks) their part of the current step.
+  /// When the last person finishes, the next step unlocks for its people.
+  /// On an approval step, marking done = approving.
   String? markWorkflowStep(String workflowId, int stepIndex,
       {bool done = true, String comment = '', String? photoDataUrl}) {
     final idx = _workflows.indexWhere((w) => w.id == workflowId);
     if (idx == -1) return 'Workflow not found.';
     final w = _workflows[idx];
+    if (w.cancelled) return 'This order was cancelled.';
     final me = currentEmployee.id;
     if (stepIndex != w.activeIndex) {
       return stepIndex > w.activeIndex && w.activeIndex != -1
@@ -3898,10 +3987,9 @@ class EcosystemProvider extends ChangeNotifier {
     if (done) {
       // Everyone writes what they did.
       if (note.length < 2) return 'Write a short comment about your part.';
-      // The step needs at least one photo: the last person must add one if
-      // nobody has yet.
+      // A step that needs a photo: the last person must add one if nobody has.
       final othersDone = step.assignees.where((x) => x != me).every(step.doneBy.containsKey);
-      if (othersDone && !step.hasPhoto && !hasNewPhoto) {
+      if (step.needsPhoto && othersDone && !step.hasPhoto && !hasNewPhoto) {
         return 'This step needs at least one photo. Please add a photo.';
       }
     }
@@ -3917,7 +4005,8 @@ class EcosystemProvider extends ChangeNotifier {
       notes.remove(me);
       photos.remove(me);
     }
-    final updated = w.copyWithStep(stepIndex, step.copyWith(doneBy: map, notes: notes, photoBy: photos));
+    final updated = w.copyWithStep(
+        stepIndex, step.copyWith(doneBy: map, notes: notes, photoBy: photos, returnNote: done ? '' : null));
     _workflows[idx] = updated;
     if (done && hasNewPhoto) {
       _workflowPhotos['$workflowId/$stepIndex/$me'] = photoDataUrl;
@@ -3928,20 +4017,250 @@ class EcosystemProvider extends ChangeNotifier {
         .setWorkflowStepDone(workflowId, stepIndex, me, done ? map[me] : null,
             note: note, photo: photos.contains(me))
         .catchError((e) => debugPrint('Workflow tick note: $e'));
-    if (done && updated.steps[stepIndex].isComplete) {
-      if (updated.isComplete) {
-        postBroadcastNotification(
-          title: '✅ Completed: ${updated.title}',
-          content: 'All ${updated.steps.length} steps of "${updated.title}" are done.',
-          senderName: currentEmployee.name,
-          senderRole: currentEmployee.role,
-          targetEmpIds: {updated.createdBy, ...updated.memberIds}.toList(),
-        );
-      } else {
-        _notifyStep(updated, stepIndex + 1);
-      }
+    if (done && step.returnNote.isNotEmpty) {
+      _firebaseEmployeeService.updateWorkflowFields(workflowId, {'steps.$stepIndex.returnNote': ''});
     }
+    if (done) _afterStepTick(w, updated, stepIndex);
     return null;
+  }
+
+  /// The checker's second tick ("(Check)" stages): only once the people on
+  /// the step are done (and the photo is there).
+  String? checkWorkflowStep(String workflowId, int stepIndex, {String comment = ''}) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows[idx];
+    final me = currentEmployee.id;
+    if (stepIndex != w.activeIndex) return 'This step is not the current one.';
+    final step = w.steps[stepIndex];
+    if (!step.checkers.contains(me)) return 'You are not the checker for this step.';
+    if (!step.everyoneDone || !step.photoOk) return 'Wait until the people on this step are done.';
+    final at = DateTime.now().toIso8601String();
+    final checked = {...step.checkedBy, me: at};
+    final notes = {...step.notes, if (comment.trim().isNotEmpty) 'check_$me': comment.trim()};
+    final updated = w.copyWithStep(stepIndex, step.copyWith(checkedBy: checked, notes: notes));
+    _workflows[idx] = updated;
+    notifyListeners();
+    _firebaseEmployeeService.updateWorkflowFields(workflowId, {
+      'steps.$stepIndex.checkedBy.$me': at,
+      if (comment.trim().isNotEmpty) 'steps.$stepIndex.notes.check_$me': comment.trim(),
+    });
+    _afterStepTick(w, updated, stepIndex);
+    return null;
+  }
+
+  /// An approver sends the work back to the step before, with a note: that
+  /// step's ticks are cleared and its people are told why.
+  String? sendBackWorkflowStep(String workflowId, int stepIndex, String note) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows[idx];
+    final me = currentEmployee.id;
+    if (stepIndex != w.activeIndex) return 'This step is not the current one.';
+    final step = w.steps[stepIndex];
+    if (!step.isApproval) return 'Only an approval step can send work back.';
+    if (!step.assignees.contains(me)) return 'You are not the approver of this step.';
+    if (stepIndex == 0) return 'There is no step before this one.';
+    final why = note.trim();
+    if (why.length < 3) return 'Write what needs to change.';
+    final prev = stepIndex - 1;
+    final list = List.of(w.steps);
+    list[prev] = list[prev].reset(note: '${currentEmployee.name}: $why');
+    list[stepIndex] = step.reset();
+    final updated = w.copyWith(steps: list);
+    _workflows[idx] = updated;
+    notifyListeners();
+    _firebaseEmployeeService.saveWorkflow(updated).catchError((e) => debugPrint('Send back note: $e'));
+    postBroadcastNotification(
+      title: '↩️ Sent back: ${w.title}',
+      content: '${currentEmployee.name} sent "${list[prev].title}" back: $why',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: {...list[prev].assignees, w.createdBy}.toList(),
+    );
+    return null;
+  }
+
+  /// After a tick: tell the checkers when only their tick is missing, the
+  /// next step's people when the step is complete, and everyone when the
+  /// whole workflow is done. Orders: after delivery, the review to-do.
+  void _afterStepTick(Workflow before, Workflow updated, int stepIndex) {
+    final s = updated.steps[stepIndex];
+    if (s.waitingForCheck && !before.steps[stepIndex].waitingForCheck) {
+      postBroadcastNotification(
+        title: '☑️ Check needed: ${updated.title}',
+        content: 'Step ${stepIndex + 1}: ${s.title} is done by everyone. Please check it.',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: s.checkers.where((c) => !s.checkedBy.containsKey(c)).toList(),
+      );
+    }
+    if (!s.isComplete || before.steps[stepIndex].isComplete) return;
+    konar.onStepComplete(updated, stepIndex);
+    if (updated.isOrder && s.title == 'Delivery Confirmation') _addReviewTodos(updated);
+    if (updated.isComplete) {
+      _notifyFinished(updated);
+    } else {
+      _notifyStep(updated, stepIndex + 1);
+    }
+  }
+
+  void _notifyFinished(Workflow w) {
+    postBroadcastNotification(
+      title: w.isOrder ? '🎉 Happy customer: ${w.title}' : '✅ Completed: ${w.title}',
+      content: 'All ${w.steps.length} steps of "${w.title}" are done.',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: {w.createdBy, ...w.memberIds}.toList(),
+    );
+  }
+
+  /// Konar p45: after delivery, a to-do to send the Google review link.
+  void _addReviewTodos(Workflow w) {
+    final last = w.steps.lastWhereOrNull((x) => x.title == 'Happy Customer') ?? w.steps.last;
+    final link = konar.settings.googleReviewLink;
+    for (final emp in last.assignees) {
+      assignTask(
+        empId: emp,
+        title: 'Send the Google review link to ${w.customer.isEmpty ? w.title : w.customer}',
+        category: 'Happy Customer',
+        priority: 'High Priority',
+        due: '06:00 PM',
+        assignedByRole: 'system',
+        assignedByName: 'Konar (order ${w.title})',
+        description: link.isEmpty ? 'Share the review QR or link.' : 'Review link: $link',
+      );
+    }
+  }
+
+  /// A problem on an order (weight mismatch, damage, out of stock, cancel
+  /// and refund). The OSH, OTM and CEO are told; a cancel and refund also
+  /// goes to the managers.
+  String? reportOrderException(String workflowId, String type, String note) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Order not found.';
+    final w = _workflows[idx];
+    final me = currentEmployee;
+    if (!w.memberIds.contains(me.id) && w.createdBy != me.id && !canManageOrders) {
+      return 'You are not on this order.';
+    }
+    if (!OrderException.types.containsKey(type)) return 'Pick what went wrong.';
+    if (note.trim().length < 3) return 'Write what happened.';
+    if (w.exception?.isOpen ?? false) return 'This order already has an open problem.';
+    final ex = OrderException(
+      type: type,
+      note: note.trim(),
+      by: me.id,
+      byName: me.name,
+      at: DateTime.now().toIso8601String(),
+    );
+    final updated = w.copyWith(exception: ex);
+    _workflows[idx] = updated;
+    notifyListeners();
+    _firebaseEmployeeService.updateWorkflowFields(workflowId, {'exception': ex.toMap()});
+    final ceo = _employees.where((e) => e.isCeo).map((e) => e.id);
+    final managers = type == 'cancel_refund'
+        ? _employees.where((e) => e.roleType.toLowerCase() == 'hr' || e.isTeamLead).map((e) => e.id)
+        : const <String>[];
+    postBroadcastNotification(
+      title: '⚠️ ${ex.label}: ${w.title}',
+      content: '${me.name}: ${ex.note}',
+      senderName: me.name,
+      senderRole: me.role,
+      targetEmpIds: {...peopleWithRoles(['OSH', 'OTM']), ...ceo, ...managers, w.createdBy}
+          .where((x) => x != me.id)
+          .toList(),
+    );
+    return null;
+  }
+
+  /// OSH / OTM / CEO close a problem: resolved (work goes on) or, for a
+  /// cancel and refund, cancelled (CEO only).
+  String? resolveOrderException(String workflowId, {required bool cancel, String note = ''}) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Order not found.';
+    final w = _workflows[idx];
+    final ex = w.exception;
+    if (ex == null || !ex.isOpen) return 'There is no open problem.';
+    if (!canManageOrders) return 'Only the OSH, the OTM or the CEO can close a problem.';
+    if (cancel && !currentEmployee.isCeo) return 'Only the CEO approves a cancel and refund.';
+    final closed = ex.close(cancel ? 'cancelled' : 'resolved', note.trim());
+    final updated = w.copyWith(exception: closed, cancelled: cancel ? true : null);
+    _workflows[idx] = updated;
+    notifyListeners();
+    _firebaseEmployeeService.updateWorkflowFields(workflowId, {
+      'exception': closed.toMap(),
+      if (cancel) 'cancelled': true,
+    });
+    postBroadcastNotification(
+      title: cancel ? '❌ Cancelled: ${w.title}' : '✅ Problem solved: ${w.title}',
+      content: note.trim().isEmpty ? closed.label : '${closed.label}: ${note.trim()}',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: {w.createdBy, ...w.memberIds}.toList(),
+    );
+    return null;
+  }
+
+  /// Customer phone numbers are kept apart: only the people on the order
+  /// or lead, the OSH, the OTM and the CEO can read them.
+  void saveCustomerPhone(String id, String phone, List<String> ownerIds) {
+    _customerPhones[id] = phone.trim();
+    _firebaseEmployeeService.saveDoc(
+      'customer_contacts',
+      id,
+      {'id': id, 'phone': phone.trim(), 'ownerIds': ownerIds, 'at': DateTime.now().toIso8601String()},
+      what: 'customer phone',
+    );
+  }
+
+  final Map<String, String> _customerPhones = {};
+  Future<String?> customerPhone(String id) async {
+    if (_customerPhones.containsKey(id)) return _customerPhones[id];
+    final p = await _firebaseEmployeeService.loadDocField('customer_contacts', id, 'phone');
+    if (p != null) _customerPhones[id] = p;
+    return p;
+  }
+
+  /// OTM / CEO: keep the steps of a workflow as a template for next time.
+  String? saveWorkflowTemplate({
+    required String name,
+    String emoji = '🧩',
+    String description = '',
+    required List<WorkflowStep> steps,
+  }) {
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can save templates.';
+    if (name.trim().isEmpty) return 'Give the template a name.';
+    if (steps.isEmpty) return 'Add at least one step.';
+    final t = WorkflowTemplate(
+      key: 'saved_${_uniqueSuffix()}',
+      name: name.trim(),
+      emoji: emoji,
+      description: description.trim().isEmpty ? '${steps.length} steps' : description.trim(),
+      steps: [
+        for (final s in steps)
+          WorkflowStepTemplate(
+            s.title.trim(),
+            s.items,
+            {for (final p in s.assignees) ..._employees.where((e) => e.id == p).map(workflowRoleOf)}.toList(),
+            type: s.type,
+            needsPhoto: s.needsPhoto,
+          ),
+      ],
+      saved: true,
+      createdBy: currentEmployee.id,
+    );
+    WorkflowTemplate.savedTemplates[t.key] = t;
+    notifyListeners();
+    _firebaseEmployeeService.saveDoc('workflow_templates', t.key, t.toMap(), what: 'workflow template');
+    return null;
+  }
+
+  void deleteWorkflowTemplate(String key) {
+    if (!canStartWorkflows) return;
+    WorkflowTemplate.savedTemplates.remove(key);
+    notifyListeners();
+    _firebaseEmployeeService.deleteDoc('workflow_templates', key, what: 'workflow template');
   }
 
   void _notifyStep(Workflow w, int i, {bool started = false}) {
@@ -3949,7 +4268,7 @@ class EcosystemProvider extends ChangeNotifier {
     final s = w.steps[i];
     final others = s.assignees.map(_wfName).join(', ');
     postBroadcastNotification(
-      title: started ? '🧭 New: ${w.title}' : '🔓 Your turn: ${w.title}',
+      title: started ? '🧭 New: ${w.title}' : (s.isApproval ? '🖊️ Approval needed: ${w.title}' : '🔓 Your turn: ${w.title}'),
       content: 'Step ${i + 1} of ${w.steps.length}: ${s.title}. With: $others.',
       senderName: currentEmployee.name,
       senderRole: currentEmployee.role,
@@ -3966,7 +4285,11 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Retrieves tasks for any employee, with flexible ID matching and standard task guarantee
-  List<TaskItem> getTasksForEmployee(String empId) {
+  List<TaskItem> getTasksForEmployee(String empId) =>
+      // Yesterday's duties are not today's work (missed ones were reported).
+      _allTasksForEmployee(empId).where((t) => !t.isPastDuty()).toList();
+
+  List<TaskItem> _allTasksForEmployee(String empId) {
     Employee emp;
     try {
       emp = _employees.firstWhere(
@@ -4900,6 +5223,7 @@ class EcosystemProvider extends ChangeNotifier {
     _ticksSubscription = null;
     _workflowsSubscription?.cancel();
     _workflowsSubscription = null;
+    konar.cancel();
     for (final sub in _sharedSubs) {
       sub.cancel();
     }
@@ -7462,6 +7786,12 @@ class EcosystemProvider extends ChangeNotifier {
   void resetHealthOnboarding() {
     _healthOnboarded = false;
     notifyListeners();
+    // Saved, so the reset stays after the app is reopened.
+    _firebaseEmployeeService.saveEmployeePillar(
+      empId: _activeEmpId,
+      pillarKey: 'health',
+      data: {'onboarded': false},
+    );
   }
 
   void setActiveRole(String role) {
@@ -9371,6 +9701,8 @@ class EcosystemProvider extends ChangeNotifier {
     final idx = _myTaskIndex(taskId);
     // A postponed to-do is locked until it is brought back to today.
     if (idx != -1 && _tasks[idx].isWaitingPostponed && _tasks[idx].misses.isNotEmpty) return;
+    // A duty that needs proof is not completed without a photo.
+    if (idx != -1 && _tasks[idx].needsPhotoProof && (photoUrl ?? '').isEmpty) return;
     if (idx != -1) {
       final now = DateTime.now();
       final dateStr =
@@ -9409,6 +9741,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// Category 2, Item 8: Automatic Midnight Rollover Reset for standard SOP tasks
   void checkAndResetDailySops() {
     ensureAllWorkforceStandardTasks();
+    konar.syncMyDutyTodos();
     final woke = _wakePostponed();
     final now = DateTime.now();
     final todayStr =
@@ -9556,6 +9889,8 @@ class EcosystemProvider extends ChangeNotifier {
     required String assignedByName,
     bool daily = false,
     DateTime? forDay,
+    String? description,
+    List<String> groupIds = const [],
   }) {
     final block = taskAssignBlock(empId: empId, title: title, category: category);
     // After 9 PM the day's report is out: new tasks belong to tomorrow.
@@ -9583,6 +9918,8 @@ class EcosystemProvider extends ChangeNotifier {
       due: due,
       priority: priority,
       status: 'pending',
+      description: (description ?? '').trim().isEmpty ? null : description!.trim(),
+      groupIds: groupIds,
     );
     _tasks.insert(0, newTask);
     _syncTask(newTask);
@@ -9606,6 +9943,44 @@ class EcosystemProvider extends ChangeNotifier {
     });
     notifyListeners();
     return null;
+  }
+
+  /// Team lead / CEO: the same to-do for two or more people at once
+  /// ("allocate as group"). Each person gets their own copy to tick, and
+  /// sees who else has it. Returns an error, or null when given to everyone.
+  String? assignTaskToGroup({
+    required List<String> empIds,
+    required String title,
+    required String category,
+    required String priority,
+    required String due,
+    required String assignedByRole,
+    required String assignedByName,
+    bool daily = false,
+    DateTime? forDay,
+    String? description,
+  }) {
+    final ids = empIds.toSet().toList();
+    if (ids.length < 2) return 'Pick at least two people for a group to-do.';
+    if (title.trim().isEmpty) return 'Write the to-do.';
+    final refused = <String>[];
+    for (final id in ids) {
+      final err = assignTask(
+        empId: id,
+        title: title.trim(),
+        category: category,
+        priority: priority,
+        due: due,
+        assignedByRole: assignedByRole,
+        assignedByName: assignedByName,
+        daily: daily,
+        forDay: forDay,
+        description: description,
+        groupIds: ids,
+      );
+      if (err != null) refused.add('${_wfName(id)}: $err');
+    }
+    return refused.isEmpty ? null : 'Not given to everyone. ${refused.join(' ')}';
   }
 
   void advanceHandover(String handoverId) {
@@ -11522,6 +11897,8 @@ class EcosystemProvider extends ChangeNotifier {
   /// Toggle completion state for any task or personal to-do
   void toggleTaskCompletion(String taskId) {
     final idx = _myTaskIndex(taskId);
+    // Duties that need a photo are completed from the complete box only.
+    if (idx != -1 && _tasks[idx].needsPhotoProof && !_tasks[idx].isCompleted) return;
     // A postponed to-do is locked until it is brought back to today.
     if (idx != -1 && _tasks[idx].isWaitingPostponed && _tasks[idx].misses.isNotEmpty) return;
     if (idx != -1) {

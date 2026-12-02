@@ -749,13 +749,25 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
       );
       return;
     }
+    // Konar duties (gold rate, push, banner ...) need a photo as proof.
+    if (widget.task.needsPhotoProof && _attachedImage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This duty needs a photo as proof. Tap Take Photo or Choose Image.'),
+          backgroundColor: AppColors.ragRed,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isSubmitting = true);
 
     widget.eco.completeTask(
       widget.task.id,
       proofText: commentText,
-      photoUrl: (withProofImage && _attachedImage != null) ? _attachedImage!.dataUrl : null,
+      photoUrl: ((withProofImage || widget.task.needsPhotoProof) && _attachedImage != null)
+          ? _attachedImage!.dataUrl
+          : null,
     );
 
     Navigator.pop(context);

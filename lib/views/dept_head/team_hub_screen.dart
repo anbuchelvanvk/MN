@@ -22,6 +22,7 @@ import 'daily_scorecard_screen.dart';
 import '../shell/team_todo_board_screen.dart';
 import '../shell/todo_history_screen.dart';
 import '../workflows/workflow_screens.dart';
+import '../konar_hub/online_team_hub.dart';
 import '../shell/opening_quote_screen.dart';
 
 /// The team lead's "My Team" tab: who is on the team today, what needs
@@ -79,6 +80,9 @@ class TeamHubScreen extends StatelessWidget {
     final isOnline = dept.toLowerCase().contains('online');
 
     final tools = <_Tool>[
+      if (isOnline || eco.canStartWorkflows)
+        _Tool(Icons.hub_rounded, 'Online Team', 'Leads, orders, targets', const Color(0xFF1D4ED8),
+            () => _open(context, const OnlineTeamHubScreen())),
       _Tool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
           () => _open(context, const WorkflowListScreen())),
       _Tool(Icons.fact_check_rounded, 'Team To-Dos', 'Pending & done', const Color(0xFF0F766E),
