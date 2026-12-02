@@ -1,3 +1,4 @@
+import '../shell/team_todo_board_screen.dart';
 import 'hr_password_requests_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -320,10 +321,10 @@ class _HrPortalScreenState extends State<HrPortalScreen> {
                         const SizedBox(height: 8),
                         _portalDirectAccessTile(
                           context: context,
-                          label: 'Staff Tasks',
+                          label: 'Team To-Dos',
                           icon: Icons.assignment_outlined,
                           badge: '',
-                          destination: const HrStaffTasksScreen(),
+                          destination: const TeamTodoBoardScreen(),
                         ),
                         const SizedBox(height: 8),
                         _portalDirectAccessTile(

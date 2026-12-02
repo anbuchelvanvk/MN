@@ -102,7 +102,7 @@ class _RoleHub extends StatelessWidget {
                       : (absent.isEmpty ? AppColors.ragGreen : AppColors.ragRed),
                   onTap: () => openHubScreen(context, const HrAttendanceScreen())),
               HubStat(Icons.pending_actions_rounded, '$openTasks', 'Open tasks', const Color(0xFFD97706),
-                  onTap: () => openHubScreen(context, const HrStaffTasksScreen())),
+                  onTap: () => openHubScreen(context, const TeamTodoBoardScreen())),
             ]),
             const SizedBox(height: 14),
             if (approvals > 0) ...[
@@ -216,8 +216,6 @@ class CeoHubScreen extends StatelessWidget {
             () => openHubScreen(context, const TeamTodoBoardScreen())),
         HubTool(Icons.format_quote_rounded, 'Opening Quote', 'Shown when the app opens', const Color(0xFF9D174D),
             () => openHubScreen(context, const OpeningQuoteScreen())),
-        HubTool(Icons.assignment_rounded, 'Staff Tasks', 'All departments', const Color(0xFFD97706),
-            () => openHubScreen(context, const CeoStaffTasksScreen())),
         HubTool(Icons.volunteer_activism_rounded, 'Social Services', 'Approve good deeds', const Color(0xFF0F766E),
             () => openHubScreen(context, const CeoSocialCausesScreen()),
             badge: eco.pendingSocialCauses.length),
@@ -279,8 +277,8 @@ class HrHubScreen extends StatelessWidget {
         if (eco.hasPerk((p) => p.canResetPasswords))
           HubTool(Icons.lock_reset_rounded, 'Password Requests', 'Verify staff codes', const Color(0xFFBE185D),
               () => openHubScreen(context, const HrPasswordRequestsScreen())),
-        HubTool(Icons.assignment_rounded, 'Staff Tasks', 'Your departments', const Color(0xFFD97706),
-            () => openHubScreen(context, const HrStaffTasksScreen())),
+        HubTool(Icons.fact_check_rounded, 'Team To-Dos', 'Your departments · assign', const Color(0xFFD97706),
+            () => openHubScreen(context, const TeamTodoBoardScreen())),
         if (eco.hasPerk((p) => p.canApproveSocialCauses))
           HubTool(Icons.volunteer_activism_rounded, 'Social Services', 'Approve good deeds', const Color(0xFF0F766E),
               () => openHubScreen(context, const HrSocialCausesScreen()),
