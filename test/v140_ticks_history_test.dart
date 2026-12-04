@@ -118,11 +118,13 @@ void main() {
     expect(find.text('10 ${m[prev.month - 1]} ${prev.year}'), findsWidgets);
   });
 
-  test('Aasha signs in with her new email', () async {
+  test('Bernet Asha signs in with her new email', () async {
     final eco = EcosystemProvider();
     await eco.loginWithFirebase(email: 'aashaece@mnj.com', password: 'x');
-    expect(eco.activeEmpId, 'EXT-ECE');
-    expect(eco.currentEmployee.name, 'Aasha');
+    expect(eco.activeEmpId, '73');
+    expect(eco.currentEmployee.name, 'Bernet Asha');
+    expect(eco.currentEmployee.isExternalSupport, isFalse, reason: 'she is Online team staff');
+    expect(eco.teamKeyOf(eco.currentEmployee), 'online');
     expect(eco.currentEmployee.email, 'aashaece@mnj.com');
   });
 }
