@@ -467,7 +467,24 @@ class HrMonthlyAttendanceSheet {
     required this.rows,
   });
 
-  int get daysInMonth => 31;
+  /// The year of this sheet's month: a month later than today's is last year's.
+  int get year {
+    final now = DateTime.now();
+    final m = monthNumber;
+    return (m != null && m > now.month) ? now.year - 1 : now.year;
+  }
+
+  /// Real number of days in the sheet's month (30 for November, 28/29 for February).
+  int get daysInMonth {
+    final m = monthNumber;
+    return m == null ? 31 : DateTime(year, m + 1, 0).day;
+  }
+
+  /// Short month name for labels, e.g. "Dec".
+  String get monthShort {
+    final m = monthNumber ?? DateTime.now().month;
+    return _monthNames[m - 1][0] + _monthNames[m - 1].substring(1, 3).toLowerCase();
+  }
 
   static const _monthNames = [
     'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
@@ -493,10 +510,8 @@ class HrMonthlyAttendanceSheet {
     if (m != null && m != date.month) return null;
     return row.days[date.day];
   }
-  /// Only active registered employees are exposed in app views (excluding unassigned roster entries)
-  static const Set<String> activeEmpNos = {'6', '7', '33', '65', '67'};
-  List<HrEmployeeAttendanceRow> get employees =>
-      rows.where((r) => activeEmpNos.contains(r.empNo.trim())).toList();
+  /// Every row of the sheet (who is active is decided from the staff list).
+  List<HrEmployeeAttendanceRow> get employees => rows;
   List<HrEmployeeAttendanceRow> get allSheetRows => rows;
 
   /// All non-empty employee entries present in the Google Sheet
@@ -515,10 +530,20 @@ class HrMonthlyAttendanceSheet {
     final cleanNames = activeNames.map((n) => n.trim().toLowerCase()).where((n) => n.isNotEmpty).toSet();
     return rows.where((r) {
       if (cleanNos.contains(r.empNo.trim())) return true;
-      final rName = r.name.trim().toLowerCase();
-      return cleanNames.any((cn) => cn == rName || cn.contains(rName) || rName.contains(cn));
+      final rName = sameNameKey(r.name);
+      return rName.isNotEmpty && cleanNames.any((cn) => sameNameKey(cn) == rName);
     }).toList();
   }
+
+  /// A name reduced for matching: lower case, single spaces, without
+  /// one-letter initials ("Gokulakrishnan K" -> "gokulakrishnan").
+  /// Whole names must match: "Priya" is not "Lakshmi Priya".
+  static String sameNameKey(String name) => name
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.length > 1)
+      .join(' ');
 
   /// The highest day number with actual attendance records uploaded by HR
   int get latestRecordedDay {
@@ -534,7 +559,8 @@ class HrMonthlyAttendanceSheet {
         }
       }
     }
-    return maxDay > 0 ? maxDay : 14;
+    // 0 = HR has not filled in any day of this month yet.
+    return maxDay;
   }
 
   HrEmployeeAttendanceRow? findForEmployee({required String name, String? empNo}) {
@@ -559,15 +585,23 @@ class HrMonthlyAttendanceSheet {
     }
 
     // 2. Try exact name match (normalized spacing)
-    final exact = rows.where((r) => r.name.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase() == cleanName).toList();
+    // A row that carries another employee number is someone else's.
+    bool sameNo(HrEmployeeAttendanceRow r) {
+      final rNo = r.empNo.trim().toLowerCase();
+      return cleanNo == null || cleanNo.isEmpty || rNo.isEmpty || rNo == cleanNo;
+    }
+
+    final exact = rows
+        .where((r) => r.name.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase() == cleanName && sameNo(r))
+        .toList();
     if (exact.isNotEmpty) return exact.first;
 
-    // 3. Try partial name match (e.g. "Gokulakrishnan K" vs "Gokulakrishnan")
-    final partial = rows.where((r) {
-      final rn = r.name.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
-      return cleanName.contains(rn) || rn.contains(cleanName);
-    }).toList();
-    if (partial.isNotEmpty) return partial.first;
+    // 3. Same name apart from initials (e.g. "Gokulakrishnan K" vs
+    // "Gokulakrishnan"), only when exactly one row has it.
+    final key = sameNameKey(cleanName);
+    final similar =
+        key.isEmpty ? <HrEmployeeAttendanceRow>[] : rows.where((r) => sameNameKey(r.name) == key && sameNo(r)).toList();
+    if (similar.length == 1) return similar.first;
 
     return null;
   }

@@ -10,16 +10,34 @@ class GoogleSheetsAttendanceService {
 
   static const String spreadsheetId = '1847e_mO5XtPV6guNlZ0uAuOXETi0DaPs0075k8KL5hQ';
 
-  /// Verified Google Sheet tab GIDs per month.
+  /// Google Sheet tab GIDs per month (tabs "1. January" … "12. December").
   ///
-  /// Only add a month here once its real tab GID is known. Months without an
-  /// entry are reported as "not configured" instead of silently loading some
-  /// other tab (Google returns the FIRST tab for an unknown gid, which used to
-  /// show — and act on — the wrong month's attendance).
+  /// Google returns the FIRST tab for an unknown gid, so every download is
+  /// also checked against its month title (see [csvIsForMonth]) and a tab
+  /// for another month is never shown as this month.
   static const Map<int, String> monthGids = {
+    1: '1001',
+    2: '1002',
+    3: '1003',
+    4: '1004',
+    5: '1005',
+    6: '1006',
+    7: '1007',
+    8: '1008',
+    9: '1009',
+    10: '1010',
     11: '1237865007',
     12: '1773257736',
   };
+
+  /// Whether a downloaded tab is the one for [month]: its first cell is the
+  /// month's name (e.g. "DECEMBER").
+  static bool csvIsForMonth(String csv, int month) {
+    final name = monthNames[month]?.toUpperCase();
+    if (name == null) return false;
+    final first = csv.replaceAll('﻿', '').trimLeft().split('\n').first.toUpperCase();
+    return first.contains(name);
+  }
 
   /// Whether a real sheet tab is configured for [month].
   static bool hasSheetForMonth(int month) => monthGids.containsKey(month);
@@ -77,7 +95,12 @@ class GoogleSheetsAttendanceService {
           !body.toLowerCase().startsWith('<!doctype') &&
           !body.toLowerCase().startsWith('<html')) {
         newCsv = response.body;
-        await prefs.setString(cacheKey, newCsv);
+        if (csvIsForMonth(newCsv, month)) {
+          await prefs.setString(cacheKey, newCsv);
+        } else {
+          debugPrint('Sheet tab for month $month is titled for another month; ignored.');
+          newCsv = null;
+        }
       }
     } catch (e) {
       debugPrint('GoogleSheetsAttendanceService fetch month $month error: $e');
@@ -91,8 +114,10 @@ class GoogleSheetsAttendanceService {
             fBody.isNotEmpty &&
             !fBody.toLowerCase().startsWith('<!doctype') &&
             !fBody.toLowerCase().startsWith('<html')) {
-          newCsv = fallbackRes.body;
-          await prefs.setString(cacheKey, newCsv);
+          if (csvIsForMonth(fallbackRes.body, month)) {
+            newCsv = fallbackRes.body;
+            await prefs.setString(cacheKey, newCsv);
+          }
         }
       } catch (fallbackErr) {
         debugPrint('GoogleSheetsAttendanceService month $month fallback error: $fallbackErr');
@@ -169,6 +194,7 @@ class GoogleSheetsAttendanceService {
           !body.toLowerCase().startsWith('<!doctype') &&
           !body.toLowerCase().startsWith('<html')) {
         newCsv = response.body;
+        if (configuredUrl == null && !csvIsForMonth(newCsv, month)) newCsv = null;
       }
     } catch (e) {
       debugPrint('GoogleSheetsAttendanceService fetch error: $e');
@@ -183,7 +209,7 @@ class GoogleSheetsAttendanceService {
             fBody.isNotEmpty &&
             !fBody.toLowerCase().startsWith('<!doctype') &&
             !fBody.toLowerCase().startsWith('<html')) {
-          newCsv = fallbackRes.body;
+          if (csvIsForMonth(fallbackRes.body, month)) newCsv = fallbackRes.body;
         }
       } catch (fallbackErr) {
         debugPrint('GoogleSheetsAttendanceService fallback export error: $fallbackErr');

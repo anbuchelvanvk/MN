@@ -697,7 +697,8 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
     HrMonthlyAttendanceSheet? sheet,
   ) {
     final daysCount = sheet?.daysInMonth ?? 31;
-    final monthTitle = sheet?.monthTitle ?? 'November 2026';
+    const monthNames = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+    final monthTitle = sheet?.monthTitle ?? monthNames[DateTime.now().month - 1];
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -755,7 +756,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  sheet?.latestRecordedDay != null
+                  (sheet?.latestRecordedDay ?? 0) > 0
                       ? 'Updated up to ${_ordinal(sheet!.latestRecordedDay)} • $daysCount Days'
                       : 'Not updated yet',
                   overflow: TextOverflow.ellipsis,

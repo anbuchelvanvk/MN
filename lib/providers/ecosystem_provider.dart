@@ -1032,7 +1032,8 @@ class EcosystemProvider extends ChangeNotifier {
       defaultMonth: GoogleSheetsAttendanceService.monthNames[_selectedAttendanceMonth],
     );
     final dayMatch = RegExp(r'(\d{1,2})').firstMatch(label);
-    final day = int.tryParse(dayMatch?.group(1) ?? '') ?? sheet.latestRecordedDay;
+    final day = int.tryParse(dayMatch?.group(1) ?? '') ??
+        (sheet.latestRecordedDay > 0 ? sheet.latestRecordedDay : now.day);
     var month = _selectedAttendanceMonth;
     GoogleSheetsAttendanceService.monthNames.forEach((k, v) {
       if (label.toLowerCase().contains(v.toLowerCase())) month = k;
@@ -10986,8 +10987,13 @@ class EcosystemProvider extends ChangeNotifier {
 
     final order = _onlineOrders[idx];
     final isVadivam = order.brand == 'Vadivam';
-    final primaryHandlerId = isVadivam ? '67' : '65'; // OS2 Nisha (#67) vs OS1 Kaaviya (#65)
-    final primaryHandlerName = isVadivam ? 'OS2 (Nisha)' : 'OS1 (Kaaviya)';
+    // The order's own handler (not a fixed person per brand).
+    final primaryHandlerId =
+        order.handledByEmpId.trim().isNotEmpty ? order.handledByEmpId.trim() : (isVadivam ? '67' : '65');
+    final handler = findHiredEmployeeByIdOrEmpNo(primaryHandlerId);
+    final primaryHandlerName = (handler?.name.trim().isNotEmpty ?? false)
+        ? handler!.name.trim()
+        : (order.handledByName.trim().isNotEmpty ? order.handledByName.trim() : 'The order handler');
 
     final isPrimaryAbsent = isEmployeeAbsent(primaryHandlerId);
     final isReallocatedToMe = order.reallocatedToEmpId == actingEmpId;

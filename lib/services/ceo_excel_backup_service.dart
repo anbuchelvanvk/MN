@@ -58,7 +58,7 @@ class CeoExcelBackupService {
     for (final emp in eco.employees) {
       if (!emp.hasAttendanceAndGrooming) continue;
       final hrRow = hrSheet?.findForEmployee(name: emp.name, empNo: emp.empNo);
-      for (int day = 1; day <= (hrSheet?.daysInMonth ?? 30); day++) {
+      for (int day = 1; day <= (hrSheet?.daysInMonth ?? DateTime(now.year, now.month + 1, 0).day); day++) {
         final rec = hrRow?.days[day];
         if (rec != null && rec.type != HrAttendanceDayType.pendingUpdate) {
           final isTue = DateTime(now.year, now.month, day).weekday == DateTime.tuesday;

@@ -682,9 +682,7 @@ class KonarStore extends ChangeNotifier {
           area: 'Mobile app',
           label: 'App orders',
           target: t('app_orders'),
-          actual: _leads
-              .where((l) => l.source == 'Mobile App' && l.isConverted && sameMonth(l.updatedAt, month))
-              .length),
+          actual: convertedLeads.where((l) => l.source == 'Mobile App').length),
       KonarMetric(key: 'schemes', area: 'Mobile app', label: 'Scheme conversions', target: t('schemes'), actual: _finished('app_scheme', month)),
       KonarMetric(
           key: 'google_leads',

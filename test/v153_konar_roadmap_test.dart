@@ -294,6 +294,11 @@ void main() {
       final lead = k.leads.firstWhere((l) => l.customerName == 'Sale A');
       expect(k.convertLead(lead.id), isNull);
       expect(sales(), 173147.8, reason: 'counted at once, before the order is completed');
+      expect(k.addLead(customerName: 'App C', source: 'Mobile App', brand: 'MN Jewel Park', value: 1000), isNull);
+      num appOrders() => k.metricsFor(DateTime.now()).firstWhere((x) => x.key == 'app_orders').actual;
+      expect(appOrders(), 0);
+      expect(k.convertLead(k.leads.firstWhere((l) => l.customerName == 'App C').id), isNull);
+      expect(appOrders(), 1, reason: 'counted in the month it was converted');
       final lastMonth = DateTime(DateTime.now().year, DateTime.now().month - 1, 5);
       expect(k.metricsFor(lastMonth).firstWhere((x) => x.key == 'sales_value').actual, 0);
     });
