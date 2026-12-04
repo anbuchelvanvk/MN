@@ -284,6 +284,20 @@ void main() {
       expect(k.reportForWeek(week)!.costPerLead, 200);
     });
 
+    test('a converted lead\'s value counts in the sales target the day it is converted', () async {
+      final eco = await as(otm);
+      final k = eco.konar;
+      expect(k.addLead(customerName: 'Sale A', source: 'WhatsApp 1', brand: 'MN Jewel Park', value: 173147.8), isNull);
+      expect(k.addLead(customerName: 'Open B', source: 'WhatsApp 1', brand: 'MN Jewel Park', value: 50000), isNull);
+      num sales() => k.metricsFor(DateTime.now()).firstWhere((x) => x.key == 'sales_value').actual;
+      expect(sales(), 0, reason: 'an open lead is not a sale yet');
+      final lead = k.leads.firstWhere((l) => l.customerName == 'Sale A');
+      expect(k.convertLead(lead.id), isNull);
+      expect(sales(), 173147.8, reason: 'counted at once, before the order is completed');
+      final lastMonth = DateTime(DateTime.now().year, DateTime.now().month - 1, 5);
+      expect(k.metricsFor(lastMonth).firstWhere((x) => x.key == 'sales_value').actual, 0);
+    });
+
     test('targets count finished workflows, leads and orders by themselves', () async {
       final eco = await as(otm);
       eco.createWorkflow(templateKey: 'content_reel', title: 'R1', steps: [step('Do it', ['MN-TL1002'], photo: false)]);

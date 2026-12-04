@@ -613,17 +613,25 @@ class KonarStore extends ChangeNotifier {
           w.templateKey == key && sameMonth(w.finishedAt, month) && (brand == null || w.brand == brand))
       .length;
 
+  /// When this lead was converted to a sale (null if it was not).
+  static DateTime? convertedAt(KonarLead l) {
+    for (final h in l.history.reversed) {
+      if (h['text'] == 'Converted to order') return DateTime.tryParse(h['at'] ?? '');
+    }
+    return null;
+  }
+
   /// This month's Konar targets with what the app counted.
   List<KonarMetric> metricsFor(DateTime month) {
     final t = _settings.target;
     // Orders come from the Online Orders page (online_orders).
     final orders = eco.onlineOrders;
     final finishedOrders = orders.where((o) => o.status == 'completed' && sameMonth(orderFinishedAt(o), month)).toList();
-    final finishedIds = {for (final o in finishedOrders) o.orderId};
     final monthLeads = _leads.where((l) => sameMonth(l.createdAt, month)).toList();
-    final converted = _leads
-        .where((l) => l.history.any((h) => h['text'] == 'Converted to order' && sameMonth(DateTime.tryParse(h['at'] ?? ''), month)))
-        .length;
+    // A sale counts in the month its lead was converted (not only once the
+    // order is completed), so the target moves the day a sale is made.
+    final convertedLeads = _leads.where((l) => sameMonth(convertedAt(l), month)).toList();
+    final converted = convertedLeads.length;
     final delivered = _designs.where((d) => d.isDelivered && sameMonth(d.deliveredAt, month)).toList();
     final avgHours = delivered.isEmpty
         ? 0
@@ -638,8 +646,8 @@ class KonarStore extends ChangeNotifier {
           area: 'Sales',
           label: 'Order & sale value',
           target: t('sales_value'),
-          // Value of the leads whose order was completed this month.
-          actual: _leads.where((l) => finishedIds.contains(l.orderId)).fold<num>(0, (s, l) => s + l.value),
+          // Value of the leads converted to a sale this month.
+          actual: convertedLeads.fold<num>(0, (s, l) => s + l.value),
           unit: '₹'),
       KonarMetric(key: 'conversations', area: 'Sales', label: 'New conversations', target: t('conversations'), actual: monthLeads.length),
       KonarMetric(key: 'conversions', area: 'Sales', label: 'Leads converted', target: t('conversions'), actual: converted),
