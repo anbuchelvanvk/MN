@@ -2211,8 +2211,12 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
 }
 
   void _showBroadcastUpdateDialog(BuildContext context, EcosystemProvider eco) {
-    final recordedDay = eco.hrAttendanceSheet?.latestRecordedDay ?? DateTime.now().day;
-    final defaultDate = '$recordedDay Nov';
+    final sheet = eco.hrAttendanceSheet;
+    final last = sheet?.latestRecordedDay ?? 0;
+    final recordedDay = last > 0 ? last : DateTime.now().day;
+    final monthShort = sheet?.monthShort ??
+        const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][DateTime.now().month - 1];
+    final defaultDate = '$recordedDay $monthShort';
     final controller = TextEditingController(text: defaultDate);
 
     showDialog(
