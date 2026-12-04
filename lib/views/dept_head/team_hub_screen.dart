@@ -1,3 +1,4 @@
+import '../reminders/reminders_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -83,6 +84,8 @@ class TeamHubScreen extends StatelessWidget {
       if (isOnline || eco.canStartWorkflows)
         _Tool(Icons.hub_rounded, 'Online Team', 'Leads, orders, targets', const Color(0xFF1D4ED8),
             () => _open(context, const OnlineTeamHubScreen())),
+      _Tool(Icons.alarm_rounded, 'Reminder', '${eco.reminders.upcoming.length} set', const Color(0xFFDC2626),
+          () => _open(context, const RemindersScreen())),
       _Tool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
           () => _open(context, const WorkflowListScreen())),
       _Tool(Icons.fact_check_rounded, 'Team To-Dos', '$openTasks open · assign', const Color(0xFF0F766E),

@@ -215,9 +215,9 @@ void main() {
       expect(otm.displayEmpId, equals('MN-TL1002'));
 
       // Check regular staff employee numbers
-      final mohan = eco.employees.firstWhere((e) => e.name == 'Mohankumar G');
-      expect(mohan.empNo, equals('7'));
-      expect(mohan.displayEmpId, equals('7'));
+      final mohan = eco.employees.firstWhere((e) => e.name == 'Bharathi Raja V');
+      expect(mohan.empNo, equals('50'));
+      expect(mohan.displayEmpId, equals('50'));
 
       final gokul = eco.employees.firstWhere((e) => e.name == 'Gokulakrishnan K');
       expect(gokul.empNo, equals('6'));
@@ -280,9 +280,11 @@ void main() {
       // Anbu is unassigned, not yet in active hired workforce
       expect(eco.findHiredEmployeeByIdOrEmpNo('77'), isNull);
 
-      // Mohankumar (EMP NO: 7) is already hired
-      expect(eco.findHiredEmployeeByIdOrEmpNo('7'), isNotNull);
-      expect(eco.findHiredEmployeeByIdOrEmpNo('7')!.name, equals('Mohankumar G'));
+      // HR Bharathi Raja V (EMP NO: 50) is already hired
+      expect(eco.findHiredEmployeeByIdOrEmpNo('50'), isNotNull);
+      expect(eco.findHiredEmployeeByIdOrEmpNo('50')!.name, equals('Bharathi Raja V'));
+      // Mohankumar (EMP NO: 7) has no account yet
+      expect(eco.findHiredEmployeeByIdOrEmpNo('7'), isNull);
     });
 
     test('Clean attendance update message formatting and notification dispatch', () {

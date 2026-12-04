@@ -20,7 +20,8 @@ void main() {
       // Verify currently active workforce (6, 7, 33, 65, 67) are NOT in unassigned list
       final unassignedEmpNos = unassigned.map((e) => e.empNo).toSet();
       expect(unassignedEmpNos.contains('6'), isFalse, reason: 'Gokulakrishnan is active');
-      expect(unassignedEmpNos.contains('7'), isFalse, reason: 'Mohankumar is active');
+      expect(unassignedEmpNos.contains('50'), isFalse, reason: 'Bharathi Raja (HR) is active');
+      expect(unassignedEmpNos.contains('7'), isTrue, reason: 'Mohankumar has no account yet');
       expect(unassignedEmpNos.contains('33'), isFalse, reason: 'Mithra is active');
       expect(unassignedEmpNos.contains('65'), isFalse, reason: 'Kaaviya is active');
       expect(unassignedEmpNos.contains('67'), isFalse, reason: 'Nisha is active');
@@ -128,9 +129,9 @@ void main() {
 
     test('Instant search detects already-hired employees and prevents duplicate hiring', () {
       // 1. Initial active staff (7: Mohankumar, 6: Gokulakrishnan, 33: Mithra, 65: Kaaviya, 67: Nisha)
-      final hiredMohan = eco.findHiredEmployeeByIdOrEmpNo('7');
+      final hiredMohan = eco.findHiredEmployeeByIdOrEmpNo('50');
       expect(hiredMohan, isNotNull);
-      expect(hiredMohan!.name, 'Mohankumar G');
+      expect(hiredMohan!.name, 'Bharathi Raja V');
 
       final hiredGokul = eco.findHiredEmployeeByIdOrEmpNo('6');
       expect(hiredGokul, isNotNull);

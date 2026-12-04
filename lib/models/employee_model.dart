@@ -387,7 +387,7 @@ class Employee {
   String _dept;
   String get dept {
     if (_dept.isNotEmpty) return _dept;
-    if (roleType.toLowerCase() == 'ceo' || roleType.toLowerCase() == 'hr' || id.toUpperCase() == 'MN-CEO01' || id == '7' || id.toUpperCase() == 'MN-HR1001') {
+    if (roleType.toLowerCase() == 'ceo' || roleType.toLowerCase() == 'hr' || id.toUpperCase() == 'MN-CEO01' || id.toUpperCase() == 'MN-HR1001') {
       return 'Administration';
     }
     return 'Online Department';
@@ -573,7 +573,7 @@ class Employee {
   String get mobile => phone;
   String get department => dept;
   bool get isCeo => _isCeoRecord;
-  bool get isHr => (roleType.toLowerCase() == 'hr' || id == '7' || id == 'MN-HR1001') && !isCeo;
+  bool get isHr => (roleType.toLowerCase() == 'hr' || id == 'MN-HR1001') && !isCeo;
   bool get isTeamLead =>
       roleType.toLowerCase() == 'team_lead' ||
       roleType.toLowerCase() == 'dept_head' ||
@@ -645,7 +645,7 @@ class Employee {
       RegExp('(^|[^a-z0-9.])${RegExp.escape(word.toLowerCase())}(\$|[^a-z0-9])').hasMatch(text.toLowerCase());
 
   bool get _isCeoRecord => roleType.toLowerCase() == 'ceo' || id.toUpperCase() == 'MN-CEO01' || email.toLowerCase() == 'ceoofmn@mnjpark.com';
-  bool get _isHrRecord => !_isCeoRecord && (roleType.toLowerCase() == 'hr' || id == '7' || id.toUpperCase() == 'MN-HR1001');
+  bool get _isHrRecord => !_isCeoRecord && (roleType.toLowerCase() == 'hr' || id.toUpperCase() == 'MN-HR1001');
   bool get _isLeadRecord => roleType.toLowerCase() == 'team_lead' || roleType.toLowerCase() == 'dept_head' || id.toUpperCase() == 'MN-TL1002';
 
   /// Straight-cut short role acronym (e.g. 'CEO', 'HR', 'OTM', 'OSH', 'OS1', 'OS2', 'VPE', 'Ass.VPE', 'AC', 'OSS', 'DVP', 'CC')
@@ -841,8 +841,7 @@ class Employee {
         email == 'ceoofmn@mnjpark.com' ||
         map['roleType'] == 'ceo';
 
-    final isHr = docOrId == '7' ||
-        docOrId == 'MN-HR1001' ||
+    final isHr = docOrId == 'MN-HR1001' ||
         email == 'hr@mnj.com' ||
         map['roleType'] == 'hr';
 
@@ -855,7 +854,7 @@ class Employee {
                     ? 'team_lead'
                     : 'employee')));
 
-    final resolvedId = docId ?? (map['id'] as String? ?? (isCeo ? 'MN-CEO01' : (isHr ? '7' : '')));
+    final resolvedId = docId ?? (map['id'] as String? ?? (isCeo ? 'MN-CEO01' : (isHr ? 'MN-HR1001' : '')));
     final resolvedName = rawName.isNotEmpty
         ? rawName
         : (isCeo ? 'M N Naveenraaj' : (isHr ? 'Mohankumar G' : 'Online Staff'));

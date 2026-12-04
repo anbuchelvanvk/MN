@@ -63,6 +63,10 @@ class PushNotificationService {
   /// draw a second copy from its own live data.
   static bool get serverPushCovers => _serverPushReady && !_appInForeground;
 
+  /// iPhone: the person whose token could not be saved yet (tried again
+  /// when the app comes back to the front).
+  static String? _pendingEmpId;
+
   /// Saves this phone's push token for [empId] so the server can reach it
   /// even when the app is closed. Safe to call on every sign-in.
   Future<void> registerPushToken(String empId) async {
@@ -78,7 +82,18 @@ class PushNotificationService {
       }
       final messaging = FirebaseMessaging.instance;
       if (!kIsWeb && Platform.isIOS) {
-        await messaging.getAPNSToken();
+        // iPhone: Firebase can only make a push token after Apple has given
+        // the app its APNs token, which can take a few seconds after start.
+        String? apns;
+        for (var i = 0; i < 10 && apns == null; i++) {
+          apns = await messaging.getAPNSToken();
+          if (apns == null) await Future<void>.delayed(const Duration(seconds: 3));
+        }
+        if (apns == null) {
+          debugPrint('Push: no APNs token yet (push capability / APNs key); will retry when the app reopens');
+          _pendingEmpId = id;
+          return;
+        }
       }
       final token = await messaging.getToken();
       if (token == null || token.isEmpty) return;
@@ -159,6 +174,9 @@ class PushNotificationService {
     }
 
     final context = navState.context;
+
+    // A reminder's alarm: the alarm pop-up shows by itself over the app.
+    if (cleanPayload.startsWith('reminder:')) return;
 
     if (cleanPayload.startsWith('chat:')) {
       // payload format: "chat:PEER_ID|PEER_NAME|PEER_ROLE|IS_GROUP"
@@ -411,10 +429,14 @@ class PushNotificationService {
         icon: '@mipmap/ic_launcher',
       );
 
+      // iPhone: show the banner and play the sound even while the app is open.
       const DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
         presentAlert: true,
+        presentBanner: true,
+        presentList: true,
         presentBadge: true,
         presentSound: true,
+        interruptionLevel: InterruptionLevel.active,
       );
 
       final NotificationDetails platformDetails = NotificationDetails(
@@ -531,5 +553,10 @@ class _PushLifecycle with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     PushNotificationService._appInForeground = state == AppLifecycleState.resumed;
+    final pending = PushNotificationService._pendingEmpId;
+    if (state == AppLifecycleState.resumed && pending != null && !PushNotificationService._serverPushReady) {
+      PushNotificationService._pendingEmpId = null;
+      PushNotificationService().registerPushToken(pending);
+    }
   }
 }

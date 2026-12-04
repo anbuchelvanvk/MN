@@ -117,7 +117,7 @@ void main() {
     testWidgets('HR can directly mark permission for an employee', (tester) async {
       final eco = EcosystemProvider();
       eco.setLoggedIn(true);
-      eco.setActiveEmpId('7'); // HR session
+      eco.setActiveEmpId('50'); // HR session
       expect(eco.permissionRecords.isEmpty, isTrue);
 
       eco.markPermissionByHr(
@@ -132,7 +132,7 @@ void main() {
       expect(rec.actualHoursUsed, equals(1.5));
       expect(rec.reason, equals('Bank work token appointment'));
       expect(rec.status, equals('Approved'));
-      expect(rec.grantedBy, equals('HR (Mohankumar G)'));
+      expect(rec.grantedBy, equals('HR (Bharathi Raja V)'));
     });
 
     testWidgets('Employee can request permission and HR can approve it', (tester) async {

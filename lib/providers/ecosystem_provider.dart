@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'konar_store.dart';
+import 'reminder_store.dart';
 import 'package:flutter/material.dart';
 import '../core/utils/attendance_date_label.dart';
 import 'package:http/http.dart' as http;
@@ -70,7 +71,6 @@ class EcosystemProvider extends ChangeNotifier {
       _activeEmpId.isNotEmpty &&
       (_activeRole.toLowerCase() == 'hr' ||
           _activeEmpId == 'MN-HR1001' ||
-          _activeEmpId == '7' ||
           (currentEmployee.isHr && !currentEmployee.isCeo));
   bool get isTeamLead =>
       _isLoggedIn &&
@@ -447,7 +447,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
     final row = currentEmployeeHrAttendanceRow;
     if (row != null) {
-      return row.presentDaysCount + (row.lateCount <= 3 ? row.lateCount : 3) + row.mnwDaysCount;
+      return row.presentDaysCount + (row.lateCount <= HrEmployeeAttendanceRow.maxAllowedLates ? row.lateCount : HrEmployeeAttendanceRow.maxAllowedLates) + row.mnwDaysCount;
     }
     final now = DateTime.now();
     final logins = _attendancePunches
@@ -634,8 +634,8 @@ class EcosystemProvider extends ChangeNotifier {
     // Resolve designated leadership recipients: HR, CEO, and TL
     final tl = getTeamLeadForEmployee(employeeId);
     final hr =
-        _employees.firstWhereOrNull((e) => e.roleType == 'hr' || e.id == 'MN-HR1001' || e.id == '7') ??
-        Employee.simple(id: '7', name: 'HR', role: '');
+        _employees.firstWhereOrNull((e) => e.roleType == 'hr' || e.id == 'MN-HR1001') ??
+        Employee.simple(id: 'MN-HR1001', name: 'HR', role: '');
     final ceo =
         _employees.firstWhereOrNull((e) => e.roleType == 'ceo' || e.id == 'MN-CEO01') ??
         Employee.simple(id: 'MN-CEO01', name: 'CEO', role: '');
@@ -1294,7 +1294,7 @@ class EcosystemProvider extends ChangeNotifier {
           _activeEmpId == event.employeeId ||
           currentEmployee.id == event.employeeId ||
           (isCeo && event.employeeId == 'MN-CEO01') ||
-          (isHr && (event.employeeId == '7' || event.employeeId == 'MN-HR001' || event.employeeId == 'MN-HR1001'));
+          (isHr && (event.employeeId == 'MN-HR001' || event.employeeId == 'MN-HR1001'));
 
       final notifId = isSelf
           ? 'NOTIF-MYCELEB-${event.type}-${event.employeeId}-${now.year}_${now.month}_${now.day}'
@@ -1980,7 +1980,7 @@ class EcosystemProvider extends ChangeNotifier {
         } else {
           final sheet = hrAttendanceSheet;
           final hrRow = sheet?.findForEmployee(name: emp.name, empNo: emp.empNo);
-          final todayRec = hrRow?.days[now.day];
+          final todayRec = sheet?.recordOn(hrRow, now);
           final isTuesday = now.weekday == DateTime.tuesday;
 
           if (isTuesday || todayRec?.type == HrAttendanceDayType.holiday) {
@@ -2072,7 +2072,9 @@ class EcosystemProvider extends ChangeNotifier {
       final dateLabel = isToday ? 'Today ($monthName ${targetDate.day})' : '$dayName, $monthName ${targetDate.day}';
 
       if (hrRow != null) {
-        final dayRecord = hrRow.days[targetDate.day];
+        // Only the sheet's own month counts; a newer month's days that HR has
+        // not filled in yet show as "Yet to update".
+        final dayRecord = hrAttendanceSheet?.recordOn(hrRow, targetDate);
         if (dayRecord != null) {
           String statusStr = 'Present';
           Color statusColor = const Color(0xFF10B981);
@@ -2285,7 +2287,7 @@ class EcosystemProvider extends ChangeNotifier {
       bool isOvertime = false;
       bool isWeekoff = false;
 
-      final hrDay = hrRow?.days[day];
+      final hrDay = sheet?.recordOn(hrRow, targetDate);
 
       if (login != null) {
         final endTime = resolvedLogout?.timestamp ?? (isToday ? DateTime.now() : login.timestamp);
@@ -2497,7 +2499,7 @@ class EcosystemProvider extends ChangeNotifier {
     final row = currentEmployeeHrAttendanceRow;
     if (row != null) {
       final recorded = row.recordedDaysCount > 0 ? row.recordedDaysCount : 14;
-      final attended = row.presentDaysCount + (row.lateCount <= 3 ? row.lateCount : 3) + row.mnwDaysCount;
+      final attended = row.presentDaysCount + (row.lateCount <= HrEmployeeAttendanceRow.maxAllowedLates ? row.lateCount : HrEmployeeAttendanceRow.maxAllowedLates) + row.mnwDaysCount;
       double ratio = (attended / recorded) * 100.0;
       if (row.latePenaltyDays > 0) {
         ratio -= (row.latePenaltyDays * 5.0);
@@ -2803,15 +2805,15 @@ class EcosystemProvider extends ChangeNotifier {
     if (currentEmployee.hasAttendanceAndGrooming) {
       if (hrRow != null) {
         final recorded = hrRow.recordedDaysCount > 0 ? hrRow.recordedDaysCount : 14;
-        final attended = hrRow.presentDaysCount + (hrRow.lateCount <= 3 ? hrRow.lateCount : 3) + hrRow.mnwDaysCount;
+        final attended = hrRow.presentDaysCount + (hrRow.lateCount <= HrEmployeeAttendanceRow.maxAllowedLates ? hrRow.lateCount : HrEmployeeAttendanceRow.maxAllowedLates) + hrRow.mnwDaysCount;
         final attPct = ((attended / recorded) * 100.0).clamp(0.0, 100.0);
-        if (hrRow.lateCount <= 3 && hrRow.lopDaysUsed == 0) {
+        if (hrRow.lateCount <= HrEmployeeAttendanceRow.maxAllowedLates && hrRow.lopDaysUsed == 0) {
           lags.add(
             PillarLagItem(
               pillarTitle: 'Pillar Commitment 4: Attendance (HR Master Ledger)',
               status: 'Good (${attPct.toStringAsFixed(0)}% • Green)',
               description:
-                  'HR Ledger (Nov 1–$recorded): ${hrRow.presentDaysCount} days present, ${hrRow.lateCount} lates (within 3 allowed), ${hrRow.clDaysUsed} CL used.',
+                  'HR Ledger (Nov 1–$recorded): ${hrRow.presentDaysCount} days present, ${hrRow.lateCount} lates (within ${HrEmployeeAttendanceRow.maxAllowedLates} allowed), ${hrRow.clDaysUsed} CL used.',
               improvementAction: 'Attendance verified and approved by HR department in Master Ledger.',
               isCompromised: false,
               indicatorColor: const Color(0xFF10B981),
@@ -2825,7 +2827,7 @@ class EcosystemProvider extends ChangeNotifier {
               status: 'Needs Attention (${attPct.toStringAsFixed(0)}% • Yellow)',
               description:
                   'HR Ledger (Nov 1–$recorded): ${hrRow.lateCount} lates (${hrRow.latePenaltyDays} penalty), ${hrRow.lopDaysUsed} LOP days.',
-              improvementAction: 'Maintain regular punctuality (maximum 3 lates per month).',
+              improvementAction: 'Maintain regular punctuality (maximum ${HrEmployeeAttendanceRow.maxAllowedLates} lates per month).',
               isCompromised: true,
               indicatorColor: const Color(0xFFF59E0B),
               icon: Icons.warning_amber_rounded,
@@ -2889,7 +2891,7 @@ class EcosystemProvider extends ChangeNotifier {
   Employee get currentEmployee {
     if (_activeEmpId.isEmpty) {
       if (_activeRole == 'hr') {
-        final hr = _employees.firstWhereOrNull((e) => e.isHr || e.id == '7');
+        final hr = _employees.firstWhereOrNull((e) => e.isHr);
         if (hr != null) return hr;
       } else if (_activeRole == 'ceo') {
         final ceo = _employees.firstWhereOrNull((e) => e.isCeo || e.id == 'MN-CEO01');
@@ -2902,7 +2904,7 @@ class EcosystemProvider extends ChangeNotifier {
     );
     if (emp != null) return emp;
     if (_activeRole == 'hr') {
-      final hr = _employees.firstWhereOrNull((e) => e.isHr || e.id == '7');
+      final hr = _employees.firstWhereOrNull((e) => e.isHr);
       if (hr != null) return hr;
     } else if (_activeRole == 'ceo') {
       final ceo = _employees.firstWhereOrNull((e) => e.isCeo || e.id == 'MN-CEO01');
@@ -2935,7 +2937,7 @@ class EcosystemProvider extends ChangeNotifier {
             e.id == empId ||
             (e.empNo.isNotEmpty && e.empNo == empId) ||
             e.email.toLowerCase() == empId.toLowerCase() ||
-            ((e.isHr || e.id == '7') && (empId == 'MN-HR1001' || empId == 'MN-HR001' || empId.toLowerCase() == 'hr')) ||
+            (e.isHr && (empId == 'MN-HR1001' || empId == 'MN-HR001' || empId.toLowerCase() == 'hr')) ||
             (e.isCeo && (empId == 'MN-CEO01' || empId.toLowerCase() == 'ceo')) ||
             ((e.isTeamLead || e.isOtm) && (empId == 'MN-TL1002' || empId.toLowerCase() == 'otm')),
         orElse: () => _noMatchEmployee,
@@ -2951,7 +2953,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     final isNaveen = emp.id == 'MN-CEO01' || emp.email.toLowerCase().contains('ceo');
     final isMohan =
-        emp.id == '7' || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
+        emp.isHr || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
     final isPraveen =
         emp.id == 'MN-TL1002' ||
         emp.email.toLowerCase().contains('praveen') ||
@@ -2963,7 +2965,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (emp.empNo.isNotEmpty) emp.empNo,
       emp.email.toLowerCase(),
       if (isNaveen) ...{'MN-CEO01', 'ceo'},
-      if (isMohan) ...{'7', 'MN-HR001', 'MN-HR1001', 'hr'},
+      if (isMohan) ...{'MN-HR001', 'MN-HR1001', 'hr'},
       if (isPraveen) ...{'MN-TL1002', '2', 'otm'},
     };
 
@@ -3218,6 +3220,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     konar.subscribe();
+    reminders.subscribe();
     listen(_firebaseEmployeeService.streamCollection('media_assets'), (rows) {
       final list = <CreativeMediaAsset>[];
       for (final r in rows) {
@@ -3276,6 +3279,9 @@ class EcosystemProvider extends ChangeNotifier {
 
   // ---- Konar online-team records (leads, duties, assets, designs, AC) ----
   late final KonarStore konar = KonarStore(this)..addListener(notifyListeners);
+
+  /// The signed-in person's reminders (alarm at a date and time).
+  late final ReminderStore reminders = ReminderStore(this)..addListener(notifyListeners);
 
   /// Puts a Konar duty on the signed-in person's to-do list for today (once).
   void ensureDutyTodo({
@@ -3837,7 +3843,7 @@ class EcosystemProvider extends ChangeNotifier {
             e.id == empId ||
             (e.empNo.isNotEmpty && e.empNo == empId) ||
             e.email.toLowerCase() == empId.toLowerCase() ||
-            ((e.isHr || e.id == '7') && (empId == 'MN-HR1001' || empId == 'MN-HR001' || empId.toLowerCase() == 'hr')) ||
+            (e.isHr && (empId == 'MN-HR1001' || empId == 'MN-HR001' || empId.toLowerCase() == 'hr')) ||
             (e.isCeo && (empId == 'MN-CEO01' || empId.toLowerCase() == 'ceo')) ||
             ((e.isTeamLead || e.isOtm) && (empId == 'MN-TL1002' || empId.toLowerCase() == 'otm')),
         orElse: () => _noMatchEmployee,
@@ -3855,7 +3861,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     final isNaveen = emp.id == 'MN-CEO01' || emp.email.toLowerCase().contains('ceo');
     final isMohan =
-        emp.id == '7' || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
+        emp.isHr || emp.id == 'MN-HR001' || emp.id == 'MN-HR1001' || emp.email.toLowerCase().contains('hr@');
     final isPraveen =
         emp.id == 'MN-TL1002' ||
         emp.email.toLowerCase().contains('praveen') ||
@@ -3867,7 +3873,7 @@ class EcosystemProvider extends ChangeNotifier {
       if (emp.empNo.isNotEmpty) emp.empNo,
       emp.email.toLowerCase(),
       if (isNaveen) ...{'MN-CEO01', 'ceo'},
-      if (isMohan) ...{'7', 'MN-HR001', 'MN-HR1001', 'hr'},
+      if (isMohan) ...{'MN-HR001', 'MN-HR1001', 'hr'},
       if (isPraveen) ...{'MN-TL1002', '2', 'otm'},
     };
 
@@ -4605,8 +4611,8 @@ class EcosystemProvider extends ChangeNotifier {
       if (row != null) {
         final now = DateTime.now();
         final isTuesday = now.weekday == DateTime.tuesday;
-        // Check today's record in current month
-        final todayRec = row.days[now.day];
+        // Check today's record in current month (none if the sheet is an older month)
+        final todayRec = sheet.recordOn(row, now);
         if (todayRec != null && todayRec.type != HrAttendanceDayType.pendingUpdate) {
           if (todayRec.type == HrAttendanceDayType.holiday && isTuesday) {
             return false;
@@ -4806,6 +4812,7 @@ class EcosystemProvider extends ChangeNotifier {
     _workflowsSubscription?.cancel();
     _workflowsSubscription = null;
     konar.cancel();
+    reminders.cancel();
     for (final sub in _sharedSubs) {
       sub.cancel();
     }
@@ -5257,19 +5264,19 @@ class EcosystemProvider extends ChangeNotifier {
         anniversaryDate: '',
       ),
 
-      // 2. HR Management - Employee Number 7
+      // 2. HR Management - Employee Number 50 (Bharathi Raja V)
       Employee(
-        id: '7',
-        empNo: '7',
-        name: 'Mohankumar G',
-        role: 'HR Manager & Operations Custodian',
+        id: '50',
+        empNo: '50',
+        name: 'Bharathi Raja V',
+        role: 'Head of Human Resources',
         roleType: 'hr',
         roleCode: 'HR',
         dept: Employee.administrationDept,
         phone: '+91 94433 11000',
         email: 'hr@mnj.com',
         avatar: '',
-        initials: 'MG',
+        initials: 'BR',
         doj: '2021-03-10',
         experienceYears: '8 yrs in HR Management',
         experienceCategory: 'experienced',
@@ -5963,7 +5970,6 @@ class EcosystemProvider extends ChangeNotifier {
   /// IDs of everyone who approves permissions / leave (HR + CEO).
   Set<String> _leaveApproverIds() => {
     ..._ceoIds(),
-    '7',
     'MN-HR1001',
     ..._employees.where((e) => e.isHr).map((e) => e.id),
   };
@@ -7255,7 +7261,8 @@ class EcosystemProvider extends ChangeNotifier {
     if (role == 'ceo') {
       _activeEmpId = 'MN-CEO01';
     } else if (role == 'hr') {
-      _activeEmpId = '7';
+      // Whoever holds the HR role (not a fixed id).
+      _activeEmpId = _employees.firstWhereOrNull((e) => e.isHr)?.id ?? 'MN-HR1001';
     } else if (role == 'team_lead' || role == 'dept_head') {
       _activeEmpId = 'MN-TL1002';
     }
@@ -7266,7 +7273,7 @@ class EcosystemProvider extends ChangeNotifier {
     _activeEmpId = empId;
     if (empId == 'MN-CEO01') {
       _activeRole = 'ceo';
-    } else if (empId == '7' || empId == 'MN-HR1001') {
+    } else if (empId == 'MN-HR1001') {
       _activeRole = 'hr';
     } else if (empId == 'MN-TL1002') {
       _activeRole = 'team_lead';
@@ -7313,15 +7320,12 @@ class EcosystemProvider extends ChangeNotifier {
     'naveen': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
     'ceoofmn': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
 
-    // 2. Head of Human Resources - Priyanka HR (Emp #7)
-    '7': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
-    'hr@mnj.com': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
-    'priyanka@mnj.com': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
-    'mohankumar@mnj.com': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
-    'mn-hr1001': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
-    'hr': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
-    'priyanka': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
-    'mohankumar': (roleType: 'hr', empId: '7', defaultEmail: 'hr@mnj.com'),
+    // 2. Head of Human Resources - Bharathi Raja V (Emp #50)
+    '50': (roleType: 'hr', empId: '50', defaultEmail: 'hr@mnj.com'),
+    'hr@mnj.com': (roleType: 'hr', empId: '50', defaultEmail: 'hr@mnj.com'),
+    'mn-hr1001': (roleType: 'hr', empId: '50', defaultEmail: 'hr@mnj.com'),
+    'hr': (roleType: 'hr', empId: '50', defaultEmail: 'hr@mnj.com'),
+    'bharathi': (roleType: 'hr', empId: '50', defaultEmail: 'hr@mnj.com'),
 
     // 3. Team Lead / OTM - Mr. M. Praveen Kumar
     'praveenkumarotm@mnj.com': (roleType: 'dept_head', empId: 'MN-TL1002', defaultEmail: 'praveenkumarotm@mnj.com'),
@@ -7430,7 +7434,7 @@ class EcosystemProvider extends ChangeNotifier {
     final String newEmpId;
     if (roleType == 'hr') {
       newRole = 'hr';
-      newEmpId = (empId.isNotEmpty && empId != 'MN-CEO01') ? empId : '7';
+      newEmpId = (empId.isNotEmpty && empId != 'MN-CEO01') ? empId : '50';
     } else if (roleType == 'team_lead' || roleType == 'dept_head') {
       newRole = 'dept_head';
       newEmpId = empId.isNotEmpty ? empId : 'MN-TL1002';
@@ -11185,7 +11189,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     // HR
     for (final e in _employees) {
-      if (e.isHr || e.roleType.toLowerCase() == 'hr' || e.id == 'MN-HR001' || e.id == 'MN-HR1001' || e.id == '7') {
+      if (e.isHr || e.roleType.toLowerCase() == 'hr' || e.id == 'MN-HR001' || e.id == 'MN-HR1001') {
         targetIds.add(e.id);
         targetIds.add('MN-HR001');
       }
@@ -11228,11 +11232,10 @@ class EcosystemProvider extends ChangeNotifier {
     }
     if (activeId == 'MN-HR001' ||
         activeId == 'MN-HR1001' ||
-        activeId == '7' ||
         _activeEmpId == 'MN-HR001' ||
         _activeEmpId == 'MN-HR1001' ||
-        _activeEmpId == '7') {
-      targetIds.removeAll({'MN-HR001', 'MN-HR1001', '7'});
+        currentEmployee.isHr) {
+      targetIds.removeAll({'MN-HR001', 'MN-HR1001'});
     }
     if (activeId == 'MN-TL1002' || _activeEmpId == 'MN-TL1002') {
       targetIds.remove('MN-TL1002');

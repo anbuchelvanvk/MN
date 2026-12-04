@@ -276,3 +276,6 @@ exports.postDailyReportsNow = dailyReport.postDailyReportsNow;
 
 // Konar reminders: late steps, shoot days, follow-ups, designs, AC report.
 exports.konarNudges = require('./konar_nudges').konarNudges;
+
+// Reminder pushes: a push to the owner when a reminder's time comes.
+exports.reminderPush = require('./reminders').reminderPush;

@@ -1,3 +1,4 @@
+import '../../models/hr_attendance_sheet_models.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -1920,7 +1921,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                         spacing: 6,
                         runSpacing: 4,
                         children: [
-                          _ceoMetricChip('Late', '${r.lateCount}/3', const Color(0xFFFEF9C3), const Color(0xFF854D0E)),
+                          _ceoMetricChip('Late', '${r.lateCount}/${HrEmployeeAttendanceRow.maxAllowedLates}', const Color(0xFFFEF9C3), const Color(0xFF854D0E)),
                           _ceoMetricChip('CL', '${r.clDaysUsed}', const Color(0xFFFEE2E2), const Color(0xFF991B1B)),
                           _ceoMetricChip('LOP', '${r.lopDaysUsed}', const Color(0xFFFEE2E2), const Color(0xFF991B1B)),
                           _ceoMetricChip('Perm', r.formattedPermissionUsed, const Color(0xFFDCFCE7), const Color(0xFF166534)),

@@ -29,6 +29,10 @@ class AutoStepsService {
 
   static final Health _health = Health();
   static const _channel = MethodChannel('com.mnjewelpark.mn_family_app/background_permissions');
+
+  /// iPhone only: steps from the phone's motion chip (CoreMotion), which
+  /// keeps about the last 7 days and needs no Apple Health access.
+  static const _pedometer = MethodChannel('com.mnjewelpark.mn_family_app/pedometer');
   static const _types = [HealthDataType.STEPS];
   static const _read = [HealthDataAccess.READ];
   static bool _configured = false;
@@ -67,7 +71,13 @@ class AutoStepsService {
         return granted == true ? AutoStepsStatus.on : AutoStepsStatus.needsPermission;
       }
       // iPhone: Apple Health never says whether reading was allowed (privacy).
-      // We treat it as on and show a hint when no steps come back.
+      // Asking again shows no prompt once the person has decided, but makes
+      // sure the request was really made (an earlier one can fail quietly).
+      try {
+        await _health.requestAuthorization(_types, permissions: _read);
+      } catch (e) {
+        debugPrint('AutoSteps iOS authorization: $e');
+      }
       return AutoStepsStatus.on;
     } catch (e) {
       debugPrint('AutoSteps check: $e');
@@ -117,9 +127,38 @@ class AutoStepsService {
       var end = start.add(const Duration(days: 1));
       if (end.isAfter(now)) end = now;
       if (!end.isAfter(start)) return 0;
-      return await _health.getTotalStepsInInterval(start, end) ?? 0;
+      int? fromHealth;
+      try {
+        fromHealth = await _health.getTotalStepsInInterval(start, end, includeManualEntry: true);
+      } catch (e) {
+        debugPrint('AutoSteps read: $e');
+      }
+      if (!Platform.isIOS) return fromHealth ?? 0;
+      // iPhone: also read the motion chip, and use whichever saw more steps
+      // (Apple Health can include an Apple Watch; the chip works even when
+      // Apple Health gives nothing back).
+      final fromPhone = await _pedometerSteps(start, end);
+      if (fromHealth == null && fromPhone == null) return null;
+      final a = fromHealth ?? 0;
+      final b = fromPhone ?? 0;
+      return a >= b ? a : b;
     } catch (e) {
       debugPrint('AutoSteps read: $e');
+      return null;
+    }
+  }
+
+  static Future<int?> _pedometerSteps(DateTime start, DateTime end) async {
+    // CoreMotion keeps only the last 7 days.
+    if (DateTime.now().difference(start) > const Duration(days: 7)) return null;
+    try {
+      final v = await _pedometer.invokeMethod<int>('stepsBetween', {
+        'start': start.millisecondsSinceEpoch.toDouble(),
+        'end': end.millisecondsSinceEpoch.toDouble(),
+      });
+      return v;
+    } catch (e) {
+      debugPrint('AutoSteps pedometer: $e');
       return null;
     }
   }

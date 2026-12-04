@@ -374,7 +374,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
     HrEmployeeAttendanceRow? row,
   ) {
     final lateCount = row?.lateCount ?? 0;
-    final isLateOver = lateCount > 3;
+    final isLateOver = lateCount > HrEmployeeAttendanceRow.maxAllowedLates;
     final penaltyDays = row?.latePenaltyDays ?? 0;
 
     final clUsed = row?.clDaysUsed ?? 0.0;
@@ -390,11 +390,11 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
       children: [
         Row(
           children: [
-            // 🟨 LATE (Allowed up to 3)
+            // 🟨 LATE (allowed up to maxAllowedLates)
             Expanded(
               child: _kpiMetricCard(
                 title: 'LATE COMING',
-                value: '$lateCount / 3 Allowed',
+                value: '$lateCount / ${HrEmployeeAttendanceRow.maxAllowedLates} Allowed',
                 subtext: isLateOver
                     ? '⚠️ $penaltyDays Penalty Day(s)'
                     : 'Within monthly grace',
@@ -785,7 +785,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                 ),
                 const SizedBox(width: 6),
                 _legendItem(
-                  'Late (L-1..3)',
+                  'Late (L-1, L-2 …)',
                   const Color(0xFFFEF9C3),
                   const Color(0xFFFACC15),
                   const Color(0xFF854D0E),

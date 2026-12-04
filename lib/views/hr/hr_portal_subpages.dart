@@ -489,7 +489,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           ),
                         ),
                       ),
-                      if (emp.id != 'MN-CEO01' && emp.id != '7' && emp.roleType != 'ceo') ...[
+                      if (emp.id != 'MN-CEO01' && emp.roleType != 'ceo' && emp.roleType != 'hr') ...[
                         InkWell(
                           onTap: () => _confirmRelieveEmployee(context, eco, emp),
                           borderRadius: BorderRadius.circular(6),
@@ -2286,7 +2286,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                         spacing: 6,
                         runSpacing: 4,
                         children: [
-                          _hrMetricChip('Late', '${r.lateCount}/3', const Color(0xFFFEF9C3), const Color(0xFF854D0E)),
+                          _hrMetricChip('Late', '${r.lateCount}/${HrEmployeeAttendanceRow.maxAllowedLates}', const Color(0xFFFEF9C3), const Color(0xFF854D0E)),
                           _hrMetricChip('CL', '${r.clDaysUsed}', const Color(0xFFFEE2E2), const Color(0xFF991B1B)),
                           _hrMetricChip('LOP', '${r.lopDaysUsed}', const Color(0xFFFEE2E2), const Color(0xFF991B1B)),
                           _hrMetricChip('Perm', r.formattedPermissionUsed, const Color(0xFFDCFCE7), const Color(0xFF166534)),

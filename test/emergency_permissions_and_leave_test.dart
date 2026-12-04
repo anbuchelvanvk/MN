@@ -44,7 +44,7 @@ void main() {
         (n) => n.title.contains('Emergency Permission'),
       );
       expect(notice.content, contains('Bank visit'));
-      expect(notice.targetEmpIds, containsAll(['MN-CEO01', '7']));
+      expect(notice.targetEmpIds, containsAll(['MN-CEO01', '50']));
       expect(notice.targetEmpIds, isNot(contains('MN-1007')));
     });
 
@@ -145,7 +145,7 @@ void main() {
       final notice = provider.companyNotifications.firstWhere(
         (n) => n.title.contains('Medical Leave'),
       );
-      expect(notice.targetEmpIds, containsAll(['MN-CEO01', '7']));
+      expect(notice.targetEmpIds, containsAll(['MN-CEO01', '50']));
     });
 
     test('HR grants medical leave then CEO gives final approval', () async {

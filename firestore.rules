@@ -285,6 +285,13 @@ service cloud.firestore {
       allow write: if isCEO() || isOTM();
     }
 
+    // Reminders: private to the person who set them (the server pushes
+    // them with the admin SDK).
+    match /reminders/{id} {
+      allow read, update, delete: if signedIn() && resource.data.empId == myEmpId();
+      allow create: if signedIn() && request.resource.data.empId == myEmpId();
+    }
+
     // Opening-screen quote: everyone reads it (the opening screen shows
     // before sign-in finishes); only the CEO or the OTM can change it.
     match /app_settings/opening_quote {

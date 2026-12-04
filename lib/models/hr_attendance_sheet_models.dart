@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// Attendance Status Types matching MN Jewel Park HR Master Excel
 enum HrAttendanceDayType {
   present, // Normal / nil - fully present on duty (no remarks)
-  late, // Yellow - l-1, l-2, l-3... (3 allowed/month)
+  late, // Yellow - l-1, l-2... (2 allowed/month, see maxAllowedLates)
   leaveCl, // Red - cl (Casual/Common Leave - 1/month)
   leaveLop, // Red - lop (Loss of Pay - 2nd day onwards)
   leaveHalfDay, // Red - 1/2 d (deducted from CL if available, else LOP)
@@ -346,9 +346,10 @@ class HrEmployeeAttendanceRow {
   int get lateCount => days.values.where((d) => d.type == HrAttendanceDayType.late || d.type == HrAttendanceDayType.lateAndHalfDay).length;
 
   /// Max allowed lates without penalty
-  static const int maxAllowedLates = 3;
+  /// Lates allowed in a month before they count as a penalty.
+  static const int maxAllowedLates = 2;
 
-  /// Penalties incurred for excess lates (> 3)
+  /// Penalties incurred for excess lates (> maxAllowedLates)
   int get latePenaltyDays => max(0, lateCount - maxAllowedLates);
 
   /// Casual Leaves used (max 1/month)
@@ -467,6 +468,31 @@ class HrMonthlyAttendanceSheet {
   });
 
   int get daysInMonth => 31;
+
+  static const _monthNames = [
+    'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+    'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER',
+  ];
+
+  /// The month this sheet is for (1-12), from its title (e.g. "NOVEMBER"),
+  /// or null when the title does not name a month.
+  int? get monthNumber {
+    final t = monthTitle.toUpperCase();
+    for (var i = 0; i < 12; i++) {
+      if (t.contains(_monthNames[i]) || RegExp(r'\b' + _monthNames[i].substring(0, 3) + r'\b').hasMatch(t)) return i + 1;
+    }
+    return null;
+  }
+
+  /// [row]'s record for a real date: only when the date is in this sheet's
+  /// month. A day of a newer month the HR has not filled in yet has none,
+  /// so it shows as "Yet to update" instead of last month's mark.
+  HrAttendanceDayRecord? recordOn(HrEmployeeAttendanceRow? row, DateTime date) {
+    if (row == null) return null;
+    final m = monthNumber;
+    if (m != null && m != date.month) return null;
+    return row.days[date.day];
+  }
   /// Only active registered employees are exposed in app views (excluding unassigned roster entries)
   static const Set<String> activeEmpNos = {'6', '7', '33', '65', '67'};
   List<HrEmployeeAttendanceRow> get employees =>

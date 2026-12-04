@@ -1,3 +1,4 @@
+import '../reminders/reminders_screen.dart';
 import '../konar_hub/online_team_hub.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -242,6 +243,8 @@ class CeoHubScreen extends StatelessWidget {
             () => openHubScreen(context, const TodoHistoryScreen())),
         HubTool(Icons.task_alt_rounded, 'Personal To-Dos', 'Your own list', const Color(0xFF5B21B6),
             () => openHubScreen(context, const CeoPersonalTodosScreen())),
+        HubTool(Icons.alarm_rounded, 'Reminder', '${eco.reminders.upcoming.length} set', const Color(0xFFDC2626),
+            () => openHubScreen(context, const RemindersScreen())),
         HubTool(Icons.lock_rounded, 'Personal Notes', 'Private to you', const Color(0xFF5B5068),
             () => openHubScreen(context, const PersonalNotesScreen())),
         HubTool(Icons.admin_panel_settings_rounded, 'Roles & Access', 'Who can do what', const Color(0xFF334155),
@@ -296,6 +299,8 @@ class HrHubScreen extends StatelessWidget {
             () => openHubScreen(context, const TodoHistoryScreen())),
         HubTool(Icons.task_alt_rounded, 'Personal To-Dos', 'Your own list', const Color(0xFF5B21B6),
             () => openHubScreen(context, const HrPersonalTodosScreen())),
+        HubTool(Icons.alarm_rounded, 'Reminder', '${eco.reminders.upcoming.length} set', const Color(0xFFDC2626),
+            () => openHubScreen(context, const RemindersScreen())),
         HubTool(Icons.lock_rounded, 'Personal Notes', 'Private to you', const Color(0xFF5B5068),
             () => openHubScreen(context, const PersonalNotesScreen())),
         if (eco.hasPerk((p) => p.canExportAudit))

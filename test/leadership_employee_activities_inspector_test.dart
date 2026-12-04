@@ -40,7 +40,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('SELECT EMPLOYEE'), findsOneWidget);
-      expect(find.text('Mohankumar G'), findsWidgets);
+      expect(find.text('Bharathi Raja V'), findsWidgets);
 
       // 2. HR Login: Should see "EMPLOYEE HEALTH ACTIVITIES"
       provider.setActiveRole('hr');
@@ -102,7 +102,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('SELECT EMPLOYEE'), findsOneWidget);
-      expect(find.text('Mohankumar G'), findsWidgets);
+      expect(find.text('Bharathi Raja V'), findsWidgets);
 
       // 2. HR Login: Should see "EMPLOYEE FAMILY ACTIVITIES"
       provider.setActiveRole('hr');

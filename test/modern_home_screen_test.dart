@@ -205,10 +205,10 @@ void main() {
       expect(find.text('CEO'), findsOneWidget);
 
       // 2. HR Logged in
-      eco.setActiveEmployee('7');
+      eco.setActiveEmployee('50');
       await tester.pumpWidget(createTestWidget(eco: eco));
       await tester.pumpAndSettle();
-      expect(find.text('Mohankumar G'), findsOneWidget);
+      expect(find.text('Bharathi Raja V'), findsOneWidget);
       expect(find.text('HR'), findsOneWidget);
 
       // 3. OTM Logged in

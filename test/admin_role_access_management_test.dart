@@ -116,7 +116,7 @@ void main() {
       // Verify staff cards are displayed
       expect(find.textContaining('STAFF DIRECTORY'), findsOneWidget);
       expect(find.text('M N Naveenraaj'), findsOneWidget);
-      expect(find.text('Mohankumar G'), findsOneWidget);
+      expect(find.text('Bharathi Raja V'), findsOneWidget);
     });
   });
 }
