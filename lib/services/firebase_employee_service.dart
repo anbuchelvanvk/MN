@@ -814,7 +814,7 @@ class FirebaseEmployeeService {
         'MN-TL1002': {'email': 'praveenkumarotm@mnj.com', 'name': 'Praveenkumar M', 'role': 'Team Lead', 'roleType': 'team_lead', 'dept': 'Operations', 'roleCode': 'OTM'},
         '6': {'email': 'gokulakrishnanosh@mnj.com', 'name': 'Gokulakrishnan K', 'role': 'Online Sale Head', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OSH'},
         '33': {'email': 'mithraassvpe@mnj.com', 'name': 'Mithra M', 'role': 'Assistant Photographer & Videographer', 'roleType': 'employee', 'dept': 'Media', 'roleCode': 'Ass.VPE'},
-        'EXT-ECE': {'email': 'aashaece@mnj.com', 'name': 'Aasha', 'role': 'E-Commerce Executive', 'roleType': 'employee', 'dept': 'Technology', 'roleCode': 'ECE'},
+        '73': {'email': 'aashaece@mnj.com', 'name': 'Bernet Asha', 'role': 'E-Commerce Executive', 'roleType': 'employee', 'dept': 'Online Department', 'roleCode': 'ECE'},
         '65': {'email': 'kaaviyaos1@mnj.com', 'name': 'Kaaviya', 'role': 'Online Sale Person 1', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OS1'},
         '67': {'email': 'nishaos2@mnj.com', 'name': 'Nisha', 'role': 'Online Sale Person 2', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OS2'},
         'EXT-VPE': {'email': 'aravindasamyvpe@mnj.com', 'name': 'Aravinda Samy', 'role': 'Chief Photographer & Video Editor', 'roleType': 'external_support', 'dept': 'Media', 'roleCode': 'VPE'},

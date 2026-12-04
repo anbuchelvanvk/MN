@@ -175,7 +175,7 @@ void main() {
       expect(k.duties.any((d) => d.name.startsWith('Gold rate') && d.times.contains('04:00 PM')), isTrue);
       await as(ece, eco);
       k.syncMyDutyTodos();
-      final mine = k.dutyTodosOf('EXT-ECE');
+      final mine = k.dutyTodosOf('73');
       expect(mine.where((t) => t.title == 'Gold rate: website & app'), hasLength(2), reason: '10:30 AM and 4:00 PM');
       final gold = mine.firstWhere((t) => t.due == '10:30 AM');
       expect(gold.needsPhotoProof, isTrue);
@@ -186,7 +186,7 @@ void main() {
       eco.completeTask(gold.id, proofText: 'Updated', photoUrl: pic);
       expect(eco.tasks.firstWhere((t) => t.id == gold.id).isCompleted, isTrue);
       k.syncMyDutyTodos();
-      expect(k.dutyTodosOf('EXT-ECE').where((t) => t.title == 'Gold rate: website & app'), hasLength(2), reason: 'never made twice');
+      expect(k.dutyTodosOf('73').where((t) => t.title == 'Gold rate: website & app'), hasLength(2), reason: 'never made twice');
     });
 
     test('every 3 days / weekly duties fall on the right days; yesterday\'s duty is not carried', () {

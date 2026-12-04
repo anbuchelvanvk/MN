@@ -69,9 +69,9 @@ void main() {
         'title': 'E-Commerce Executive',
         'email': 'aashaece@mnj.com',
         'password': 'test-password',
-        'dept': 'Technology',
+        'dept': 'Online Department',
         'expectedRoleType': 'employee',
-        'expectedEmpId': 'EXT-ECE',
+        'expectedEmpId': '73',
       },
       {
         'roleCode': 'OS1',

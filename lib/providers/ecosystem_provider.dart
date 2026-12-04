@@ -5441,19 +5441,19 @@ class EcosystemProvider extends ChangeNotifier {
         anniversaryDate: '',
       ),
 
-      // 7. ECE - E-Commerce Executive
+      // 7. ECE - E-Commerce Executive - Online team, Employee Number 73
       Employee(
-        id: 'EXT-ECE',
-        empNo: '',
-        name: 'Aasha',
+        id: '73',
+        empNo: '73',
+        name: 'Bernet Asha',
         role: 'E-Commerce Executive',
         roleType: 'employee',
         roleCode: 'ECE',
-        dept: 'Technology',
+        dept: 'Online Department',
         phone: '+91 94420 11005',
         email: 'aashaece@mnj.com',
         avatar: '',
-        initials: 'AA',
+        initials: 'BA',
         doj: '2022-05-01',
         experienceYears: '4 yrs in E-Commerce Cataloging & Integrations',
         experienceCategory: 'experienced',
@@ -7356,12 +7356,13 @@ class EcosystemProvider extends ChangeNotifier {
     'assvpe': (roleType: 'employee', empId: '33', defaultEmail: 'mithraassvpe@mnj.com'),
     'ass.vpe': (roleType: 'employee', empId: '33', defaultEmail: 'mithraassvpe@mnj.com'),
 
-    // 7. E-Commerce Executive (ECE)
-    'ext-ece': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
-    'aashaece@mnj.com': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
-    // Old login, kept so it still finds Aasha's record.
-    'ece@mnj.com': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
-    'ece': (roleType: 'employee', empId: 'EXT-ECE', defaultEmail: 'aashaece@mnj.com'),
+    // 7. E-Commerce Executive (ECE) - Bernet Asha (Emp #73), Online team
+    '73': (roleType: 'employee', empId: '73', defaultEmail: 'aashaece@mnj.com'),
+    'aashaece@mnj.com': (roleType: 'employee', empId: '73', defaultEmail: 'aashaece@mnj.com'),
+    // Old login and old id, kept so they still find Bernet Asha's record.
+    'ext-ece': (roleType: 'employee', empId: '73', defaultEmail: 'aashaece@mnj.com'),
+    'ece@mnj.com': (roleType: 'employee', empId: '73', defaultEmail: 'aashaece@mnj.com'),
+    'ece': (roleType: 'employee', empId: '73', defaultEmail: 'aashaece@mnj.com'),
 
     // 8. Online Sale Person 1 (OS1) - Ms. Kaaviya (Emp #65)
     '65': (roleType: 'employee', empId: '65', defaultEmail: 'kaaviyaos1@mnj.com'),

@@ -235,9 +235,9 @@ void main() {
       expect(nisha.empNo, equals('67'));
       expect(nisha.displayEmpId, equals('67'));
 
-      // In-house corporate staff count is strictly 7 (Naveenraaj, Mohankumar, Praveenkumar, Gokulakrishnan, Mithra, Kaaviya, Nisha)
-      // Plus External Support Staff [Online] (Aravinda Samy, Midhun Kumar, Subash, K B Eshwar, Sam Roy, and E-Commerce Executive)
-      expect(eco.employees.where((e) => !e.isExternalSupport).length, equals(7));
+      // In-house staff: Naveenraaj, Bharathi, Praveenkumar, Gokulakrishnan, Mithra, Kaaviya, Nisha and Bernet Asha (ECE, Online team)
+      // Plus External Support Staff [Online] (Aravinda Samy, Midhun Kumar, Subash, K B Eshwar, Sam Roy)
+      expect(eco.employees.where((e) => !e.isExternalSupport).length, equals(8));
       expect(eco.employees.length, equals(13));
     });
 

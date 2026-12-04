@@ -39,7 +39,7 @@ void main() {
     test('Registering an unassigned employee assigns their sheet ID and activates their attendance row', () {
       // 1. Initial active workforce count
       final initialActiveCount = eco.activeAttendanceSheetRows.length;
-      expect(initialActiveCount, 5); // 6, 7, 33, 65, 67
+      expect(initialActiveCount, 6); // 6, 50, 33, 65, 67, 73
 
       // 2. Register Somu (EMP #10) from Google Sheets
       eco.addNewEmployee(
