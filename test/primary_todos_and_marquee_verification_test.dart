@@ -95,11 +95,11 @@ void main() {
       }
     });
 
-    test('Mohankumar G (HR Admin) has guaranteed tasks under all alias IDs', () {
+    test('Bharathi Raja V (HR Admin) has guaranteed tasks under all alias IDs', () {
       final provider = EcosystemProvider();
 
-      // Check with ID '7'
-      provider.setActiveEmpId('7');
+      // Check with ID '50'
+      provider.setActiveEmpId('50');
       final tasks7 = provider.currentEmployeeTasks;
       expect(tasks7.length, greaterThanOrEqualTo(4));
       expect(tasks7.any((t) => t.id == 'KONAR-HR-01'), isTrue);
@@ -126,7 +126,7 @@ void main() {
 
     test('Work Pillar Commitment badge count matches currentEmployeeTasks pending count', () {
       final provider = EcosystemProvider();
-      provider.setActiveEmpId('7');
+      provider.setActiveEmpId('50');
 
       final pendingCount = provider.currentEmployeeTasks.where((t) => t.status != 'completed').length;
       expect(provider.workPillarBadgeCount, equals(pendingCount));

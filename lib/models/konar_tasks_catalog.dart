@@ -904,7 +904,6 @@ class KonarTaskCatalog {
     // 2. HR Management (HR Manager & Operations Custodian - Mohankumar G)
     if (e == 'hr@mnj.com' ||
         e.contains('mohankumar') ||
-        i == '7' ||
         i == 'MN-HR001' ||
         i == 'MN-HR1001' ||
         r == 'hr' ||

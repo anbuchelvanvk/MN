@@ -1,3 +1,4 @@
+import 'views/reminders/reminders_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -166,7 +167,8 @@ class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
               final nav = PushNotificationService.navigatorKey.currentContext;
               if (nav != null) SessionManager.logout(nav);
             },
-            child: child!,
+            // A due reminder rings over every page.
+            child: ReminderAlarmOverlay(child: child!),
           ),
         ),
       ),

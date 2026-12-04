@@ -2390,10 +2390,8 @@ class _CeoSuiteScreenState extends State<CeoSuiteScreen> {
     if (sheetRow != null) {
       final now = DateTime.now();
       for (int i = 0; i < 5; i++) {
-        final d = now.day - i;
-        if (d >= 1 && sheetRow.days.containsKey(d)) {
-          recentDayRecords.add(sheetRow.days[d]!);
-        }
+        final rec = eco.hrAttendanceSheet?.recordOn(sheetRow, now.subtract(Duration(days: i)));
+        if (rec != null) recentDayRecords.add(rec);
       }
     }
 
@@ -2505,7 +2503,7 @@ class _CeoSuiteScreenState extends State<CeoSuiteScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: _dossierMiniKpi('Lates', '$lates / 3 Max', lates > 3 ? AppColors.ragRed : const Color(0xFFF59E0B)),
+                      child: _dossierMiniKpi('Lates', '$lates / ${HrEmployeeAttendanceRow.maxAllowedLates} Max', lates > HrEmployeeAttendanceRow.maxAllowedLates ? AppColors.ragRed : const Color(0xFFF59E0B)),
                     ),
                     const SizedBox(width: 6),
                     Expanded(

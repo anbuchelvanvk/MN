@@ -55,7 +55,7 @@ void main() {
 
   // ------------------------------------------------------------------ 1
   group('1. Attendance publish check', () {
-    const staff = {'6': 'Gokulakrishnan K', '7': 'Mohankumar G', '33': 'Mithra M', '65': 'Kaaviya', '67': 'Nisha'};
+    const staff = {'6': 'Gokulakrishnan K', '50': 'Bharathi Raja V', '33': 'Mithra M', '65': 'Kaaviya', '67': 'Nisha'};
 
     test('a complete sheet has no problems', () {
       final eco = EcosystemProvider();

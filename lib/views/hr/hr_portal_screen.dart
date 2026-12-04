@@ -68,22 +68,22 @@ class _HrPortalScreenState extends State<HrPortalScreen> {
     final eco = context.watch<EcosystemProvider>();
     final isCeo = eco.currentEmployee.isCeo || eco.activeRole == 'ceo' || eco.activeEmpId == 'MN-CEO01';
     final hrEmp = eco.employees.firstWhere(
-      (e) => (e.roleType == 'hr' || e.id == '7' || e.id == 'MN-HR1001' || e.name.toLowerCase().contains('mohankumar')) && !e.isCeo,
+      (e) => (e.roleType == 'hr' || e.id == 'MN-HR1001') && !e.isCeo,
       orElse: () {
-        if (eco.currentEmployee.isHr || eco.currentEmployee.id == '7' || eco.currentEmployee.name.toLowerCase().contains('mohankumar')) {
+        if (eco.currentEmployee.isHr) {
           return eco.currentEmployee;
         }
         return Employee(
-          id: '7',
-          empNo: '7',
-          name: 'Mohankumar G',
-          role: 'HR Manager & Operations Custodian',
+          id: '50',
+          empNo: '50',
+          name: 'Bharathi Raja V',
+          role: 'Head of Human Resources',
           roleType: 'hr',
           dept: 'Administration',
           phone: '+91 94433 11000',
           email: 'hr@mnj.com',
           avatar: '',
-          initials: 'MG',
+          initials: 'BR',
           doj: '2021-03-10',
           experienceYears: '8 yrs in HR Management',
           experienceCategory: 'experienced',

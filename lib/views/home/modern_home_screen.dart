@@ -1,3 +1,4 @@
+import '../reminders/reminders_screen.dart';
 import '../../core/app_version.dart';
 import '../../core/widgets/work_dept.dart';
 import '../../core/widgets/add_todo_dialog.dart';
@@ -545,6 +546,8 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
           () => _open(context, const PersonalNotesScreen())),
       (Icons.shopping_bag_rounded, 'Orders', const Color(0xFFD97706),
           () => _open(context, const OnlineOrdersHandlerScreen())),
+      (Icons.alarm_rounded, 'Reminder', const Color(0xFFDC2626),
+          () => _open(context, const RemindersScreen())),
       (Icons.video_collection_rounded, 'Media', const Color(0xFF2563EB),
           () => _open(context, const CreativeMediaReviewBoardScreen())),
     ];

@@ -32,7 +32,7 @@ void main() {
       expect(find.text('ASSIGNED DESIGNATION'), findsOneWidget);
 
       // Verify Mohankumar G is in the carousel/list
-      final mohanFinder = find.text('Mohankumar');
+      final mohanFinder = find.textContaining('Bharathi');
       expect(mohanFinder, findsWidgets);
 
       // Tap on Mohankumar G to select him (whose role is 'HR Manager & Operations Custodian')
@@ -40,8 +40,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify that Mohankumar G's role and details load properly without assertion crash
-      expect(find.textContaining('Mohankumar G'), findsWidgets);
-      expect(find.textContaining('HR Manager & Operations Custodian'), findsWidgets);
+      expect(find.textContaining('Bharathi Raja V'), findsWidgets);
+      expect(find.textContaining('Head of Human Resources'), findsWidgets);
 
       // Tap Save button
       final saveBtn = find.text('Confirm & Save Role Allocation');
@@ -49,7 +49,7 @@ void main() {
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Updated Mohankumar G'), findsOneWidget);
+      expect(find.textContaining('Updated Bharathi Raja V'), findsOneWidget);
     });
 
     testWidgets('CeoStaffDossiersScreen renders search bar and filters staff accurately', (tester) async {
@@ -71,14 +71,14 @@ void main() {
 
       // Both CEO and Mohankumar should initially be visible
       expect(find.text('M N Naveenraaj'), findsOneWidget);
-      expect(find.text('Mohankumar G'), findsOneWidget);
+      expect(find.textContaining('Bharathi Raja'), findsOneWidget);
 
       // Filter by "Mohan"
-      await tester.enterText(searchField, 'Mohan');
+      await tester.enterText(searchField, 'Bharathi');
       await tester.pumpAndSettle();
 
       // Mohankumar should be visible, CEO should be filtered out
-      expect(find.text('Mohankumar G'), findsOneWidget);
+      expect(find.textContaining('Bharathi Raja'), findsOneWidget);
       expect(find.text('M N Naveenraaj'), findsNothing);
 
       // Filter by ID "MN-CEO01"
@@ -86,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('M N Naveenraaj'), findsOneWidget);
-      expect(find.text('Mohankumar G'), findsNothing);
+      expect(find.textContaining('Bharathi Raja'), findsNothing);
 
       // Filter by non-existent name
       await tester.enterText(searchField, 'NonExistentStaffMember123');
@@ -103,7 +103,7 @@ void main() {
 
       // Both should be back
       expect(find.text('M N Naveenraaj'), findsOneWidget);
-      expect(find.text('Mohankumar G'), findsOneWidget);
+      expect(find.textContaining('Bharathi Raja'), findsOneWidget);
     });
   });
 }

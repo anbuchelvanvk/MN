@@ -86,7 +86,7 @@ void main() {
     test('HR and the CEO are in it, and it is listed', () {
       final eco = EcosystemProvider();
       expect(eco.availableDepartments, contains('Administration Department'));
-      expect(eco.employees.firstWhere((e) => e.id == '7').dept, 'Administration Department');
+      expect(eco.employees.firstWhere((e) => e.id == '50').dept, 'Administration Department');
       expect(eco.employees.firstWhere((e) => e.id == 'MN-CEO01').dept, 'Administration Department');
     });
   });
@@ -119,7 +119,7 @@ void main() {
 
     test('perks switched off by the CEO are enforced', () async {
       final eco = await signIn('hr@mnj.com');
-      final idx = eco.employees.indexWhere((e) => e.id == '7');
+      final idx = eco.employees.indexWhere((e) => e.id == '50');
       final hrEmp = eco.employees[idx];
       hrEmp.permissions = hrEmp.permissions.copyWith(canHireStaff: false, canRelieveStaff: false);
       expect(hire(eco, '320', 'Someone', 'Online Department'), contains('permission to hire'));

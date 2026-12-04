@@ -165,8 +165,12 @@ class SessionStore {
         await clear();
         return null;
       }
+      final serverId = await _serverEmpId(savedEmail.toLowerCase());
+      if (serverId != null && serverId != savedEmpId) {
+        await save(empId: serverId, role: savedRole ?? 'employee', email: savedEmail.toLowerCase());
+      }
       return RestoredSession(
-        empId: savedEmpId,
+        empId: serverId ?? savedEmpId,
         role: savedRole ?? 'employee',
         email: savedEmail.toLowerCase(),
       );
@@ -174,13 +178,40 @@ class SessionStore {
 
     final email = (user.email ?? savedEmail).toLowerCase();
     if (hasSaved) {
+      // The saved employee ID may have changed on the server (an ID was
+      // corrected): use the login record's ID when it differs.
+      final serverId = await _serverEmpId(email);
+      if (serverId != null && serverId != savedEmpId) {
+        await save(empId: serverId, role: savedRole ?? 'employee', email: email);
+      }
       return RestoredSession(
-        empId: savedEmpId,
+        empId: serverId ?? savedEmpId,
         role: savedRole ?? 'employee',
         email: email,
       );
     }
 
+    return _lookUp(email);
+  }
+
+  /// The employee ID on the person's login record, or null (offline, slow
+  /// or not found: then the saved one is used).
+  static Future<String?> _serverEmpId(String email) async {
+    if (email.isEmpty) return null;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(email)
+          .get()
+          .timeout(const Duration(seconds: 2));
+      final id = (doc.data()?['empId'] ?? '').toString();
+      return id.isEmpty ? null : id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<RestoredSession?> _lookUp(String email) async {
     // Signed in with Firebase but no saved copy: look the person up.
     if (email.isEmpty) return null;
     try {

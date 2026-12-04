@@ -1,3 +1,4 @@
+import '../reminders/reminders_screen.dart';
 import 'package:flutter/material.dart';
 import '../workflows/workflow_screens.dart';
 import '../konar_hub/online_team_hub.dart';
@@ -47,6 +48,8 @@ class EmployeeHubScreen extends StatelessWidget {
         HubTool(Icons.hub_rounded, 'Online Team', 'Leads, orders, targets', const Color(0xFF1D4ED8),
             () => openHubScreen(context, const OnlineTeamHubScreen()),
             badge: eco.konar.dueFollowUps.length + (eco.konar.myUnratedDesign == null ? 0 : 1)),
+      HubTool(Icons.alarm_rounded, 'Reminder', '${eco.reminders.upcoming.length} set', const Color(0xFFDC2626),
+          () => openHubScreen(context, const RemindersScreen())),
       HubTool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
           () => openHubScreen(context, const WorkflowListScreen())),
       HubTool(Icons.history_rounded, 'To-Do History', 'Last 7 days', const Color(0xFF0F766E),

@@ -870,9 +870,8 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     final List<Widget> dayItems = [];
     for (int i = 0; i < 7; i++) {
       final date = now.subtract(Duration(days: i));
-      final dayNum = date.day;
       final isTuesday = date.weekday == DateTime.tuesday;
-      final dayRec = hrRow?.days[dayNum];
+      final dayRec = eco.hrAttendanceSheet?.recordOn(hrRow, date);
 
       final dateLabel = i == 0
           ? 'Today (${DateFormat('MMM d').format(date)})'

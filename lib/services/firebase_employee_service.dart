@@ -85,6 +85,17 @@ class FirebaseEmployeeService {
     }
   }
 
+  /// Documents of [col] whose [field] equals [value] (e.g. one person's own
+  /// records, which the rules only let them read).
+  Stream<List<Map<String, dynamic>>> streamWhere(String col, String field, Object value) {
+    if (!isFirebaseAvailable) return const Stream.empty();
+    return _firestore
+        .collection(col)
+        .where(field, isEqualTo: value)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) => {...d.data(), 'id': d.data()['id'] ?? d.id}).toList());
+  }
+
   Stream<Map<String, dynamic>?> streamDoc(String col, String id) {
     if (!isFirebaseAvailable) return const Stream.empty();
     return _firestore.collection(col).doc(id).snapshots().map((d) => d.data());
@@ -261,19 +272,20 @@ class FirebaseEmployeeService {
         }
       }
 
-      // Guarantee executive leadership (Mohankumar G and M N Naveenraaj) are never omitted
-      if (!merged.containsKey('7') && !byNormalizedName.containsKey('mohankumar g')) {
+      // Guarantee an HR person and the CEO are never missing (only when no
+      // HR record exists at all).
+      if (!merged.values.any((e) => e.roleType.toLowerCase() == 'hr')) {
         final hrMohan = Employee(
-          id: '7',
-          empNo: '7',
-          name: 'Mohankumar G',
-          role: 'HR Manager & Operations Custodian',
+          id: '50',
+          empNo: '50',
+          name: 'Bharathi Raja V',
+          role: 'Head of Human Resources',
           roleType: 'hr',
           dept: 'Administration Department',
           phone: '+91 94433 11000',
           email: 'hr@mnj.com',
           avatar: '',
-          initials: 'MG',
+          initials: 'BR',
           doj: '2021-03-10',
           experienceYears: '8 yrs in HR Management',
           experienceCategory: 'experienced',
@@ -292,8 +304,8 @@ class FirebaseEmployeeService {
             sopRolesAcknowledged: true,
           ),
         );
-        merged['7'] = hrMohan;
-        byNormalizedName['mohankumar g'] = hrMohan;
+        merged['50'] = hrMohan;
+        byNormalizedName['bharathi raja v'] = hrMohan;
       }
       if (!merged.containsKey('MN-CEO01') && !byNormalizedName.containsKey('m n naveenraaj')) {
         final ceo = Employee(
@@ -340,7 +352,7 @@ class FirebaseEmployeeService {
             final emp = Employee.fromMap(doc.data(), doc.id);
             // Self-healing migration: if an employee was saved in online_department_employees but belongs to another department
             // Strictly exclude core leadership (CEO & HR) from migration drops
-            final isCoreLeader = emp.id == 'MN-CEO01' || emp.id == '7' || emp.roleType == 'ceo' || emp.roleType == 'hr';
+            final isCoreLeader = emp.id == 'MN-CEO01' || emp.roleType == 'ceo' || emp.roleType == 'hr';
             final rawDept = (doc.data()['dept']?.toString() ?? emp.dept).trim();
             final targetDeptCol = getDepartmentCollectionName(rawDept);
             if (!isCoreLeader && colName == 'online_department_employees' && targetDeptCol != 'online_department_employees') {
@@ -441,11 +453,11 @@ class FirebaseEmployeeService {
           },
         },
         {
-          'id': '7',
-          'empNo': '7',
-          'name': 'Mohankumar G',
+          'id': '50',
+          'empNo': '50',
+          'name': 'Bharathi Raja V',
           'email': 'hr@mnj.com',
-          'role': 'HR Manager & Operations Custodian',
+          'role': 'Head of Human Resources',
           'roleType': 'hr',
           'dept': 'Human Resources',
           'phone': '+91 94433 11000',
@@ -798,7 +810,7 @@ class FirebaseEmployeeService {
     try {
       final officialAccounts = {
         'MN-CEO01': {'email': 'ceoofmn@mnjpark.com', 'name': 'M N Naveenraaj', 'role': 'Managing Director & CEO', 'roleType': 'ceo', 'dept': 'Administration Department', 'roleCode': 'CEO'},
-        '7': {'email': 'hr@mnj.com', 'name': 'Mohankumar G', 'role': 'Head of Human Resources', 'roleType': 'hr', 'dept': 'Administration Department', 'roleCode': 'HR'},
+        '50': {'email': 'hr@mnj.com', 'name': 'Bharathi Raja V', 'role': 'Head of Human Resources', 'roleType': 'hr', 'dept': 'Administration Department', 'roleCode': 'HR'},
         'MN-TL1002': {'email': 'praveenkumarotm@mnj.com', 'name': 'Praveenkumar M', 'role': 'Team Lead', 'roleType': 'team_lead', 'dept': 'Operations', 'roleCode': 'OTM'},
         '6': {'email': 'gokulakrishnanosh@mnj.com', 'name': 'Gokulakrishnan K', 'role': 'Online Sale Head', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OSH'},
         '33': {'email': 'mithraassvpe@mnj.com', 'name': 'Mithra M', 'role': 'Assistant Photographer & Videographer', 'roleType': 'employee', 'dept': 'Media', 'roleCode': 'Ass.VPE'},
@@ -818,7 +830,7 @@ class FirebaseEmployeeService {
         final email = info['email']!;
 
         final isOutside = id.startsWith('EXT-');
-        final isAdmin = id == '7' || id == 'MN-CEO01';
+        final isAdmin = id == '50' || id == 'MN-CEO01';
         final deptAssignment = isOutside ? externalSupportDept : info['dept']!;
         final homeCollection = isOutside
             ? _firestore.collection(externalSupportCollection)
@@ -885,12 +897,12 @@ class FirebaseEmployeeService {
           }
         } catch (_) {}
 
-        // Guarantee Mohankumar G / HR and CEO accounts exist in administration_employees collection
-        if (id == '7' || id == 'MN-CEO01') {
+        // Guarantee the HR and CEO accounts exist in administration_employees collection
+        if (id == '50' || id == 'MN-CEO01') {
           try {
             await _firestore.collection('administration_employees').doc(id).set({
               'id': id,
-              'empNo': id == '7' ? '7' : '',
+              'empNo': id == '50' ? '50' : '',
               'name': info['name'],
               'email': email,
               'role': info['role'],
@@ -1470,10 +1482,9 @@ class FirebaseEmployeeService {
       targetEmail = 'ceoofmn@mnjpark.com';
     } else if (query == 'hr@mnj.com' ||
         query == 'mn-hr1001' ||
-        query == '7' ||
-        query == 'mohankumar@mnj.com' ||
+        query == '50' ||
         query == 'hr' ||
-        query == 'mohankumar') {
+        query == 'bharathi') {
       targetEmail = 'hr@mnj.com';
     } else if (EcosystemProvider.corporateRegistry[query] != null) {
       // Known login alias (e.g. "gokul", "os1", "gokul@mnj.com") -> official email
@@ -1523,12 +1534,12 @@ class FirebaseEmployeeService {
           'email': 'ceoofmn@mnjpark.com',
           'name': 'M N Naveenraaj',
         };
-      } else if (targetEmail == 'hr@mnj.com' || emailOrId.toLowerCase() == 'hr@mnj.com' || emailOrId == '7') {
+      } else if (targetEmail == 'hr@mnj.com' || emailOrId.toLowerCase() == 'hr@mnj.com' || emailOrId == '50') {
         return {
-          'empId': '7',
+          'empId': '50',
           'roleType': 'hr',
           'email': 'hr@mnj.com',
-          'name': 'Mohankumar G',
+          'name': 'Bharathi Raja V',
         };
       } else if (targetEmail.contains('otm') || emailOrId.contains('TL1002') || emailOrId.contains('praveen')) {
         return {
@@ -1641,8 +1652,8 @@ class FirebaseEmployeeService {
     }
     if (targetEmail == 'hr@mnj.com') {
       return {
-        'empId': '7',
-        'name': 'Mohankumar G',
+        'empId': '50',
+        'name': 'Bharathi Raja V',
         'email': 'hr@mnj.com',
         'role': 'hr',
         'roleType': 'hr',

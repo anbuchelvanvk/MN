@@ -6,7 +6,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('HR Login & Identity Resolution Tests', () {
-    test('hr@mnj.com strictly resolves to Mohankumar G (ID: 7) and never Mithra M', () async {
+    test('hr@mnj.com strictly resolves to Bharathi Raja V (ID: 50) and never Mithra M', () async {
       final eco = EcosystemProvider();
 
       // 1. Authenticate with hr@mnj.com credentials
@@ -17,15 +17,15 @@ void main() {
 
       expect(detectedRole, 'hr');
       expect(eco.activeRole, 'hr');
-      expect(eco.activeEmpId, '7');
+      expect(eco.activeEmpId, '50');
 
       // 2. Verify currentEmployee is strictly Mohankumar G
       final emp = eco.currentEmployee;
-      expect(emp.id, '7');
-      expect(emp.name, contains('Mohankumar'));
+      expect(emp.id, '50');
+      expect(emp.name, contains('Bharathi Raja'));
       expect(emp.isHr, isTrue);
       expect(emp.isCeo, isFalse);
-      expect(emp.role, contains('HR'));
+      expect(emp.role, contains('Human Resources'));
       expect(emp.email, 'hr@mnj.com');
 
       // 3. Ensure Mithra M is NOT returned
@@ -39,9 +39,9 @@ void main() {
       await eco.loginWithFirebase(email: 'hr@mnj.com', password: 'test-password');
       final emp = eco.currentEmployee;
 
-      expect(emp.name, contains('Mohankumar'));
-      expect(emp.initials, 'MG');
-      expect(emp.id, '7');
+      expect(emp.name, contains('Bharathi Raja'));
+      expect(emp.initials, 'BR');
+      expect(emp.id, '50');
     });
   });
 

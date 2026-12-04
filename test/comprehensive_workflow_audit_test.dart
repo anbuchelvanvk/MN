@@ -118,8 +118,8 @@ void main() {
         password: 'test-password',
       );
       expect(detectedRole, 'hr');
-      expect(provider.activeEmpId, '7');
-      expect(provider.currentEmployee.name, 'Mohankumar G');
+      expect(provider.activeEmpId, '50');
+      expect(provider.currentEmployee.name, 'Bharathi Raja V');
 
       // Step 2: Pump HrPortalScreen
       await tester.pumpWidget(
@@ -131,7 +131,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify HR Identity
-      expect(find.textContaining('Mohankumar G'), findsWidgets);
+      expect(find.textContaining('Bharathi Raja V'), findsWidgets);
       expect(find.textContaining('HR Admin'), findsWidgets);
 
       // Step 3: Add new hire

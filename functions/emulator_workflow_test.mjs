@@ -224,5 +224,14 @@ ok(await write(tok['33'], 'design_requests/DSN-1', { status: 'new' }, ['status']
 ok(await write(tok['65'], 'design_requests/DSN-1', { teamRating: 1 }, ['teamRating']) === 403, "staff cannot rate someone else's design");
 ok(await write(tok['EXT-VPE'], 'design_requests/DSN-1', { status: 'in_progress' }, ['status']) === 200, 'outside support (designers) work on it');
 
+// --- reminders (private) ---
+ok(await write(tok['65'], 'reminders/R-1', { id: 'R-1', empId: '65', title: 'Call Priya', atMs: Date.now() + 60000, status: 'scheduled' }) === 200,
+  'staff set their own reminder');
+ok(await write(tok['65'], 'reminders/R-2', { id: 'R-2', empId: '33', title: 'x', atMs: 1 }) === 403, "nobody sets a reminder for someone else");
+ok(await read(tok['65'], 'reminders/R-1') === 200, 'the owner reads it');
+ok(await read(tok['33'], 'reminders/R-1') === 403, "others cannot read someone's reminder");
+ok(await read(tok['MN-CEO01'], 'reminders/R-1') === 403, 'not even the CEO (it is private)');
+ok(await write(tok['65'], 'reminders/R-1', { status: 'done' }, ['status']) === 200, 'the owner closes it');
+
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
