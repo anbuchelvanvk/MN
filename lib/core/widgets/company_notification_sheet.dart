@@ -7,9 +7,9 @@ import '../theme/app_colors.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../models/company_notification_models.dart';
 import '../../views/orders/online_orders_handler_screen.dart';
-import '../../views/pillars/attendance_pillar_screen.dart';
 import 'social_cause_detail_dialog.dart';
 import 'notification_comments_sheet.dart';
+import '../services/notice_links.dart';
 
 class CompanyNotificationSheet extends StatefulWidget {
   const CompanyNotificationSheet({super.key});
@@ -70,9 +70,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
     }).toList();
 
     return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.88,
-      ),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
       decoration: const BoxDecoration(
         color: AppColors.pureWhite,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -86,10 +84,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
               margin: const EdgeInsets.only(top: 10, bottom: 8),
               width: 44,
               height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFCBD5E1),
-                borderRadius: BorderRadius.circular(4),
-              ),
+              decoration: BoxDecoration(color: const Color(0xFFCBD5E1), borderRadius: BorderRadius.circular(4)),
             ),
           ),
 
@@ -261,10 +256,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
               child: InkWell(
                 onTap: () {
                   Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const OnlineOrdersHandlerScreen()),
-                  );
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const OnlineOrdersHandlerScreen()));
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
@@ -281,7 +273,11 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                       Expanded(
                         child: Text(
                           '${eco.overdueOnlineOrders.length} Online Order(s) overdue SLA. Tap to resolve.',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textDark,
+                          ),
                         ),
                       ),
                       const Icon(Icons.arrow_forward_ios, size: 12, color: AppColors.textSecondary),
@@ -340,18 +336,12 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
         decoration: BoxDecoration(
           color: isSelected ? AppColors.magentaPrimary : AppColors.pureWhite,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.magentaPrimary : AppColors.sandBorder,
-          ),
+          border: Border.all(color: isSelected ? AppColors.magentaPrimary : AppColors.sandBorder),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 13,
-              color: isSelected ? Colors.white : AppColors.sandLight,
-            ),
+            Icon(icon, size: 13, color: isSelected ? Colors.white : AppColors.sandLight),
             const SizedBox(width: 5),
             Text(
               label,
@@ -381,11 +371,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
             notif.id.contains('SC-') ||
             title.contains('social') ||
             content.contains('social')) {
-          SocialCauseDetailDialog.show(
-            context,
-            notification: notif,
-            causeId: notif.actionTag,
-          );
+          SocialCauseDetailDialog.show(context, notification: notif, causeId: notif.actionTag);
           return;
         }
         _showNotificationDetailDialog(context, eco, notif);
@@ -401,20 +387,8 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
             width: isRead ? 1.0 : 1.3,
           ),
           boxShadow: isRead
-              ? [
-                  const BoxShadow(
-                    color: Color(0x060F172A),
-                    blurRadius: 6,
-                    offset: Offset(0, 2),
-                  ),
-                ]
-              : [
-                  BoxShadow(
-                    color: notif.color.withOpacity(0.12),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+              ? [const BoxShadow(color: Color(0x060F172A), blurRadius: 6, offset: Offset(0, 2))]
+              : [BoxShadow(color: notif.color.withOpacity(0.12), blurRadius: 10, offset: const Offset(0, 3))],
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -439,44 +413,34 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: notif.color.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          notif.categoryLabel,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: notif.color,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: notif.color.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            notif.categoryLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: notif.color),
                           ),
                         ),
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            timeStr,
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
-                          ),
+                          Text(timeStr, style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
                           const SizedBox(width: 8),
                           if (!isRead)
                             Container(
                               width: 8,
                               height: 8,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: notif.color,
-                              ),
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: notif.color),
                             )
                           else
-                            const Icon(
-                              Icons.done_all_rounded,
-                              size: 15,
-                              color: Color(0xFF94A3B8),
-                            ),
+                            const Icon(Icons.done_all_rounded, size: 15, color: Color(0xFF94A3B8)),
                         ],
                       ),
                     ],
@@ -520,168 +484,174 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                       ),
                     ],
                   ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        // Like Button
-                        InkWell(
-                          onTap: () {
-                            final targetId = notif.actionTag ?? notif.id;
-                            eco.toggleSocialCauseReaction(targetId, reactingEmpId: eco.activeEmpId);
-                          },
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      // Like Button
+                      InkWell(
+                        onTap: () {
+                          final targetId = notif.actionTag ?? notif.id;
+                          eco.toggleSocialCauseReaction(targetId, reactingEmpId: eco.activeEmpId);
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: notif.isLikedBy(eco.activeEmpId)
+                                ? const Color(0xFFEF4444).withOpacity(0.18)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
                               color: notif.isLikedBy(eco.activeEmpId)
-                                  ? const Color(0xFFEF4444).withOpacity(0.18)
-                                  : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFFE2E8F0),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                notif.isLikedBy(eco.activeEmpId) ? Icons.favorite : Icons.favorite_border,
+                                size: 13,
                                 color: notif.isLikedBy(eco.activeEmpId)
                                     ? const Color(0xFFEF4444)
-                                    : const Color(0xFFE2E8F0),
-                                width: 0.8,
+                                    : const Color(0xFF64748B),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  notif.isLikedBy(eco.activeEmpId) ? Icons.favorite : Icons.favorite_border,
-                                  size: 13,
-                                  color: notif.isLikedBy(eco.activeEmpId) ? const Color(0xFFEF4444) : const Color(0xFF64748B),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${notif.likesCount}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: notif.isLikedBy(eco.activeEmpId)
+                                      ? const Color(0xFFEF4444)
+                                      : const Color(0xFF64748B),
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '${notif.likesCount}',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: notif.isLikedBy(eco.activeEmpId) ? const Color(0xFFEF4444) : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
+                      ),
+                      const SizedBox(width: 8),
 
-                        // Comments Button
-                        InkWell(
-                          key: ValueKey('notif_comments_${notif.id}'),
-                          onTap: () {
-                            NotificationCommentsSheet.show(context, notif);
-                          },
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
+                      // Comments Button
+                      InkWell(
+                        key: ValueKey('notif_comments_${notif.id}'),
+                        onTap: () {
+                          NotificationCommentsSheet.show(context, notif);
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: notif.commentsCount > 0
+                                ? const Color(0xFFF43F5E).withOpacity(0.12)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
                               color: notif.commentsCount > 0
-                                  ? const Color(0xFFF43F5E).withOpacity(0.12)
-                                  : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: notif.commentsCount > 0
-                                    ? const Color(0xFFF43F5E).withOpacity(0.4)
-                                    : const Color(0xFFE2E8F0),
-                                width: 0.8,
-                              ),
+                                  ? const Color(0xFFF43F5E).withOpacity(0.4)
+                                  : const Color(0xFFE2E8F0),
+                              width: 0.8,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.mode_comment_outlined,
-                                  size: 12.5,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.mode_comment_outlined,
+                                size: 12.5,
+                                color: notif.commentsCount > 0 ? const Color(0xFFBE185D) : const Color(0xFF64748B),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                notif.commentsCount > 0 ? '${notif.commentsCount}' : 'Comment',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
                                   color: notif.commentsCount > 0 ? const Color(0xFFBE185D) : const Color(0xFF64748B),
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  notif.commentsCount > 0 ? '${notif.commentsCount}' : 'Comment',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: notif.commentsCount > 0 ? const Color(0xFFBE185D) : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
-                        if (notif.isCeoReacted) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF3C7),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFFF59E0B), width: 1),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                Icon(Icons.stars_rounded, size: 12, color: Color(0xFFD97706)),
-                                SizedBox(width: 3),
-                                Text(
-                                  'CEO Reacted!',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF92400E),
-                                  ),
-                                ),
-                              ],
-                            ),
+                      ),
+                      if (notif.isCeoReacted) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFF59E0B), width: 1),
                           ),
-                        ],
-                        const Spacer(),
-                        if (notif.type == CompanyNotificationType.socialCause || notif.actionTag?.startsWith('CAUSE-') == true)
-                          const Text(
-                            'Tap to view deed',
-                            style: TextStyle(fontSize: 11.5, color: AppColors.sandGold, fontWeight: FontWeight.w600),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(Icons.stars_rounded, size: 12, color: Color(0xFFD97706)),
+                              SizedBox(width: 3),
+                              Text(
+                                'CEO Reacted!',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                              ),
+                            ],
                           ),
+                        ),
                       ],
-                    ),
+                      const Spacer(),
+                      if (notif.type == CompanyNotificationType.socialCause ||
+                          notif.actionTag?.startsWith('CAUSE-') == true)
+                        const Text(
+                          'Tap to view deed',
+                          style: TextStyle(fontSize: 11.5, color: AppColors.sandGold, fontWeight: FontWeight.w600),
+                        ),
+                    ],
+                  ),
                   if (notif.likedStaffIds.isNotEmpty) LikersRow(empIds: notif.likedStaffIds),
-                  if (notif.actionTag == 'ATTENDANCE' || notif.actionTag == 'ATTENDANCE_UPDATE' || notif.title.toLowerCase().contains('attendance')) ...[
+                  if (NoticeLinks.of(notif, eco) case final link?) ...[
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: () {
-                            Navigator.pop(context);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const AttendancePillarScreen()),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD97706).withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFFD97706).withOpacity(0.3)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: const [
-                                Icon(Icons.fingerprint_rounded, size: 13, color: Color(0xFFD97706)),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Open Attendance',
-                                  style: TextStyle(
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: InkWell(
+                        key: Key('notice_link_${notif.id}'),
+                        onTap: () {
+                          if (!isRead) eco.markNotificationAsRead(notif.id);
+                          final nav = Navigator.of(context);
+                          nav.pop(); // close the notices list
+                          NoticeLinks.open(nav, link.target, eco);
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: AppColors.magentaPrimary.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.magentaPrimary.withOpacity(0.35)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(link.icon, size: 14, color: AppColors.magentaPrimary),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  link.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFFB45309),
+                                    color: AppColors.magentaPrimary,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(width: 3),
+                              const Icon(Icons.chevron_right_rounded, size: 15, color: AppColors.magentaPrimary),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ],
@@ -705,11 +675,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
         .replaceAll('CEO & Founder', 'Managing Director & CEO');
     final formattedDate = DateFormat('dd MMMM yyyy, hh:mm a').format(notif.timestamp);
 
-    final isOrderRelated = title.toLowerCase().contains('order') || content.toLowerCase().contains('order');
-    final isAttendanceRelated = notif.actionTag == 'ATTENDANCE' ||
-        notif.actionTag == 'ATTENDANCE_UPDATE' ||
-        title.toLowerCase().contains('attendance') ||
-        content.toLowerCase().contains('attendance');
+    final link = NoticeLinks.of(notif, eco);
 
     showDialog(
       context: context,
@@ -722,13 +688,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
             color: AppColors.pureWhite,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x1F000000),
-                blurRadius: 20,
-                offset: Offset(0, 8),
-              ),
-            ],
+            boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 20, offset: Offset(0, 8))],
           ),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -754,11 +714,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           const SizedBox(width: 5),
                           Text(
                             notif.categoryLabel,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: notif.color,
-                            ),
+                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: notif.color),
                           ),
                         ],
                       ),
@@ -776,11 +732,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                 // Title
                 Text(
                   title,
-                  style: GoogleFonts.outfit(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textDark,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark),
                 ),
                 const SizedBox(height: 6),
 
@@ -812,11 +764,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                       ),
                       child: Text(
                         content.isNotEmpty ? content : 'No additional details provided.',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: Color(0xFF334155),
-                          height: 1.45,
-                        ),
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155), height: 1.45),
                       ),
                     ),
                   ),
@@ -851,18 +799,20 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (isAttendanceRelated) ...[
+                    if (link != null)
                       ElevatedButton.icon(
+                        key: const Key('notice_dialog_link'),
                         onPressed: () {
+                          final nav = Navigator.of(context);
                           Navigator.pop(ctx);
-                          Navigator.pop(context); // close sheet
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AttendancePillarScreen()),
-                          );
+                          nav.pop(); // close the notices list
+                          NoticeLinks.open(nav, link.target, eco);
                         },
-                        icon: const Icon(Icons.fingerprint_rounded, size: 15, color: Colors.white),
-                        label: const Text('Attendance', style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold)),
+                        icon: Icon(link.icon, size: 15, color: Colors.white),
+                        label: Text(
+                          link.label,
+                          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.magentaPrimary,
                           foregroundColor: Colors.white,
@@ -870,26 +820,6 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         ),
                       ),
-                    ],
-                    if (isOrderRelated) ...[
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          Navigator.pop(context); // close sheet
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const OnlineOrdersHandlerScreen()),
-                          );
-                        },
-                        icon: const Icon(Icons.shopping_bag_outlined, size: 14, color: Colors.white),
-                        label: const Text('View Orders', style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFE11D48),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        ),
-                      ),
-                    ],
                     OutlinedButton.icon(
                       onPressed: () {
                         Navigator.pop(ctx);
@@ -897,9 +827,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                       },
                       icon: const Icon(Icons.mode_comment_outlined, size: 14, color: Color(0xFFBE185D)),
                       label: Text(
-                        notif.commentsCount > 0
-                            ? 'Comments (${notif.commentsCount})'
-                            : 'Comments',
+                        notif.commentsCount > 0 ? 'Comments (${notif.commentsCount})' : 'Comments',
                         style: const TextStyle(fontSize: 11.5, color: Color(0xFFBE185D), fontWeight: FontWeight.bold),
                       ),
                       style: OutlinedButton.styleFrom(
@@ -916,7 +844,10 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       ),
-                      child: const Text('Close', style: TextStyle(color: Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.bold)),
+                      child: const Text(
+                        'Close',
+                        style: TextStyle(color: Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ],
                 ),
@@ -927,6 +858,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
       ),
     );
   }
+
   String _formatTimeAgo(DateTime dt) {
     final diff = DateTime.now().difference(dt);
     if (diff.inMinutes < 1) return 'Just now';

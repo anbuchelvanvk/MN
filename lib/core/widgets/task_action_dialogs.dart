@@ -7,6 +7,7 @@ import '../../models/task_model.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../services/image_optimization_service.dart';
 import 'assign_tasks_to_others_modal.dart';
+import '../../views/orders/online_orders_handler_screen.dart';
 
 /// Unified To-Do Task Completion & Reversion Controller for All Roles
 class TaskActionDialogs {
@@ -320,12 +321,25 @@ class TaskActionDialogs {
   /// - If supervisory inspection (HR, TL, CEO inspecting staff tasks): show inspection modal with SLA, remarks, absent status & reassign action
   /// - If completed own task: show warning dialog to uncheck / mark as unfinished work
   /// - If not completed own task: show completion modal with optional image proof & submit button
+  static const orderTodoPrefix = 'task_order_';
+
   static void handleTaskTap(
     BuildContext context,
     EcosystemProvider eco,
     TaskItem task, [
     Employee? emp,
   ]) {
+    // An online order's to-do is done on the order page (its checklist), so
+    // tapping it opens that order instead of asking to mark it complete.
+    if (task.id.startsWith(orderTodoPrefix)) {
+      final orderId = task.id.substring(orderTodoPrefix.length);
+      if (eco.onlineOrders.any((o) => o.orderId == orderId)) {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => OnlineOrdersHandlerScreen(initialOrderId: orderId)),
+        );
+        return;
+      }
+    }
     final isSupervisory = eco.activeRole == 'hr' || eco.activeRole == 'ceo' || eco.activeRole == 'dept_head';
     final isOwnTask = task.empId == eco.currentEmployee.id;
     if (isSupervisory && !isOwnTask) {
