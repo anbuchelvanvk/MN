@@ -351,7 +351,9 @@ service cloud.firestore {
         || (signedIn() && resource.data.get('senderEmpId', '') == myEmpId())
         || (signedIn() && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['readByStaffIds', 'likedStaffIds', 'dismissedByStaffIds', 'comments', 'isRead']));
-      allow delete: if isAdmin();
+      // A personal notice is removed once its person has read it.
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.get('targetEmpId', '') != '' && resource.data.get('targetEmpId', '') == myEmpId());
     }
 
     match /social_causes/{causeId} {

@@ -1382,7 +1382,7 @@ class EcosystemProvider extends ChangeNotifier {
       final isCeleb =
           notif.type == CompanyNotificationType.birthday || notif.type == CompanyNotificationType.anniversary;
       if (isCeleb && !celebrationStillShown(celebrationDay(notif.id, notif.timestamp), now: now)) {
-        _firebaseEmployeeService.deleteCompanyNotification(notif.id).catchError((_) {});
+        _firebaseEmployeeService.deleteCompanyNotification(notif.id, quiet: true).catchError((_) {});
         continue;
       }
 
@@ -1580,7 +1580,7 @@ class EcosystemProvider extends ChangeNotifier {
 
     for (final oldNotif in stale) {
       _companyNotifications.removeWhere((item) => item.id == oldNotif.id);
-      _firebaseEmployeeService.deleteCompanyNotification(oldNotif.id).catchError((_) {});
+      _firebaseEmployeeService.deleteCompanyNotification(oldNotif.id, quiet: true).catchError((_) {});
     }
     await _firebaseEmployeeService.purgeExpiredCelebrations();
   }
@@ -1641,10 +1641,10 @@ class EcosystemProvider extends ChangeNotifier {
       // Sync to Firebase Cloud Firestore (guarded per day)
       final firestoreSavedKey = 'celebration_firestore_saved_${event.type}_${event.employeeId}_$todayStr';
       if (!(prefs.getBool(firestoreSavedKey) ?? false)) {
-        _firebaseEmployeeService.saveCompanyNotification(broadcastNotif).catchError((err) {
+        _firebaseEmployeeService.saveCompanyNotification(broadcastNotif, onlyIfNew: true).catchError((err) {
           debugPrint('Firestore broadcast celebration notification error: $err');
         });
-        _firebaseEmployeeService.saveCompanyNotification(personalNotif).catchError((err) {
+        _firebaseEmployeeService.saveCompanyNotification(personalNotif, onlyIfNew: true).catchError((err) {
           debugPrint('Firestore personal celebration notification error: $err');
         });
         await prefs.setBool(firestoreSavedKey, true);
@@ -3199,13 +3199,28 @@ class EcosystemProvider extends ChangeNotifier {
     final text = '$error';
     final denied = text.contains('permission-denied') || text.contains('PERMISSION_DENIED');
     final unauth = text.contains('unauthenticated') || text.contains('UNAUTHENTICATED');
+    final thing = saveWhatLabel(what);
     _saveProblem = unauth || (denied && !serverLinked)
         ? 'Not saved: this device is not signed in to the server. Sign in again.'
         : denied
-        ? 'Not saved: you are not allowed to change this.'
-        : 'Not saved: check your internet and try again.';
+        ? 'Not saved ($thing): you are not allowed to change this.'
+        : 'Not saved ($thing): check your internet and try again.';
     _saveProblemAt = DateTime.now();
     super.notifyListeners();
+  }
+
+  /// A plain name for what failed to save, e.g. "saveOnlineOrder" -> "online order".
+  static String saveWhatLabel(String what) {
+    var w = what.trim();
+    for (final p in const ['save', 'update', 'delete', 'mark', 'set', 'toggle', 'add', 'remove', 'create', 'purge']) {
+      if (w.startsWith(p) && w.length > p.length && w[p.length].toUpperCase() == w[p.length]) {
+        w = w.substring(p.length);
+        break;
+      }
+    }
+    w = w.replaceAllMapped(RegExp(r'(?<=[a-z])([A-Z])'), (m) => ' ${m[1]}').toLowerCase();
+    w = w.replaceAll('company notification', 'notice').replaceAll('_', ' ').trim();
+    return w.isEmpty ? 'change' : w;
   }
 
   void clearSaveProblem() {
@@ -3543,6 +3558,7 @@ class EcosystemProvider extends ChangeNotifier {
         senderRole: 'Connected to-dos',
         targetEmpIds: {w.createdBy, ...w.memberIds, ..._ceoIds()}.toList()..sort(),
         id: id,
+        onlyIfNew: true,
       );
     }
   }
@@ -9285,6 +9301,7 @@ class EcosystemProvider extends ChangeNotifier {
         senderRole: 'System',
         targetEmpIds: targets,
         id: 'NOTIF-BLKLATE-${b.id}',
+        onlyIfNew: true,
       );
     }
   }
@@ -10538,6 +10555,7 @@ class EcosystemProvider extends ChangeNotifier {
     required String senderRole,
     List<String>? targetEmpIds,
     String? id,
+    bool onlyIfNew = false,
   }) {
     String cleanSender = senderName;
     String cleanRole = senderRole;
@@ -10566,7 +10584,7 @@ class EcosystemProvider extends ChangeNotifier {
         ? 'Notice sent to all staff: "$title"'
         : 'Notice sent to ${targets.length} ${targets.length == 1 ? 'person' : 'people'}: "$title"';
     notifyListeners();
-    _firebaseEmployeeService.saveCompanyNotification(notif).catchError((err) {
+    _firebaseEmployeeService.saveCompanyNotification(notif, onlyIfNew: onlyIfNew).catchError((err) {
       debugPrint('Firestore save notification note: $err');
     });
   }
@@ -11234,6 +11252,8 @@ class EcosystemProvider extends ChangeNotifier {
               senderRole: 'Quality & Delivery Gate',
               targetEmpIds: _orderAudience(order).toList(),
               id: 'NOTIF-OVERDUE-${order.orderId}-$stageId',
+              // Every phone with the order sees it overdue; the first one saves it.
+              onlyIfNew: true,
             );
           }
         }
