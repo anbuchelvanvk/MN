@@ -99,6 +99,11 @@ class Blocker {
   bool lateNotified;
   String? resolvedAt;
 
+  /// The one person in [blockingDept] it is raised against (empty = the
+  /// whole department).
+  final String againstEmpId;
+  final String againstName;
+
   Blocker({
     required this.id,
     required this.raisedByDept,
@@ -119,7 +124,12 @@ class Blocker {
     this.notifyEmpIds = const [],
     this.lateNotified = false,
     this.resolvedAt,
+    this.againstEmpId = '',
+    this.againstName = '',
   });
+
+  /// "Administration Department" or "Administration Department · Sandhiya".
+  String get againstLabel => againstName.trim().isEmpty ? blockingDept : '$blockingDept · ${againstName.trim()}';
 
   bool get isResolved => status == 'resolved';
 
@@ -162,6 +172,8 @@ class Blocker {
         'notifyEmpIds': notifyEmpIds,
         'lateNotified': lateNotified,
         'resolvedAt': resolvedAt,
+        if (againstEmpId.isNotEmpty) 'againstEmpId': againstEmpId,
+        if (againstName.isNotEmpty) 'againstName': againstName,
       };
   factory Blocker.fromMap(Map<String, dynamic> m) => Blocker(
         id: '${m['id'] ?? ''}',
@@ -183,6 +195,8 @@ class Blocker {
         notifyEmpIds: [for (final e in (m['notifyEmpIds'] as List? ?? const [])) '$e'],
         lateNotified: m['lateNotified'] == true,
         resolvedAt: m['resolvedAt']?.toString(),
+        againstEmpId: '${m['againstEmpId'] ?? ''}',
+        againstName: '${m['againstName'] ?? ''}',
       );
 }
 

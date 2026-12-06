@@ -3344,6 +3344,13 @@ class EcosystemProvider extends ChangeNotifier {
   StreamSubscription<List<Workflow>>? _workflowsSubscription;
   List<Workflow> get workflows => List.unmodifiable(_workflows);
 
+  /// Tests: put a workflow in the list as if it came from the server.
+  @visibleForTesting
+  void debugAddWorkflow(Workflow w) {
+    _workflows.insert(0, w);
+    notifyListeners();
+  }
+
   /// The Konar role code a person is picked by in workflow steps.
   static String workflowRoleOf(Employee e) {
     if (e.isCeo) return 'CEO';
@@ -3449,6 +3456,8 @@ class EcosystemProvider extends ChangeNotifier {
       dueDate: dueDate,
       kind: t.kind,
       brand: brand ?? t.brand,
+      // Everyone on a connected to-do sets their own target date.
+      askTargets: t.kind != 'order',
       steps: [
         for (final s in planned)
           s.copyWith(
@@ -3462,7 +3471,80 @@ class EcosystemProvider extends ChangeNotifier {
     notifyListeners();
     _firebaseEmployeeService.saveWorkflow(w).catchError((e) => debugPrint('Save workflow note: $e'));
     _notifyStep(w, 0, started: true);
+    if (w.askTargets) _askForTargets(w);
     return null;
+  }
+
+  /// Everyone on [w] is asked to set the target date for their part.
+  void _askForTargets(Workflow w, {Iterable<String>? only}) {
+    final people = (only ?? {for (final s in w.steps) ...s.assignees}).toSet()
+      ..remove(currentEmployee.id)
+      ..remove(_activeEmpId);
+    if (people.isEmpty) return;
+    final due = w.dueDate;
+    postBroadcastNotification(
+      title: '🎯 Set your target date: ${w.title}',
+      content: 'You are on "${w.title}". Open it and set the date you will finish your part'
+          '${due == null ? '.' : ', on or before the overall due date ${due.day}/${due.month}/${due.year}.'}',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: people.toList()..sort(),
+      id: 'NOTIF-WFTARGET-${w.id}${only == null ? '' : '-${_uniqueSuffix()}'}',
+    );
+  }
+
+  /// The signed-in person sets the target date for their part of step
+  /// [stepIndex]. It must be today or later and, when the connected to-do has
+  /// an overall due date, on or before it. Returns null, or why not.
+  String? setWorkflowTarget(String workflowId, int stepIndex, DateTime date, {DateTime? now}) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows[idx];
+    if (stepIndex < 0 || stepIndex >= w.steps.length) return 'Step not found.';
+    final me = currentEmployee.id;
+    final step = w.steps[stepIndex];
+    if (!step.assignees.contains(me)) return 'You are not part of this step.';
+    if (step.isComplete || step.isDoneBy(me)) return 'Your part of this step is already done.';
+    final n = now ?? DateTime.now();
+    final day = DateTime(date.year, date.month, date.day);
+    if (day.isBefore(DateTime(n.year, n.month, n.day))) return 'Pick today or a later date.';
+    final due = w.dueDate;
+    final dueDay = due == null ? null : DateTime(due.year, due.month, due.day);
+    // (Once the overall due date has passed, any date from today is allowed.)
+    if (due != null && !dueDay!.isBefore(DateTime(n.year, n.month, n.day)) && day.isAfter(dueDay)) {
+      return 'Pick a date on or before the overall due date (${due.day}/${due.month}/${due.year}).';
+    }
+    final iso = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    _workflows[idx] = w.copyWithStep(stepIndex, step.copyWith(targets: {...step.targets, me: iso}));
+    notifyListeners();
+    _firebaseEmployeeService
+        .updateWorkflowFields(workflowId, {'steps.$stepIndex.targets.$me': iso})
+        .catchError((e) => debugPrint('Workflow target note: $e'));
+    return null;
+  }
+
+  final Set<String> _overdueWorkflowsTold = {};
+
+  /// Connected to-dos still open more than [Workflow.overdueGraceDays] days
+  /// after their overall due date are overdue (the alert zone). Whoever
+  /// started it, everyone on it and the CEO are told once.
+  void checkOverdueWorkflows({DateTime? now}) {
+    for (final w in _workflows) {
+      if (w.isOrder || !w.isOverdue(now)) continue;
+      final id = 'NOTIF-WFOVERDUE-${w.id}';
+      if (_overdueWorkflowsTold.contains(id) || _companyNotifications.any((n) => n.id == id)) continue;
+      _overdueWorkflowsTold.add(id);
+      final due = w.dueDate!;
+      postBroadcastNotification(
+        title: '🚨 Overdue: ${w.title}',
+        content: 'Due ${due.day}/${due.month}/${due.year}, now ${w.daysPastDue(now)} days late and still at '
+            '"${w.activeIndex == -1 ? '' : w.steps[w.activeIndex].title}". It is in the alert zone until it is finished.',
+        senderName: 'MN Family',
+        senderRole: 'Connected to-dos',
+        targetEmpIds: {w.createdBy, ...w.memberIds, ..._ceoIds()}.toList()..sort(),
+        id: id,
+      );
+    }
   }
 
   String? _workflowStepsProblem(List<WorkflowStep> steps) {
@@ -3521,6 +3603,12 @@ class EcosystemProvider extends ChangeNotifier {
     _workflows[idx] = updated;
     notifyListeners();
     _firebaseEmployeeService.saveWorkflow(updated).catchError((e) => debugPrint('Save workflow edit note: $e'));
+    // People newly added to a step set their own target date too.
+    if (updated.askTargets) {
+      final before = {for (final s in old.steps) ...s.assignees};
+      final added = {for (final s in updated.steps) ...s.assignees}.difference(before);
+      if (added.isNotEmpty) _askForTargets(updated, only: added);
+    }
     // Whoever is newly on the step being worked on now is told.
     final a = updated.activeIndex;
     if (a != -1) {
@@ -4857,6 +4945,7 @@ class EcosystemProvider extends ChangeNotifier {
     _authRecoveryTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
       if (!_isLoggedIn) return;
       checkOverdueBlockers();
+      checkOverdueWorkflows();
       // A new day while the app stays open: follow today's ticks and reset
       // the daily to-dos, as a fresh start would.
       if (_ticksDay != null && _ticksDay != _today()) {
@@ -5166,6 +5255,7 @@ class EcosystemProvider extends ChangeNotifier {
     try {
       _workflowsSubscription = _firebaseEmployeeService.streamWorkflows().listen((list) {
         _workflows = list..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        checkOverdueWorkflows();
         notifyListeners();
       }, onError: (e) => debugPrint('Workflows stream note: $e'));
     } catch (e) {
@@ -9069,8 +9159,33 @@ class EcosystemProvider extends ChangeNotifier {
     return ids.toList()..sort();
   }
 
-  /// Raises a blocker against [blockingDept], to be solved by [dueAt]. Its
-  /// people and team lead are told at once. Returns null, or why not.
+  /// The people of [dept] a blocker can be raised against (not you).
+  List<Employee> blockerStaff(String dept) {
+    final me = {_activeEmpId, currentEmployee.id};
+    return [
+      for (final e in _employees)
+        if (e.id.isNotEmpty && e.name.trim().isNotEmpty && !me.contains(e.id) && e.worksIn(dept)) e,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  /// Who hears about a blocker raised against one person of [dept]: that
+  /// person and the department's team lead(s).
+  List<String> blockerRecipientsFor(String dept, String empId) {
+    final ids = <String>{empId};
+    for (final e in _employees) {
+      if (e.id.isEmpty) continue;
+      final leads = (e.isTeamLead || e.isOtm) && deptInLeadArea(e.dept, dept);
+      final adminHead = e.isHr && Employee.isAdministrationDept(dept);
+      if (leads || adminHead) ids.add(e.id);
+    }
+    ids.remove(_activeEmpId);
+    ids.remove(currentEmployee.id);
+    return ids.toList()..sort();
+  }
+
+  /// Raises a blocker against [blockingDept] (or one person in it,
+  /// [againstEmpId]), to be solved by [dueAt]. Its people and team lead are
+  /// told at once. Returns null, or why not.
   String? raiseBlocker({
     required String raisedByDept,
     required String raisedByName,
@@ -9079,13 +9194,18 @@ class EcosystemProvider extends ChangeNotifier {
     DateTime? dueAt,
     String slaDue = '04:00 PM',
     bool isLate = false,
+    String againstEmpId = '',
   }) {
     final now = DateTime.now();
     if (issue.trim().isEmpty) return 'Write the problem.';
     if (dueAt != null && !dueAt.isAfter(now)) return 'Pick a due date and time in the future.';
+    final against = againstEmpId.trim().isEmpty ? null : _employees.firstWhereOrNull((e) => e.id == againstEmpId.trim());
+    if (againstEmpId.trim().isNotEmpty && (against == null || !against.worksIn(blockingDept))) {
+      return 'Pick someone from $blockingDept.';
+    }
     final timeStr =
         '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
-    final notify = blockerRecipients(blockingDept);
+    final notify = against == null ? blockerRecipients(blockingDept) : blockerRecipientsFor(blockingDept, against.id);
     final newBlk = Blocker(
       id: 'BLK-${_uniqueSuffix()}',
       raisedByDept: raisedByDept,
@@ -9101,13 +9221,15 @@ class EcosystemProvider extends ChangeNotifier {
       createdAt: now,
       dueAt: dueAt,
       notifyEmpIds: notify,
+      againstEmpId: against?.id ?? '',
+      againstName: against?.name ?? '',
     );
     if (dueAt != null) newBlk.slaDue = newBlk.dueLabel;
     _blockers.insert(0, newBlk);
     _saveBlocker(newBlk);
     if (notify.isNotEmpty) {
       postBroadcastNotification(
-        title: '🚧 Blocker for $blockingDept · due ${newBlk.dueLabel}',
+        title: '🚧 Blocker for ${newBlk.againstLabel} · due ${newBlk.dueLabel}',
         content: '$raisedByName ($raisedByDept): ${newBlk.issue}\n'
             'Solve it before ${newBlk.dueLabel}, or answer why it is late.',
         senderName: currentEmployee.name,
@@ -9116,7 +9238,7 @@ class EcosystemProvider extends ChangeNotifier {
         id: 'NOTIF-BLK-${newBlk.id}',
       );
     }
-    _notificationMessage = 'Blocker #${newBlk.id} raised against $blockingDept.';
+    _notificationMessage = 'Blocker #${newBlk.id} raised against ${newBlk.againstLabel}.';
     notifyListeners();
     return null;
   }

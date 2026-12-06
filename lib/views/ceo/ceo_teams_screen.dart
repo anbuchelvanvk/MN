@@ -468,7 +468,7 @@ class DepartmentDashboardScreen extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text('${b.raisedByDept} → ${b.blockingDept}',
+                              child: Text('${b.raisedByDept} → ${b.againstLabel}',
                                   maxLines: 1, overflow: TextOverflow.ellipsis, style: kitTitle(13.5)),
                             ),
                             KitPill(b.isOverdue ? 'Late' : b.severity,

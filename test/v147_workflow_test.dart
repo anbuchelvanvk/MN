@@ -79,7 +79,7 @@ void main() {
     expect(wf.activeIndex, 0);
     expect(wf.stateOf(1), WorkflowStepState.locked);
     // Step 1 people were told (and only they), with who else is on it.
-    final started = eco.companyNotifications.first;
+    final started = eco.companyNotifications.firstWhere((n) => n.title.startsWith('🧭 New:'));
     expect(started.title, contains('Diwali necklace reel'));
     expect(started.targetEmpIds.toSet(), step1.toSet());
     expect(started.content, contains('Mithra'));
@@ -153,6 +153,8 @@ void main() {
     await tester.runAsync(() async {
       eco = await otmStartsReel();
       await signInAs(eco, 'mithraassvpe@mnj.com');
+      // Her target date comes first (connected to-dos ask everyone for one).
+      expect(eco.setWorkflowTarget(eco.workflows.first.id, 0, DateTime.now()), isNull);
     });
     final id = eco.workflows.first.id;
     await tester.pumpWidget(ChangeNotifierProvider.value(
