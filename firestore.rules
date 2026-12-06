@@ -183,7 +183,9 @@ service cloud.firestore {
     // department raise and respond to them.
     match /blockers/{blockerId} {
       allow read, create, update: if signedIn();
-      allow delete: if isAdmin() || isLead();
+      // The person who raised a ticket may delete it (e.g. raised by mistake).
+      allow delete: if isAdmin() || isLead()
+        || (signedIn() && resource.data.raisedByEmpId == myEmpId());
     }
     match /handovers/{handoverId} {
       allow read, create, update: if signedIn();

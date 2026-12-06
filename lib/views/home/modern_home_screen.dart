@@ -792,64 +792,22 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
   // ==========================================
   Widget _buildPillarsGrid(BuildContext context, EcosystemProvider eco) {
     final now = DateTime.now();
-    final currentDay = now.day > 0 ? now.day : 1;
+    // Every card's % is progress toward a real goal, and the caption says
+    // which one: Health = today's health goals, Family = 30 h this month,
+    // Work = today's tasks, Social = this month's amount goal.
+    Color colorFor(int pct) => pct >= 80
+        ? const Color(0xFF059669) // green
+        : (pct >= 50 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)); // amber / red
 
-    // 1. HEALTH PILLAR (100% Dynamic from Firebase Health Data):
-    // Consistency of health inputs logged this month up to today (food, workouts, steps, weights)
-    final loggedDaysSet = <int>{};
-    for (final f in eco.dailyFoodLogs) {
-      if (f.timestamp.year == now.year &&
-          f.timestamp.month == now.month &&
-          f.timestamp.day <= currentDay) {
-        loggedDaysSet.add(f.timestamp.day);
-      }
-    }
-    for (final w in eco.dailyWorkoutLogs) {
-      if (w.timestamp.year == now.year &&
-          w.timestamp.month == now.month &&
-          w.timestamp.day <= currentDay) {
-        loggedDaysSet.add(w.timestamp.day);
-      }
-    }
-    final monthPrefix =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-';
-    eco.dailyStepsMap.forEach((key, steps) {
-      if (key.startsWith(monthPrefix) && steps > 0) {
-        final dayPart = int.tryParse(key.substring(key.length - 2));
-        if (dayPart != null && dayPart <= currentDay) {
-          loggedDaysSet.add(dayPart);
-        }
-      }
-    });
-    for (final wh in eco.weightHistory) {
-      if (wh.date.year == now.year &&
-          wh.date.month == now.month &&
-          wh.date.day <= currentDay) {
-        loggedDaysSet.add(wh.date.day);
-      }
-    }
-
-    final int healthConsistency;
-    if (loggedDaysSet.isEmpty) {
-      healthConsistency = 0;
-    } else {
-      healthConsistency =
-          ((loggedDaysSet.length / currentDay) * 100).clamp(0, 100).round();
-    }
-    final healthPercentage = '$healthConsistency%';
-    final Color healthPercentColor;
-    if (healthConsistency >= 80) {
-      healthPercentColor = const Color(0xFF059669); // Green (>=80%)
-    } else if (healthConsistency >= 50) {
-      healthPercentColor = const Color(0xFFF59E0B); // Yellow / Amber (50-79%)
-    } else {
-      healthPercentColor = const Color(0xFFEF4444); // Red (<50%)
-    }
+    // 1. HEALTH: today's goals (calories, steps, water, sleep, workout, meals).
+    final healthToday = healthTodayPercent(eco, now: now);
+    final healthPercentage = '$healthToday%';
+    final healthPercentColor = colorFor(healthToday);
 
     // Calories: Actual consumed today vs Target from Firebase
     final todayCal = eco.getCaloriesConsumedForDate(now);
     final targetCal =
-        eco.dailyCalorieTarget > 0 ? eco.dailyCalorieTarget : 1550.0;
+        eco.dailyCalorieTarget > 0 ? eco.dailyCalorieTarget : 2000.0;
     // Day Small Circle: Today's BMI & Category
     final currentBmi = eco.currentBmi;
     final healthBadgeValue = currentBmi > 0 ? currentBmi.toStringAsFixed(1) : '--';
@@ -868,10 +826,9 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             a.timestamp.month == now.month &&
             a.timestamp.year == now.year)
         .fold(0.0, (sum, a) => sum + a.hoursSpent);
-    final familyPercentage = monthFamilyHours > 0
-        ? '${((monthFamilyHours / 30.0) * 100).clamp(0, 100).round()}%'
-        : '0%';
-    final familyPercentColor = const Color(0xFFEF4444);
+    final familyPct = ((monthFamilyHours / 30.0) * 100).clamp(0, 100).round();
+    final familyPercentage = '$familyPct%';
+    final familyPercentColor = colorFor(familyPct);
 
     // Day Small Circle: Total family time of the day
     final familyHoursToday = eco.totalFamilyHoursToday;
@@ -886,23 +843,9 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
     final myTasks = eco.currentEmployeeTasksToday;
     final completedTasks = myTasks.where((t) => t.status == 'completed').length;
     final totalTasks = myTasks.length;
-    final String workPercentage;
-    if (totalTasks > 0) {
-      workPercentage = '${((completedTasks / totalTasks) * 100).round()}%';
-    } else {
-      workPercentage = '0%';
-    }
-    final workPercentColor = const Color(0xFF059669);
-
-    // Day Small Circle: Today's work performance
-    final todayTasks = myTasks.where((t) {
-      final due = t.due.toLowerCase();
-      return due.contains('today') || due.contains('am') || due.contains('pm');
-    }).toList();
-    final todayCompleted = todayTasks.where((t) => t.status == 'completed').length;
-    final todayWorkRate = todayTasks.isNotEmpty
-        ? ((todayCompleted / todayTasks.length) * 100).round()
-        : 0;
+    final workPct = totalTasks > 0 ? ((completedTasks / totalTasks) * 100).round() : 0;
+    final workPercentage = '$workPct%';
+    final workPercentColor = totalTasks == 0 ? const Color(0xFF94A3B8) : colorFor(workPct);
 
     // 4. SOCIAL CAUSE SPENT PILLAR:
     // Month Big Circle: Total social cause spent in the month
@@ -913,20 +856,13 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
     final monthApprovedAmount =
         eco.myApprovedSocialCauses(now).fold(0.0, (sum, c) => sum + c.amountSpent);
     final socialMonthGoal = eco.socialAmountGoalForMonth(now);
-    final socialPercentage = socialMonthGoal > 0
-        ? '${((monthApprovedAmount / socialMonthGoal) * 100).clamp(0, 100).round()}%'
-        : '0%';
-    final socialPercentColor = const Color(0xFFEF4444);
+    final socialPct = socialMonthGoal > 0 ? ((monthApprovedAmount / socialMonthGoal) * 100).clamp(0, 100).round() : 0;
+    final socialPercentage = '$socialPct%';
+    final socialPercentColor = colorFor(socialPct);
 
-    // Day Small Circle: Today's social cause spent
-    final todaySocialCauses = eco.currentEmployeeSocialCauses
-        .where((c) =>
-            c.date.year == now.year &&
-            c.date.month == now.month &&
-            c.date.day == now.day)
-        .toList();
+    // Day Small Circle: today's approved amount (same rule as the month).
     final todaySocialAmount =
-        todaySocialCauses.fold(0.0, (sum, c) => sum + c.amountSpent);
+        eco.myApprovedSocialCauses(now, dayOnly: true).fold(0.0, (sum, c) => sum + c.amountSpent);
 
     // Family detail
     final monthFriendsHours = eco.familyActivityLogs
@@ -959,7 +895,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
         icon: Icons.favorite_rounded,
         accent: healthPercentColor,
         percent: healthPercentage,
-        caption: 'logging consistency',
+        caption: "of today's health goals",
         ringValue: healthBadgeValue,
         ringLabel: 'BMI',
         ringColor: bmiColor,
@@ -996,8 +932,8 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
         accent: workPercentColor,
         percent: workPercentage,
         caption: '$completedTasks of $totalTasks tasks done',
-        ringValue: '$todayWorkRate%',
-        ringLabel: 'Today',
+        ringValue: '$completedTasks/$totalTasks',
+        ringLabel: 'Done',
         ringColor: workPercentColor,
         stats: [
           ('Pending', '$pendingTasks'),

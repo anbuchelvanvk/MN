@@ -279,3 +279,6 @@ exports.konarNudges = require('./konar_nudges').konarNudges;
 
 // Reminder pushes: a push to the owner when a reminder's time comes.
 exports.reminderPush = require('./reminders').reminderPush;
+
+// Blocker tickets: one notice when a ticket passes its due time unsolved.
+exports.blockerOverdue = require('./blockers').blockerOverdue;

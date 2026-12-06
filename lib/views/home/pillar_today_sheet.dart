@@ -293,3 +293,13 @@ class _PillarTodaySheet extends StatelessWidget {
     );
   }
 }
+
+/// Today's health score on the Home card: how much of today's health goals
+/// are done (calories, steps, water, sleep, workout and meals, each capped at
+/// its goal), the same targets the long-press sheet lists.
+int healthTodayPercent(EcosystemProvider eco, {DateTime? now}) {
+  const core = {'Calories eaten', 'Steps', 'Water', 'Sleep', 'Workout', 'Meals logged'};
+  final rows = todayTargetsFor(eco, PillarKind.health, now: now).rows.where((r) => core.contains(r.label) && r.target > 0).toList();
+  if (rows.isEmpty) return 0;
+  return (rows.fold(0.0, (s, r) => s + r.ratio) / rows.length * 100).round().clamp(0, 100);
+}

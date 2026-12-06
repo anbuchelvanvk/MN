@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/company_notification_models.dart';
 import '../../providers/ecosystem_provider.dart';
@@ -16,6 +17,7 @@ import '../../views/reminders/reminders_screen.dart';
 import '../../views/shell/my_todo_list_card.dart';
 import '../../views/shell/roles_screen.dart';
 import '../../views/workflows/workflow_screens.dart';
+import '../widgets/cross_dept_blocker_section.dart';
 import '../widgets/mn_app_bar.dart';
 
 /// The page a notice is about, e.g. its order, the scorecard, or the group
@@ -24,7 +26,7 @@ class NoticeLink {
   /// What to open, e.g. `order:L97455487`, `orders`, `lead:LEAD-1`, `leads`,
   /// `workflow:WF-1`, `workflows`, `scorecard_daily`, `scorecard_monthly`,
   /// `wish:birthday:65`, `group`, `todo`, `attendance`, `reminders`, `design`,
-  /// `ac_report`, `assets`, `konar_book:Online Department`, `health` or `roles`.
+  /// `ac_report`, `assets`, `konar_book:Online Department`, `blockers`, `health` or `roles`.
   final String target;
   final String label;
   final IconData icon;
@@ -72,6 +74,8 @@ class NoticeLinks {
       final dept = title.replaceAll('📘', '').replaceAll('KONAR Book Updated', '').trim();
       return NoticeLink('konar_book:${dept.isEmpty ? 'Online Department' : dept}', 'Open Konar Book', Icons.menu_book_outlined);
     }
+    // Blocker tickets: raised, overdue, answered or resolved.
+    if (id.startsWith('NOTIF-BLK')) return const NoticeLink('blockers', 'Open blocker tickets', Icons.report_problem_outlined);
     if (tag == 'ROLE_PRIVILEGE') return const NoticeLink('roles', 'Open my roles', Icons.assignment_ind_outlined);
 
     // Online orders.
@@ -231,6 +235,8 @@ class NoticeLinks {
         return const HealthPillarScreen();
       case 'roles':
         return const RolesScreen();
+      case 'blockers':
+        return const BlockerTicketsPage();
     }
     return null;
   }
@@ -255,6 +261,29 @@ class MyTodoPage extends StatelessWidget {
       body: SingleChildScrollView(
         padding: EdgeInsets.all(16),
         child: MyTodoListCard(),
+      ),
+    );
+  }
+}
+
+/// Blocker tickets for the department the person works in (all of them for
+/// the CEO and HR), opened from a blocker notice.
+class BlockerTicketsPage extends StatelessWidget {
+  const BlockerTicketsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.watch<EcosystemProvider>();
+    final me = eco.currentEmployee;
+    final all = me.isCeo || me.isHr;
+    return Scaffold(
+      appBar: const MnAppBar(title: 'Blocker Tickets', subtitle: 'Solve them before they are due'),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: CrossDeptBlockerSection(
+          department: all ? 'Executive Board' : (eco.workingDept.isNotEmpty ? eco.workingDept : 'Online Department'),
+          isCeoView: all,
+        ),
       ),
     );
   }

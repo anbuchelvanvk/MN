@@ -27,17 +27,19 @@ class CrossDeptBlockerSection extends StatefulWidget {
     final eco = Provider.of<EcosystemProvider>(context, listen: false);
     final activeEmp = eco.currentEmployee;
 
-    // Fixed / locked From address based strictly on the current logged-in role
+    // Fixed / locked From: the department they are working in.
     final String fromDept;
+    final working = defaultFromDept.trim().isNotEmpty && !defaultFromDept.toLowerCase().contains('executive')
+        ? defaultFromDept.trim()
+        : activeEmp.dept;
     if (activeEmp.isCeo || defaultFromDept.toLowerCase().contains('ceo') || defaultFromDept.toLowerCase().contains('executive')) {
       fromDept = 'CEO (Executive Board)';
-    } else if (activeEmp.isHr || defaultFromDept.toLowerCase().contains('hr') || defaultFromDept.toLowerCase().contains('human resources')) {
+    } else if (activeEmp.isHr) {
       fromDept = 'Human Resources (HR)';
     } else if (activeEmp.isTeamLead) {
-      final deptName = activeEmp.department.isNotEmpty ? activeEmp.department : defaultFromDept;
-      fromDept = '$deptName (Team Lead)';
+      fromDept = '$working (Team Lead)';
     } else {
-      fromDept = activeEmp.department.isNotEmpty ? activeEmp.department : (defaultFromDept.isNotEmpty ? defaultFromDept : 'Online Department');
+      fromDept = working.isNotEmpty ? working : 'Online Department';
     }
 
     final availableTargetDepts = targetDepartments(eco, fromDept);
@@ -49,7 +51,18 @@ class CrossDeptBlockerSection extends StatefulWidget {
     }
     String toDept = availableTargetDepts.first;
     final issueController = TextEditingController();
-    String slaDue = '04:00 PM';
+    DateTime due = defaultDue(DateTime.now());
+    String? error;
+
+    InputDecoration box() => InputDecoration(
+          filled: true,
+          fillColor: AppColors.cardSurface,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
+        );
+    const label = TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark);
 
     showModalBottomSheet(
       context: context,
@@ -58,176 +71,215 @@ class CrossDeptBlockerSection extends StatefulWidget {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
+            Widget pickButton({required Key key, required IconData icon, required String text, required VoidCallback onTap}) =>
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: key,
+                    onPressed: onTap,
+                    icon: Icon(icon, size: 16, color: AppColors.magentaPrimary),
+                    label: Text(text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                    style: OutlinedButton.styleFrom(
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      side: const BorderSide(color: AppColors.sandBorder),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
+                );
             return Container(
-              padding: EdgeInsets.only(
-                left: 18,
-                right: 18,
-                top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
+              padding: EdgeInsets.only(left: 18, right: 18, top: 14, bottom: MediaQuery.of(ctx).viewInsets.bottom + 20),
               decoration: const BoxDecoration(
                 color: AppColors.burgundyCard,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border.fromBorderSide(BorderSide(color: AppColors.sandGold, width: 1.2)),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Raise Blocker',
-                        style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                      ),
-                      IconButton(icon: const Icon(Icons.close, color: AppColors.textMuted), onPressed: () => Navigator.pop(ctx)),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
-                              children: [
-                                Text('From:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandLight)),
-                                SizedBox(width: 4),
-                                Icon(Icons.lock_outline, size: 10, color: AppColors.textMuted),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.sandBorder),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    activeEmp.isCeo ? Icons.workspace_premium : (activeEmp.isHr ? Icons.groups : Icons.shield_outlined),
-                                    size: 15,
-                                    color: AppColors.magentaPrimary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      fromDept,
-                                      style: GoogleFonts.outfit(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.textDark,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('Raise Blocker',
+                              style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Against:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandLight)),
-                            const SizedBox(height: 4),
-                            DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              value: toDept,
-                              dropdownColor: AppColors.burgundySurface,
-                              style: const TextStyle(color: AppColors.textDark, fontSize: 12),
-                              decoration: InputDecoration(
-                                filled: true,
-                                fillColor: AppColors.cardSurface,
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
-                              ),
-                              items: availableTargetDepts.map((d) => DropdownMenuItem(value: d, child: Text(d, style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textDark)))).toList(),
-                              onChanged: (v) {
-                                if (v != null) setModalState(() => toDept = v);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Text('Problem / Reason:', style: TextStyle(fontSize: 11, color: AppColors.sandLight)),
-                  const SizedBox(height: 4),
-                  TextField(
-                    controller: issueController,
-                    maxLines: 3,
-                    style: const TextStyle(color: AppColors.textDark, fontSize: 12),
-                    decoration: InputDecoration(
-                      hintText: 'e.g. Awaiting customer ring size confirmation for custom order #ORD-901...',
-                      hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
-                      filled: true,
-                      fillColor: AppColors.cardSurface,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
+                        IconButton(icon: const Icon(Icons.close, color: AppColors.textMuted), onPressed: () => Navigator.pop(ctx)),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text('Expected Time:', style: TextStyle(fontSize: 11, color: AppColors.sandLight)),
-                      DropdownButton<String>(
-                        value: slaDue,
-                        dropdownColor: AppColors.burgundySurface,
-                        style: const TextStyle(color: AppColors.goldBright, fontSize: 11.5, fontWeight: FontWeight.bold),
-                        underline: const SizedBox(),
-                        items: const [
-                          DropdownMenuItem(value: '02:00 PM', child: Text('02:00 PM Today')),
-                          DropdownMenuItem(value: '04:00 PM', child: Text('04:00 PM Today')),
-                          DropdownMenuItem(value: '06:00 PM', child: Text('06:00 PM Today')),
-                          DropdownMenuItem(value: 'End of Shift', child: Text('End of Shift')),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setModalState(() => slaDue = v);
-                        },
+                    const SizedBox(height: 6),
+                    const Row(children: [
+                      Text('From', style: label),
+                      SizedBox(width: 4),
+                      Icon(Icons.lock_outline, size: 11, color: AppColors.textMuted),
+                    ]),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.sandBorder),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  LiquidGlassButton(
-                    label: 'Escalate Blocker Ticket',
-                    icon: Icons.warning_amber_rounded,
-                    color: AppColors.ragRed,
-                    onPressed: () {
-                      if (issueController.text.trim().isEmpty) return;
-                      eco.raiseBlocker(
-                        raisedByDept: fromDept,
-                        raisedByName: '${activeEmp.name} (${activeEmp.straightCutRole})',
-                        blockingDept: toDept,
-                        issue: issueController.text.trim(),
-                        slaDue: slaDue,
-                      );
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Blocker ticket raised against $toDept!'),
-                          backgroundColor: AppColors.ragRed,
+                      child: Row(
+                        children: [
+                          Icon(activeEmp.isCeo ? Icons.workspace_premium : (activeEmp.isHr ? Icons.groups : Icons.shield_outlined),
+                              size: 16, color: AppColors.magentaPrimary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(fromDept,
+                                key: const Key('blocker_from'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Against department', style: label),
+                    const SizedBox(height: 4),
+                    DropdownButtonFormField<String>(
+                      key: const Key('blocker_against'),
+                      isExpanded: true,
+                      value: toDept,
+                      dropdownColor: AppColors.burgundySurface,
+                      style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13, fontWeight: FontWeight.w600),
+                      decoration: box(),
+                      selectedItemBuilder: (_) => [
+                        for (final d in availableTargetDepts)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(d, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      items: [
+                        for (final d in availableTargetDepts)
+                          DropdownMenuItem(
+                            value: d,
+                            child: Text(d, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark)),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setModalState(() => toDept = v);
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${eco.blockerRecipients(toDept).length} people in $toDept and its team lead will be told.',
+                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Problem / reason', style: label),
+                    const SizedBox(height: 4),
+                    TextField(
+                      key: const Key('blocker_issue'),
+                      controller: issueController,
+                      maxLines: 3,
+                      style: const TextStyle(color: AppColors.textDark, fontSize: 12.5),
+                      decoration: box().copyWith(
+                        hintText: 'What is blocked and what you need from them.',
+                        hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('Must be solved by', style: label),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        pickButton(
+                          key: const Key('blocker_due_date'),
+                          icon: Icons.calendar_today_rounded,
+                          text: dayLabel(due),
+                          onTap: () async {
+                            final today = DateTime.now();
+                            final d = await showDatePicker(
+                              context: ctx,
+                              initialDate: due,
+                              firstDate: DateTime(today.year, today.month, today.day),
+                              lastDate: today.add(const Duration(days: 60)),
+                            );
+                            if (d != null) setModalState(() => due = DateTime(d.year, d.month, d.day, due.hour, due.minute));
+                          },
                         ),
-                      );
-                    },
-                  ),
-                ],
+                        const SizedBox(width: 8),
+                        pickButton(
+                          key: const Key('blocker_due_time'),
+                          icon: Icons.schedule_rounded,
+                          text: timeLabel(due),
+                          onTap: () async {
+                            final t = await showTimePicker(context: ctx, initialTime: TimeOfDay.fromDateTime(due));
+                            if (t != null) setModalState(() => due = DateTime(due.year, due.month, due.day, t.hour, t.minute));
+                          },
+                        ),
+                      ],
+                    ),
+                    if (error != null) ...[
+                      const SizedBox(height: 8),
+                      Text(error!, style: const TextStyle(fontSize: 11.5, color: AppColors.ragRed, fontWeight: FontWeight.w600)),
+                    ],
+                    const SizedBox(height: 16),
+                    LiquidGlassButton(
+                      key: const Key('blocker_submit'),
+                      label: 'Raise Blocker Ticket',
+                      icon: Icons.warning_amber_rounded,
+                      color: AppColors.ragRed,
+                      onPressed: () {
+                        final problem = eco.raiseBlocker(
+                          raisedByDept: fromDept,
+                          raisedByName: '${activeEmp.name} (${activeEmp.straightCutRole})',
+                          blockingDept: toDept,
+                          issue: issueController.text,
+                          dueAt: due,
+                        );
+                        if (problem != null) {
+                          setModalState(() => error = problem);
+                          return;
+                        }
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Blocker raised against $toDept. They have been told.'), backgroundColor: AppColors.ragRed),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             );
           },
         );
       },
     );
+  }
+
+  /// A sensible due time: about two to three hours from now on the hour, or 11 AM tomorrow
+  /// when that would be after 7 PM.
+  static DateTime defaultDue(DateTime now) {
+    final inTwo = DateTime(now.year, now.month, now.day, now.hour + 3);
+    if (inTwo.hour >= 19 || inTwo.day != now.day || inTwo.hour < 9) {
+      final next = now.hour < 9 ? now : now.add(const Duration(days: 1));
+      return DateTime(next.year, next.month, next.day, 11);
+    }
+    return inTwo;
+  }
+
+  static String dayLabel(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(d.year, d.month, d.day);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (day == today) return 'Today';
+    if (day == today.add(const Duration(days: 1))) return 'Tomorrow';
+    return '${d.day} ${months[d.month - 1]}';
+  }
+
+  static String timeLabel(DateTime d) {
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
   }
 
   static void showAnswerWhyDialog(BuildContext context, Blocker blocker) {
@@ -380,7 +432,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
     final allCount = baseTickets.length;
     final activeCount = baseTickets.where((b) => b.status != 'resolved' && (b.responseText == null || b.responseText!.isEmpty)).length;
     final respondedCount = baseTickets.where((b) => b.responseText != null && b.responseText!.isNotEmpty && b.status != 'resolved').length;
-    final lateCount = baseTickets.where((b) => b.isLate || b.isOverdue).length;
+    final lateCount = baseTickets.where((b) => b.isOverdue).length;
     final resolvedCount = baseTickets.where((b) => b.status == 'resolved').length;
 
     final List<Blocker> filteredTickets = baseTickets.where((b) {
@@ -389,7 +441,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
       } else if (_activeFilter == 'responded') {
         return b.responseText != null && b.responseText!.isNotEmpty && b.status != 'resolved';
       } else if (_activeFilter == 'late') {
-        return b.isLate || b.isOverdue;
+        return b.isOverdue;
       } else if (_activeFilter == 'resolved') {
         return b.status == 'resolved';
       }
@@ -499,7 +551,8 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
             final isRaisingDept = blk.raisedByDept.toLowerCase().contains(widget.department.toLowerCase()) ||
                 widget.department.toLowerCase().contains(blk.raisedByDept.toLowerCase());
             final isResolved = blk.status == 'resolved';
-            final hasResponse = blk.responseText != null && blk.responseText!.isNotEmpty;
+            final hasResponse = blk.hasResponse;
+            final overdue = blk.isOverdue;
 
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
@@ -508,7 +561,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                 color: AppColors.burgundyCard,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: blk.isLate
+                  color: overdue
                       ? const Color(0xFFEF4444)
                       : (isResolved ? AppColors.ragGreen.withOpacity(0.5) : AppColors.sandBorder),
                 ),
@@ -529,14 +582,14 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: blk.isLate
+                          color: overdue
                               ? const Color(0xFFEF4444).withOpacity(0.2)
                               : (isResolved
                                   ? AppColors.ragGreen.withOpacity(0.2)
                                   : (hasResponse ? Colors.cyan.withOpacity(0.2) : AppColors.goldPrimary.withOpacity(0.2))),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: blk.isLate
+                            color: overdue
                                 ? const Color(0xFFEF4444)
                                 : (isResolved
                                     ? AppColors.ragGreen
@@ -545,13 +598,13 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                           ),
                         ),
                         child: Text(
-                          blk.isLate
+                          overdue
                               ? 'OVERDUE / LATE'
                               : (isResolved ? 'RESOLVED' : (hasResponse ? 'RESPONDED' : 'AWAITING REPLY')),
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: blk.isLate
+                            color: overdue
                                 ? AppColors.ragRed
                                 : (isResolved
                                     ? AppColors.ragGreen
@@ -570,16 +623,42 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                   ),
                   const SizedBox(height: 6),
 
-                  // Timestamps & SLA
+                  // Who raised it and when it must be solved by
+                  Text('Raised at ${blk.time} by ${blk.raisedByName}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.access_time, size: 11, color: AppColors.textMuted),
+                      Icon(Icons.event_rounded, size: 12, color: overdue ? AppColors.ragRed : const Color(0xFFB45309)),
                       const SizedBox(width: 4),
-                      Text('Raised at ${blk.time} by ${blk.raisedByName}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                      const Spacer(),
-                      Text('Target SLA: ${blk.slaDue}', style: const TextStyle(fontSize: 11, color: AppColors.goldBright, fontWeight: FontWeight.w600)),
+                      Expanded(
+                        child: Text(
+                          isResolved ? 'Was due ${blk.dueLabel}' : 'Solve by ${blk.dueLabel}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: overdue ? AppColors.ragRed : const Color(0xFFB45309),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
+                  if (overdue && !hasResponse) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      key: Key('blocker_overdue_${blk.id}'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.ragRedBg,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.ragRed.withOpacity(0.5)),
+                      ),
+                      child: Text(
+                        'Overdue. ${blk.blockingDept} must answer why it was not solved in time.',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.ragRed),
+                      ),
+                    ),
+                  ],
 
                   // Response Card from blocking team
                   if (hasResponse) ...[
@@ -658,6 +737,11 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                           icon: const Icon(Icons.check, size: 13, color: AppColors.ragGreen),
                           label: const Text('Resolve', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                           onPressed: () {
+                            if (overdue && !hasResponse && isTargetDept && !isRaisingDept && !widget.isCeoView) {
+                              // Late: say why before closing it.
+                              CrossDeptBlockerSection.showAnswerWhyDialog(context, blk);
+                              return;
+                            }
                             eco.resolveBlocker(blk.id);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
@@ -669,19 +753,15 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                         ),
                       ],
 
-                      // "Mark Late" for testing or executive escalation
-                      if (!isResolved && !blk.isLate) ...[
-                        TextButton(
+                      // The person who raised it (or the CEO) can delete a wrong ticket.
+                      if (eco.canDeleteBlocker(blk))
+                        TextButton.icon(
+                          key: Key('blocker_delete_${blk.id}'),
                           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
-                          child: const Text('Mark Late', style: TextStyle(fontSize: 11, color: Color(0xFFEF4444))),
-                          onPressed: () {
-                            eco.markBlockerLate(blk.id, true);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Ticket marked as late / overdue past SLA.')),
-                            );
-                          },
+                          icon: const Icon(Icons.delete_outline, size: 14, color: AppColors.ragRed),
+                          label: const Text('Delete', style: TextStyle(fontSize: 11, color: AppColors.ragRed, fontWeight: FontWeight.bold)),
+                          onPressed: () => _confirmDelete(context, eco, blk),
                         ),
-                      ],
                     ],
                   ),
                 ],
@@ -691,6 +771,28 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
         ],
       ],
     );
+  }
+
+  Future<void> _confirmDelete(BuildContext context, EcosystemProvider eco, Blocker blk) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete this blocker ticket?'),
+        content: Text('Against ${blk.blockingDept}: ${blk.issue}\n\nUse this for a ticket raised by mistake. It cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            key: const Key('blocker_confirm_delete'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.ragRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final error = eco.deleteBlocker(blk.id);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error ?? 'Blocker ticket deleted.')));
   }
 
   Widget _filterChip(String filterKey, String label, {bool isAlert = false}) {

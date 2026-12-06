@@ -238,7 +238,8 @@ void main() {
       expect(find.text('BMI'), findsOneWidget);
       expect(find.text('--'), findsOneWidget);
       expect(find.text('27.2'), findsNothing);
-      expect(find.text('Today'), findsNWidgets(3));
+      expect(find.text('Today'), findsNWidgets(2), reason: 'Family and Social show today');
+      expect(find.text('Done'), findsOneWidget, reason: 'Work shows tasks done');
       expect(find.text('0h'), findsWidgets);
       expect(find.text('0%'), findsWidgets);
 
