@@ -357,7 +357,7 @@ class _CreativeMediaReviewBoardScreenState
                   style: GoogleFonts.outfit(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: isSelected ? Colors.white : const Color(0xFF334155),
                   ),
                 ),
               ),

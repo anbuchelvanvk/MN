@@ -1,5 +1,7 @@
 // Opens every main page of the app, as each kind of user, on a phone-sized
 // screen, and fails on any crash or layout overflow.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -189,6 +191,9 @@ void main() {
             }
             final e = tester.takeException();
             if (e != null) problems.add('${u.key} › ${p.key}: ${e.toString().split('\n').first}');
+            for (final t in unreadableTexts()) {
+              problems.add('${u.key} › ${p.key}: unreadable text "$t"');
+            }
           } finally {
             FlutterError.onError = old;
           }
@@ -198,4 +203,117 @@ void main() {
       });
     }
   }
+}
+
+/// Text whose colour is (almost) the same as what is behind it, so nobody can
+/// read it (e.g. white text on a white card).
+List<String> unreadableTexts() {
+  final out = <String>{};
+  for (final el in find.byType(RichText).evaluate()) {
+    final rt = el.widget as RichText;
+    final text = rt.text.toPlainText().trim();
+    if (text.replaceAll(RegExp(r'[\s\u200B-\u200D\uFEFF]'), '').isEmpty) continue;
+    final ro = el.renderObject;
+    if (ro is! RenderBox || !ro.hasSize || ro.size.isEmpty) continue;
+    final fg = rt.text.style?.color;
+    if (fg == null) continue;
+    final bg = _backgroundOf(el);
+    if (bg == null) continue;
+    final shown = Color.alphaBlend(fg, bg);
+    final l1 = shown.computeLuminance(), l2 = bg.computeLuminance();
+    final ratio = (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
+    if (ratio < 1.6) {
+      final isIcon = text.runes.length == 1 && text.runes.first >= 0xE000;
+      out.add(
+        isIcon
+            ? 'icon U+${text.runes.first.toRadixString(16)}'
+            : (text.length > 40 ? '${text.substring(0, 40)}...' : text),
+      );
+    }
+  }
+  return out.toList();
+}
+
+/// The first solid colour behind [el], or null when it cannot be told
+/// (gradients, images, buttons that paint their own background).
+Color? _backgroundOf(Element el) {
+  // Widgets that paint their own background (or an image or gradient) behind
+  // their text: their colours cannot be told from here.
+  bool paintsOwn(Widget w) =>
+      w is ButtonStyleButton ||
+      w is RawChip ||
+      w is ChoiceChip ||
+      w is FilterChip ||
+      w is ActionChip ||
+      w is InputChip ||
+      w is Chip ||
+      w is SegmentedButton ||
+      w is ToggleButtons ||
+      w is AppBar ||
+      w is SliverAppBar ||
+      w is SnackBar ||
+      w is FloatingActionButton ||
+      w is NavigationBar ||
+      w is BottomNavigationBar ||
+      w is TabBar ||
+      w is Tooltip ||
+      w is Badge ||
+      w is CircleAvatar ||
+      w is Image ||
+      w is ShaderMask;
+  var own = false;
+  el.visitAncestorElements((a) {
+    if (paintsOwn(a.widget)) {
+      own = true;
+      return false;
+    }
+    return true;
+  });
+  if (own) return null;
+
+  Color? found;
+  var unknown = false;
+  Color? solid(Color? c) => (c != null && c.a > 0.8) ? c : null;
+  el.visitAncestorElements((a) {
+    final w = a.widget;
+    Decoration? d;
+    if (w is Container) d = w.decoration ?? (w.color != null ? BoxDecoration(color: w.color) : null);
+    if (w is AnimatedContainer) d = w.decoration;
+    if (w is DecoratedBox) d = w.decoration;
+    if (w is Ink) d = w.decoration;
+    if (d is ShapeDecoration) {
+      if (d.gradient != null || d.image != null) {
+        unknown = true;
+        return false;
+      }
+      found = solid(d.color);
+      if (found != null) return false;
+    }
+    if (d is BoxDecoration) {
+      if (d.gradient != null || d.image != null) {
+        unknown = true;
+        return false;
+      }
+      found = solid(d.color);
+      if (found != null) return false;
+    }
+    if (w is ColoredBox) {
+      found = solid(w.color);
+      if (found != null) return false;
+    }
+    if (w is Card) {
+      found = solid(w.color ?? Theme.of(a).cardColor);
+      if (found != null) return false;
+    }
+    if (w is Material && w.type != MaterialType.transparency) {
+      found = solid(w.color ?? Theme.of(a).canvasColor);
+      if (found != null) return false;
+    }
+    if (w is Scaffold) {
+      found = solid(w.backgroundColor ?? Theme.of(a).scaffoldBackgroundColor);
+      return false;
+    }
+    return true;
+  });
+  return unknown ? null : found;
 }

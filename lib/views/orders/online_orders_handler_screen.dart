@@ -739,7 +739,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
         color: AppColors.burgundyCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isOverdue ? AppColors.ragRed : (isCompleted ? AppColors.ragGreen.withOpacity(0.4) : Colors.white10),
+          color: isOverdue ? AppColors.ragRed : (isCompleted ? AppColors.ragGreen.withOpacity(0.4) : AppColors.sandBorder),
           width: isOverdue ? 1.5 : 1.0,
         ),
       ),
@@ -933,9 +933,9 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                             margin: const EdgeInsets.only(top: 1),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: item.isCompleted ? AppColors.ragGreen : Colors.white.withOpacity(0.04),
+                              color: item.isCompleted ? AppColors.ragGreen : Colors.white,
                               border: Border.all(
-                                color: item.isCompleted ? AppColors.ragGreen : Colors.white38,
+                                color: item.isCompleted ? AppColors.ragGreen : AppColors.textMuted,
                                 width: 1.2,
                               ),
                             ),
@@ -949,7 +949,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                               item.title,
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: item.isCompleted ? const Color(0xFF64748B) : Colors.white,
+                                color: item.isCompleted ? const Color(0xFF64748B) : AppColors.textDark,
                                 decoration: item.isCompleted ? TextDecoration.lineThrough : null,
                                 height: 1.3,
                               ),
