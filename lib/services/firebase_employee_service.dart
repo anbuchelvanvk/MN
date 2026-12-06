@@ -2171,9 +2171,28 @@ class FirebaseEmployeeService {
   }
 
   /// Save a new notification to Cloud Firestore
-  Future<void> saveCompanyNotification(CompanyNotification notif) async {
-    if (!isFirebaseAvailable) return;
+  /// Saves a notice. With [onlyIfNew], an automatic alert that every phone
+  /// raises under the same id (an order or blocker overdue, a birthday) is
+  /// written only by the first phone: the others would be changing someone
+  /// else's notice, which the server refuses (the "not allowed" banner).
+  Future<void> saveCompanyNotification(CompanyNotification notif, {bool onlyIfNew = false}) async {
     if (!isFirebaseAvailable || !notif.isValid) return;
+    if (onlyIfNew) {
+      try {
+        final ref = _notificationsCollection.doc(notif.id);
+        await _firestore.runTransaction((tx) async {
+          if ((await tx.get(ref)).exists) return;
+          tx.set(ref, {
+            ...notif.toJson(),
+            if (currentEmpId.isNotEmpty) 'senderEmpId': currentEmpId,
+          });
+        });
+      } catch (e) {
+        // Another phone saved it first: nothing to do.
+        debugPrint('Automatic notice ${notif.id} already saved: $e');
+      }
+      return;
+    }
     try {
       await _notificationsCollection.doc(notif.id).set({
         ...notif.toJson(),
@@ -2293,12 +2312,14 @@ class FirebaseEmployeeService {
   }
 
   /// Permanently deletes a single personal notification from Cloud Firestore upon read
-  Future<void> deleteCompanyNotification(String notifId) async {
+  /// Deletes a notice. [quiet] for automatic tidying (old birthday notices):
+  /// only admins may delete those, so for others it fails without a banner.
+  Future<void> deleteCompanyNotification(String notifId, {bool quiet = false}) async {
     if (!isFirebaseAvailable) return;
     try {
       await _notificationsCollection.doc(notifId).delete();
     } catch (e) {
-      reportWriteError('deleteCompanyNotification', e);
+      if (!quiet) reportWriteError('deleteCompanyNotification', e);
       debugPrint('Firestore deleteCompanyNotification error: $e');
     }
   }
