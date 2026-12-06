@@ -16,14 +16,12 @@ class CrossDeptBlockerSection extends StatefulWidget {
     this.isCeoView = false,
   });
 
-  static const List<String> standardDepts = [
-    'Workshop',
-    'Assay & Hallmarking',
-    'Showroom Sales',
-    'Online Department',
-    'Vault & Logistics',
-    'Billing & Accounts',
-  ];
+  /// The departments a blocker can be raised against: the company's real,
+  /// active departments (the CEO adds or removes them), never sample names.
+  static List<String> targetDepartments(EcosystemProvider eco, String fromDept) {
+    final from = fromDept.toLowerCase();
+    return eco.availableDepartments.where((d) => !from.contains(d.toLowerCase())).toList()..sort();
+  }
 
   static void showRaiseBlockerDialog(BuildContext context, {required String defaultFromDept}) {
     final eco = Provider.of<EcosystemProvider>(context, listen: false);
@@ -42,8 +40,14 @@ class CrossDeptBlockerSection extends StatefulWidget {
       fromDept = activeEmp.department.isNotEmpty ? activeEmp.department : (defaultFromDept.isNotEmpty ? defaultFromDept : 'Online Department');
     }
 
-    final availableTargetDepts = standardDepts.where((d) => !fromDept.toLowerCase().contains(d.toLowerCase())).toList();
-    String toDept = availableTargetDepts.isNotEmpty ? availableTargetDepts.first : standardDepts.first;
+    final availableTargetDepts = targetDepartments(eco, fromDept);
+    if (availableTargetDepts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There is no other department to raise a blocker against yet.')),
+      );
+      return;
+    }
+    String toDept = availableTargetDepts.first;
     final issueController = TextEditingController();
     String slaDue = '04:00 PM';
 
