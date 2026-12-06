@@ -154,7 +154,7 @@ void main() {
       eco = await otmStartsReel();
       await signInAs(eco, 'mithraassvpe@mnj.com');
       // Her target date comes first (connected to-dos ask everyone for one).
-      expect(eco.setWorkflowTarget(eco.workflows.first.id, 0, DateTime.now()), isNull);
+      expect(eco.setWorkflowTarget(eco.workflows.first.id, 0, DateTime.now().add(const Duration(hours: 1))), isNull);
     });
     final id = eco.workflows.first.id;
     await tester.pumpWidget(ChangeNotifierProvider.value(

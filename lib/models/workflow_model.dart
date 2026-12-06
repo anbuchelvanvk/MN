@@ -354,14 +354,23 @@ class WorkflowStep {
     this.targets = const {},
   }) : needsPhoto = needsPhoto ?? type == WorkflowStepType.work;
 
-  /// The target date [empId] set for their part, if any.
+  /// The target [empId] set for their part, if any (as stored).
   DateTime? targetOf(String empId) => DateTime.tryParse(targets[empId] ?? '');
 
-  /// [empId] has not finished their part and their target date has passed.
+  /// When [empId]'s part is due: their target date and time (an older
+  /// date-only target counts until the end of that day).
+  DateTime? targetAt(String empId) {
+    final raw = targets[empId] ?? '';
+    final t = DateTime.tryParse(raw);
+    if (t == null) return null;
+    return raw.length <= 10 ? DateTime(t.year, t.month, t.day, 23, 59) : t;
+  }
+
+  /// [empId] has not finished their part and their target time has passed.
   bool isPersonLate(String empId, [DateTime? now]) {
-    final t = targetOf(empId);
+    final t = targetAt(empId);
     if (t == null || isDoneBy(empId) || isComplete) return false;
-    return !(now ?? DateTime.now()).isBefore(DateTime(t.year, t.month, t.day + 1));
+    return (now ?? DateTime.now()).isAfter(t);
   }
 
   bool get isApproval => type == WorkflowStepType.approval;
@@ -513,6 +522,17 @@ class Workflow {
     this.brand = '',
     this.askTargets = false,
   });
+
+  /// The overall due date was given with a time.
+  bool get hasDueTime => dueDate != null && (dueDate!.hour != 0 || dueDate!.minute != 0);
+
+  /// When the whole thing is due: the due date and time (an older date-only
+  /// due date counts until the end of that day).
+  DateTime? get dueAt {
+    final d = dueDate;
+    if (d == null) return null;
+    return hasDueTime ? d : DateTime(d.year, d.month, d.day, 23, 59);
+  }
 
   /// Whole days since the overall due date (0 on or before it).
   int daysPastDue([DateTime? now]) {

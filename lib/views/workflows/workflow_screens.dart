@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/services/reminder_alarm_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/person_avatar.dart';
@@ -13,6 +14,11 @@ import '../../providers/ecosystem_provider.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String _d(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+
+String _hm(DateTime d) => '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
+
+/// "6 Dec, 4:30 PM" (or "6 Dec" for an older date-only due date).
+String _whenDue(Workflow w) => w.hasDueTime ? '${_d(w.dueDate!)}, ${_hm(w.dueDate!)}' : _d(w.dueDate!);
 
 Color _stateColor(WorkflowStepState s) => switch (s) {
       WorkflowStepState.done => const Color(0xFF059669),
@@ -256,7 +262,7 @@ class WorkflowCard extends StatelessWidget {
                 KitPill('🚨 Overdue · ${w.daysPastDue()} days past due', const Color(0xFFDC2626), key: Key('wf_overdue_${w.id}'))
               else if (w.hasLateStep)
                 const KitPill('Late', Color(0xFFDC2626)),
-              if (w.dueDate != null && !w.isComplete && !overdue) KitPill('Due ${_d(w.dueDate!)}', const Color(0xFF0369A1)),
+              if (w.dueDate != null && !w.isComplete && !overdue) KitPill('Due ${_whenDue(w)}', const Color(0xFF0369A1)),
               if (needTarget) KitPill('🎯 Set your target date', const Color(0xFFB45309), key: Key('wf_need_target_${w.id}')),
             ]),
           ],
@@ -816,10 +822,19 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
                 firstDate: DateTime(n.year, n.month, n.day),
                 lastDate: DateTime(n.year + 1, n.month, n.day),
               );
-              if (p != null) setState(() => _due = p);
+              if (p == null || !mounted) return;
+              final t = await showTimePicker(
+                context: context,
+                helpText: 'DUE TIME',
+                initialTime: _due != null && (_due!.hour != 0 || _due!.minute != 0)
+                    ? TimeOfDay.fromDateTime(_due!)
+                    : const TimeOfDay(hour: 18, minute: 0),
+              );
+              if (t == null) return;
+              setState(() => _due = DateTime(p.year, p.month, p.day, t.hour, t.minute));
             },
             icon: const Icon(Icons.event_rounded),
-            label: Text(_due == null ? 'Target date (optional)' : 'Target: ${_d(_due!)} ${_due!.year}'),
+            label: Text(_due == null ? 'Due date and time (optional)' : 'Due: ${EcosystemProvider.workflowWhen(_due!)}'),
           ),
           const SizedBox(height: 16),
           KitSectionHeader(_custom ? 'Your steps' : 'Steps and people',
@@ -973,7 +988,7 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                         style: kitTitle(16),
                       ),
                     ),
-                    if (w.dueDate != null) KitPill('Target ${_d(w.dueDate!)}', const Color(0xFF0369A1)),
+                    if (w.dueDate != null) KitPill('Due ${_whenDue(w)}', const Color(0xFF0369A1), key: const Key('wf_due_pill')),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -989,7 +1004,7 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                       border: Border.all(color: const Color(0xFFFCA5A5)),
                     ),
                     child: Text(
-                      '🚨 Overdue: ${w.daysPastDue()} days past the overall due date (${_d(w.dueDate!)}). '
+                      '🚨 Overdue: ${w.daysPastDue()} days past the overall due (${_whenDue(w)}). '
                       'It stays in the alert zone until it is finished.',
                       style: kitBody(12.5).copyWith(color: const Color(0xFFB91C1C), fontWeight: FontWeight.w600),
                     ),
@@ -1084,7 +1099,7 @@ class _RoadmapStep extends StatelessWidget {
     final current = index == w.activeIndex;
     final canCheck = current && step.checkers.contains(me) && step.waitingForCheck && !step.checkedBy.containsKey(me);
     final askTarget = w.askTargets && !w.isOrder && mine && !iDid && !step.isComplete;
-    final myTarget = step.targetOf(me);
+    final myTarget = step.targetAt(me);
 
     return IntrinsicHeight(
       child: Row(
@@ -1201,11 +1216,11 @@ class _RoadmapStep extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   myTarget == null
-                                      ? 'Set the date you will finish your part'
-                                          '${w.dueDate == null ? '.' : ' (by ${_d(w.dueDate!)}).'}'
+                                      ? 'Set the date and time you will finish your part'
+                                          '${w.dueAt == null ? '.' : ' (by ${_whenDue(w)}).'}'
                                       : (step.isPersonLate(me)
-                                          ? 'Your target was ${_d(myTarget)}. You are late.'
-                                          : 'Your target: ${_d(myTarget)}'),
+                                          ? 'Your target was ${_dueLabel(myTarget)}. You are late.'
+                                          : 'Your target: ${_dueLabel(myTarget)}'),
                                   key: Key('wf_my_target_$index'),
                                   style: kitBody(12).copyWith(fontWeight: FontWeight.w600),
                                 ),
@@ -1411,7 +1426,7 @@ class _RoadmapStep extends StatelessWidget {
   Widget _person(EcosystemProvider eco, String id, bool done, bool isMe, {WorkflowStep? step}) {
     final e = eco.allEmployees.where((x) => x.id == id).firstOrNull;
     final name = e?.name.split(' ').first ?? id;
-    final target = step?.targetOf(id);
+    final target = step?.targetAt(id);
     final isLate = step?.isPersonLate(id) ?? false;
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
@@ -1431,7 +1446,7 @@ class _RoadmapStep extends StatelessWidget {
           ),
           if (target != null && !done)
             Text(
-              ' · 🎯 ${target.day}/${target.month}',
+              ' · 🎯 ${target.day}/${target.month} ${_hm(target)}',
               style: GoogleFonts.outfit(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -1769,27 +1784,48 @@ class MyConnectedTodos extends StatelessWidget {
   }
 }
 
-/// The signed-in person picks the date they will finish their part of step
-/// [index] (today or later; on or before the overall due date when there is one).
+/// The signed-in person picks the date and time they will finish their part
+/// of step [index] (still to come; on or before the overall due when there is one).
 Future<void> pickWorkflowTarget(BuildContext context, Workflow w, int index) async {
   final eco = context.read<EcosystemProvider>();
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  final due = w.dueDate == null ? null : DateTime(w.dueDate!.year, w.dueDate!.month, w.dueDate!.day);
-  final last = (due != null && !due.isBefore(today)) ? due : today.add(const Duration(days: 365));
-  var initial = w.steps[index].targetOf(eco.currentEmployee.id) ?? (due != null && !due.isBefore(today) ? due : today);
+  final dueAt = w.dueAt;
+  final dueDay = dueAt == null ? null : DateTime(dueAt.year, dueAt.month, dueAt.day);
+  final last = (dueDay != null && !dueDay.isBefore(today)) ? dueDay : today.add(const Duration(days: 365));
+  final current = w.steps[index].targetAt(eco.currentEmployee.id);
+  var initial = current ?? (dueDay != null && !dueDay.isBefore(today) ? dueDay : today);
+  initial = DateTime(initial.year, initial.month, initial.day);
   if (initial.isBefore(today)) initial = today;
   if (initial.isAfter(last)) initial = last;
-  final picked = await showDatePicker(
+  final day = await showDatePicker(
     context: context,
     initialDate: initial,
     firstDate: today,
     lastDate: last,
-    helpText: due == null ? 'YOUR TARGET DATE' : 'YOUR TARGET DATE (BY ${due.day}/${due.month})',
+    helpText: dueAt == null
+        ? 'YOUR TARGET DATE'
+        : 'YOUR TARGET DATE (BY ${EcosystemProvider.workflowWhen(dueAt, withTime: w.hasDueTime).toUpperCase()})',
   );
-  if (picked == null || !context.mounted) return;
-  final err = eco.setWorkflowTarget(w.id, index, picked);
+  if (day == null || !context.mounted) return;
+  final time = await showTimePicker(
+    context: context,
+    helpText: 'YOUR TARGET TIME',
+    initialTime: current != null
+        ? TimeOfDay.fromDateTime(current)
+        : (w.hasDueTime && dueDay == DateTime(day.year, day.month, day.day)
+            ? TimeOfDay.fromDateTime(dueAt!)
+            : const TimeOfDay(hour: 18, minute: 0)),
+  );
+  if (time == null || !context.mounted) return;
+  final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+  final err = eco.setWorkflowTarget(w.id, index, at);
+  // The alarm 5 minutes before needs exact alarms on Android 12+ (asks once).
+  if (err == null) ReminderAlarmService.askForExactAlarms();
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(err ?? 'Target date set: ${picked.day}/${picked.month}/${picked.year}.')),
+    SnackBar(
+      content: Text(err ??
+          'Target set: ${EcosystemProvider.workflowWhen(at)}. You will get an alarm 5 minutes before if it is not done.'),
+    ),
   );
 }

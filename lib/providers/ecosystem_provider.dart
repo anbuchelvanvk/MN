@@ -33,6 +33,7 @@ import '../models/konar_book_model.dart';
 import '../models/creative_media_asset_model.dart';
 import '../services/firebase_employee_service.dart';
 import '../models/workflow_model.dart';
+import '../core/services/workflow_alarm_service.dart';
 import '../core/services/session_store.dart';
 import '../services/offline_sync_service.dart';
 import '../core/services/push_notification_service.dart';
@@ -114,6 +115,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// S-14, B-13: Reset provider state on logout or account switch
   void resetSession() {
+    WorkflowAlarmService.cancelAll();
     FirebaseEmployeeService.currentEmpId = '';
     _reportTimer?.cancel();
     _lastReportJson = null;
@@ -3362,6 +3364,7 @@ class EcosystemProvider extends ChangeNotifier {
   /// Tests: put a workflow in the list as if it came from the server.
   @visibleForTesting
   void debugAddWorkflow(Workflow w) {
+    _workflows.removeWhere((x) => x.id == w.id);
     _workflows.insert(0, w);
     notifyListeners();
   }
@@ -3487,6 +3490,7 @@ class EcosystemProvider extends ChangeNotifier {
     _firebaseEmployeeService.saveWorkflow(w).catchError((e) => debugPrint('Save workflow note: $e'));
     _notifyStep(w, 0, started: true);
     if (w.askTargets) _askForTargets(w);
+    syncWorkflowAlarms();
     return null;
   }
 
@@ -3496,11 +3500,11 @@ class EcosystemProvider extends ChangeNotifier {
       ..remove(currentEmployee.id)
       ..remove(_activeEmpId);
     if (people.isEmpty) return;
-    final due = w.dueDate;
+    final due = w.dueAt;
     postBroadcastNotification(
       title: '🎯 Set your target date: ${w.title}',
-      content: 'You are on "${w.title}". Open it and set the date you will finish your part'
-          '${due == null ? '.' : ', on or before the overall due date ${due.day}/${due.month}/${due.year}.'}',
+      content: 'You are on "${w.title}". Open it and set the date and time you will finish your part'
+          '${due == null ? '.' : ', on or before the overall due: ${workflowWhen(due, withTime: w.hasDueTime)}.'}',
       senderName: currentEmployee.name,
       senderRole: currentEmployee.role,
       targetEmpIds: people.toList()..sort(),
@@ -3508,9 +3512,9 @@ class EcosystemProvider extends ChangeNotifier {
     );
   }
 
-  /// The signed-in person sets the target date for their part of step
-  /// [stepIndex]. It must be today or later and, when the connected to-do has
-  /// an overall due date, on or before it. Returns null, or why not.
+  /// The signed-in person sets the target date and time for their part of
+  /// step [stepIndex]. It must be still to come and, when the connected to-do
+  /// has an overall due date, on or before it. Returns null, or why not.
   String? setWorkflowTarget(String workflowId, int stepIndex, DateTime date, {DateTime? now}) {
     final idx = _workflows.indexWhere((w) => w.id == workflowId);
     if (idx == -1) return 'Workflow not found.';
@@ -3523,19 +3527,85 @@ class EcosystemProvider extends ChangeNotifier {
     final n = now ?? DateTime.now();
     final day = DateTime(date.year, date.month, date.day);
     if (day.isBefore(DateTime(n.year, n.month, n.day))) return 'Pick today or a later date.';
-    final due = w.dueDate;
-    final dueDay = due == null ? null : DateTime(due.year, due.month, due.day);
-    // (Once the overall due date has passed, any date from today is allowed.)
-    if (due != null && !dueDay!.isBefore(DateTime(n.year, n.month, n.day)) && day.isAfter(dueDay)) {
-      return 'Pick a date on or before the overall due date (${due.day}/${due.month}/${due.year}).';
+    final hasTime = date.hour != 0 || date.minute != 0;
+    if (hasTime && !date.isAfter(n)) return 'Pick a time that is still to come.';
+    final dueAt = w.dueAt;
+    // (Once the overall due time has passed, any time still to come is allowed.)
+    if (dueAt != null && dueAt.isAfter(n) && date.isAfter(dueAt)) {
+      return 'Pick a date and time on or before the overall due (${workflowWhen(dueAt, withTime: w.hasDueTime)}).';
     }
-    final iso = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    String two(int v) => v.toString().padLeft(2, '0');
+    final iso = '${day.year}-${two(day.month)}-${two(day.day)}T${two(date.hour)}:${two(date.minute)}:00';
     _workflows[idx] = w.copyWithStep(stepIndex, step.copyWith(targets: {...step.targets, me: iso}));
     notifyListeners();
+    syncWorkflowAlarms();
     _firebaseEmployeeService
         .updateWorkflowFields(workflowId, {'steps.$stepIndex.targets.$me': iso})
         .catchError((e) => debugPrint('Workflow target note: $e'));
     return null;
+  }
+
+  /// "6 Dec 2026, 4:30 PM" (or just the date).
+  static String workflowWhen(DateTime d, {bool withTime = true}) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final date = '${d.day} ${months[d.month - 1]} ${d.year}';
+    if (!withTime) return date;
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$date, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  /// The alarms this phone should ring for the signed-in person: 5 minutes
+  /// before each of their target times on a connected to-do that they have
+  /// not finished, and (for whoever started it) before the overall due time.
+  List<WorkflowAlarm> workflowAlarmsFor({DateTime? now}) {
+    final me = currentEmployee.id;
+    if (!_isLoggedIn || me.isEmpty) return const [];
+    final first = currentEmployee.name.trim().split(RegExp(r'\s+')).first;
+    final dear = first.isEmpty ? 'Dear colleague' : 'Dear $first';
+    String time(DateTime d) => workflowWhen(d).split(', ').last;
+    String day(DateTime d) {
+      final n = now ?? DateTime.now();
+      final same = d.year == n.year && d.month == n.month && d.day == n.day;
+      return same ? 'today' : 'on ${workflowWhen(d, withTime: false)}';
+    }
+
+    final out = <WorkflowAlarm>[];
+    for (final w in _workflows) {
+      if (w.isOrder || w.isComplete) continue;
+      for (var i = 0; i < w.steps.length; i++) {
+        final s = w.steps[i];
+        final at = s.targetAt(me);
+        if (at == null || !s.assignees.contains(me) || s.isDoneBy(me) || s.isComplete) continue;
+        out.add(WorkflowAlarm(
+          key: 'wf:${w.id}:$i:$me',
+          workflowId: w.id,
+          dueAt: at,
+          title: '⏰ Target time in 5 minutes: ${w.title}',
+          body: '$dear, this is a reminder that your part of step ${i + 1}, "${s.title}", in the connected '
+              'to-do "${w.title}" is due at ${time(at)} ${day(at)}. It is not marked as done yet. '
+              'Please complete it and mark your part done in MN Family.',
+        ));
+      }
+      final due = w.dueAt;
+      if (w.createdBy == me && due != null && w.hasDueTime) {
+        final a = w.activeIndex;
+        out.add(WorkflowAlarm(
+          key: 'wfdue:${w.id}',
+          workflowId: w.id,
+          dueAt: due,
+          title: '⏰ Due in 5 minutes: ${w.title}',
+          body: '$dear, the connected to-do "${w.title}" is due at ${time(due)} ${day(due)} and is not finished yet. '
+              'It is at step ${a + 1} of ${w.steps.length}, "${w.steps[a].title}". Please follow up with the people on it.',
+        ));
+      }
+    }
+    return out;
+  }
+
+  /// Brings this phone's connected to-do alarms up to date (new targets set,
+  /// finished parts cancelled).
+  void syncWorkflowAlarms() {
+    WorkflowAlarmService.sync(workflowAlarmsFor()).catchError((e) => debugPrint('To-do alarms note: $e'));
   }
 
   final Set<String> _overdueWorkflowsTold = {};
@@ -3721,6 +3791,8 @@ class EcosystemProvider extends ChangeNotifier {
       _firebaseEmployeeService.updateWorkflowFields(workflowId, {'steps.$stepIndex.returnNote': ''});
     }
     if (done) _afterStepTick(w, updated, stepIndex);
+    // Done: its alarm is cancelled (and set again if it was undone).
+    syncWorkflowAlarms();
     return null;
   }
 
@@ -3821,6 +3893,7 @@ class EcosystemProvider extends ChangeNotifier {
     if (idx == -1) return 'Workflow not found.';
     final w = _workflows.removeAt(idx);
     notifyListeners();
+    syncWorkflowAlarms();
     _firebaseEmployeeService.deleteDoc('workflows', w.id, what: 'workflow');
     for (var i = 0; i < w.steps.length; i++) {
       for (final emp in w.steps[i].photoBy) {
@@ -5272,6 +5345,7 @@ class EcosystemProvider extends ChangeNotifier {
       _workflowsSubscription = _firebaseEmployeeService.streamWorkflows().listen((list) {
         _workflows = list..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         checkOverdueWorkflows();
+        syncWorkflowAlarms();
         notifyListeners();
       }, onError: (e) => debugPrint('Workflows stream note: $e'));
     } catch (e) {
