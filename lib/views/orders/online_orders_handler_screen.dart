@@ -459,6 +459,26 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         ),
                       ),
                     ],
+
+                    // The OTM and the CEO can delete an order, running or finished.
+                    if (eco.canStartWorkflows) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        key: const Key('delete_order_button'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.ragRed,
+                          side: const BorderSide(color: AppColors.ragRed, width: 1.1),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                        ),
+                        onPressed: () => _confirmDeleteOrder(context, eco, currentOrder),
+                        icon: const Icon(Icons.delete_outline, size: 16),
+                        label: const Text(
+                          'Delete Order',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -1940,6 +1960,37 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _confirmDeleteOrder(BuildContext context, EcosystemProvider eco, OnlineOrderModel order) async {
+    final done = order.status == 'completed';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete order #${order.orderId}?'),
+        content: Text(
+          '${order.customerName} · ${order.brand}\n'
+          '${done ? 'This order is completed.' : 'This order is still running.'}\n\n'
+          'The order, its checklist and its to-do are removed for everyone, and its sale no '
+          'longer counts in the monthly target. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            key: const Key('confirm_delete_order'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.ragRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final error = eco.deleteOnlineOrder(order.orderId);
+    if (error == null) setState(() => _selectedOrderId = null);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error ?? 'Order #${order.orderId} deleted')),
     );
   }
 

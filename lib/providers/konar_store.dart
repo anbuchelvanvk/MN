@@ -299,6 +299,25 @@ class KonarStore extends ChangeNotifier {
     return null;
   }
 
+  /// After an order is deleted its lead is open again and its sale no longer
+  /// counts (see [convertedAt]).
+  void unlinkDeletedOrder(String orderId) {
+    for (var i = 0; i < _leads.length; i++) {
+      final l = _leads[i];
+      if (l.orderId != orderId) continue;
+      final updated = l.copyWith(
+        orderId: '',
+        history: [
+          ...l.history,
+          {'at': _nowIso, 'by': _me.name, 'text': 'Order #$orderId deleted'},
+        ],
+      );
+      _leads[i] = updated;
+      _svc.saveDoc('leads', l.id, updated.toMap(), what: 'lead');
+    }
+    notifyListeners();
+  }
+
   List<KonarLead> get myLeads => _leads.where((l) => l.ownerId == _me.id).toList();
   List<KonarLead> get dueFollowUps =>
       _leads.where((l) => l.isFollowUpDue() && (l.ownerId == _me.id || canAssignLeads)).toList()
@@ -616,7 +635,10 @@ class KonarStore extends ChangeNotifier {
   /// When this lead was converted to a sale (null if it was not).
   static DateTime? convertedAt(KonarLead l) {
     for (final h in l.history.reversed) {
-      if (h['text'] == 'Converted to order') return DateTime.tryParse(h['at'] ?? '');
+      final text = h['text'] ?? '';
+      // Its order was deleted later: the sale no longer counts.
+      if (text.startsWith('Order #') && text.endsWith(' deleted')) return null;
+      if (text == 'Converted to order') return DateTime.tryParse(h['at'] ?? '');
     }
     return null;
   }
