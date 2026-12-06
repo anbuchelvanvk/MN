@@ -53,6 +53,8 @@ class NoticeLinks {
     '⏰ Late: ',
     '🎬 Shoot today: ',
     '🎬 Shoot tomorrow: ',
+    '🎯 Set your target date: ',
+    '🚨 Overdue: ',
   ];
 
   /// The page [n] is about, or null when it has none (a plain announcement).

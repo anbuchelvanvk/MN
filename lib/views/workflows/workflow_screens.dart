@@ -123,6 +123,9 @@ class _WorkflowListScreenState extends State<WorkflowListScreen> {
     final eco = context.watch<EcosystemProvider>();
     final all = eco.myWorkflows.where((w) => !w.isOrder).toList();
     final shown = all.where((w) => _tab == 0 ? !w.isComplete : w.isComplete).toList();
+    // Overdue ones (2+ days past the overall due date) go first, in the alert zone.
+    final alert = _tab == 0 ? shown.where((w) => w.isOverdue()).toList() : <Workflow>[];
+    final rest = shown.where((w) => !alert.contains(w)).toList();
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: const MnAppBar(title: 'Workflows', subtitle: 'Connected to-dos, step by step'),
@@ -154,7 +157,44 @@ class _WorkflowListScreenState extends State<WorkflowListScreen> {
                   ? 'Tap Start to begin a Content Reel, Product Reel and more.'
                   : 'When the OTM adds you to a workflow, it shows here.',
             ),
-          for (final w in shown)
+          if (alert.isNotEmpty)
+            Container(
+              key: const Key('wf_alert_zone'),
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFCA5A5)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, color: Color(0xFFDC2626), size: 18),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text('ALERT ZONE · ${alert.length} OVERDUE',
+                            style: GoogleFonts.outfit(
+                                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: const Color(0xFFB91C1C))),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 8),
+                    child: Text('More than ${Workflow.overdueGraceDays} days past the overall due date and still not finished.',
+                        style: kitBody(11.5)),
+                  ),
+                  for (final w in alert)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: WorkflowCard(workflow: w),
+                    ),
+                ],
+              ),
+            ),
+          for (final w in rest)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: WorkflowCard(workflow: w),
@@ -174,8 +214,12 @@ class WorkflowCard extends StatelessWidget {
     final w = workflow;
     final a = w.activeIndex;
     final total = w.steps.length;
+    final overdue = w.isOverdue();
+    final me = context.watch<EcosystemProvider>().currentEmployee.id;
+    final needTarget = w.missingTargets(me).isNotEmpty;
     return KitCard(
       key: Key('wf_card_${w.id}'),
+      borderColor: overdue ? const Color(0xFFDC2626) : null,
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => WorkflowRoadmapScreen(workflowId: w.id))),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
@@ -205,9 +249,16 @@ class WorkflowCard extends StatelessWidget {
               ),
             ],
           ),
-          if (w.hasLateStep) ...[
+          if (overdue || w.hasLateStep || needTarget || w.dueDate != null) ...[
             const SizedBox(height: 6),
-            const KitPill('Late', Color(0xFFDC2626)),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              if (overdue)
+                KitPill('🚨 Overdue · ${w.daysPastDue()} days past due', const Color(0xFFDC2626), key: Key('wf_overdue_${w.id}'))
+              else if (w.hasLateStep)
+                const KitPill('Late', Color(0xFFDC2626)),
+              if (w.dueDate != null && !w.isComplete && !overdue) KitPill('Due ${_d(w.dueDate!)}', const Color(0xFF0369A1)),
+              if (needTarget) KitPill('🎯 Set your target date', const Color(0xFFB45309), key: Key('wf_need_target_${w.id}')),
+            ]),
           ],
           const SizedBox(height: 10),
           KitBar(progress: w.stepsDone / total, color: const Color(0xFF059669), height: 6),
@@ -297,6 +348,7 @@ class _Draft {
       photoBy: b == null ? const [] : b.photoBy.where(picked.contains).toList(),
       checkedBy: b == null ? const {} : {for (final e in b.checkedBy.entries) if (checkers.contains(e.key)) e.key: e.value},
       returnNote: b?.returnNote ?? '',
+      targets: b == null ? const {} : {for (final e in b.targets.entries) if (picked.contains(e.key)) e.key: e.value},
     );
   }
 }
@@ -926,6 +978,22 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 KitBar(progress: w.stepsDone / w.steps.length, color: const Color(0xFF059669), height: 7),
+                if (w.isOverdue())
+                  Container(
+                    key: const Key('wf_overdue_banner'),
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFCA5A5)),
+                    ),
+                    child: Text(
+                      '🚨 Overdue: ${w.daysPastDue()} days past the overall due date (${_d(w.dueDate!)}). '
+                      'It stays in the alert zone until it is finished.',
+                      style: kitBody(12.5).copyWith(color: const Color(0xFFB91C1C), fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Text('Started by ${w.createdByName} on ${_d(w.createdAt)}', style: kitBody(12)),
                 if (w.note.isNotEmpty) ...[
@@ -1015,6 +1083,8 @@ class _RoadmapStep extends StatelessWidget {
     final iDid = step.isDoneBy(me);
     final current = index == w.activeIndex;
     final canCheck = current && step.checkers.contains(me) && step.waitingForCheck && !step.checkedBy.containsKey(me);
+    final askTarget = w.askTargets && !w.isOrder && mine && !iDid && !step.isComplete;
+    final myTarget = step.targetOf(me);
 
     return IntrinsicHeight(
       child: Row(
@@ -1107,9 +1177,48 @@ class _RoadmapStep extends StatelessWidget {
                         spacing: 8,
                         runSpacing: 6,
                         children: [
-                          for (final id in step.assignees) _person(eco, id, step.isDoneBy(id), id == me),
+                          for (final id in step.assignees) _person(eco, id, step.isDoneBy(id), id == me, step: step),
                         ],
                       ),
+                      if (askTarget) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+                          decoration: BoxDecoration(
+                            color: myTarget == null
+                                ? const Color(0xFFFFFBEB)
+                                : (step.isPersonLate(me) ? const Color(0xFFFEF2F2) : const Color(0xFFF0F9FF)),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: myTarget == null
+                                    ? const Color(0xFFFCD34D)
+                                    : (step.isPersonLate(me) ? const Color(0xFFFCA5A5) : const Color(0xFFBAE6FD))),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.flag_rounded, size: 16, color: Color(0xFFB45309)),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  myTarget == null
+                                      ? 'Set the date you will finish your part'
+                                          '${w.dueDate == null ? '.' : ' (by ${_d(w.dueDate!)}).'}'
+                                      : (step.isPersonLate(me)
+                                          ? 'Your target was ${_d(myTarget)}. You are late.'
+                                          : 'Your target: ${_d(myTarget)}'),
+                                  key: Key('wf_my_target_$index'),
+                                  style: kitBody(12).copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              TextButton(
+                                key: Key('wf_target_$index'),
+                                onPressed: () => pickWorkflowTarget(context, w, index),
+                                child: Text(myTarget == null ? 'Set date' : 'Change'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       // What each person wrote, with their photo.
                       for (final id in step.assignees)
                         if ((step.notes[id] ?? '').isNotEmpty || step.photoBy.contains(id))
@@ -1192,9 +1301,12 @@ class _RoadmapStep extends StatelessWidget {
                         else if (!iDid)
                           FilledButton.icon(
                             key: Key('wf_done_$index'),
-                            onPressed: () => showMarkStepSheet(context, w, index),
-                            icon: const Icon(Icons.check_rounded),
-                            label: const Text('Mark my part done'),
+                            // Your target date comes first.
+                            onPressed: askTarget && myTarget == null
+                                ? () => pickWorkflowTarget(context, w, index)
+                                : () => showMarkStepSheet(context, w, index),
+                            icon: Icon(askTarget && myTarget == null ? Icons.flag_rounded : Icons.check_rounded),
+                            label: Text(askTarget && myTarget == null ? 'Set your target date first' : 'Mark my part done'),
                           )
                         else
                           Row(
@@ -1296,9 +1408,11 @@ class _RoadmapStep extends StatelessWidget {
     }
   }
 
-  Widget _person(EcosystemProvider eco, String id, bool done, bool isMe) {
+  Widget _person(EcosystemProvider eco, String id, bool done, bool isMe, {WorkflowStep? step}) {
     final e = eco.allEmployees.where((x) => x.id == id).firstOrNull;
     final name = e?.name.split(' ').first ?? id;
+    final target = step?.targetOf(id);
+    final isLate = step?.isPersonLate(id) ?? false;
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
       decoration: BoxDecoration(
@@ -1315,6 +1429,14 @@ class _RoadmapStep extends StatelessWidget {
             '${isMe ? 'You' : name}${e == null ? '' : ' · ${EcosystemProvider.workflowRoleOf(e)}'}',
             style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600),
           ),
+          if (target != null && !done)
+            Text(
+              ' · 🎯 ${target.day}/${target.month}',
+              style: GoogleFonts.outfit(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: isLate ? const Color(0xFFDC2626) : const Color(0xFF0369A1)),
+            ),
           const SizedBox(width: 4),
           Icon(
             done ? Icons.check_circle_rounded : Icons.schedule_rounded,
@@ -1578,7 +1700,14 @@ class MyConnectedTodos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
-    final actions = eco.myWorkflowActions;
+    final me = eco.currentEmployee.id;
+    // Steps waiting for you now, and connected to-dos where you still have
+    // to set your target date.
+    final actions = [
+      ...eco.myWorkflowActions,
+      for (final w in eco.workflows)
+        if (w.isActive && w.missingTargets(me).isNotEmpty && w.myActionStep(me) == null) (w, w.missingTargets(me).first),
+    ];
     if (actions.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1619,10 +1748,15 @@ class MyConnectedTodos extends StatelessWidget {
                           ],
                         ),
                       ),
-                      KitPill(
-                        w.stateOf(i) == WorkflowStepState.partial ? 'Partly done' : 'To do',
-                        _stateColor(w.stateOf(i)),
-                      ),
+                      if (w.isOverdue())
+                        KitPill('Overdue', const Color(0xFFDC2626), key: Key('connected_overdue_${w.id}'))
+                      else if (w.missingTargets(me).contains(i))
+                        KitPill('Set target date', const Color(0xFFB45309), key: Key('connected_target_${w.id}'))
+                      else
+                        KitPill(
+                          w.stateOf(i) == WorkflowStepState.partial ? 'Partly done' : 'To do',
+                          _stateColor(w.stateOf(i)),
+                        ),
                     ],
                   ),
                 ),
@@ -1633,4 +1767,29 @@ class MyConnectedTodos extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The signed-in person picks the date they will finish their part of step
+/// [index] (today or later; on or before the overall due date when there is one).
+Future<void> pickWorkflowTarget(BuildContext context, Workflow w, int index) async {
+  final eco = context.read<EcosystemProvider>();
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final due = w.dueDate == null ? null : DateTime(w.dueDate!.year, w.dueDate!.month, w.dueDate!.day);
+  final last = (due != null && !due.isBefore(today)) ? due : today.add(const Duration(days: 365));
+  var initial = w.steps[index].targetOf(eco.currentEmployee.id) ?? (due != null && !due.isBefore(today) ? due : today);
+  if (initial.isBefore(today)) initial = today;
+  if (initial.isAfter(last)) initial = last;
+  final picked = await showDatePicker(
+    context: context,
+    initialDate: initial,
+    firstDate: today,
+    lastDate: last,
+    helpText: due == null ? 'YOUR TARGET DATE' : 'YOUR TARGET DATE (BY ${due.day}/${due.month})',
+  );
+  if (picked == null || !context.mounted) return;
+  final err = eco.setWorkflowTarget(w.id, index, picked);
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(err ?? 'Target date set: ${picked.day}/${picked.month}/${picked.year}.')),
+  );
 }

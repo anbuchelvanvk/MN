@@ -335,6 +335,9 @@ class WorkflowStep {
   /// Set when an approver sent this step back: why.
   final String returnNote;
 
+  /// empId -> the target date that person set for their part (yyyy-mm-dd).
+  final Map<String, String> targets;
+
   const WorkflowStep({
     required this.title,
     required this.items,
@@ -348,7 +351,18 @@ class WorkflowStep {
     this.checkedBy = const {},
     this.dueAt,
     this.returnNote = '',
+    this.targets = const {},
   }) : needsPhoto = needsPhoto ?? type == WorkflowStepType.work;
+
+  /// The target date [empId] set for their part, if any.
+  DateTime? targetOf(String empId) => DateTime.tryParse(targets[empId] ?? '');
+
+  /// [empId] has not finished their part and their target date has passed.
+  bool isPersonLate(String empId, [DateTime? now]) {
+    final t = targetOf(empId);
+    if (t == null || isDoneBy(empId) || isComplete) return false;
+    return !(now ?? DateTime.now()).isBefore(DateTime(t.year, t.month, t.day + 1));
+  }
 
   bool get isApproval => type == WorkflowStepType.approval;
   bool get everyoneDone => assignees.isNotEmpty && assignees.every(doneBy.containsKey);
@@ -391,6 +405,7 @@ class WorkflowStep {
     DateTime? dueAt,
     bool clearDue = false,
     String? returnNote,
+    Map<String, String>? targets,
   }) =>
       WorkflowStep(
         title: title ?? this.title,
@@ -405,6 +420,7 @@ class WorkflowStep {
         checkedBy: checkedBy ?? this.checkedBy,
         dueAt: clearDue ? null : (dueAt ?? this.dueAt),
         returnNote: returnNote ?? this.returnNote,
+        targets: targets ?? this.targets,
       );
 
   /// The step cleared of every tick (sent back to be done again).
@@ -417,6 +433,7 @@ class WorkflowStep {
         checkers: checkers,
         dueAt: dueAt,
         returnNote: note,
+        targets: targets,
       );
 
   Map<String, dynamic> toMap() => {
@@ -432,6 +449,7 @@ class WorkflowStep {
         'checkedBy': checkedBy,
         if (dueAt != null) 'dueAt': dueAt!.toIso8601String(),
         if (returnNote.isNotEmpty) 'returnNote': returnNote,
+        if (targets.isNotEmpty) 'targets': targets,
       };
 
   static Map<String, String> _strMap(Object? v) =>
@@ -452,6 +470,7 @@ class WorkflowStep {
         checkedBy: _strMap(m['checkedBy']),
         dueAt: DateTime.tryParse('${m['dueAt'] ?? ''}'),
         returnNote: '${m['returnNote'] ?? ''}',
+        targets: _strMap(m['targets']),
       );
 }
 
@@ -472,6 +491,14 @@ class Workflow {
   /// The brand a website listing is for (MN Jewel Park or Vadivam).
   final String brand;
 
+  /// Everyone on it sets a target date for their part (connected to-dos
+  /// started once this was added; older ones are not asked).
+  final bool askTargets;
+
+  /// Marked overdue (alert zone) once it is this many days past its overall
+  /// due date and still not finished.
+  static const overdueGraceDays = 2;
+
   const Workflow({
     required this.id,
     required this.templateKey,
@@ -484,7 +511,32 @@ class Workflow {
     required this.steps,
     this.kind = 'process',
     this.brand = '',
+    this.askTargets = false,
   });
+
+  /// Whole days since the overall due date (0 on or before it).
+  int daysPastDue([DateTime? now]) {
+    final d = dueDate;
+    if (d == null) return 0;
+    final n = now ?? DateTime.now();
+    final days = DateTime(n.year, n.month, n.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+    return days < 0 ? 0 : days;
+  }
+
+  /// Still not finished more than [overdueGraceDays] days after the overall
+  /// due date: overdue, in the alert zone.
+  bool isOverdue([DateTime? now]) => !isComplete && dueDate != null && daysPastDue(now) > overdueGraceDays;
+
+  /// The steps where [empId] still has to set their target date.
+  List<int> missingTargets(String empId) => [
+        if (askTargets && !isOrder)
+          for (var i = 0; i < steps.length; i++)
+            if (steps[i].assignees.contains(empId) &&
+                !steps[i].isComplete &&
+                !steps[i].isDoneBy(empId) &&
+                steps[i].targetOf(empId) == null)
+              i,
+      ];
 
   WorkflowTemplate? get template => WorkflowTemplate.byKey(templateKey);
   bool get isOrder => kind == 'order';
@@ -578,6 +630,7 @@ class Workflow {
         steps: steps ?? this.steps,
         kind: kind,
         brand: brand,
+        askTargets: askTargets,
       );
 
   Map<String, dynamic> toMap() => {
@@ -595,6 +648,7 @@ class Workflow {
         'memberIds': memberIds,
         'kind': kind,
         if (brand.isNotEmpty) 'brand': brand,
+        if (askTargets) 'askTargets': true,
       };
 
   factory Workflow.fromMap(Map<String, dynamic> m) {
@@ -623,6 +677,7 @@ class Workflow {
       steps: steps,
       kind: '${m['kind'] ?? 'process'}',
       brand: '${m['brand'] ?? ''}',
+      askTargets: m['askTargets'] == true,
     );
   }
 }

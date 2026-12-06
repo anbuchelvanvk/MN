@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_colors.dart';
 import 'liquid_glass.dart';
+import 'person_avatar.dart';
 import '../../models/ecosystem_models.dart';
 import '../../providers/ecosystem_provider.dart';
 
@@ -50,6 +51,9 @@ class CrossDeptBlockerSection extends StatefulWidget {
       return;
     }
     String toDept = availableTargetDepts.first;
+    String againstId = ''; // '' = the whole department
+    final senderName = activeEmp.name.trim().isEmpty ? 'You' : activeEmp.name.trim();
+    final senderRole = activeEmp.straightCutRole.trim().isNotEmpty ? activeEmp.straightCutRole.trim() : activeEmp.role.trim();
     final issueController = TextEditingController();
     DateTime due = defaultDue(DateTime.now());
     String? error;
@@ -139,6 +143,28 @@ class CrossDeptBlockerSection extends StatefulWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    // Sent in the person's own name.
+                    Row(
+                      children: [
+                        PersonAvatar(empId: activeEmp.id, name: senderName, size: 26),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(children: [
+                              const TextSpan(text: 'Sent by ', style: TextStyle(color: AppColors.textMuted)),
+                              TextSpan(text: senderName, style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                              if (senderRole.isNotEmpty)
+                                TextSpan(text: ' · $senderRole', style: const TextStyle(color: AppColors.textMuted)),
+                            ]),
+                            key: const Key('blocker_sender'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 12),
                     const Text('Against department', style: label),
                     const SizedBox(height: 4),
@@ -165,12 +191,60 @@ class CrossDeptBlockerSection extends StatefulWidget {
                           ),
                       ],
                       onChanged: (v) {
-                        if (v != null) setModalState(() => toDept = v);
+                        if (v != null) {
+                          setModalState(() {
+                            toDept = v;
+                            againstId = '';
+                          });
+                        }
                       },
                     ),
+                    const SizedBox(height: 10),
+                    const Text('Against staff', style: label),
+                    const SizedBox(height: 4),
+                    Builder(builder: (_) {
+                      final staff = eco.blockerStaff(toDept);
+                      return DropdownButtonFormField<String>(
+                        key: ValueKey('blocker_against_staff_$toDept'),
+                        isExpanded: true,
+                        value: againstId,
+                        dropdownColor: AppColors.burgundySurface,
+                        style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13, fontWeight: FontWeight.w600),
+                        decoration: box(),
+                        items: [
+                          DropdownMenuItem(
+                            value: '',
+                            child: Text('Whole department (${staff.length} people)',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark)),
+                          ),
+                          for (final e in staff)
+                            DropdownMenuItem(
+                              value: e.id,
+                              child: Row(
+                                children: [
+                                  PersonAvatar(empId: e.id, name: e.name, size: 22),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      e.straightCutRole.trim().isEmpty ? e.name : '${e.name} · ${e.straightCutRole}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) => setModalState(() => againstId = v ?? ''),
+                      );
+                    }),
                     const SizedBox(height: 4),
                     Text(
-                      '${eco.blockerRecipients(toDept).length} people in $toDept and its team lead will be told.',
+                      againstId.isEmpty
+                          ? '${eco.blockerRecipients(toDept).length} people in $toDept and its team lead will be told.'
+                          : '${eco.allEmployees.where((e) => e.id == againstId).firstOrNull?.name ?? 'They'} and the team lead of $toDept will be told.',
+                      key: const Key('blocker_recipients_hint'),
                       style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 12),
@@ -231,10 +305,11 @@ class CrossDeptBlockerSection extends StatefulWidget {
                       onPressed: () {
                         final problem = eco.raiseBlocker(
                           raisedByDept: fromDept,
-                          raisedByName: '${activeEmp.name} (${activeEmp.straightCutRole})',
+                          raisedByName: senderRole.isEmpty ? senderName : '$senderName ($senderRole)',
                           blockingDept: toDept,
                           issue: issueController.text,
                           dueAt: due,
+                          againstEmpId: againstId,
                         );
                         if (problem != null) {
                           setModalState(() => error = problem);
@@ -242,7 +317,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                         }
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Blocker raised against $toDept. They have been told.'), backgroundColor: AppColors.ragRed),
+                          SnackBar(content: Text('Blocker raised against ${eco.blockers.first.againstLabel}. They have been told.'), backgroundColor: AppColors.ragRed),
                         );
                       },
                     ),
@@ -575,7 +650,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                     children: [
                       Expanded(
                         child: Text(
-                          '${blk.raisedByDept}  ➔  ${blk.blockingDept}',
+                          '${blk.raisedByDept}  ➔  ${blk.againstLabel}',
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
                         ),
                       ),
