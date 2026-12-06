@@ -2160,7 +2160,7 @@ class _CeoSuiteScreenState extends State<CeoSuiteScreen> {
 
                         String badgeText;
                         Color badgeColor;
-                        if (emp.isCeo || emp.name.toLowerCase().contains('praveen')) {
+                        if (emp.isCeo || emp.isOtm || emp.isTeamLead) {
                           badgeText = 'Available (24/7)';
                           badgeColor = const Color(0xFF10B981);
                         } else if (emp.isExternalSupport) {

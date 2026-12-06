@@ -118,6 +118,24 @@ class OnlineOrderModel {
   int get totalCount => checklist.length; // 38 total items
   double get progressPercentage => totalCount == 0 ? 0.0 : completedCount / totalCount;
 
+  static int _stageNo(String stageId) => int.tryParse(stageId.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+  /// The next thing to do: the first unticked item, stage by stage.
+  OrderChecklistItem? get nextItem {
+    OrderChecklistItem? best;
+    for (final c in checklist) {
+      if (c.isCompleted) continue;
+      if (best == null || _stageNo(c.stageId) < _stageNo(best.stageId)) best = c;
+    }
+    return best;
+  }
+
+  /// Who works on it now: the person it was reassigned to, else the handler.
+  String get currentHandlerName =>
+      (reallocatedToName ?? '').trim().isNotEmpty ? reallocatedToName!.trim() : handledByName;
+  String get currentHandlerEmpId =>
+      (reallocatedToEmpId ?? '').trim().isNotEmpty ? reallocatedToEmpId!.trim() : handledByEmpId;
+
   int stageCompletedCount(String stageId) =>
       checklist.where((c) => c.stageId == stageId && c.isCompleted).length;
 

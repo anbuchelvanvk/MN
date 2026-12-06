@@ -3138,8 +3138,10 @@ class EcosystemProvider extends ChangeNotifier {
     final remoteIds = remoteTodos.map((t) => t.id).toSet();
     final defaultSops = _tasks.where((t) => t.isDefaultSop && !remoteIds.contains(t.id)).toList();
     _tasks = [...remoteTodos, ...defaultSops];
+    _todosLoadedFromServer = true;
     _wakePostponed();
     konar.syncMyDutyTodos();
+    _ensureMyOrderTodos();
     // Re-applies today's ticks to every-day to-dos (their saved copy says
     // "pending"; the tick record says whether today's is done).
     ensureAllWorkforceStandardTasks();
@@ -5104,6 +5106,7 @@ class EcosystemProvider extends ChangeNotifier {
       _onlineOrdersSubscription = _firebaseEmployeeService.streamOnlineOrders().listen(
         (remoteOrders) {
           _onlineOrders = remoteOrders;
+          _ensureMyOrderTodos();
           checkAndEscalateOverdueOrders();
           notifyListeners();
         },
@@ -10931,6 +10934,47 @@ class EcosystemProvider extends ChangeNotifier {
     }
   }
 
+  bool _todosLoadedFromServer = false;
+
+  /// Whether this person may save a to-do for [empId] (the database's rule:
+  /// their own, or anyone's for the CEO, HR and team leads).
+  bool _canWriteTodoFor(String empId) {
+    final me = currentEmployee;
+    return empId == me.id || empId == _activeEmpId || me.isCeo || me.isHr || me.isTeamLead || me.isOtm;
+  }
+
+  TaskItem _orderTodo(OnlineOrderModel order, String empId) => TaskItem(
+        id: 'task_order_${order.orderId}',
+        empId: empId,
+        title: '📦 Process Online Order #${order.orderId} (${order.brand} - ${order.customerName})',
+        category: 'Online Order Workflow',
+        isDefaultSop: false,
+        assignedByRole: _activeRole,
+        assignedByName: currentEmployee.name,
+        due: order.expectedDeliveryDate.isNotEmpty ? order.expectedDeliveryDate : 'Today',
+        priority: 'High',
+        status: 'pending',
+        isImmutable: false,
+      );
+
+  /// Every open order this person handles has its to-do. Orders made or
+  /// reassigned by someone who could not save the to-do for them get it here,
+  /// on their own phone, once their to-dos have loaded (so nothing already
+  /// done is reset).
+  void _ensureMyOrderTodos() {
+    if (!_todosLoadedFromServer || !_isLoggedIn) return;
+    final me = _activeEmpId;
+    if (me.isEmpty) return;
+    for (final o in _onlineOrders) {
+      if (o.status == 'completed' || o.currentHandlerEmpId != me) continue;
+      final id = 'task_order_${o.orderId}';
+      if (_tasks.any((t) => t.id == id)) continue;
+      final t = _orderTodo(o, me);
+      _tasks.insert(0, t);
+      _syncTask(t);
+    }
+  }
+
   /// Create a new online order workflow
   /// Returns false (and does nothing) when the order number already exists.
   bool createOnlineOrder(OnlineOrderModel order) {
@@ -10948,23 +10992,24 @@ class EcosystemProvider extends ChangeNotifier {
     final staffEmp = _employees.firstWhereOrNull((e) => e.id == targetEmpId || e.empNo == targetEmpId);
     final orderTaskId = 'task_order_${order.orderId}';
     _tasks.removeWhere((t) => t.id == orderTaskId);
-    _tasks.insert(
-      0,
-      TaskItem(
-        id: orderTaskId,
-        empId: staffEmp?.id ?? targetEmpId,
-        title: '📦 Process Online Order #${order.orderId} (${order.brand} - ${order.customerName})',
-        category: 'Online Order Workflow',
-        isDefaultSop: false,
-        assignedByRole: _activeRole,
-        assignedByName: currentEmployee.name,
-        due: order.expectedDeliveryDate.isNotEmpty ? order.expectedDeliveryDate : 'Today',
-        priority: 'High',
-        status: 'pending',
-        isImmutable: false,
-      ),
-    );
-    _syncTask(_tasks.first);
+    _tasks.insert(0, _orderTodo(order, staffEmp?.id ?? targetEmpId));
+    // The database lets staff write only their own to-dos; otherwise the
+    // handler's phone adds it when the order arrives (_ensureMyOrderTodos).
+    if (_canWriteTodoFor(_tasks.first.empId)) _syncTask(_tasks.first);
+
+    // Tell the handler at once (a push), so a new order never waits unseen.
+    final handlerId = staffEmp?.id ?? targetEmpId;
+    if (handlerId.isNotEmpty && handlerId != _activeEmpId) {
+      postBroadcastNotification(
+        title: '📦 New online order #${order.orderId} for you',
+        content: '${order.customerName} · ${order.brand}. Open Online Orders and start with '
+            '"${order.nextItem?.title ?? 'Customer Verification'}".',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: [handlerId],
+        id: 'NOTIF-NEWORDER-${order.orderId}',
+      );
+    }
 
     notifyListeners();
 
@@ -10997,8 +11042,10 @@ class EcosystemProvider extends ChangeNotifier {
 
     final isPrimaryAbsent = isEmployeeAbsent(primaryHandlerId);
     final isReallocatedToMe = order.reallocatedToEmpId == actingEmpId;
-    final isManager =
-        actingEmpId == 'MN-TL1002' || actingEmpId == 'MN-CEO01' || _activeRole == 'dept_head' || _activeRole == 'ceo';
+    final actor = findHiredEmployeeByIdOrEmpNo(actingEmpId);
+    final isManager = (actor != null && (actor.isCeo || actor.isOtm || actor.isTeamLead)) ||
+        _activeRole == 'dept_head' ||
+        _activeRole == 'ceo';
 
     // Requirement: If OS1 tries to update Vadivam when OS2 is absent (or vice versa), show crisp red message
     if (isPrimaryAbsent && actingEmpId != primaryHandlerId && !isReallocatedToMe && !isManager) {
@@ -11089,9 +11136,15 @@ class EcosystemProvider extends ChangeNotifier {
       _onlineOrders[idx] = order;
 
       final taskIdx = _tasks.indexWhere((t) => t.id == 'task_order_${order.orderId}');
+      // Move (or make) the order's to-do for the new person, and save it so
+      // it is on their phone (and off the old one).
+      final moved = taskIdx != -1 ? _tasks[taskIdx].copyWith(empId: newEmpId) : _orderTodo(order, newEmpId);
       if (taskIdx != -1) {
-        _tasks[taskIdx] = _tasks[taskIdx].copyWith(empId: newEmpId);
+        _tasks[taskIdx] = moved;
+      } else {
+        _tasks.insert(0, moved);
       }
+      if (_canWriteTodoFor(newEmpId)) _syncTask(moved);
 
       _notificationMessage = 'Order #${order.orderId} reallocated to $newEmpName by $authorizedBy.';
       notifyListeners();
