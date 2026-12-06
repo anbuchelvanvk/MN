@@ -1,0 +1,311 @@
+/// One sale typed on the Instant Sale page. It is saved in the app
+/// (`instant_sales`) and a server function adds it as a row on the
+/// "Team Score" tab of the online team's sale sheet.
+///
+/// The incentive follows the sheet's own rules (its "Gold" tab):
+///  * one-to-one sale: full tag VA 0.5 %, VA changed 1–3 % 0.35 %, VA changed
+///    more 0.15 %, marginal sale 0 %, a reference from the director 0.15 %;
+///  * direct sale 0.15 %;
+///  * offer sale 0.05 % (direct) or 0.15 % (one to one);
+///  * coins: tag VA 2 % gets 0.15 %, 1.5 % gets 0.05 %, below that 0 %;
+///  * a scheme member's purchase earns no incentive.
+/// It is paid on the value before GST (the sale value less 3 %).
+class InstantSale {
+  static const brands = ['MN Jewel Park', 'Vadivam'];
+  static const metals = ['Gold', 'Silver'];
+  static const details = ['Ready Stock', 'Against Order', 'Customized'];
+  static const payments = [
+    'Cash Free',
+    'Cash Free (Link Sent)',
+    'UPI (G Pay)',
+    'UPI (Phone Pe)',
+    'UPI',
+    'Bank Transfer',
+    'Cash',
+    'Card',
+    'Nil',
+  ];
+  static const platforms = ['Website', 'Instagram', 'WhatsApp', 'Mobile App', 'Google', 'Offline', 'Other'];
+  static const saleTypes = ['One to one', 'Direct Sale'];
+
+  /// One-to-one sales: how much of the tag's VA (or MC) was kept.
+  static const vaLevels = <String, String>{
+    'full': 'Full tag (no change)',
+    'changed': 'Changed 1% to 3%',
+    'more': 'Changed more than that',
+    'marginal': 'Marginal sale',
+    'reference': "Director's reference",
+  };
+
+  /// Coins: the tag's VA.
+  static const coinTags = <String, String>{
+    '2': 'Tag VA 2%',
+    '1.5': 'Tag VA 1.5%',
+    'below': 'Below 1.5%',
+  };
+
+  /// Products seen on the sheet, offered as quick picks.
+  static const productPicks = {
+    'Gold': ['Gold Coin', 'Gold Stud', 'Gold Pendant', 'Gold Ring', 'Gold Chain', 'Gold Bracelet', 'Gold Baby Kada',
+      'Gold Baby Bracelet', 'Gold Earring', 'Gold Necklace', 'Gold Umbilical Pendant'],
+    'Silver': ['Silver Kanti', 'Silver Coin', 'Silver Idol', 'Vel (Silver Idol)', 'Silver Bracelet', 'Silver Stud',
+      'Silver Metti', 'Silver Anklet', 'Silver Chain'],
+  };
+
+  /// The share of the sale value kept as GST-free value (the sheet's
+  /// "without GST value" is the sale value × 0.97).
+  static const withoutGstFactor = 0.97;
+
+  final String id;
+  final String billNo;
+  final DateTime billDate;
+  final String brand;
+  final num saleValue;
+  final String metal;
+  final bool isCoin;
+  final String product;
+  final String detail;
+  final String payment;
+  final bool oldGold;
+
+  /// Gold: the VA % on the bill (e.g. "13"); silver: the MC per gram ("400").
+  final String making;
+  final bool isOffer;
+  final String platform;
+  final String handledById;
+  final String handledByName;
+  final String saleType;
+  final String vaLevel;
+  final String coinTag;
+  final bool isScheme;
+  final String schemeName;
+  final num schemeValue;
+
+  /// The lead this sale closed, if any (its value is then not counted twice).
+  final String leadId;
+  final String notes;
+  final String createdBy;
+  final String createdByName;
+  final DateTime createdAt;
+
+  /// '' / 'pending' (waiting for the server), 'retry', 'sending', 'added'
+  /// or 'failed'.
+  final String sheetStatus;
+  final int? sheetRow;
+  final String sheetError;
+
+  const InstantSale({
+    required this.id,
+    required this.billNo,
+    required this.billDate,
+    required this.brand,
+    required this.saleValue,
+    required this.metal,
+    this.isCoin = false,
+    required this.product,
+    required this.detail,
+    required this.payment,
+    this.oldGold = false,
+    this.making = '',
+    this.isOffer = false,
+    required this.platform,
+    required this.handledById,
+    required this.handledByName,
+    required this.saleType,
+    this.vaLevel = 'full',
+    this.coinTag = '2',
+    this.isScheme = false,
+    this.schemeName = '',
+    this.schemeValue = 0,
+    this.leadId = '',
+    this.notes = '',
+    required this.createdBy,
+    required this.createdByName,
+    required this.createdAt,
+    this.sheetStatus = 'pending',
+    this.sheetRow,
+    this.sheetError = '',
+  });
+
+  bool get isGold => metal == 'Gold';
+  bool get onSheet => sheetStatus == 'added';
+  bool get sheetFailed => sheetStatus == 'failed';
+
+  /// The incentive % for this sale (null: a scheme member's, none paid).
+  double? get incentivePct => incentiveFor(
+        isScheme: isScheme,
+        isOffer: isOffer,
+        isCoin: isCoin,
+        saleType: saleType,
+        vaLevel: vaLevel,
+        coinTag: coinTag,
+      );
+
+  static double? incentiveFor({
+    required bool isScheme,
+    required bool isOffer,
+    required bool isCoin,
+    required String saleType,
+    String vaLevel = 'full',
+    String coinTag = '2',
+  }) {
+    if (isScheme) return null;
+    final oneToOne = saleType == 'One to one';
+    if (isOffer) return oneToOne ? 0.15 : 0.05;
+    if (isCoin) {
+      switch (coinTag) {
+        case '2':
+          return 0.15;
+        case '1.5':
+          return 0.05;
+        default:
+          return 0;
+      }
+    }
+    if (!oneToOne) return 0.15;
+    switch (vaLevel) {
+      case 'full':
+        return 0.5;
+      case 'changed':
+        return 0.35;
+      case 'more':
+        return 0.15;
+      case 'reference':
+        return 0.15;
+      default:
+        return 0; // marginal
+    }
+  }
+
+  /// The sale value before GST, to two places.
+  double get withoutGst => (saleValue * withoutGstFactor * 100).round() / 100;
+
+  /// What the person earns on it, in whole rupees (as the sheet rounds down).
+  int get earn {
+    final p = incentivePct;
+    if (p == null) return 0;
+    return (withoutGst * p / 100 + 1e-9).floor();
+  }
+
+  static String pctText(double p) {
+    final s = p.toStringAsFixed(2);
+    return '$s%';
+  }
+
+  static String _dm(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+
+  String get vaText {
+    if (!isGold) return 'Nil';
+    final m = making.trim();
+    if (m.isEmpty) return 'Nil';
+    return '${m.endsWith('%') ? m : '$m%'}${isOffer ? ' (Offer)' : ''}';
+  }
+
+  String get mcText {
+    if (isGold) return 'Nil';
+    final m = making.trim();
+    if (m.isEmpty) return 'Nil';
+    return 'Rs. $m / g${isOffer ? ' (Offer)' : ''}';
+  }
+
+  String get paymentText => oldGold ? '$payment (old Gold)' : payment;
+
+  String get schemeText => isScheme ? 'Yes${schemeName.trim().isEmpty ? '' : ' (${schemeName.trim()})'}' : 'No';
+
+  /// The row for the sheet, columns C to T (Bill No … Earn Value). The
+  /// server puts the next S.No in column B.
+  List<Object> get sheetCells {
+    final p = incentivePct;
+    return [
+      billNo,
+      _dm(billDate),
+      brand,
+      saleValue,
+      schemeText,
+      isScheme ? schemeValue : 'No',
+      product,
+      detail,
+      paymentText,
+      vaText,
+      mcText,
+      platform,
+      handledByName.split(' ').first,
+      isScheme ? '' : saleType,
+      p == null ? '' : pctText(p),
+      saleValue,
+      withoutGst,
+      p == null ? '' : earn,
+    ];
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'billNo': billNo,
+        'billDate': billDate.toIso8601String(),
+        'brand': brand,
+        'saleValue': saleValue,
+        'metal': metal,
+        'isCoin': isCoin,
+        'product': product,
+        'detail': detail,
+        'payment': payment,
+        'oldGold': oldGold,
+        'making': making,
+        'isOffer': isOffer,
+        'platform': platform,
+        'handledById': handledById,
+        'handledByName': handledByName,
+        'saleType': saleType,
+        'vaLevel': vaLevel,
+        'coinTag': coinTag,
+        'isScheme': isScheme,
+        'schemeName': schemeName,
+        'schemeValue': schemeValue,
+        'leadId': leadId,
+        'notes': notes,
+        'createdBy': createdBy,
+        'createdByName': createdByName,
+        'createdAt': createdAt.toIso8601String(),
+        'incentivePct': incentivePct,
+        'earn': earn,
+        'sheetCells': sheetCells,
+        'sheetStatus': sheetStatus,
+        if (sheetRow != null) 'sheetRow': sheetRow,
+        'sheetError': sheetError,
+      };
+
+  static num _n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+
+  factory InstantSale.fromMap(Map<String, dynamic> m) => InstantSale(
+        id: '${m['id'] ?? ''}',
+        billNo: '${m['billNo'] ?? ''}',
+        billDate: DateTime.tryParse('${m['billDate'] ?? ''}') ?? DateTime.now(),
+        brand: '${m['brand'] ?? 'MN Jewel Park'}',
+        saleValue: _n(m['saleValue']),
+        metal: '${m['metal'] ?? 'Gold'}',
+        isCoin: m['isCoin'] == true,
+        product: '${m['product'] ?? ''}',
+        detail: '${m['detail'] ?? 'Ready Stock'}',
+        payment: '${m['payment'] ?? ''}',
+        oldGold: m['oldGold'] == true,
+        making: '${m['making'] ?? ''}',
+        isOffer: m['isOffer'] == true,
+        platform: '${m['platform'] ?? ''}',
+        handledById: '${m['handledById'] ?? ''}',
+        handledByName: '${m['handledByName'] ?? ''}',
+        saleType: '${m['saleType'] ?? 'One to one'}',
+        vaLevel: '${m['vaLevel'] ?? 'full'}',
+        coinTag: '${m['coinTag'] ?? '2'}',
+        isScheme: m['isScheme'] == true,
+        schemeName: '${m['schemeName'] ?? ''}',
+        schemeValue: _n(m['schemeValue']),
+        leadId: '${m['leadId'] ?? ''}',
+        notes: '${m['notes'] ?? ''}',
+        createdBy: '${m['createdBy'] ?? ''}',
+        createdByName: '${m['createdByName'] ?? ''}',
+        createdAt: DateTime.tryParse('${m['createdAt'] ?? ''}') ?? DateTime.now(),
+        sheetStatus: '${m['sheetStatus'] ?? 'pending'}',
+        sheetRow: m['sheetRow'] is num ? (m['sheetRow'] as num).toInt() : null,
+        sheetError: '${m['sheetError'] ?? ''}',
+      );
+}

@@ -551,6 +551,16 @@ class KonarContribution {
   final int ordersDone;
   final int designsDelivered;
   final int dutiesDone;
+
+  /// Their leads converted to a sale this month.
+  final int conversions;
+
+  /// Sales they handled (Instant Sale) this month, and their value.
+  final int sales;
+  final num salesValue;
+
+  /// Incentive earned on those sales (₹).
+  final int earn;
   const KonarContribution({
     required this.empId,
     required this.name,
@@ -559,9 +569,26 @@ class KonarContribution {
     this.ordersDone = 0,
     this.designsDelivered = 0,
     this.dutiesDone = 0,
+    this.conversions = 0,
+    this.sales = 0,
+    this.salesValue = 0,
+    this.earn = 0,
   });
 
-  int get total => stepsDone + leadsAdded + ordersDone + designsDelivered + dutiesDone;
+  int get total => stepsDone + leadsAdded + ordersDone + designsDelivered + dutiesDone + conversions + sales;
+
+  /// Ranks people by what they sold: conversions (with sales), then leads,
+  /// then everything else.
+  static int byResults(KonarContribution a, KonarContribution b) {
+    int c(int x, int y) => y.compareTo(x);
+    final r = c(a.conversions + a.sales, b.conversions + b.sales);
+    if (r != 0) return r;
+    final v = b.salesValue.compareTo(a.salesValue);
+    if (v != 0) return v;
+    final l = c(a.leadsAdded, b.leadsAdded);
+    if (l != 0) return l;
+    return c(a.total, b.total);
+  }
 }
 
 /// Targets and settings the CEO / OTM can change (app_settings/konar).
@@ -569,6 +596,7 @@ class KonarSettings {
   /// Monthly targets from the Konar book.
   static const defaultTargets = <String, num>{
     'sales_value': 5000000,
+    'sales_orders': 100,
     'content_reels': 30,
     'product_reels': 20,
     'stories': 90,
