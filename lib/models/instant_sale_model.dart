@@ -91,6 +91,7 @@ class InstantSale {
   /// '' / 'pending' (waiting for the server), 'retry', 'sending', 'added'
   /// or 'failed'.
   final String sheetStatus;
+  final String sheetTab;
   final int? sheetRow;
   final String sheetError;
 
@@ -123,6 +124,7 @@ class InstantSale {
     required this.createdByName,
     required this.createdAt,
     this.sheetStatus = 'pending',
+    this.sheetTab = '',
     this.sheetRow,
     this.sheetError = '',
   });
@@ -270,6 +272,7 @@ class InstantSale {
         'earn': earn,
         'sheetCells': sheetCells,
         'sheetStatus': sheetStatus,
+        'sheetTab': sheetTab,
         if (sheetRow != null) 'sheetRow': sheetRow,
         'sheetError': sheetError,
       };
@@ -305,6 +308,119 @@ class InstantSale {
         createdByName: '${m['createdByName'] ?? ''}',
         createdAt: DateTime.tryParse('${m['createdAt'] ?? ''}') ?? DateTime.now(),
         sheetStatus: '${m['sheetStatus'] ?? 'pending'}',
+        sheetTab: '${m['sheetTab'] ?? ''}',
+        sheetRow: m['sheetRow'] is num ? (m['sheetRow'] as num).toInt() : null,
+        sheetError: '${m['sheetError'] ?? ''}',
+      );
+}
+
+/// One scheme joining typed on the Instant Sale page (Schemes). The server
+/// adds it as a row on that month's "Schemes <Month> <Year>" tab (made from
+/// the team's scheme sheet).
+class InstantScheme {
+  static const oneTimeDeposit = 'One Time Deposit';
+  static const schemes = [oneTimeDeposit, 'Monthly Scheme (New)', 'Monthly Scheme (Old)'];
+  static const payments = ['App', 'Cash', 'UPI', 'Bank Transfer', 'Card'];
+
+  final String id;
+  final String billNo;
+  final DateTime date;
+  final String scheme;
+
+  /// One-time deposit: grams of gold.
+  final num grams;
+
+  /// Monthly scheme: the amount (₹).
+  final num amount;
+  final String payment;
+  final String platform;
+  final String handledById;
+  final String handledByName;
+  final String notes;
+  final String createdBy;
+  final String createdByName;
+  final DateTime createdAt;
+  final String sheetStatus;
+  final String sheetTab;
+  final int? sheetRow;
+  final String sheetError;
+
+  const InstantScheme({
+    required this.id,
+    required this.billNo,
+    required this.date,
+    required this.scheme,
+    this.grams = 0,
+    this.amount = 0,
+    required this.payment,
+    required this.platform,
+    required this.handledById,
+    required this.handledByName,
+    this.notes = '',
+    required this.createdBy,
+    required this.createdByName,
+    required this.createdAt,
+    this.sheetStatus = 'pending',
+    this.sheetTab = '',
+    this.sheetRow,
+    this.sheetError = '',
+  });
+
+  bool get isDeposit => scheme == oneTimeDeposit;
+  bool get onSheet => sheetStatus == 'added';
+  bool get sheetFailed => sheetStatus == 'failed';
+
+  /// "80.230 g" for a deposit, the amount for a monthly scheme.
+  Object get valueCell => isDeposit ? '${grams.toStringAsFixed(3)} g' : amount;
+
+  static String _dmy(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  /// Columns C to J (Bill No … Notes); the server puts the S.No in B.
+  List<Object> get sheetCells =>
+      [billNo, _dmy(date), scheme, valueCell, payment, platform, handledByName.split(' ').first, notes];
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'billNo': billNo,
+        'date': date.toIso8601String(),
+        'scheme': scheme,
+        'grams': grams,
+        'amount': amount,
+        'payment': payment,
+        'platform': platform,
+        'handledById': handledById,
+        'handledByName': handledByName,
+        'notes': notes,
+        'createdBy': createdBy,
+        'createdByName': createdByName,
+        'createdAt': createdAt.toIso8601String(),
+        'sheetCells': sheetCells,
+        'sheetStatus': sheetStatus,
+        'sheetTab': sheetTab,
+        if (sheetRow != null) 'sheetRow': sheetRow,
+        'sheetError': sheetError,
+      };
+
+  static num _n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+
+  factory InstantScheme.fromMap(Map<String, dynamic> m) => InstantScheme(
+        id: '${m['id'] ?? ''}',
+        billNo: '${m['billNo'] ?? ''}',
+        date: DateTime.tryParse('${m['date'] ?? ''}') ?? DateTime.now(),
+        scheme: '${m['scheme'] ?? oneTimeDeposit}',
+        grams: _n(m['grams']),
+        amount: _n(m['amount']),
+        payment: '${m['payment'] ?? 'App'}',
+        platform: '${m['platform'] ?? ''}',
+        handledById: '${m['handledById'] ?? ''}',
+        handledByName: '${m['handledByName'] ?? ''}',
+        notes: '${m['notes'] ?? ''}',
+        createdBy: '${m['createdBy'] ?? ''}',
+        createdByName: '${m['createdByName'] ?? ''}',
+        createdAt: DateTime.tryParse('${m['createdAt'] ?? ''}') ?? DateTime.now(),
+        sheetStatus: '${m['sheetStatus'] ?? 'pending'}',
+        sheetTab: '${m['sheetTab'] ?? ''}',
         sheetRow: m['sheetRow'] is num ? (m['sheetRow'] as num).toInt() : null,
         sheetError: '${m['sheetError'] ?? ''}',
       );

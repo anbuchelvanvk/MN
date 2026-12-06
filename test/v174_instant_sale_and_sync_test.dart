@@ -186,7 +186,6 @@ void main() {
       expect(out.totalSalesActual, 64000);
       expect(out.salesOrdersActual, 3);
       expect(out.gokulSales, 55000, reason: 'OSH');
-      expect(out.gokulSchemes, 5000);
       expect(out.kaaviyaSales, 9000, reason: 'OS1');
       expect(out.totalSalesTarget, k.settings.target('sales_value'));
       expect(out.salesOrdersTarget, k.settings.target('sales_orders'));

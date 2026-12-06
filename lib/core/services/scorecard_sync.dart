@@ -15,7 +15,9 @@ import 'daily_scorecard_service.dart';
 /// numbers for what they both track:
 ///  * sales value and sales orders come from the app (Instant Sales plus
 ///    leads converted without one), with the Konar targets;
-///  * each sales person's sales and scheme value come from their sales;
+///  * each sales person's sales come from their sales; scheme joinings
+///    (Instant Sale > Schemes) fill one-time deposits (g), monthly scheme
+///    value and each person's schemes (₹) and gold (g);
 ///  * reels, stories, carousels, listings and blogs are the larger of what
 ///    the published daily scorecards say and what the app counted from
 ///    finished connected to-dos (so neither page shows less than the other).
@@ -41,13 +43,23 @@ class ScorecardSync {
     'totalSalesActual',
     'salesOrdersActual',
     'gokulSales',
-    'gokulSchemes',
     'kaaviyaSales',
-    'kaaviyaSchemes',
     'nishaSales',
-    'nishaSchemes',
     'ashaSales',
+  };
+
+  /// Monthly scorecard fields the scheme joinings fill.
+  static const schemeFields = {
+    'schemeConversionsActual',
+    'monthlySchemeActual',
+    'gokulSchemes',
+    'gokulGold',
+    'kaaviyaSchemes',
+    'kaaviyaGold',
+    'nishaSchemes',
+    'nishaGold',
     'ashaSchemes',
+    'ashaGold',
   };
 
   /// Monthly scorecard performance slot -> role.
@@ -63,15 +75,28 @@ class ScorecardSync {
 
     // Sales: from the app once it has any sale this month (older months keep
     // what was typed).
+    String? slotPerson(String role) =>
+        k.eco.allEmployees.where((x) => EcosystemProvider.workflowRoleOf(x) == role).firstOrNull?.id;
     if (k.hasSalesIn(month)) {
       m['totalSalesActual'] = k.salesValueIn(month).toDouble();
       m['salesOrdersActual'] = k.salesCountIn(month);
       for (final e in slotRoles.entries) {
-        final who = k.eco.allEmployees.where((x) => EcosystemProvider.workflowRoleOf(x) == e.value).firstOrNull;
+        final who = slotPerson(e.value);
         if (who == null) continue;
-        final (sales, schemes) = k.personSales(who.id, month);
+        final (sales, _) = k.personSales(who, month);
         m['${e.key}Sales'] = sales.toDouble();
-        m['${e.key}Schemes'] = schemes.toDouble();
+      }
+    }
+    if (k.hasSchemesIn(month)) {
+      final (grams, amount) = k.schemeTotalsIn(month);
+      m['schemeConversionsActual'] = grams.toDouble();
+      m['monthlySchemeActual'] = amount.toDouble();
+      for (final e in slotRoles.entries) {
+        final who = slotPerson(e.value);
+        if (who == null) continue;
+        final (g, a) = k.schemeTotalsIn(month, empId: who);
+        m['${e.key}Schemes'] = a.toDouble();
+        m['${e.key}Gold'] = g.toDouble();
       }
     }
     if (!keep.contains('totalSalesTarget')) m['totalSalesTarget'] = (metrics['sales_value']?.target ?? 0).toDouble();

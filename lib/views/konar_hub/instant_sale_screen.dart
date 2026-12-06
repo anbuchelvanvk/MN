@@ -12,112 +12,201 @@ import '../../providers/konar_store.dart';
 import '../shell/role_hub_widgets.dart';
 import 'online_team_hub.dart';
 
-/// The sales typed on the Instant Sale page and whether each reached the
-/// sale sheet.
-class InstantSaleScreen extends StatelessWidget {
-  const InstantSaleScreen({super.key});
+/// The sales and scheme joinings typed on the Instant Sale page and whether
+/// each reached the sheet (each month on its own tab).
+class InstantSaleScreen extends StatefulWidget {
+  /// 0: sales, 1: schemes.
+  final int initialTab;
+  const InstantSaleScreen({super.key, this.initialTab = 0});
+
+  @override
+  State<InstantSaleScreen> createState() => _InstantSaleScreenState();
+}
+
+class _InstantSaleScreenState extends State<InstantSaleScreen> {
+  late int _tab = widget.initialTab;
 
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final k = eco.konar;
     final now = DateTime.now();
-    final month = k.salesIn(DateTime(now.year, now.month));
-    final value = month.fold<num>(0, (s, x) => s + x.saleValue);
-    final failed = k.instantSales.where((s) => s.sheetFailed).length;
+    final thisMonth = DateTime(now.year, now.month);
+    final mon = konarMonths[now.month - 1];
+    final sales = _tab == 0;
+    final monthSales = k.salesIn(thisMonth);
+    final (grams, amount) = k.schemeTotalsIn(thisMonth);
+    final failedSales = k.instantSales.where((s) => s.sheetFailed).toList();
+    final failedSchemes = k.instantSchemes.where((s) => s.sheetFailed).toList();
+    final failed = sales ? failedSales.length : failedSchemes.length;
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'Instant Sale', subtitle: 'Straight to the Team Score sheet'),
+      appBar: const MnAppBar(title: 'Instant Sale', subtitle: "Straight to this month's sheet"),
       floatingActionButton: k.canAddInstantSale
           ? FloatingActionButton.extended(
-              key: const Key('instant_sale_add'),
-              onPressed: () => openHubScreen(context, const InstantSaleFormScreen()),
+              key: Key(sales ? 'instant_sale_add' : 'instant_scheme_add'),
+              heroTag: null,
+              onPressed: () =>
+                  openHubScreen(context, sales ? const InstantSaleFormScreen() : const InstantSchemeFormScreen()),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add a sale'),
+              label: Text(sales ? 'Add a sale' : 'Add a scheme'),
             )
           : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
         children: [
-          KitMiniStatRow([
-            KitMiniStat(value: '${month.length}', label: '${konarMonths[now.month - 1]} sales', color: const Color(0xFF059669)),
-            KitMiniStat(value: konarNumber(value, unit: '₹'), label: 'Value', color: AppColors.primary),
-          ]),
+          KitChoiceChips(
+            key: const Key('instant_tabs'),
+            labels: const ['Sales', 'Schemes'],
+            selected: _tab,
+            counts: [k.instantSales.length, k.instantSchemes.length],
+            onSelected: (i) => setState(() => _tab = i),
+          ),
+          const SizedBox(height: 12),
+          if (sales)
+            KitMiniStatRow([
+              KitMiniStat(value: '${monthSales.length}', label: '$mon sales', color: const Color(0xFF059669)),
+              KitMiniStat(
+                  value: konarNumber(monthSales.fold<num>(0, (s, x) => s + x.saleValue), unit: '₹'),
+                  label: 'Value',
+                  color: AppColors.primary),
+            ])
+          else
+            KitMiniStatRow([
+              KitMiniStat(value: '${grams.toStringAsFixed(3)} g', label: '$mon deposits', color: const Color(0xFFD97706)),
+              KitMiniStat(value: konarNumber(amount, unit: '₹'), label: 'Monthly schemes', color: AppColors.primary),
+            ]),
           if (failed > 0) ...[
             const SizedBox(height: 10),
             HubAlertBanner(
               icon: Icons.sync_problem_rounded,
               color: const Color(0xFFDC2626),
-              title: '$failed sale${failed == 1 ? '' : 's'} not on the sheet yet',
+              title: '$failed ${sales ? 'sale' : 'scheme'}${failed == 1 ? '' : 's'} not on the sheet yet',
               subtitle: 'Saved in the app. Tap "Try again" on each.',
               actionLabel: 'Retry all',
               onAction: () {
-                for (final s in k.instantSales.where((s) => s.sheetFailed).toList()) {
-                  k.retrySaleSheet(s.id);
+                if (sales) {
+                  for (final s in failedSales) {
+                    k.retrySaleSheet(s.id);
+                  }
+                } else {
+                  for (final s in failedSchemes) {
+                    k.retrySchemeSheet(s.id);
+                  }
                 }
               },
             ),
           ],
           const SizedBox(height: 14),
-          const KitSectionHeader('Sales', subtitle: 'Newest bill first'),
+          KitSectionHeader(sales ? 'Sales' : 'Schemes', subtitle: 'Newest first'),
           const SizedBox(height: 8),
-          if (k.instantSales.isEmpty)
+          if (sales && k.instantSales.isEmpty)
             const KitEmptyState(
                 icon: Icons.point_of_sale_rounded, title: 'No sale yet', message: 'Tap "Add a sale" after billing.'),
-          for (final s in k.instantSales.take(100)) _SaleCard(sale: s),
+          if (!sales && k.instantSchemes.isEmpty)
+            const KitEmptyState(
+                icon: Icons.savings_rounded, title: 'No scheme yet', message: 'Tap "Add a scheme" when someone joins.'),
+          if (sales)
+            for (final s in k.instantSales.take(100))
+              _RecordCard(
+                id: s.id,
+                kind: 'sale',
+                title: '${s.product} · ${s.brand}',
+                value: konarNumber(s.saleValue, unit: '₹'),
+                line: 'Bill ${s.billNo} · ${s.billDate.day} ${konarMonths[s.billDate.month - 1]} · ${s.handledByName}'
+                    ' · ${s.platform} · '
+                    '${s.incentivePct == null ? 'scheme' : '${InstantSale.pctText(s.incentivePct!)} = ₹${s.earn}'}',
+                status: s.sheetStatus,
+                tab: s.sheetTab,
+                row: s.sheetRow,
+                error: s.sheetError,
+                onRetry: () => k.retrySaleSheet(s.id),
+              )
+          else
+            for (final s in k.instantSchemes.take(100))
+              _RecordCard(
+                id: s.id,
+                kind: 'scheme',
+                title: s.scheme,
+                value: s.isDeposit ? '${s.grams.toStringAsFixed(3)} g' : konarNumber(s.amount, unit: '₹'),
+                line: '${s.billNo} · ${s.date.day} ${konarMonths[s.date.month - 1]} · ${s.handledByName}'
+                    ' · ${s.payment} · ${s.platform}',
+                status: s.sheetStatus,
+                tab: s.sheetTab,
+                row: s.sheetRow,
+                error: s.sheetError,
+                onRetry: () => k.retrySchemeSheet(s.id),
+              ),
         ],
       ),
     );
   }
 }
 
-class _SaleCard extends StatelessWidget {
-  final InstantSale sale;
-  const _SaleCard({required this.sale});
+class _RecordCard extends StatelessWidget {
+  final String id;
+  final String kind;
+  final String title;
+  final String value;
+  final String line;
+  final String status;
+  final String tab;
+  final int? row;
+  final String error;
+  final String? Function() onRetry;
+  const _RecordCard({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.value,
+    required this.line,
+    required this.status,
+    required this.tab,
+    required this.row,
+    required this.error,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final s = sale;
-    final (label, color) = switch (s.sheetStatus) {
-      'added' => ('On the sheet${s.sheetRow == null ? '' : ' · row ${s.sheetRow}'}', const Color(0xFF059669)),
+    final (label, color) = switch (status) {
+      'added' => (
+          'On the sheet${tab.isEmpty ? '' : ' · $tab'}${row == null ? '' : ' · row $row'}',
+          const Color(0xFF059669)
+        ),
       'failed' => ('Not on the sheet', const Color(0xFFDC2626)),
       _ => ('Sending to the sheet…', const Color(0xFFD97706)),
     };
-    final p = s.incentivePct;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: KitCard(
-        key: Key('sale_${s.id}'),
+        key: Key('${kind}_$id'),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Expanded(child: Text('${s.product} · ${s.brand}', style: kitTitle(14))),
-                Text(konarNumber(s.saleValue, unit: '₹'), style: kitTitle(14)),
+                Expanded(child: Text(title, style: kitTitle(14))),
+                Text(value, style: kitTitle(14)),
               ],
             ),
             const SizedBox(height: 2),
-            Text(
-              'Bill ${s.billNo} · ${s.billDate.day} ${konarMonths[s.billDate.month - 1]} · ${s.handledByName} · ${s.platform}'
-              ' · ${p == null ? 'scheme' : '${InstantSale.pctText(p)} = ₹${s.earn}'}',
-              style: kitBody(12),
-            ),
+            Text(line, style: kitBody(12)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                KitPill(label, color, key: Key('sale_status_${s.id}')),
-                if (s.sheetFailed && s.sheetError.isNotEmpty)
-                  Text(s.sheetError, style: kitBody(11.5).copyWith(color: const Color(0xFFDC2626))),
-                if (s.sheetFailed)
+                KitPill(label, color, key: Key('${kind}_status_$id')),
+                if (status == 'failed' && error.isNotEmpty)
+                  Text(error, style: kitBody(11.5).copyWith(color: const Color(0xFFDC2626))),
+                if (status == 'failed')
                   TextButton.icon(
-                    key: Key('sale_retry_${s.id}'),
+                    key: Key('${kind}_retry_$id'),
                     onPressed: () {
-                      final err = context.read<EcosystemProvider>().konar.retrySaleSheet(s.id);
+                      final err = onRetry();
                       ScaffoldMessenger.of(context)
                           .showSnackBar(SnackBar(content: Text(err ?? 'Sending it to the sheet again.')));
                     },
@@ -543,6 +632,182 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           const SizedBox(height: 16),
           FilledButton.icon(
             key: const Key('sale_update'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+            onPressed: _submit,
+            icon: const Icon(Icons.cloud_upload_rounded),
+            label: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The questions for one scheme joining (the team's scheme sheet).
+class InstantSchemeFormScreen extends StatefulWidget {
+  const InstantSchemeFormScreen({super.key});
+
+  @override
+  State<InstantSchemeFormScreen> createState() => _InstantSchemeFormScreenState();
+}
+
+class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
+  final _bill = TextEditingController();
+  final _value = TextEditingController();
+  final _notes = TextEditingController();
+  String _handler = '';
+  String _scheme = InstantScheme.schemes.first;
+  DateTime _date = DateTime.now();
+  String _payment = InstantScheme.payments.first;
+  String _platform = 'WhatsApp';
+
+  @override
+  void initState() {
+    super.initState();
+    final eco = context.read<EcosystemProvider>();
+    final handlers = eco.konar.saleHandlers;
+    final me = eco.currentEmployee.id;
+    _handler = handlers.any((e) => e.id == me) ? me : (handlers.isEmpty ? '' : handlers.first.id);
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_bill, _value, _notes]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  bool get _deposit => _scheme == InstantScheme.oneTimeDeposit;
+
+  void _submit() {
+    final eco = context.read<EcosystemProvider>();
+    final v = num.tryParse(_value.text.replaceAll(',', '').trim()) ?? 0;
+    final err = eco.konar.addSchemeSale(InstantScheme(
+      id: '',
+      billNo: _bill.text.trim(),
+      date: DateTime(_date.year, _date.month, _date.day),
+      scheme: _scheme,
+      grams: _deposit ? v : 0,
+      amount: _deposit ? 0 : v,
+      payment: _payment,
+      platform: _platform,
+      handledById: _handler,
+      handledByName: '',
+      notes: _notes.text.trim(),
+      createdBy: eco.currentEmployee.id,
+      createdByName: eco.currentEmployee.name,
+      createdAt: DateTime.now(),
+    ));
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), key: const Key('instant_scheme_error')));
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved. Adding it to the sheet now.')));
+    Navigator.pop(context);
+  }
+
+  Widget _q(String label, Widget child) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [Text(label, style: kitTitle(13)), const SizedBox(height: 6), child],
+        ),
+      );
+
+  Widget _chips(String keyPrefix, List<String> options, String selected, ValueChanged<String> onPick) => Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final o in options)
+            ChoiceChip(
+              key: Key('${keyPrefix}_$o'),
+              label: Text(o),
+              selected: selected == o,
+              onSelected: (_) => setState(() => onPick(o)),
+            ),
+        ],
+      );
+
+  InputDecoration _box(String hint, {String? prefix, String? suffix}) => InputDecoration(
+        hintText: hint,
+        prefixText: prefix,
+        suffixText: suffix,
+        isDense: true,
+        filled: true,
+        fillColor: Colors.white,
+        border: const OutlineInputBorder(),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final handlers = context.watch<EcosystemProvider>().konar.saleHandlers;
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: const MnAppBar(title: 'New scheme', subtitle: 'Fill it in, then Update'),
+      body: ListView(
+        key: const Key('instant_scheme_form'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        children: [
+          _q(
+            'Handled by',
+            DropdownButtonFormField<String>(
+              key: const Key('scheme_handler'),
+              value: handlers.any((e) => e.id == _handler) ? _handler : null,
+              isExpanded: true,
+              decoration: _box('Who brought them in'),
+              items: [
+                for (final e in handlers)
+                  DropdownMenuItem(value: e.id, child: Text('${e.name} · ${EcosystemProvider.workflowRoleOf(e)}')),
+              ],
+              onChanged: (v) => setState(() => _handler = v ?? ''),
+            ),
+          ),
+          _q('Scheme', _chips('scheme_type', InstantScheme.schemes, _scheme, (v) => _scheme = v)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _q(
+                  'Bill / receipt No',
+                  TextField(key: const Key('scheme_bill'), controller: _bill, decoration: _box('e.g. OGE - 179')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _q(
+                  'Date',
+                  OutlinedButton.icon(
+                    key: const Key('scheme_date'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), backgroundColor: Colors.white),
+                    onPressed: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(
+                          context: context, initialDate: _date, firstDate: DateTime(now.year - 1), lastDate: now);
+                      if (picked != null) setState(() => _date = picked);
+                    },
+                    icon: const Icon(Icons.event_rounded, size: 18),
+                    label: Text('${_date.day} ${konarMonths[_date.month - 1]} ${_date.year}'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          _q(
+            _deposit ? 'Gold deposited (grams)' : 'Scheme amount',
+            TextField(
+              key: const Key('scheme_value'),
+              controller: _value,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+              decoration: _deposit ? _box('e.g. 56.000', suffix: 'g') : _box('e.g. 5000', prefix: '₹ '),
+            ),
+          ),
+          _q('Mode of payment', _chips('scheme_payment', InstantScheme.payments, _payment, (v) => _payment = v)),
+          _q('Which platform', _chips('scheme_platform', InstantSale.platforms, _platform, (v) => _platform = v)),
+          _q('Notes', TextField(key: const Key('scheme_notes'), controller: _notes, maxLines: 2, decoration: _box('Optional'))),
+          FilledButton.icon(
+            key: const Key('scheme_update'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             onPressed: _submit,
             icon: const Icon(Icons.cloud_upload_rounded),

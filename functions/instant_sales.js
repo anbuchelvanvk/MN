@@ -1,9 +1,21 @@
-// Instant Sale: a sale saved in the app (instant_sales/{id}) is added as a
-// row on the "Team Score" tab of the online team's sale sheet, just above
-// its "Total" row (so the sheet's totals take it in), with the next S.No.
-// The app works the row out (sheetCells: Bill No … Earn Value); this only
-// places it. The sale's sheetStatus becomes 'added' (with the row number) or
-// 'failed' (with the reason), and the app's "Try again" sets it to 'retry'.
+// Instant Sale: sales and scheme joinings saved in the app are added as rows
+// on the online team's sale sheet, each on its month's own tab.
+//
+//  * instant_sales/{id}  -> tab "<Month> <Year>" (e.g. "December 2026"),
+//    made from the "Team Score" tab the first time (its sale rows cleared,
+//    its title set to the month). The "Team Score" tab itself is used for
+//    the month its title names (October 2026).
+//  * scheme_sales/{id}   -> tab "Schemes <Month> <Year>", made from the
+//    scheme tab ("Sheet16").
+//
+// A row goes just above the tab's "Total" row with the next S.No. After
+// each row the Total row (and, on sale tabs, the summary at the top and each
+// person's earn under Total) is set to formulas that cover every row, so
+// they stay right as rows are added.
+//
+// The app works the row out (sheetCells, from column C); this places it.
+// The record's sheetStatus becomes 'added' (with the tab and row) or
+// 'failed' (with the reason); the app's "Try again" sets it to 'retry'.
 //
 // The sheet must be shared (Editor) with this function's service account,
 // and the Google Sheets API must be on for the project.
@@ -12,8 +24,26 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { GoogleAuth } = require('google-auth-library');
 
 const SHEET_ID = '1pXI4Ky2QSekEPefqIltEiEpBIKt3WEfkIh6SazuCaEw';
-const TAB_GID = 0; // "Team Score"
 const API = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+  'November', 'December'];
+
+const KINDS = {
+  sale: {
+    templateGid: 0, // "Team Score"
+    tabName: (m, y) => `${MONTHS[m]} ${y}`,
+    cells: 18, // C (Bill No) .. T (Earn Value)
+    lastCol: 'T',
+    sameRow: (r, cells) => clean(r[2]) === clean(cells[0]) && clean(r[4]) === clean(cells[2]),
+  },
+  scheme: {
+    templateGid: 1833568072, // "Sheet16" (TEAM SCHEME PERFORMANCE)
+    tabName: (m, y) => `Schemes ${MONTHS[m]} ${y}`,
+    cells: 8, // C (Bill No) .. J (Notes)
+    lastCol: 'J',
+    sameRow: (r, cells) => clean(r[2]) === clean(cells[0]) && clean(r[4]) === clean(cells[2]),
+  },
+};
 
 let _client;
 async function client() {
@@ -24,113 +54,266 @@ async function client() {
 }
 
 const clean = (v) => String(v ?? '').trim().toLowerCase();
+const isTotal = (r) => [1, 2, 3, 4].some((i) => clean((r || [])[i]) === 'total');
 
 /**
- * Where a new sale goes on a tab's rows (as the Sheets API returns them,
- * row 0 = sheet row 1): the index of the "Total" row under the sale table
- * (the new row is put there, pushing Total down), and the next S.No.
- * Columns: A blank, B S.No, C Bill No, D Bill Date, E Brand, …
+ * Where a new row goes on a tab's rows (as the Sheets API returns them,
+ * row 0 = sheet row 1): the header row ("S.No / Bill No"), the index of the
+ * "Total" row under it (the new row is put there, pushing Total down), and
+ * the next S.No. Columns: A blank, B S.No, C Bill No, ...
  */
 function placeRow(rows) {
-  const header = rows.findIndex((r) => clean(r[1]) === 's.no' && clean(r[2]) === 'bill no');
-  if (header === -1) throw new Error('The "S.No / Bill No" header row was not found on the Team Score tab.');
+  const header = rows.findIndex((r) => clean((r || [])[1]) === 's.no' && clean((r || [])[2]) === 'bill no');
+  if (header === -1) throw new Error('The "S.No / Bill No" header row was not found on the tab.');
   let total = -1;
   let lastNo = 0;
   let lastData = header;
   for (let i = header + 1; i < rows.length; i++) {
     const r = rows[i] || [];
-    if (clean(r[4]) === 'total' || clean(r[3]) === 'total' || clean(r[2]) === 'total') {
+    if (isTotal(r)) {
       total = i;
       break;
     }
     const n = Number(String(r[1] ?? '').trim());
-    if (String(r[2] ?? '').trim() !== '' || Number.isFinite(n) && n > 0) {
+    if (String(r[2] ?? '').trim() !== '' || (Number.isFinite(n) && n > 0)) {
       lastData = i;
       if (Number.isFinite(n) && n > lastNo) lastNo = n;
     }
   }
-  return { header, insertAt: total === -1 ? lastData + 1 : total, hasTotal: total !== -1, sno: lastNo + 1 };
+  const blank = (r) => (r || []).slice(1).every((v) => String(v ?? '').trim() === '');
+  // A blank row left above Total (e.g. a new month's tab) is filled first.
+  if (total !== -1 && lastData + 1 < total && blank(rows[lastData + 1])) {
+    return { header, total, insertAt: lastData + 1, insert: false, hasTotal: true, sno: lastNo + 1 };
+  }
+  return {
+    header, total, insertAt: total === -1 ? lastData + 1 : total, insert: total !== -1, hasTotal: total !== -1,
+    sno: lastNo + 1,
+  };
 }
 
 /**
- * The row to write for a sale with S.No [sno]: the bill date stays text
- * ("06/12", as typed on the sheet) instead of becoming a date.
+ * The row to write with S.No [sno]: a bill date like "06/12" or
+ * "06/12/2026" stays text instead of becoming a date.
  */
 function rowFor(sno, cells) {
   const out = [sno, ...cells];
-  if (typeof out[2] === 'string' && /^\d{1,2}\/\d{1,2}$/.test(out[2])) out[2] = `'${out[2]}`;
+  if (typeof out[2] === 'string' && /^\d{1,2}\/\d{1,2}(\/\d{2,4})?$/.test(out[2])) out[2] = `'${out[2]}`;
+  return out;
+}
+
+/** Whether the row is already on the tab (a retry after a timeout). */
+function alreadyOnSheet(rows, kind, cells) {
+  return rows.findIndex((r) => clean((r || [])[2]) !== '' && KINDS[kind].sameRow(r || [], cells));
+}
+
+const col = (i) => String.fromCharCode(65 + i);
+
+/**
+ * Formula cells (A1 -> formula) that keep a tab's totals right once its
+ * rows are sheet rows [first]..[last] and Total is on sheet row [totalRow].
+ *  * sale: Total B = count, F = sale value; the top summary's
+ *    "TOTAL SALES / ORDER" and "SALES ORDERS" values (the row under those
+ *    headings); each "<name> <earn>" line under Total (name in Q) = that
+ *    person's earn (T where Handle By, O, is the name).
+ *  * scheme: Total F = sum of the Value column (F) (the rupee schemes; grams
+ *    are text).
+ */
+function summaryCells(kind, rows, first, last, totalRow, shift = 1) {
+  const out = {};
+  if (kind === 'scheme') {
+    out[`F${totalRow}`] = `=SUM(F${first}:F${last})`;
+    return out;
+  }
+  out[`B${totalRow}`] = `=COUNTA(C${first}:C${last})`;
+  out[`F${totalRow}`] = `=SUM(F${first}:F${last})`;
+  const top = Math.min(rows.length, first - 2);
+  for (let i = 0; i < top; i++) {
+    const r = rows[i] || [];
+    r.forEach((v, j) => {
+      const h = clean(v);
+      if (h === 'total sales / order') out[`${col(j)}${i + 2}`] = `=SUM(F${first}:F${last})`;
+      if (h === 'sales orders') out[`${col(j)}${i + 2}`] = `=COUNTA(C${first}:C${last})`;
+    });
+  }
+  // Rows under Total moved down by [shift] (1 when a row was inserted).
+  for (let i = totalRow - shift; i < rows.length; i++) {
+    const r = rows[i] || [];
+    const name = String(r[16] ?? '').trim();
+    const at = i + 1 + shift;
+    if (name && /^[A-Za-z][A-Za-z .]*$/.test(name) && String(r[17] ?? '').trim() !== '') {
+      out[`R${at}`] = `=SUMIF(O${first}:O${last},Q${at},T${first}:T${last})`;
+    }
+  }
+  return out;
+}
+
+/** Title cells of a new month's sale tab: "<MONTH> MONTHLY SCORECARD" and
+ * "1st Dec to 31st Dec 2026, Total Score". */
+function titleCells(rows, month, year) {
+  const out = {};
+  const mon = MONTHS[month].slice(0, 3);
+  const last = new Date(year, month + 1, 0).getDate();
+  const sfx = last === 31 ? 'st' : 'th';
+  for (let i = 0; i < Math.min(rows.length, 6); i++) {
+    (rows[i] || []).forEach((v, j) => {
+      const s = String(v ?? '');
+      if (/monthly scorecard/i.test(s)) out[`${col(j)}${i + 1}`] = `${MONTHS[month].toUpperCase()} MONTHLY SCORECARD`;
+      else if (/total score/i.test(s)) out[`${col(j)}${i + 1}`] = `1st ${mon} to ${last}${sfx} ${mon} ${year}, Total Score`;
+    });
+  }
   return out;
 }
 
 /**
- * The Total row's count (column B) and sale value sum (column F), covering
- * every sale row (sheet rows [first]..[last]).
+ * On a month's sale tab, the scheme figures at the top follow that month's
+ * scheme tab: "SCHEME CONVERSIONS" = one-time deposit grams, "MONTHLY
+ * SCHEME" = monthly scheme value (the cell under each heading).
  */
-function totalCells(first, last) {
-  return { b: `=COUNTA(C${first}:C${last})`, f: `=SUM(F${first}:F${last})` };
-}
-
-/** Whether a bill is already on the tab (same bill number and brand). */
-function alreadyOnSheet(rows, billNo, brand) {
-  return rows.findIndex((r) => clean(r[2]) === clean(billNo) && clean(r[2]) !== '' && clean(r[4]) === clean(brand));
-}
-
-async function tabTitle(c) {
-  const res = await c.request({ url: `${API}?fields=sheets.properties` });
-  const tab = (res.data.sheets || []).find((s) => s.properties.sheetId === TAB_GID);
-  if (!tab) throw new Error('The Team Score tab was not found.');
-  return tab.properties.title;
-}
-
-async function appendSale(sale) {
-  const cells = Array.isArray(sale.sheetCells) ? sale.sheetCells : [];
-  if (cells.length !== 18) throw new Error('The sale has no sheet row.');
-  const c = await client();
-  const title = await tabTitle(c);
-  const range = encodeURIComponent(`'${title}'!A1:T2000`);
-  const res = await c.request({ url: `${API}/values/${range}?valueRenderOption=FORMATTED_VALUE` });
-  const rows = res.data.values || [];
-  const dup = alreadyOnSheet(rows, cells[0], cells[2]);
-  if (dup !== -1) return dup + 1; // already there (e.g. a retry after a timeout)
-  const { header, insertAt, hasTotal, sno } = placeRow(rows);
-  if (hasTotal) {
-    await c.request({
-      url: `${API}:batchUpdate`,
-      method: 'POST',
-      data: {
-        requests: [{
-          insertDimension: {
-            range: { sheetId: TAB_GID, dimension: 'ROWS', startIndex: insertAt, endIndex: insertAt + 1 },
-            inheritFromBefore: true,
-          },
-        }],
-      },
+function schemeLinkCells(rows, schemeTab) {
+  const out = {};
+  const ref = (colLetter) => `INDIRECT("'${schemeTab}'!${colLetter}4:${colLetter}2000")`;
+  for (let i = 0; i < Math.min(rows.length, 14); i++) {
+    (rows[i] || []).forEach((v, j) => {
+      const h = clean(v);
+      if (h === 'scheme conversions') {
+        out[`${col(j)}${i + 2}`] = `=IFERROR(TEXT(SUMPRODUCT((${ref('E')}="One Time Deposit")*` +
+          `IFERROR(VALUE(SUBSTITUTE(${ref('F')}," g","")),0)),"0.000")&" g","0.000 g")`;
+      }
+      if (h === 'monthly scheme') {
+        out[`${col(j)}${i + 2}`] = `=IFERROR(SUMIF(${ref('E')},"Monthly*",${ref('F')}),0)`;
+      }
     });
   }
-  const rowNo = insertAt + 1;
-  const target = encodeURIComponent(`'${title}'!B${rowNo}:T${rowNo}`);
+  return out;
+}
+
+/** Points the month's sale tab (when it is one of the app's month tabs) at
+ * the month's scheme tab. */
+async function linkSchemes(c, month, year) {
+  const meta = await c.request({ url: `${API}?fields=sheets.properties` });
+  const name = KINDS.sale.tabName(month, year);
+  const tab = (meta.data.sheets || []).map((x) => x.properties).find((t) => clean(t.title) === clean(name));
+  if (!tab) return;
+  const rows = await getRows(c, tab.title, 'T');
+  await setCells(c, tab.title, schemeLinkCells(rows, KINDS.scheme.tabName(month, year)));
+}
+
+async function getRows(c, title, lastCol) {
+  const range = encodeURIComponent(`'${title}'!A1:${lastCol}2000`);
+  const res = await c.request({ url: `${API}/values/${range}?valueRenderOption=FORMATTED_VALUE` });
+  return res.data.values || [];
+}
+
+async function setCells(c, title, cells) {
+  const data = Object.entries(cells).map(([a1, v]) => ({ range: `'${title}'!${a1}`, values: [[v]] }));
+  if (!data.length) return;
   await c.request({
-    url: `${API}/values/${target}?valueInputOption=USER_ENTERED`,
+    url: `${API}/values:batchUpdate`,
+    method: 'POST',
+    data: { valueInputOption: 'USER_ENTERED', data },
+  });
+}
+
+async function batch(c, requests) {
+  return c.request({ url: `${API}:batchUpdate`, method: 'POST', data: { requests } });
+}
+
+/** The month's tab for [kind] ({title, sheetId}), made from the template the
+ * first time. */
+async function monthTab(c, kind, month, year) {
+  const k = KINDS[kind];
+  const meta = await c.request({ url: `${API}?fields=sheets.properties` });
+  const tabs = (meta.data.sheets || []).map((s) => s.properties);
+  const template = tabs.find((t) => t.sheetId === k.templateGid);
+  if (!template) throw new Error(`The ${kind === 'sale' ? 'Team Score' : 'scheme'} tab was not found.`);
+  const name = k.tabName(month, year);
+  const existing = tabs.find((t) => clean(t.title) === clean(name));
+  if (existing) return existing;
+
+  // The Team Score tab is the month its title names.
+  if (kind === 'sale') {
+    const head = await getRows(c, template.title, 'T');
+    const title = head.slice(0, 4).flat().join(' ').toUpperCase();
+    if (title.includes(`${MONTHS[month].toUpperCase()} MONTHLY SCORECARD`)) return template;
+  }
+
+  const res = await batch(c, [{
+    duplicateSheet: { sourceSheetId: template.sheetId, newSheetName: name, insertSheetIndex: template.index },
+  }]);
+  const made = res.data.replies[0].duplicateSheet.properties;
+  // Clear the copied rows: keep the header, one blank row (with the rows'
+  // look, for the first entry) and the Total row.
+  const rows = await getRows(c, made.title, k.lastCol);
+  const p = placeRow(rows);
+  const firstData = p.header + 1;
+  const end = p.hasTotal ? p.total : p.insertAt;
+  if (end > firstData + 1) {
+    await batch(c, [{
+      deleteDimension: { range: { sheetId: made.sheetId, dimension: 'ROWS', startIndex: firstData + 1, endIndex: end } },
+    }]);
+  }
+  if (end > firstData) {
+    const r = firstData + 1;
+    await c.request({
+      url: `${API}/values/${encodeURIComponent(`'${made.title}'!B${r}:${k.lastCol}${r}`)}:clear`,
+      method: 'POST',
+      data: {},
+    });
+  }
+  if (kind === 'sale') await setCells(c, made.title, titleCells(rows, month, year));
+  return made;
+}
+
+async function appendRow(kind, rec) {
+  const k = KINDS[kind];
+  const cells = Array.isArray(rec.sheetCells) ? rec.sheetCells : [];
+  if (cells.length !== k.cells) throw new Error('The record has no sheet row.');
+  const when = new Date(rec.billDate || rec.date || Date.now());
+  const c = await client();
+  const tab = await monthTab(c, kind, when.getMonth(), when.getFullYear());
+  const rows = await getRows(c, tab.title, k.lastCol);
+  const dup = alreadyOnSheet(rows, kind, cells);
+  if (dup !== -1) return { tab: tab.title, row: dup + 1 };
+  const { header, total, insertAt, insert, hasTotal, sno } = placeRow(rows);
+  if (insert) {
+    await batch(c, [{
+      insertDimension: {
+        range: { sheetId: tab.sheetId, dimension: 'ROWS', startIndex: insertAt, endIndex: insertAt + 1 },
+        inheritFromBefore: insertAt > header + 1,
+      },
+    }]);
+  }
+  const rowNo = insertAt + 1;
+  await c.request({
+    url: `${API}/values/${encodeURIComponent(`'${tab.title}'!B${rowNo}:${k.lastCol}${rowNo}`)}?valueInputOption=USER_ENTERED`,
     method: 'PUT',
     data: { values: [rowFor(sno, cells)] },
   });
   if (hasTotal) {
-    // Total now sits one row lower; make it count every sale row.
-    const totalRow = rowNo + 1;
-    const t = totalCells(header + 2, rowNo);
-    await c.request({
-      url: `${API}/values:batchUpdate`,
-      method: 'POST',
-      data: {
-        valueInputOption: 'USER_ENTERED',
-        data: [
-          { range: `'${title}'!B${totalRow}`, values: [[t.b]] },
-          { range: `'${title}'!F${totalRow}`, values: [[t.f]] },
-        ],
-      },
-    });
+    const totalRow = insert ? rowNo + 1 : total + 1;
+    await setCells(c, tab.title, summaryCells(kind, rows, header + 2, totalRow - 1, totalRow, insert ? 1 : 0));
+    if (kind === 'scheme') {
+      // The rupee total (the template's cell is formatted for grams).
+      await batch(c, [{
+        repeatCell: {
+          range: { sheetId: tab.sheetId, startRowIndex: totalRow - 1, endRowIndex: totalRow, startColumnIndex: 5, endColumnIndex: 6 },
+          cell: { userEnteredFormat: { numberFormat: { type: 'NUMBER', pattern: '"₹"#,##,##0' } } },
+          fields: 'userEnteredFormat.numberFormat',
+        },
+      }]);
+    }
   }
-  return rowNo;
+  await linkSchemes(c, when.getMonth(), when.getFullYear());
+  return { tab: tab.title, row: rowNo };
+}
+
+async function clearRow(kind, title, row) {
+  const c = await client();
+  await c.request({
+    url: `${API}/values/${encodeURIComponent(`'${title}'!B${row}:${KINDS[kind].lastCol}${row}`)}:clear`,
+    method: 'POST',
+    data: {},
+  });
 }
 
 function reason(e) {
@@ -141,32 +324,42 @@ function reason(e) {
   return String(msg).slice(0, 200);
 }
 
-exports.instantSaleToSheet = onDocumentWritten(
-  { document: 'instant_sales/{id}', region: 'asia-south1', maxInstances: 1, concurrency: 1 },
-  async (event) => {
-    const after = event.data?.after;
-    if (!after?.exists) return;
-    const sale = after.data();
-    const status = sale.sheetStatus || 'pending';
-    if (status !== 'pending' && status !== 'retry') return;
-    const ref = after.ref;
-    // Claim it so a second run does not add it twice.
-    const claimed = await getFirestore().runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      const s = snap.data()?.sheetStatus || 'pending';
-      if (s !== 'pending' && s !== 'retry') return false;
-      tx.update(ref, { sheetStatus: 'sending' });
-      return true;
-    });
-    if (!claimed) return;
-    try {
-      const row = await appendSale(sale);
-      await ref.update({ sheetStatus: 'added', sheetRow: row, sheetError: '', sheetAddedAt: new Date().toISOString() });
-    } catch (e) {
-      console.error('Instant sale to sheet', event.params.id, e?.response?.data || e);
-      await ref.update({ sheetStatus: 'failed', sheetError: reason(e) });
-    }
-  },
-);
+function trigger(collection, kind) {
+  return onDocumentWritten(
+    { document: `${collection}/{id}`, region: 'asia-south1', maxInstances: 1, concurrency: 1 },
+    async (event) => {
+      const after = event.data?.after;
+      if (!after?.exists) return;
+      const rec = after.data();
+      const status = rec.sheetStatus || 'pending';
+      if (status !== 'pending' && status !== 'retry') return;
+      const ref = after.ref;
+      // Claim it so a second run does not add it twice.
+      const claimed = await getFirestore().runTransaction(async (tx) => {
+        const snap = await tx.get(ref);
+        const s = snap.data()?.sheetStatus || 'pending';
+        if (s !== 'pending' && s !== 'retry') return false;
+        tx.update(ref, { sheetStatus: 'sending' });
+        return true;
+      });
+      if (!claimed) return;
+      try {
+        const { tab, row } = await appendRow(kind, rec);
+        // A check from tools/instant_sale_smoke.mjs: empty the row again (the
+        // next real entry fills the blank row).
+        if (rec.smokeTest === true) await clearRow(kind, tab, row);
+        await ref.update({
+          sheetStatus: 'added', sheetTab: tab, sheetRow: row, sheetError: '', sheetAddedAt: new Date().toISOString(),
+        });
+      } catch (e) {
+        console.error(`${kind} to sheet`, event.params.id, e?.response?.data || e);
+        await ref.update({ sheetStatus: 'failed', sheetError: reason(e) });
+      }
+    },
+  );
+}
 
-exports._test = { placeRow, alreadyOnSheet, reason, rowFor, totalCells };
+exports.instantSaleToSheet = trigger('instant_sales', 'sale');
+exports.schemeSaleToSheet = trigger('scheme_sales', 'scheme');
+
+exports._test = { placeRow, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells };

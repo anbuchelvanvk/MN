@@ -285,3 +285,4 @@ exports.blockerOverdue = require('./blockers').blockerOverdue;
 
 // Instant Sale: each sale saved in the app is added to the Team Score sheet.
 exports.instantSaleToSheet = require('./instant_sales').instantSaleToSheet;
+exports.schemeSaleToSheet = require('./instant_sales').schemeSaleToSheet;
