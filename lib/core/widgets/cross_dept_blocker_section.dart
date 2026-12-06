@@ -28,20 +28,9 @@ class CrossDeptBlockerSection extends StatefulWidget {
     final eco = Provider.of<EcosystemProvider>(context, listen: false);
     final activeEmp = eco.currentEmployee;
 
-    // Fixed / locked From: the department they are working in.
-    final String fromDept;
-    final working = defaultFromDept.trim().isNotEmpty && !defaultFromDept.toLowerCase().contains('executive')
-        ? defaultFromDept.trim()
-        : activeEmp.dept;
-    if (activeEmp.isCeo || defaultFromDept.toLowerCase().contains('ceo') || defaultFromDept.toLowerCase().contains('executive')) {
-      fromDept = 'CEO (Executive Board)';
-    } else if (activeEmp.isHr) {
-      fromDept = 'Human Resources (HR)';
-    } else if (activeEmp.isTeamLead) {
-      fromDept = '$working (Team Lead)';
-    } else {
-      fromDept = working.isNotEmpty ? working : 'Online Department';
-    }
+    // Fixed / locked From: the CEO's own line for the CEO; everyone else
+    // raises it from their own department (HR: Administration Department).
+    final String fromDept = eco.blockerFromDept(preferred: defaultFromDept);
 
     final availableTargetDepts = targetDepartments(eco, fromDept);
     if (availableTargetDepts.isEmpty) {
@@ -51,7 +40,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
       return;
     }
     String toDept = availableTargetDepts.first;
-    String againstId = ''; // '' = the whole department
+    final againstIds = <String>{}; // empty = the whole department
     final senderName = activeEmp.name.trim().isEmpty ? 'You' : activeEmp.name.trim();
     final senderRole = activeEmp.straightCutRole.trim().isNotEmpty ? activeEmp.straightCutRole.trim() : activeEmp.role.trim();
     final issueController = TextEditingController();
@@ -130,7 +119,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                       ),
                       child: Row(
                         children: [
-                          Icon(activeEmp.isCeo ? Icons.workspace_premium : (activeEmp.isHr ? Icons.groups : Icons.shield_outlined),
+                          Icon(fromDept.startsWith('CEO') ? Icons.workspace_premium : Icons.apartment_rounded,
                               size: 16, color: AppColors.magentaPrimary),
                           const SizedBox(width: 8),
                           Expanded(
@@ -194,56 +183,59 @@ class CrossDeptBlockerSection extends StatefulWidget {
                         if (v != null) {
                           setModalState(() {
                             toDept = v;
-                            againstId = '';
+                            againstIds.clear();
                           });
                         }
                       },
                     ),
                     const SizedBox(height: 10),
-                    const Text('Against staff', style: label),
-                    const SizedBox(height: 4),
+                    const Text('Against staff (pick one or more)', style: label),
+                    const SizedBox(height: 6),
                     Builder(builder: (_) {
                       final staff = eco.blockerStaff(toDept);
-                      return DropdownButtonFormField<String>(
+                      Widget chip({required Key key, required String text, required bool on, required VoidCallback tap, Widget? avatar}) =>
+                          FilterChip(
+                            key: key,
+                            label: Text(text, style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            avatar: avatar,
+                            selected: on,
+                            showCheckmark: avatar == null,
+                            selectedColor: AppColors.ragRed.withOpacity(0.14),
+                            side: BorderSide(color: on ? AppColors.ragRed : AppColors.sandBorder),
+                            onSelected: (_) => tap(),
+                          );
+                      return Wrap(
                         key: ValueKey('blocker_against_staff_$toDept'),
-                        isExpanded: true,
-                        value: againstId,
-                        dropdownColor: AppColors.burgundySurface,
-                        style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13, fontWeight: FontWeight.w600),
-                        decoration: box(),
-                        items: [
-                          DropdownMenuItem(
-                            value: '',
-                            child: Text('Whole department (${staff.length} people)',
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark)),
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          chip(
+                            key: const Key('blocker_staff_all'),
+                            text: 'Whole department (${staff.length})',
+                            on: againstIds.isEmpty,
+                            tap: () => setModalState(againstIds.clear),
                           ),
                           for (final e in staff)
-                            DropdownMenuItem(
-                              value: e.id,
-                              child: Row(
-                                children: [
-                                  PersonAvatar(empId: e.id, name: e.name, size: 22),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      e.straightCutRole.trim().isEmpty ? e.name : '${e.name} · ${e.straightCutRole}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            chip(
+                              key: Key('blocker_staff_${e.id}'),
+                              text: e.name,
+                              on: againstIds.contains(e.id),
+                              avatar: againstIds.contains(e.id)
+                                  ? const Icon(Icons.check_circle, size: 18, color: AppColors.ragRed)
+                                  : PersonAvatar(empId: e.id, name: e.name, size: 22),
+                              tap: () => setModalState(() {
+                                if (!againstIds.remove(e.id)) againstIds.add(e.id);
+                              }),
                             ),
                         ],
-                        onChanged: (v) => setModalState(() => againstId = v ?? ''),
                       );
                     }),
                     const SizedBox(height: 4),
                     Text(
-                      againstId.isEmpty
-                          ? '${eco.blockerRecipients(toDept).length} people in $toDept and its team lead will be told.'
-                          : '${eco.allEmployees.where((e) => e.id == againstId).firstOrNull?.name ?? 'They'} and the team lead of $toDept will be told.',
+                      againstIds.isEmpty
+                          ? '${eco.blockerRecipients(toDept).length} people in $toDept, its team lead and the CEO will be told.'
+                          : '${againstIds.map((id) => eco.allEmployees.where((e) => e.id == id).firstOrNull?.name.split(' ').first ?? id).join(', ')}, '
+                              'the team lead of $toDept and the CEO will be told.',
                       key: const Key('blocker_recipients_hint'),
                       style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
                     ),
@@ -309,7 +301,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                           blockingDept: toDept,
                           issue: issueController.text,
                           dueAt: due,
-                          againstEmpId: againstId,
+                          againstEmpIds: againstIds.toList(),
                         );
                         if (problem != null) {
                           setModalState(() => error = problem);
@@ -361,8 +353,6 @@ class CrossDeptBlockerSection extends StatefulWidget {
     final eco = Provider.of<EcosystemProvider>(context, listen: false);
     final activeEmp = eco.currentEmployee;
     final answerController = TextEditingController(text: blocker.responseText ?? '');
-    bool markResolved = false;
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -438,35 +428,25 @@ class CrossDeptBlockerSection extends StatefulWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Checkbox(
-                        value: markResolved,
-                        activeColor: AppColors.ragGreen,
-                        onChanged: (val) {
-                          setModalState(() => markResolved = val ?? false);
-                        },
-                      ),
-                      const Expanded(
-                        child: Text(
-                          'Mark blocker as fully resolved right now',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.textDark),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    '${blocker.raisedByName.isEmpty ? 'The person who raised it' : blocker.raisedByName} closes the ticket once it is solved. '
+                    'If not, it comes back to you.',
+                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
                   ),
                   const SizedBox(height: 12),
                   LiquidGlassButton(
-                    label: markResolved ? 'Submit Answer & Resolve' : 'Submit Operational Response',
+                    key: const Key('blocker_answer_send'),
+                    label: 'Send Answer',
                     icon: Icons.send,
-                    color: markResolved ? AppColors.ragGreen : AppColors.goldPrimary,
+                    color: AppColors.goldPrimary,
                     onPressed: () {
                       if (answerController.text.trim().isEmpty) return;
                       eco.respondToBlocker(
                         blockerId: blocker.id,
                         responseText: answerController.text.trim(),
-                        respondedByName: '${activeEmp.name} (${activeEmp.straightCutRole})',
-                        markResolved: markResolved,
+                        respondedByName: activeEmp.straightCutRole.trim().isEmpty
+                            ? activeEmp.name
+                            : '${activeEmp.name} (${activeEmp.straightCutRole})',
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -621,10 +601,8 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
           ),
         ] else ...[
           ...filteredTickets.map((blk) {
-            final isTargetDept = blk.blockingDept.toLowerCase().contains(widget.department.toLowerCase()) ||
-                widget.department.toLowerCase().contains(blk.blockingDept.toLowerCase());
-            final isRaisingDept = blk.raisedByDept.toLowerCase().contains(widget.department.toLowerCase()) ||
-                widget.department.toLowerCase().contains(blk.raisedByDept.toLowerCase());
+            final canAnswer = eco.canAnswerBlocker(blk);
+            final canClose = eco.canResolveBlocker(blk);
             final isResolved = blk.status == 'resolved';
             final hasResponse = blk.hasResponse;
             final overdue = blk.isOverdue;
@@ -729,11 +707,27 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                         border: Border.all(color: AppColors.ragRed.withOpacity(0.5)),
                       ),
                       child: Text(
-                        'Overdue. ${blk.blockingDept} must answer why it was not solved in time.',
+                        'Overdue. ${blk.againstLabel} must answer why it was not solved in time.',
                         style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.ragRed),
                       ),
                     ),
                   ],
+
+                  // Earlier answers and "not solved yet" notes.
+                  for (final h in blk.history.where((h) => h['kind'] != 'resolved'))
+                    if (!(hasResponse && h == blk.history.lastWhere((x) => x['kind'] == 'reply', orElse: () => const {})))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          h['kind'] == 'reopen' ? '🔁 Not solved yet · ${h['by']}: ${h['text']}' : '💬 ${h['by']}: ${h['text']}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.3,
+                            color: h['kind'] == 'reopen' ? AppColors.ragRed : AppColors.textMuted,
+                            fontWeight: h['kind'] == 'reopen' ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                        ),
+                      ),
 
                   // Response Card from blocking team
                   if (hasResponse) ...[
@@ -781,10 +775,10 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      // "Answer Why" / "Update Answer"
-                      // Permitted for blocking department, and also CEO/HR for executive responses
-                      if (!isResolved && (isTargetDept || widget.isCeoView)) ...[
+                      // The people it is against (and their team lead) answer.
+                      if (canAnswer)
                         ElevatedButton.icon(
+                          key: Key('blocker_answer_${blk.id}'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.goldPrimary,
                             foregroundColor: Colors.white,
@@ -793,16 +787,16 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                           ),
                           icon: const Icon(Icons.reply, size: 13),
                           label: Text(
-                            hasResponse ? 'Update Answer' : 'Answer Why',
+                            hasResponse ? 'Update Answer' : 'Answer',
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                           onPressed: () => CrossDeptBlockerSection.showAnswerWhyDialog(context, blk),
                         ),
-                      ],
 
-                      // "Resolve" button for raising team, CEO, HR, or blocking team
-                      if (!isResolved && (isRaisingDept || widget.isCeoView || isTargetDept)) ...[
+                      // Only the side that raised it closes it, once satisfied.
+                      if (canClose) ...[
                         OutlinedButton.icon(
+                          key: Key('blocker_resolve_${blk.id}'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.ragGreen,
                             side: BorderSide(color: AppColors.ragGreen.withOpacity(0.6), width: 1.0),
@@ -810,23 +804,36 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                           icon: const Icon(Icons.check, size: 13, color: AppColors.ragGreen),
-                          label: const Text('Resolve', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          label: const Text('Solved, close it', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                           onPressed: () {
-                            if (overdue && !hasResponse && isTargetDept && !isRaisingDept && !widget.isCeoView) {
-                              // Late: say why before closing it.
-                              CrossDeptBlockerSection.showAnswerWhyDialog(context, blk);
-                              return;
-                            }
-                            eco.resolveBlocker(blk.id);
+                            final err = eco.resolveBlocker(blk.id);
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('Blocker #${blk.id} marked as resolved!'),
-                                backgroundColor: AppColors.ragGreen,
+                                content: Text(err ?? 'Blocker closed as solved.'),
+                                backgroundColor: err == null ? AppColors.ragGreen : null,
                               ),
                             );
                           },
                         ),
+                        if (hasResponse)
+                          OutlinedButton.icon(
+                            key: Key('blocker_reopen_${blk.id}'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.ragRed,
+                              side: BorderSide(color: AppColors.ragRed.withOpacity(0.6), width: 1.0),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            icon: const Icon(Icons.replay, size: 13, color: AppColors.ragRed),
+                            label: const Text('Not solved yet', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            onPressed: () => _reopen(context, eco, blk),
+                          ),
                       ],
+                      if (!isResolved && !canClose && hasResponse)
+                        Text(
+                          'Waiting for ${blk.raisedByName.isEmpty ? 'the raiser' : blk.raisedByName.split(' (').first} to close it',
+                          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                        ),
 
                       // The person who raised it (or the CEO) can delete a wrong ticket.
                       if (eco.canDeleteBlocker(blk))
@@ -845,6 +852,46 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
           }),
         ],
       ],
+    );
+  }
+
+  /// The answer did not solve it: say what is still missing; it goes back to them.
+  Future<void> _reopen(BuildContext context, EcosystemProvider eco, Blocker blk) async {
+    final note = TextEditingController();
+    String? error;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: const Text('Not solved yet'),
+          content: TextField(
+            key: const Key('blocker_reopen_note'),
+            controller: note,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(labelText: 'What is still not solved?', errorText: error),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              key: const Key('blocker_reopen_send'),
+              onPressed: () {
+                final err = eco.reopenBlocker(blk.id, note.text);
+                if (err != null) {
+                  set(() => error = err);
+                  return;
+                }
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Sent back to ${blk.againstLabel}. The ticket stays open.')),
+                );
+              },
+              child: const Text('Send back'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

@@ -67,7 +67,8 @@ void main() {
       final n = eco.companyNotifications.firstWhere((n) => n.id == 'NOTIF-BLK-${b.id}');
       expect(n.targetEmpIds, contains(target.id));
       expect(n.targetEmpIds, contains('50'), reason: 'the HR head leads Administration');
-      expect(n.targetEmpIds.length, lessThan(whole.length), reason: 'not the whole department');
+      expect(b.answerEmpIds.length, lessThan(whole.length), reason: 'not the whole department');
+      expect(n.targetEmpIds, contains('MN-CEO01'), reason: 'the CEO is told too');
       expect(n.title, contains(target.name));
       expect(n.senderName, eco.currentEmployee.name, reason: 'sent in the raiser\'s own name');
     });
@@ -83,7 +84,7 @@ void main() {
           dueAt: due,
           againstEmpId: '67',
         ),
-        contains('Pick someone from'),
+        contains('Pick people from'),
       );
     });
 

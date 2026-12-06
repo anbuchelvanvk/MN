@@ -184,10 +184,10 @@ class PushNotificationService {
     if (cleanPayload.startsWith('reminder:')) return;
 
     // A connected to-do alarm: open that to-do.
-    final alarmWorkflow = WorkflowAlarmService.workflowIdOf(cleanPayload);
-    if (alarmWorkflow != null) {
+    final alarmLink = WorkflowAlarmService.linkOf(cleanPayload);
+    if (alarmLink != null) {
       final eco = _eco(context);
-      if (eco == null || !NoticeLinks.open(navState, 'workflow:$alarmWorkflow', eco)) {
+      if (eco == null || !NoticeLinks.open(navState, alarmLink, eco)) {
         CompanyNotificationSheet.show(context);
       }
       return;

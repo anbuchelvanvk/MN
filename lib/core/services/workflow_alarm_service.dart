@@ -17,13 +17,20 @@ class WorkflowAlarm {
   final DateTime dueAt;
   final String title;
   final String body;
+
+  /// The page the alarm opens (see NoticeLinks), e.g. `blockers`; by default
+  /// the connected to-do.
+  final String? link;
   const WorkflowAlarm({
     required this.key,
     required this.workflowId,
     required this.dueAt,
     required this.title,
     required this.body,
+    this.link,
   });
+
+  String get target => link ?? 'workflow:$workflowId';
 
   DateTime get ringAt => dueAt.subtract(WorkflowAlarmService.lead);
 
@@ -109,12 +116,20 @@ class WorkflowAlarmService {
       );
 
   static String payloadFor(WorkflowAlarm a) =>
-      jsonEncode({'k': 'wfalarm', 'key': a.key, 'w': a.workflowId, 't': a.title, 'b': a.body});
+      jsonEncode({'k': 'wfalarm', 'key': a.key, 'w': a.workflowId, 'l': a.target, 't': a.title, 'b': a.body});
 
   /// The workflow id in an alarm's payload, or null when it is not one.
   static String? workflowIdOf(String? payload) {
     final m = _decode(payload);
     return m == null ? null : '${m['w'] ?? ''}';
+  }
+
+  /// The page an alarm opens (e.g. `workflow:WF-1` or `blockers`), or null.
+  static String? linkOf(String? payload) {
+    final m = _decode(payload);
+    if (m == null) return null;
+    final l = '${m['l'] ?? ''}';
+    return l.isNotEmpty ? l : 'workflow:${m['w'] ?? ''}';
   }
 
   static Map<String, dynamic>? _decode(String? payload) {

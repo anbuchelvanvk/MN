@@ -144,8 +144,10 @@ void main() {
               time: '10:00 AM',
               raisedByEmpId: '65',
               dueAt: due));
-      eco.respondToBlocker(blockerId: 'BLK-T1', responseText: 'Sent today', respondedByName: 'Sandhiya', markResolved: true);
-      expect(eco.companyNotifications.any((n) => n.targetEmpIds.contains('65') && n.title.contains('solved')), isTrue);
+      eco.respondToBlocker(blockerId: 'BLK-T1', responseText: 'Sent today', respondedByName: 'Sandhiya');
+      expect(eco.companyNotifications.any((n) => n.targetEmpIds.contains('65') && n.title.contains('answered')), isTrue);
+      expect(eco.blockers.first.resolvedAt, isNull, reason: 'an answer does not close it');
+      expect(eco.resolveBlocker('BLK-T1'), isNull, reason: 'the CEO may close it');
       expect(eco.blockers.first.resolvedAt, isNotNull);
     });
   });
@@ -172,7 +174,7 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'no overflow');
     expect(find.descendant(of: find.byKey(const Key('blocker_from')), matching: find.textContaining('Online Department')),
         findsNothing, reason: 'blocker_from is the Text itself');
-    expect(tester.widget<Text>(find.byKey(const Key('blocker_from'))).data, 'Online Department (Team Lead)');
+    expect(tester.widget<Text>(find.byKey(const Key('blocker_from'))).data, 'Online Department');
     expect(find.byKey(const Key('blocker_due_date')), findsOneWidget);
     expect(find.byKey(const Key('blocker_due_time')), findsOneWidget);
     final against = tester.widget<DropdownButtonFormField<String>>(find.byKey(const Key('blocker_against')));
