@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/liquid_glass.dart';
+import '../../core/widgets/add_department_sheet.dart';
 import '../../core/widgets/personal_todo_section.dart';
 import '../../core/widgets/cross_dept_blocker_section.dart';
 import '../../models/attendance_models.dart';
@@ -586,14 +587,14 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Manage organization divisions. Deleting a department prompts you to either delete or reallocate its assigned workforce.',
+                  'Add a department, or delete one (you choose to delete or move its staff).',
                   style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandLight.withOpacity(0.75)),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 6),
+                Align(alignment: Alignment.centerLeft, child: AddDepartmentButton(onAdded: (_) {})),
+                const SizedBox(height: 8),
                 ...eco.availableDepartments.map((dept) {
-                  final deptStaff = eco.employees
-                      .where((e) => e.dept.trim().toLowerCase() == dept.trim().toLowerCase())
-                      .toList();
+                  final deptStaff = eco.employees.where((e) => e.worksIn(dept)).toList();
                   final isProtected = Employee.isAdministrationDept(dept) || dept.toLowerCase() == 'online department';
 
                   return Container(
@@ -628,9 +629,21 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                                   color: AppColors.sandLight,
                                 ),
                               ),
+                              if ((eco.departmentInfo(dept)?.description ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  eco.departmentInfo(dept)!.description,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandLight.withOpacity(0.85)),
+                                ),
+                              ],
                               const SizedBox(height: 2),
                               Text(
-                                '${deptStaff.length} workforce member(s)',
+                                [
+                                  '${deptStaff.length} staff',
+                                  if ((eco.departmentInfo(dept)?.headName ?? '').isNotEmpty) 'Lead: ${eco.departmentInfo(dept)!.headName}',
+                                ].join(' · '),
                                 style: GoogleFonts.outfit(
                                   fontSize: 11,
                                   color: AppColors.sandLight.withOpacity(0.7),

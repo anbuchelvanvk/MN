@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import '../models/employee_model.dart';
 import '../models/task_model.dart';
 import '../models/ecosystem_models.dart';
+import '../models/department_model.dart';
 import '../models/health_models.dart';
 import '../models/family_models.dart';
 import '../models/profile_document_models.dart';
@@ -1641,7 +1642,7 @@ class EcosystemProvider extends ChangeNotifier {
             _activeEmpId == event.employeeId ||
             currentEmployee.name.toLowerCase().contains(event.employeeName.toLowerCase()) ||
             (isCeo && (event.employeeId == 'MN-CEO01' || event.employeeName.toLowerCase().contains('naveenraaj'))) ||
-            (isHr && (event.employeeId == 'MN-HR001' || event.employeeName.toLowerCase().contains('mohankumar')));
+            (isHr && (event.employeeId == 'MN-HR001' || event.employeeName.toLowerCase().contains('bharathi')));
 
         if (isSelf) {
           await PushNotificationService().showNotification(
@@ -4018,6 +4019,7 @@ class EcosystemProvider extends ChangeNotifier {
   final FirebaseEmployeeService _firebaseEmployeeService = FirebaseEmployeeService();
   StreamSubscription<List<Employee>>? _employeeSubscription;
   StreamSubscription<List<String>>? _departmentsSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _departmentDocsSubscription;
   StreamSubscription<Set<String>>? _deletedDepartmentsSubscription;
   StreamSubscription<List<SocialCauseItem>>? _socialCausesSubscription;
   StreamSubscription<List<CompanyNotification>>? _notificationsSubscription;
@@ -4044,27 +4046,66 @@ class EcosystemProvider extends ChangeNotifier {
     return set.toList();
   }
 
+  /// What each department does and who leads it (by lower-case name).
+  final Map<String, DepartmentInfo> _departmentInfo = {};
+  DepartmentInfo? departmentInfo(String name) => _departmentInfo[Employee.normalizeDept(name).trim().toLowerCase()];
+
+  /// The CEO and HR can add departments.
+  bool get canAddDepartments => _iAmCeo || currentEmployee.isCeo || isHr || currentEmployee.isHr;
+
+  /// Adds a department with its details. Returns null when added, else why not.
+  Future<String?> addDepartment({
+    required String name,
+    String description = '',
+    String headEmpId = '',
+  }) async {
+    if (_isLoggedIn && !canAddDepartments) return 'Only the CEO or HR can add a department.';
+    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.length < 2) return 'Enter the department name.';
+    final lower = clean.toLowerCase();
+    if (lower == 'offline' || lower == 'offline department') return 'That name cannot be used.';
+    if (availableDepartments.any((d) => d.trim().toLowerCase() == lower || Employee.normalizeDept(clean).toLowerCase() == d.toLowerCase())) {
+      return '$clean already exists.';
+    }
+    final head = headEmpId.isEmpty ? null : _employees.firstWhereOrNull((e) => e.id == headEmpId);
+    final me = currentEmployee;
+    final info = DepartmentInfo(
+      name: clean,
+      description: description.trim(),
+      headEmpId: head?.id ?? '',
+      headName: head?.name ?? '',
+      createdByEmpId: _activeEmpId.isNotEmpty ? _activeEmpId : me.id,
+      createdByName: me.name,
+      createdAt: DateTime.now(),
+    );
+    _deletedDepartments.remove(lower);
+    if (!_registeredDepartments.contains(clean)) _registeredDepartments.add(clean);
+    _departmentInfo[lower] = info;
+    _notificationMessage = 'Department "$clean" added.';
+    notifyListeners();
+    try {
+      await _firebaseEmployeeService.createDepartment(
+        name: clean,
+        requesterRole: (_iAmCeo || me.isCeo) ? 'ceo' : 'hr',
+        details: info.toMap(),
+      );
+    } catch (e) {
+      debugPrint('Error creating department in Firestore: $e');
+    }
+    return null;
+  }
+
   Future<bool> createNewDepartment(String name) async {
-    // Only the CEO creates departments.
-    if (_isLoggedIn && !_iAmCeo) {
-      _notificationMessage = 'Only the CEO can create a new department.';
+    final clean = name.trim();
+    if (clean.isEmpty) return false;
+    if (availableDepartments.any((d) => d.toLowerCase() == clean.toLowerCase())) return true;
+    final error = await addDepartment(name: clean);
+    if (error != null) {
+      _notificationMessage = error;
       notifyListeners();
       return false;
     }
-    final clean = name.trim();
-    if (clean.isEmpty) return false;
-    _deletedDepartments.remove(clean.toLowerCase());
-    if (!_registeredDepartments.contains(clean)) {
-      _registeredDepartments.add(clean);
-      notifyListeners();
-    }
-    try {
-      await _firebaseEmployeeService.createDepartment(name: clean, requesterRole: _activeRole);
-      return true;
-    } catch (e) {
-      debugPrint('Error creating department in Firestore: $e');
-      return true;
-    }
+    return true;
   }
 
   /// Completely deletes a department with executive workflow (Strictly CEO Privilege)
@@ -4169,6 +4210,11 @@ class EcosystemProvider extends ChangeNotifier {
     final p = myPermissions;
     if (p.hasAllDepartments) return true;
     final target = Employee.normalizeDept(dept).toLowerCase();
+    // A department they added themselves.
+    final added = _departmentInfo[target];
+    if (added != null && added.createdByEmpId.isNotEmpty && added.createdByEmpId == (_activeEmpId.isNotEmpty ? _activeEmpId : currentEmployee.id)) {
+      return true;
+    }
     final targetOnline = isOnlineDept(dept);
     return p.departmentAccess.any((d) {
       final a = Employee.normalizeDept(d).toLowerCase();
@@ -4812,6 +4858,7 @@ class EcosystemProvider extends ChangeNotifier {
   void _cancelFirebaseStreams() {
     _employeeSubscription?.cancel();
     _departmentsSubscription?.cancel();
+    _departmentDocsSubscription?.cancel();
     _deletedDepartmentsSubscription?.cancel();
     _teamSettingsSubscription?.cancel();
     _socialCausesSubscription?.cancel();
@@ -5006,6 +5053,15 @@ class EcosystemProvider extends ChangeNotifier {
     } catch (_) {}
 
     try {
+      _departmentDocsSubscription?.cancel();
+      _departmentDocsSubscription = _firebaseEmployeeService.streamDepartmentDocs().listen((docs) {
+        for (final m in docs) {
+          final info = DepartmentInfo.fromMap(m);
+          if (info.name.isEmpty) continue;
+          _departmentInfo[Employee.normalizeDept(info.name).toLowerCase()] = info;
+        }
+        notifyListeners();
+      }, onError: (_) {});
       _departmentsSubscription = _firebaseEmployeeService.streamDepartmentNames().listen(
         (remoteDepts) {
           for (final d in remoteDepts) {

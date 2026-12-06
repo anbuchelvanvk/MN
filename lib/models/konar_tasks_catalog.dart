@@ -901,9 +901,8 @@ class KonarTaskCatalog {
       return 'CEO';
     }
 
-    // 2. HR Management (HR Manager & Operations Custodian - Mohankumar G)
+    // 2. HR Management (Head of Human Resources - Bharathi Raja V)
     if (e == 'hr@mnj.com' ||
-        e.contains('mohankumar') ||
         i == 'MN-HR001' ||
         i == 'MN-HR1001' ||
         r == 'hr' ||

@@ -468,7 +468,7 @@ class FirebaseEmployeeService {
           'probationEndDate': 'Completed',
           'status': 'active',
           'ragStatus': 'green',
-          'initials': 'MG',
+          'initials': 'BR',
           'lastActive': 'Active now',
           'dob': '1993-04-10',
           'relationshipStatus': 'Married',
@@ -1159,6 +1159,7 @@ class FirebaseEmployeeService {
   Future<String> createDepartment({
     required String name,
     required String requesterRole,
+    Map<String, dynamic> details = const {},
   }) async {
     try {
     final cleanName = name.trim();
@@ -1172,6 +1173,7 @@ class FirebaseEmployeeService {
 
     final deptColName = getDepartmentCollectionName(cleanName);
     await _departmentsCollection.doc(deptColName).set({
+      ...details,
       'name': cleanName,
       'collection': deptColName,
       'createdAt': FieldValue.serverTimestamp(),
@@ -1218,6 +1220,11 @@ class FirebaseEmployeeService {
   }
 
   /// Streams registered department names from Cloud Firestore
+  /// Every department document (name, what it does, who leads it).
+  Stream<List<Map<String, dynamic>>> streamDepartmentDocs() {
+    return _departmentsCollection.snapshots().map((snap) => [for (final d in snap.docs) d.data()]);
+  }
+
   Stream<List<String>> streamDepartmentNames() {
     return _departmentsCollection.snapshots().map((snap) {
       final names = <String>{'Online Department', administrationDept};
