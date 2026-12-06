@@ -477,7 +477,7 @@ class DepartmentDashboardScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(b.issue, style: kitBody(13)),
-                        Text('Raised by ${b.raisedByName} • ${b.time} • due ${b.slaDue}', style: kitBody(11.5)),
+                        Text('Raised by ${b.raisedByName} • ${b.time} • due ${b.dueLabel}', style: kitBody(11.5)),
                       ],
                     ),
                   ),

@@ -3247,6 +3247,7 @@ class EcosystemProvider extends ChangeNotifier {
         for (final r in rows)
           if ('${r['id'] ?? ''}'.isNotEmpty) Blocker.fromMap(r),
       ]..sort((a, b) => b.id.compareTo(a.id));
+      checkOverdueBlockers();
       notifyListeners();
     }, 'Blockers');
     listen(_firebaseEmployeeService.streamCollection('handovers'), (rows) {
@@ -4792,6 +4793,7 @@ class EcosystemProvider extends ChangeNotifier {
     _authRecoveryTimer?.cancel();
     _authRecoveryTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
       if (!_isLoggedIn) return;
+      checkOverdueBlockers();
       // A new day while the app stays open: follow today's ticks and reset
       // the daily to-dos, as a fresh start would.
       if (_ticksDay != null && _ticksDay != _today()) {
@@ -5317,7 +5319,7 @@ class EcosystemProvider extends ChangeNotifier {
         role: 'Team Lead',
         roleType: 'team_lead',
         roleCode: 'OTM',
-        dept: 'Operations',
+        dept: 'Online Department',
         phone: '+91 94420 11001',
         email: 'praveenkumarotm@mnj.com',
         avatar: '',
@@ -8965,7 +8967,7 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Get only late or overdue blockers that have escalated to executive level
-  List<Blocker> get lateBlockers => _blockers.where((b) => b.isLate || b.isOverdue).toList();
+  List<Blocker> get lateBlockers => _blockers.where((b) => b.isOverdue).toList();
 
   /// Get blockers strictly involving a specific department (either raised by or blocking)
   List<Blocker> blockersForDepartment(String deptName) {
@@ -8977,33 +8979,119 @@ class EcosystemProvider extends ChangeNotifier {
     }).toList();
   }
 
-  void raiseBlocker({
+  /// Who must solve a blocker raised against [dept]: everyone working in it
+  /// and its team lead(s) (the OTM for the online side; HR for
+  /// Administration). The person raising it is left out.
+  List<String> blockerRecipients(String dept) {
+    final ids = <String>{};
+    for (final e in _employees) {
+      if (e.id.isEmpty) continue;
+      final inDept = e.worksIn(dept);
+      final leads = (e.isTeamLead || e.isOtm) && deptInLeadArea(e.dept, dept);
+      final adminHead = e.isHr && Employee.isAdministrationDept(dept);
+      if (inDept || leads || adminHead) ids.add(e.id);
+    }
+    ids.remove(_activeEmpId);
+    ids.remove(currentEmployee.id);
+    return ids.toList()..sort();
+  }
+
+  /// Raises a blocker against [blockingDept], to be solved by [dueAt]. Its
+  /// people and team lead are told at once. Returns null, or why not.
+  String? raiseBlocker({
     required String raisedByDept,
     required String raisedByName,
     required String blockingDept,
     required String issue,
+    DateTime? dueAt,
     String slaDue = '04:00 PM',
     bool isLate = false,
   }) {
     final now = DateTime.now();
+    if (issue.trim().isEmpty) return 'Write the problem.';
+    if (dueAt != null && !dueAt.isAfter(now)) return 'Pick a due date and time in the future.';
     final timeStr =
         '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
+    final notify = blockerRecipients(blockingDept);
     final newBlk = Blocker(
       id: 'BLK-${_uniqueSuffix()}',
       raisedByDept: raisedByDept,
       raisedByName: raisedByName,
       blockingDept: blockingDept,
-      issue: issue,
+      issue: issue.trim(),
       severity: 'Critical SLA',
       status: 'active',
       time: timeStr,
       slaDue: slaDue,
       isLate: isLate,
+      raisedByEmpId: _activeEmpId.isNotEmpty ? _activeEmpId : currentEmployee.id,
+      createdAt: now,
+      dueAt: dueAt,
+      notifyEmpIds: notify,
     );
+    if (dueAt != null) newBlk.slaDue = newBlk.dueLabel;
     _blockers.insert(0, newBlk);
     _saveBlocker(newBlk);
+    if (notify.isNotEmpty) {
+      postBroadcastNotification(
+        title: '🚧 Blocker for $blockingDept · due ${newBlk.dueLabel}',
+        content: '$raisedByName ($raisedByDept): ${newBlk.issue}\n'
+            'Solve it before ${newBlk.dueLabel}, or answer why it is late.',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: notify,
+        id: 'NOTIF-BLK-${newBlk.id}',
+      );
+    }
     _notificationMessage = 'Blocker #${newBlk.id} raised against $blockingDept.';
     notifyListeners();
+    return null;
+  }
+
+  /// The person who raised a blocker (or the CEO) may delete it, e.g. when it
+  /// was raised by mistake. Returns null, or why not.
+  String? deleteBlocker(String blockerId) {
+    final b = _blockers.firstWhereOrNull((blk) => blk.id == blockerId);
+    if (b == null) return 'Ticket not found.';
+    if (!canDeleteBlocker(b)) return 'Only the person who raised it (or the CEO) can delete it.';
+    _blockers.remove(b);
+    _firebaseEmployeeService.deleteDoc('blockers', b.id, what: 'blocker ticket');
+    _notificationMessage = 'Blocker #${b.id} deleted.';
+    notifyListeners();
+    return null;
+  }
+
+  bool canDeleteBlocker(Blocker b) {
+    if (_iAmCeo || currentEmployee.isCeo) return true;
+    final me = _activeEmpId.isNotEmpty ? _activeEmpId : currentEmployee.id;
+    if (b.raisedByEmpId.isNotEmpty) return b.raisedByEmpId == me || b.raisedByEmpId == currentEmployee.id;
+    // Old tickets have only the raiser's name.
+    final name = currentEmployee.name.trim().toLowerCase();
+    return name.isNotEmpty && b.raisedByName.toLowerCase().startsWith(name);
+  }
+
+  /// Open blockers past their due time: marked late once, and the blocking
+  /// department, its lead, the CEO and the raiser are told it must be
+  /// answered. (The server does the same every few minutes; the fixed notice
+  /// id stops a second push.)
+  void checkOverdueBlockers({DateTime? now}) {
+    final t = now ?? DateTime.now();
+    for (final b in _blockers) {
+      if (b.lateNotified || !b.isPastDue(t)) continue;
+      b.isLate = true;
+      b.lateNotified = true;
+      _saveBlocker(b);
+      final targets = {...b.notifyEmpIds, ..._ceoIds(), if (b.raisedByEmpId.isNotEmpty) b.raisedByEmpId}.toList();
+      postBroadcastNotification(
+        title: '⏰ Blocker overdue: ${b.blockingDept}',
+        content: 'Due ${b.dueLabel} and still not solved: ${b.issue}\n'
+            '${b.blockingDept} must answer why it is late.',
+        senderName: 'Blocker tickets',
+        senderRole: 'System',
+        targetEmpIds: targets,
+        id: 'NOTIF-BLKLATE-${b.id}',
+      );
+    }
   }
 
   /// The other department answers why the task/deliverable is delayed
@@ -9024,11 +9112,27 @@ class EcosystemProvider extends ChangeNotifier {
       b.respondedAt = timeStr;
       if (markResolved) {
         b.status = 'resolved';
+        b.resolvedAt = now.toIso8601String();
       }
       _saveBlocker(b);
+      _tellRaiser(b, markResolved ? '✅ Blocker solved by ${b.blockingDept}' : '💬 ${b.blockingDept} answered your blocker',
+          '$respondedByName: $responseText');
       _notificationMessage = 'Response recorded for blocker #${b.id} by $respondedByName.';
       notifyListeners();
     }
+  }
+
+  void _tellRaiser(Blocker b, String title, String content) {
+    final to = b.raisedByEmpId;
+    if (to.isEmpty || to == _activeEmpId || to == currentEmployee.id) return;
+    postBroadcastNotification(
+      title: title,
+      content: content,
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: [to],
+      id: 'NOTIF-BLKREPLY-${b.id}-${DateTime.now().millisecondsSinceEpoch}',
+    );
   }
 
   void markBlockerLate(String blockerId, bool isLate) {
@@ -9044,7 +9148,9 @@ class EcosystemProvider extends ChangeNotifier {
     final b = _blockers.firstWhereOrNull((blk) => blk.id == blockerId);
     if (b == null) return;
     b.status = 'resolved';
+    b.resolvedAt = DateTime.now().toIso8601String();
     _saveBlocker(b);
+    _tellRaiser(b, '✅ Blocker resolved: ${b.blockingDept}', b.issue);
     _notificationMessage = 'Blocker #${b.id} marked as resolved.';
     notifyListeners();
   }

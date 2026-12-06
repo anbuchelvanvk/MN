@@ -81,8 +81,23 @@ class Blocker {
   String? responseText; // The other department's answer explaining why
   String? respondedByName; // Who in the blocking team responded
   String? respondedAt;
-  bool isLate; // Escalated as late/overdue past SLA
-  String slaDue;
+  bool isLate; // Marked late, or told everyone it passed its due time
+  String slaDue; // Due label shown on the ticket
+
+  /// Who raised it (they may delete it).
+  final String raisedByEmpId;
+
+  /// When it was raised and when it must be solved by (null on old tickets).
+  final DateTime? createdAt;
+  final DateTime? dueAt;
+
+  /// The blocking department's people and team lead(s): told when it is
+  /// raised, and again (with the CEO and the raiser) when it is overdue.
+  final List<String> notifyEmpIds;
+
+  /// The overdue notice has gone out.
+  bool lateNotified;
+  String? resolvedAt;
 
   Blocker({
     required this.id,
@@ -98,9 +113,32 @@ class Blocker {
     this.respondedAt,
     this.isLate = false,
     this.slaDue = '04:00 PM',
+    this.raisedByEmpId = '',
+    this.createdAt,
+    this.dueAt,
+    this.notifyEmpIds = const [],
+    this.lateNotified = false,
+    this.resolvedAt,
   });
 
-  bool get isOverdue => isLate || (status == 'active' && isLate);
+  bool get isResolved => status == 'resolved';
+
+  /// Still open after its due date and time.
+  bool isPastDue([DateTime? now]) => !isResolved && dueAt != null && (now ?? DateTime.now()).isAfter(dueAt!);
+
+  /// Late: past its due time, or marked late by hand.
+  bool get isOverdue => !isResolved && (isLate || isPastDue());
+
+  bool get hasResponse => (responseText ?? '').trim().isNotEmpty;
+
+  /// "Due 7 Dec, 4:00 PM" (or the old time label).
+  String get dueLabel {
+    final d = dueAt;
+    if (d == null) return slaDue;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '${d.day} ${months[d.month - 1]}, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
+  }
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -116,6 +154,14 @@ class Blocker {
         'respondedAt': respondedAt,
         'isLate': isLate,
         'slaDue': slaDue,
+        'raisedByEmpId': raisedByEmpId,
+        'createdAt': createdAt?.toIso8601String(),
+        'dueAt': dueAt?.toIso8601String(),
+        // For the server's overdue check (every few minutes).
+        'dueAtMs': dueAt?.millisecondsSinceEpoch,
+        'notifyEmpIds': notifyEmpIds,
+        'lateNotified': lateNotified,
+        'resolvedAt': resolvedAt,
       };
   factory Blocker.fromMap(Map<String, dynamic> m) => Blocker(
         id: '${m['id'] ?? ''}',
@@ -131,6 +177,12 @@ class Blocker {
         respondedAt: m['respondedAt']?.toString(),
         isLate: m['isLate'] == true,
         slaDue: '${m['slaDue'] ?? '04:00 PM'}',
+        raisedByEmpId: '${m['raisedByEmpId'] ?? ''}',
+        createdAt: DateTime.tryParse('${m['createdAt'] ?? ''}'),
+        dueAt: DateTime.tryParse('${m['dueAt'] ?? ''}'),
+        notifyEmpIds: [for (final e in (m['notifyEmpIds'] as List? ?? const [])) '$e'],
+        lateNotified: m['lateNotified'] == true,
+        resolvedAt: m['resolvedAt']?.toString(),
       );
 }
 
