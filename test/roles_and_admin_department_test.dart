@@ -92,12 +92,14 @@ void main() {
   });
 
   group('only the CEO has every department', () {
-    test('HR cannot create departments; the CEO can', () async {
+    test('HR and the CEO can create departments; other staff cannot', () async {
+      final staff = await signIn('kaaviyaos1@mnj.com');
+      expect(await staff.createNewDepartment('Showroom Floor'), isFalse);
+      expect(staff.notificationMessage, contains('Only the CEO or HR'));
       final hr = await signIn('hr@mnj.com');
-      expect(await hr.createNewDepartment('Showroom Floor'), isFalse);
-      expect(hr.notificationMessage, contains('Only the CEO'));
+      expect(await hr.createNewDepartment('Showroom Floor'), isTrue);
       final ceo = await signIn('ceoofmn@mnjpark.com');
-      expect(await ceo.createNewDepartment('Showroom Floor'), isTrue);
+      expect(await ceo.createNewDepartment('Workshop Floor'), isTrue);
     });
 
     test('HR works only in granted departments', () async {

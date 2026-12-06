@@ -20,6 +20,7 @@ import '../../core/widgets/export_audit_modal.dart';
 import '../../core/widgets/logout_confirm_dialog.dart';
 import '../../core/widgets/assign_tasks_to_others_modal.dart';
 import '../../core/widgets/cross_dept_blocker_section.dart';
+import '../../core/widgets/add_department_sheet.dart';
 
 import '../hr/hr_employee_inspection_screen.dart';
 import '../hr/hr_portal_subpages.dart';
@@ -4084,9 +4085,21 @@ class _CeoSuiteScreenState extends State<CeoSuiteScreen> {
                     const SizedBox(height: 12),
 
                     // Department Allocation
-                    Text(
-                      'Department Allocation:',
-                      style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandGold, fontWeight: FontWeight.bold),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Department Allocation:',
+                            style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandGold, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        AddDepartmentButton(
+                          onAdded: (name) => setModalState(() {
+                            isCustomDept = false;
+                            selectedDept = name;
+                          }),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 6),
                     Builder(builder: (_) {

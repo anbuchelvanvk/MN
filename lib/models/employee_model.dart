@@ -605,6 +605,14 @@ class Employee {
   };
 
   /// One spelling per department (old admin names become [administrationDept]).
+  /// "Bharathi Raja V" -> "BR": first letters of the first two words.
+  static String initialsOf(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return 'MN';
+    if (words.length == 1) return words.first.substring(0, 1).toUpperCase();
+    return (words[0].substring(0, 1) + words[1].substring(0, 1)).toUpperCase();
+  }
+
   static String normalizeDept(String dept) {
     final t = dept.trim();
     return _adminDeptNames.contains(t.toLowerCase()) ? administrationDept : t;
@@ -857,7 +865,7 @@ class Employee {
     final resolvedId = docId ?? (map['id'] as String? ?? (isCeo ? 'MN-CEO01' : (isHr ? 'MN-HR1001' : '')));
     final resolvedName = rawName.isNotEmpty
         ? rawName
-        : (isCeo ? 'M N Naveenraaj' : (isHr ? 'Mohankumar G' : 'Online Staff'));
+        : (isCeo ? 'M N Naveenraaj' : (isHr ? 'Bharathi Raja V' : 'Online Staff'));
 
     final resolvedRole = isCeo
         ? 'Managing Director & CEO'
@@ -868,10 +876,9 @@ class Employee {
         : (isCeo || isHr ? administrationDept : 'Online Department');
     final resolvedInitials = isCeo
         ? 'MN'
-        : (isHr
-            ? 'MG'
-            : (map['initials'] as String? ??
-                (resolvedName.isNotEmpty ? resolvedName.substring(0, 1).toUpperCase() : 'MN')));
+        : (map['initials'] as String? ?? '').trim().isNotEmpty && !(isHr && map['initials'] == 'MG')
+            ? (map['initials'] as String).trim()
+            : initialsOf(resolvedName);
 
     final roleCode = (map['roleCode'] as String? ?? '').isNotEmpty
         ? (map['roleCode'] as String)

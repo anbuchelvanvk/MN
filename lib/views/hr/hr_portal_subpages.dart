@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/liquid_glass.dart';
+import '../../core/widgets/add_department_sheet.dart';
 import '../../core/widgets/personal_todo_section.dart';
 import '../../core/widgets/cross_dept_blocker_section.dart';
 import '../../models/attendance_models.dart';
@@ -1360,6 +1361,16 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                 ),
                               ),
                             ],
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: AddDepartmentButton(
+                              onAdded: (name) => setModalState(() {
+                                isCustomDept = false;
+                                selectedDept = name;
+                                secondaryDepts.remove(name);
+                              }),
+                            ),
                           ),
                           if (isCustomDept) ...[
                             const SizedBox(height: 8),

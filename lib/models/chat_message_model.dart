@@ -98,7 +98,7 @@ class ChatMessage {
 
     if (lowerText.contains('@$cleanName')) return true;
 
-    // Check individual name parts (e.g. '@naveenraaj', '@praveenkumar', '@kaaviya', '@mohankumar')
+    // Check individual name parts (e.g. '@naveenraaj', '@praveenkumar', '@kaaviya', '@bharathi')
     final tokens = cleanName.split(RegExp(r'\s+')).where((t) => t.length > 2);
     for (final t in tokens) {
       if (lowerText.contains('@$t')) return true;
