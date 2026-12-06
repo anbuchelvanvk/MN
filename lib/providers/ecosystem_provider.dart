@@ -3283,6 +3283,7 @@ class EcosystemProvider extends ChangeNotifier {
           if ('${r['id'] ?? ''}'.isNotEmpty) Blocker.fromMap(r),
       ]..sort((a, b) => b.id.compareTo(a.id));
       checkOverdueBlockers();
+      syncWorkflowAlarms();
       notifyListeners();
     }, 'Blockers');
     listen(_firebaseEmployeeService.streamCollection('handovers'), (rows) {
@@ -3598,6 +3599,23 @@ class EcosystemProvider extends ChangeNotifier {
               'It is at step ${a + 1} of ${w.steps.length}, "${w.steps[a].title}". Please follow up with the people on it.',
         ));
       }
+    }
+    // Blocker tickets you must answer that have no answer yet.
+    final ids = {_activeEmpId, me};
+    for (final b in _blockers) {
+      final due = b.dueAt;
+      if (due == null || b.isResolved || b.hasResponse) continue;
+      if (!blockerAnswerers(b).any(ids.contains)) continue;
+      out.add(WorkflowAlarm(
+        key: 'blk:${b.id}:$me',
+        workflowId: b.id,
+        link: 'blockers',
+        dueAt: due,
+        title: '⏰ Blocker due in 5 minutes: ${b.againstLabel}',
+        body: '$dear, the blocker ticket raised by ${b.raisedByName} (${b.raisedByDept}) against ${b.againstLabel} '
+            'must be solved by ${time(due)} ${day(due)} and has no reply yet. Issue: ${b.issue} '
+            'Please reply or solve it in MN Family before the due time.',
+      ));
     }
     return out;
   }
@@ -9254,14 +9272,26 @@ class EcosystemProvider extends ChangeNotifier {
     final me = {_activeEmpId, currentEmployee.id};
     return [
       for (final e in _employees)
-        if (e.id.isNotEmpty && e.name.trim().isNotEmpty && !me.contains(e.id) && e.worksIn(dept)) e,
+        if (e.id.isNotEmpty && e.name.trim().isNotEmpty && !me.contains(e.id) && !e.isCeo && e.worksIn(dept)) e,
     ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
-  /// Who hears about a blocker raised against one person of [dept]: that
-  /// person and the department's team lead(s).
-  List<String> blockerRecipientsFor(String dept, String empId) {
-    final ids = <String>{empId};
+  /// The department a blocker is raised from: the CEO's own line, or the
+  /// person's department (HR: Administration Department).
+  String blockerFromDept({String? preferred}) {
+    final me = currentEmployee;
+    if (me.isCeo || _iAmCeo) return 'CEO (Executive Board)';
+    if (me.isHr) return Employee.isAdministrationDept(me.dept) ? me.dept : 'Administration Department';
+    final p = (preferred ?? '').trim();
+    if (p.isNotEmpty && me.worksIn(p)) return p;
+    if (workingDept.isNotEmpty) return workingDept;
+    return me.dept.isNotEmpty ? me.dept : 'Online Department';
+  }
+
+  /// Who must answer a blocker raised against [empIds] of [dept]: those
+  /// people and the department's team lead(s).
+  List<String> blockerRecipientsFor(String dept, Iterable<String> empIds) {
+    final ids = <String>{...empIds};
     for (final e in _employees) {
       if (e.id.isEmpty) continue;
       final leads = (e.isTeamLead || e.isOtm) && deptInLeadArea(e.dept, dept);
@@ -9285,17 +9315,30 @@ class EcosystemProvider extends ChangeNotifier {
     String slaDue = '04:00 PM',
     bool isLate = false,
     String againstEmpId = '',
+    List<String> againstEmpIds = const [],
   }) {
     final now = DateTime.now();
     if (issue.trim().isEmpty) return 'Write the problem.';
     if (dueAt != null && !dueAt.isAfter(now)) return 'Pick a due date and time in the future.';
-    final against = againstEmpId.trim().isEmpty ? null : _employees.firstWhereOrNull((e) => e.id == againstEmpId.trim());
-    if (againstEmpId.trim().isNotEmpty && (against == null || !against.worksIn(blockingDept))) {
-      return 'Pick someone from $blockingDept.';
+    final me = {_activeEmpId, currentEmployee.id};
+    if (!(currentEmployee.isCeo || _iAmCeo) &&
+        (blockingDept.trim().toLowerCase() == raisedByDept.trim().toLowerCase() || currentEmployee.worksIn(blockingDept))) {
+      return 'You cannot raise a blocker against your own team.';
+    }
+    final wanted = {...againstEmpIds, if (againstEmpId.trim().isNotEmpty) againstEmpId.trim()};
+    final against = <Employee>[];
+    for (final id in wanted) {
+      final e = _employees.firstWhereOrNull((x) => x.id == id);
+      if (e == null || !e.worksIn(blockingDept)) return 'Pick people from $blockingDept.';
+      if (me.contains(e.id)) return 'You cannot raise a blocker against yourself.';
+      against.add(e);
     }
     final timeStr =
         '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
-    final notify = against == null ? blockerRecipients(blockingDept) : blockerRecipientsFor(blockingDept, against.id);
+    // Those who must answer (the people, or the whole department, and its
+    // team lead); the CEO is told as well.
+    final answer = against.isEmpty ? blockerRecipients(blockingDept) : blockerRecipientsFor(blockingDept, against.map((e) => e.id));
+    final notify = {...answer, ..._ceoIds()}.difference(me).toList()..sort();
     final newBlk = Blocker(
       id: 'BLK-${_uniqueSuffix()}',
       raisedByDept: raisedByDept,
@@ -9311,8 +9354,9 @@ class EcosystemProvider extends ChangeNotifier {
       createdAt: now,
       dueAt: dueAt,
       notifyEmpIds: notify,
-      againstEmpId: against?.id ?? '',
-      againstName: against?.name ?? '',
+      againstEmpIds: [for (final e in against) e.id],
+      againstNames: [for (final e in against) e.name],
+      answerEmpIds: answer,
     );
     if (dueAt != null) newBlk.slaDue = newBlk.dueLabel;
     _blockers.insert(0, newBlk);
@@ -9321,7 +9365,7 @@ class EcosystemProvider extends ChangeNotifier {
       postBroadcastNotification(
         title: '🚧 Blocker for ${newBlk.againstLabel} · due ${newBlk.dueLabel}',
         content: '$raisedByName ($raisedByDept): ${newBlk.issue}\n'
-            'Solve it before ${newBlk.dueLabel}, or answer why it is late.',
+            'Reply or solve it before ${newBlk.dueLabel}. $raisedByName closes it once it is solved.',
         senderName: currentEmployee.name,
         senderRole: currentEmployee.role,
         targetEmpIds: notify,
@@ -9329,6 +9373,7 @@ class EcosystemProvider extends ChangeNotifier {
       );
     }
     _notificationMessage = 'Blocker #${newBlk.id} raised against ${newBlk.againstLabel}.';
+    syncWorkflowAlarms();
     notifyListeners();
     return null;
   }
@@ -9381,31 +9426,146 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// The other department answers why the task/deliverable is delayed
-  void respondToBlocker({
+  String _nowLabel(DateTime now) =>
+      '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
+
+  /// Who must answer [b]: the people it is against (or the whole department)
+  /// and the department's team lead(s).
+  List<String> blockerAnswerers(Blocker b) =>
+      b.answerEmpIds.isNotEmpty ? b.answerEmpIds : blockerRecipients(b.blockingDept);
+
+  /// The person it is against, their team lead (or someone in that
+  /// department, for older tickets) may answer it.
+  bool canAnswerBlocker(Blocker b) {
+    if (b.isResolved) return false;
+    final me = {_activeEmpId, currentEmployee.id};
+    if (blockerAnswerers(b).any(me.contains)) return true;
+    return b.answerEmpIds.isEmpty && currentEmployee.worksIn(b.blockingDept);
+  }
+
+  /// Only the side that raised it closes it: the raiser, their department's
+  /// team lead, or the CEO.
+  bool canResolveBlocker(Blocker b) {
+    if (b.isResolved) return false;
+    final me = currentEmployee;
+    if (me.isCeo || _iAmCeo) return true;
+    final ids = {_activeEmpId, me.id};
+    if (b.raisedByEmpId.isNotEmpty && ids.contains(b.raisedByEmpId)) return true;
+    if (b.raisedByEmpId.isEmpty) {
+      final name = me.name.trim().toLowerCase();
+      if (name.isNotEmpty && b.raisedByName.toLowerCase().startsWith(name)) return true;
+    }
+    final fromDept = b.raisedByDept.replaceAll(RegExp(r'\s*\(.*\)\s*$'), '').trim();
+    return (me.isTeamLead || me.isOtm) && fromDept.isNotEmpty && me.worksIn(fromDept);
+  }
+
+  /// The blocking side answers (what they did / why / when). It stays open
+  /// until the side that raised it is satisfied and closes it.
+  String? respondToBlocker({
     required String blockerId,
     required String responseText,
     required String respondedByName,
-    bool markResolved = false,
+    @Deprecated('Only the side that raised a blocker closes it') bool markResolved = false,
   }) {
-    final idx = _blockers.indexWhere((blk) => blk.id == blockerId);
-    if (idx != -1) {
-      final now = DateTime.now();
-      final timeStr =
-          '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
-      final b = _blockers[idx];
-      b.responseText = responseText;
-      b.respondedByName = respondedByName;
-      b.respondedAt = timeStr;
-      if (markResolved) {
-        b.status = 'resolved';
-        b.resolvedAt = now.toIso8601String();
-      }
-      _saveBlocker(b);
-      _tellRaiser(b, markResolved ? '✅ Blocker solved by ${b.blockingDept}' : '💬 ${b.blockingDept} answered your blocker',
-          '$respondedByName: $responseText');
-      _notificationMessage = 'Response recorded for blocker #${b.id} by $respondedByName.';
-      notifyListeners();
+    final b = _blockers.firstWhereOrNull((blk) => blk.id == blockerId);
+    if (b == null) return 'Ticket not found.';
+    if (b.isResolved) return 'This ticket is already closed.';
+    final text = responseText.trim();
+    if (text.isEmpty) return 'Write your answer.';
+    final now = DateTime.now();
+    b.responseText = text;
+    b.respondedByName = respondedByName;
+    b.respondedAt = _nowLabel(now);
+    b.history.add({
+      'kind': 'reply',
+      'by': respondedByName,
+      'byId': currentEmployee.id,
+      'text': text,
+      'at': now.toIso8601String(),
+    });
+    _saveBlocker(b);
+    _tellRaiser(b, '💬 ${b.blockingDept} answered your blocker',
+        '$respondedByName: $text\nIf it is solved, close the ticket. If not, mark it "Not solved yet".');
+    _notificationMessage = 'Answer sent for blocker #${b.id}.';
+    syncWorkflowAlarms();
+    notifyListeners();
+    return null;
+  }
+
+  /// The side that raised it is satisfied: the ticket is closed.
+  String? resolveBlocker(String blockerId, {String note = ''}) {
+    final b = _blockers.firstWhereOrNull((blk) => blk.id == blockerId);
+    if (b == null) return 'Ticket not found.';
+    if (!canResolveBlocker(b)) return 'Only ${b.raisedByName.isEmpty ? 'the person who raised it' : b.raisedByName} can close it.';
+    final now = DateTime.now();
+    b.status = 'resolved';
+    b.resolvedAt = now.toIso8601String();
+    b.history.add({
+      'kind': 'resolved',
+      'by': currentEmployee.name,
+      'byId': currentEmployee.id,
+      'text': note.trim(),
+      'at': now.toIso8601String(),
+    });
+    _saveBlocker(b);
+    final to = {...blockerAnswerers(b), b.raisedByEmpId}
+      ..remove('')
+      ..remove(_activeEmpId)
+      ..remove(currentEmployee.id);
+    if (to.isNotEmpty) {
+      postBroadcastNotification(
+        title: '✅ Blocker closed: ${b.againstLabel}',
+        content: '${currentEmployee.name} closed it as solved: ${b.issue}${note.trim().isEmpty ? '' : '\n${note.trim()}'}',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: to.toList()..sort(),
+        id: 'NOTIF-BLKDONE-${b.id}',
+      );
     }
+    _notificationMessage = 'Blocker #${b.id} closed.';
+    syncWorkflowAlarms();
+    notifyListeners();
+    return null;
+  }
+
+  /// The answer did not solve it: the ticket goes back to them, open, until
+  /// it is solved.
+  String? reopenBlocker(String blockerId, String note) {
+    final b = _blockers.firstWhereOrNull((blk) => blk.id == blockerId);
+    if (b == null) return 'Ticket not found.';
+    if (!canResolveBlocker(b)) return 'Only ${b.raisedByName.isEmpty ? 'the person who raised it' : b.raisedByName} can do this.';
+    final text = note.trim();
+    if (text.isEmpty) return 'Say what is still not solved.';
+    final now = DateTime.now();
+    b.history.add({
+      'kind': 'reopen',
+      'by': currentEmployee.name,
+      'byId': currentEmployee.id,
+      'text': text,
+      'at': now.toIso8601String(),
+    });
+    // Back to "awaiting reply" (their earlier answer stays in the history).
+    b.responseText = null;
+    b.respondedByName = null;
+    b.respondedAt = null;
+    _saveBlocker(b);
+    final to = blockerAnswerers(b).toSet()
+      ..remove(_activeEmpId)
+      ..remove(currentEmployee.id);
+    if (to.isNotEmpty) {
+      postBroadcastNotification(
+        title: '🔁 Blocker not solved yet: ${b.againstLabel}',
+        content: '${currentEmployee.name}: $text\nIssue: ${b.issue}\nPlease answer again before ${b.dueLabel}.',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: to.toList()..sort(),
+        id: 'NOTIF-BLKREOPEN-${b.id}-${now.millisecondsSinceEpoch}',
+      );
+    }
+    _notificationMessage = 'Blocker #${b.id} sent back: not solved yet.';
+    syncWorkflowAlarms();
+    notifyListeners();
+    return null;
   }
 
   void _tellRaiser(Blocker b, String title, String content) {
@@ -9428,17 +9588,6 @@ class EcosystemProvider extends ChangeNotifier {
       _saveBlocker(_blockers[idx]);
       notifyListeners();
     }
-  }
-
-  void resolveBlocker(String blockerId) {
-    final b = _blockers.firstWhereOrNull((blk) => blk.id == blockerId);
-    if (b == null) return;
-    b.status = 'resolved';
-    b.resolvedAt = DateTime.now().toIso8601String();
-    _saveBlocker(b);
-    _tellRaiser(b, '✅ Blocker resolved: ${b.blockingDept}', b.issue);
-    _notificationMessage = 'Blocker #${b.id} marked as resolved.';
-    notifyListeners();
   }
 
   void toggleReadinessDept(int index) {

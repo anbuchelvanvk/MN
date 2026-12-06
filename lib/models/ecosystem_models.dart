@@ -99,10 +99,20 @@ class Blocker {
   bool lateNotified;
   String? resolvedAt;
 
-  /// The one person in [blockingDept] it is raised against (empty = the
-  /// whole department).
-  final String againstEmpId;
-  final String againstName;
+  /// The people in [blockingDept] it is raised against (empty = the whole
+  /// department).
+  final List<String> againstEmpIds;
+  final List<String> againstNames;
+
+  /// Who must answer it: those people (or the whole department) and the
+  /// department's team lead(s). The CEO is told but is not in this list.
+  final List<String> answerEmpIds;
+
+  /// What happened, oldest first: {kind: reply|reopen|resolved, by, byId, text, at}.
+  final List<Map<String, String>> history;
+
+  String get againstEmpId => againstEmpIds.isEmpty ? '' : againstEmpIds.first;
+  String get againstName => againstNames.join(', ');
 
   Blocker({
     required this.id,
@@ -124,11 +134,13 @@ class Blocker {
     this.notifyEmpIds = const [],
     this.lateNotified = false,
     this.resolvedAt,
-    this.againstEmpId = '',
-    this.againstName = '',
-  });
+    this.againstEmpIds = const [],
+    this.againstNames = const [],
+    this.answerEmpIds = const [],
+    List<Map<String, String>>? history,
+  }) : history = history ?? [];
 
-  /// "Administration Department" or "Administration Department · Sandhiya".
+  /// "Administration Department" or "Administration Department · Sandhiya, Ravi".
   String get againstLabel => againstName.trim().isEmpty ? blockingDept : '$blockingDept · ${againstName.trim()}';
 
   bool get isResolved => status == 'resolved';
@@ -172,9 +184,13 @@ class Blocker {
         'notifyEmpIds': notifyEmpIds,
         'lateNotified': lateNotified,
         'resolvedAt': resolvedAt,
-        if (againstEmpId.isNotEmpty) 'againstEmpId': againstEmpId,
-        if (againstName.isNotEmpty) 'againstName': againstName,
+        if (againstEmpIds.isNotEmpty) 'againstEmpIds': againstEmpIds,
+        if (againstNames.isNotEmpty) 'againstNames': againstNames,
+        if (answerEmpIds.isNotEmpty) 'answerEmpIds': answerEmpIds,
+        if (history.isNotEmpty) 'history': history,
       };
+
+  static List<String> _strings(Object? v) => [for (final x in (v is List ? v : const [])) '$x'];
   factory Blocker.fromMap(Map<String, dynamic> m) => Blocker(
         id: '${m['id'] ?? ''}',
         raisedByDept: '${m['raisedByDept'] ?? ''}',
@@ -195,8 +211,18 @@ class Blocker {
         notifyEmpIds: [for (final e in (m['notifyEmpIds'] as List? ?? const [])) '$e'],
         lateNotified: m['lateNotified'] == true,
         resolvedAt: m['resolvedAt']?.toString(),
-        againstEmpId: '${m['againstEmpId'] ?? ''}',
-        againstName: '${m['againstName'] ?? ''}',
+        // (Older tickets had one person: againstEmpId / againstName.)
+        againstEmpIds: m['againstEmpIds'] is List
+            ? _strings(m['againstEmpIds'])
+            : ['${m['againstEmpId'] ?? ''}'].where((x) => x.isNotEmpty).toList(),
+        againstNames: m['againstNames'] is List
+            ? _strings(m['againstNames'])
+            : ['${m['againstName'] ?? ''}'].where((x) => x.isNotEmpty).toList(),
+        answerEmpIds: _strings(m['answerEmpIds']),
+        history: [
+          for (final h in (m['history'] is List ? m['history'] as List : const []))
+            if (h is Map) {for (final e in h.entries) '${e.key}': '${e.value}'},
+        ],
       );
 }
 
