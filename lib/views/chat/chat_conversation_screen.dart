@@ -185,7 +185,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final eco = Provider.of<EcosystemProvider>(context, listen: false);
       eco.markConversationAsRead(widget.peerId);
-      _scrollToBottom();
+      _settleAtBottom();
       if (widget.autoOpenEmoji) {
         _showEmojiPicker(context);
       } else if (widget.autoOpenAttachments) {
@@ -265,6 +265,47 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       _mentionMatches = [];
     });
     _focusNode.requestFocus();
+  }
+
+  // Opening a chat lands on the latest message. The list measures messages
+  // (and photos load) after the first frame, so the bottom keeps moving for
+  // a moment; follow it until it settles, unless the person scrolls first.
+  DateTime _openedAt = DateTime.now();
+  bool _userScrolled = false;
+  int _seenCount = -1;
+
+  bool get _followingBottom =>
+      !_userScrolled && DateTime.now().difference(_openedAt) < const Duration(seconds: 4);
+
+  void _jumpToBottom() {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels < pos.maxScrollExtent) pos.jumpTo(pos.maxScrollExtent);
+  }
+
+  void _settleAtBottom([int frames = 0]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_followingBottom) return;
+      _jumpToBottom();
+      if (frames < 12) {
+        _settleAtBottom(frames + 1);
+        WidgetsBinding.instance.scheduleFrame();
+      }
+    });
+  }
+
+  bool _onListScroll(ScrollNotification n) {
+    if (n.depth == 0 && n is ScrollStartNotification && n.dragDetails != null) _userScrolled = true;
+    return false;
+  }
+
+  bool _onListMetrics(ScrollMetricsNotification n) {
+    if (n.depth == 0 && _followingBottom) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _followingBottom) _jumpToBottom();
+      });
+    }
+    return false;
   }
 
   void _scrollToBottom() {
@@ -1991,6 +2032,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final messages = eco.getConversation(widget.peerId);
+    if (messages.length != _seenCount) {
+      // Messages arrived (on opening, they come a moment later): to the latest one.
+      if (_seenCount <= 0 && messages.isNotEmpty) _openedAt = DateTime.now();
+      if (_followingBottom) _settleAtBottom();
+      _seenCount = messages.length;
+    }
     final activeEmpId = eco.activeEmpId;
     final peerEmp = eco.employees.firstWhere(
       (e) => e.id == widget.peerId || e.name.toLowerCase() == widget.peerName.toLowerCase(),
@@ -2224,7 +2271,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       ),
                     ),
                   )
-                : ListView.builder(
+                : NotificationListener<ScrollNotification>(
+                    onNotification: _onListScroll,
+                    child: NotificationListener<ScrollMetricsNotification>(
+                      onNotification: _onListMetrics,
+                      child: ListView.builder(
                     controller: _scrollController,
                     findChildIndexCallback: (Key key) {
                       if (key is ValueKey<String>) {
@@ -2661,6 +2712,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         ),
                       );
                     },
+                  ),
+                    ),
                   ),
           ),
 

@@ -28,10 +28,13 @@ class FloatingChatWindow {
       pageBuilder: (dialogCtx, _, __) {
         void close() => Navigator.of(dialogCtx).pop();
 
-        Widget first;
+        // The chat list is always at the bottom of the window's stack, so back
+        // from a conversation (even one opened straight from "Type here")
+        // returns to All chats before the window closes.
+        final hub = ChatHubScreen(onClose: close);
+        Widget? first;
         switch (start) {
           case FloatingChatStart.hub:
-            first = ChatHubScreen(onClose: close);
             break;
           case FloatingChatStart.allHands:
           case FloatingChatStart.allHandsEmoji:
@@ -120,7 +123,11 @@ class FloatingChatWindow {
                                 value: eco,
                                 child: Navigator(
                                   key: navKey,
-                                  onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => first),
+                                  onGenerateInitialRoutes: (_, __) => [
+                                    MaterialPageRoute(builder: (_) => hub),
+                                    if (first != null) MaterialPageRoute(builder: (_) => first!),
+                                  ],
+                                  onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => hub),
                                 ),
                               ),
                             ),
