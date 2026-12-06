@@ -35,6 +35,7 @@ import '../models/workflow_model.dart';
 import '../core/services/session_store.dart';
 import '../services/offline_sync_service.dart';
 import '../core/services/push_notification_service.dart';
+import '../core/services/notice_links.dart';
 import '../core/services/auto_steps_service.dart';
 import '../core/services/staff_access_service.dart';
 import '../core/utils/password_generator.dart';
@@ -1369,6 +1370,7 @@ class EcosystemProvider extends ChangeNotifier {
             title: notif.title,
             body: notif.content,
             payload: notif.id,
+            actionLabel: NoticeLinks.of(notif, this)?.label,
           );
         }
         _notifiedCompanyNotifIds.add(notif.id);
@@ -1398,6 +1400,7 @@ class EcosystemProvider extends ChangeNotifier {
             title: notif.title,
             body: notif.content,
             payload: notif.id,
+            actionLabel: NoticeLinks.of(notif, this)?.label,
           );
         }
       }
@@ -1645,14 +1648,16 @@ class EcosystemProvider extends ChangeNotifier {
             id: 'CELEB-ME-${event.type}-${event.employeeId}-$todayStr',
             title: personalNotifTitle,
             body: event.message,
-            payload: 'birthday:${event.employeeId}',
+            payload: 'birthday:${event.type}:${event.employeeId}',
+            actionLabel: 'See wishes in group',
           );
         } else {
           await PushNotificationService().showNotification(
             id: 'CELEB-${event.type}-${event.employeeId}-$todayStr',
             title: notifTitle,
             body: event.othersMessage,
-            payload: 'birthday:${event.employeeId}',
+            payload: 'birthday:${event.type}:${event.employeeId}',
+            actionLabel: 'Wish in group',
           );
         }
         await prefs.setBool(localPushKey, true);
@@ -11073,6 +11078,20 @@ class EcosystemProvider extends ChangeNotifier {
       _notificationMessage = '🎉 Order #${order.orderId} marked COMPLETED in system!';
     } else {
       order.status = 'active';
+    }
+    // The order's to-do follows the order: done when every item is ticked.
+    final todoIdx = _tasks.indexWhere((t) => t.id == 'task_order_${order.orderId}');
+    if (todoIdx != -1) {
+      final want = order.status == 'completed' ? 'completed' : 'pending';
+      if (_tasks[todoIdx].status != want) {
+        _tasks[todoIdx].status = want;
+        if (want == 'completed') {
+          final d = DateTime.now();
+          _tasks[todoIdx].lastCompletedDate =
+              '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        }
+        if (_canWriteTodoFor(_tasks[todoIdx].empId)) _syncTask(_tasks[todoIdx]);
+      }
     }
 
     _onlineOrders[idx] = order;

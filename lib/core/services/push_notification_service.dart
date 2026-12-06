@@ -10,7 +10,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../../views/chat/chat_conversation_screen.dart';
 import '../../views/konar/konar_book_detail_screen.dart';
+import 'package:provider/provider.dart';
+import '../../models/company_notification_models.dart';
+import '../../providers/ecosystem_provider.dart';
 import '../widgets/company_notification_sheet.dart';
+import 'notice_links.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -213,11 +217,72 @@ class PushNotificationService {
           ),
         ),
       );
-    } else if (cleanPayload.startsWith('company_notif:') ||
-        cleanPayload.startsWith('notif:') ||
-        cleanPayload.startsWith('alert:') ||
-        cleanPayload.startsWith('birthday:')) {
+    } else if (cleanPayload.startsWith('link:')) {
+      final eco = _eco(context);
+      if (eco == null || !NoticeLinks.open(navState, cleanPayload.substring(5), eco)) {
+        CompanyNotificationSheet.show(context);
+      }
+    } else if (cleanPayload.startsWith('birthday:')) {
+      // Someone's birthday: the group chat with the wish ready to send.
+      // "birthday:<type>:<empId>" (or "birthday:<empId>" from older builds).
+      final rest = cleanPayload.substring(9);
+      final typed = rest.startsWith('birthday:') || rest.startsWith('anniversary:');
+      final kind = typed ? rest.substring(0, rest.indexOf(':')) : 'birthday';
+      final empId = typed ? rest.substring(rest.indexOf(':') + 1) : rest;
+      final eco = _eco(context);
+      if (eco == null) {
+        CompanyNotificationSheet.show(context);
+        return;
+      }
+      NoticeLinks.open(navState, empId == eco.activeEmpId ? 'group' : 'wish:$kind:$empId', eco);
+    } else if (const {'attendance_sheet_updated', 'permission_accepted', 'leave_accepted'}.contains(cleanPayload)) {
+      final eco = _eco(context);
+      if (eco == null || !NoticeLinks.open(navState, 'attendance', eco)) CompanyNotificationSheet.show(context);
+    } else if (cleanPayload == 'social_cause_pending' || cleanPayload == 'workforce_notice') {
       CompanyNotificationSheet.show(context);
+    } else {
+      // A notice ("company_notif:<id>" from the server, or its bare id from
+      // the app): open the page it is about, else the notices list.
+      var id = cleanPayload;
+      for (final p in const ['company_notif:', 'notif:', 'alert:']) {
+        if (id.startsWith(p)) id = id.substring(p.length);
+      }
+      openNotice(navState, id);
+    }
+  }
+
+  static EcosystemProvider? _eco(BuildContext context) {
+    try {
+      return Provider.of<EcosystemProvider>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Opens the page notice [id] is about. When the app was closed the notice
+  /// may not have loaded yet, so it is read from the database.
+  static Future<void> openNotice(NavigatorState navState, String id) async {
+    final context = navState.context;
+    final eco = _eco(context);
+    if (eco == null) return CompanyNotificationSheet.show(context);
+    CompanyNotification? notice = eco.companyNotifications.where((n) => n.id == id).firstOrNull;
+    if (notice == null && Firebase.apps.isNotEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('company_notifications')
+            .doc(id)
+            .get()
+            .timeout(const Duration(seconds: 5));
+        final data = doc.data();
+        if (data != null) notice = CompanyNotification.fromJson({...data, 'id': doc.id});
+      } catch (e) {
+        debugPrint('Open notice note: $e');
+      }
+    }
+    if (!navState.mounted) return;
+    final link = notice == null ? null : NoticeLinks.of(notice, eco);
+    if (link == null || !NoticeLinks.open(navState, link.target, eco)) {
+      CompanyNotificationSheet.show(navState.context);
     }
   }
 
@@ -383,12 +448,14 @@ class PushNotificationService {
     required String body,
     String? payload,
     bool isChat = false,
+    String? actionLabel,
   }) async {
     // Record for testing verification
     testNotificationLog.add({
       'id': id,
       'title': title,
       'body': body,
+      if (actionLabel != null) 'action': actionLabel,
     });
 
     // Avoid duplicate pushes for the exact same notification ID
@@ -427,6 +494,10 @@ class PushNotificationService {
         fullScreenIntent: true,
         ticker: isChat ? 'New Chat Message' : 'MN Family Alert',
         icon: '@mipmap/ic_launcher',
+        // A button on the notification that opens the page it is about.
+        actions: actionLabel == null
+            ? null
+            : [AndroidNotificationAction('open_page', actionLabel, showsUserInterface: true)],
       );
 
       // iPhone: show the banner and play the sound even while the app is open.
