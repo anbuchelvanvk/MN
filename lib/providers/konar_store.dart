@@ -28,6 +28,7 @@ class KonarStore extends ChangeNotifier {
   List<DesignRequest> _designs = [];
   List<AcReport> _acReports = [];
   List<InstantSale> _sales = [];
+  List<InstantScheme> _schemes = [];
   KonarSettings _settings = const KonarSettings();
 
   List<KonarLead> get leads => List.unmodifiable(_leads);
@@ -35,6 +36,7 @@ class KonarStore extends ChangeNotifier {
   List<DesignRequest> get designs => List.unmodifiable(_designs);
   List<AcReport> get acReports => List.unmodifiable(_acReports);
   List<InstantSale> get instantSales => List.unmodifiable(_sales);
+  List<InstantScheme> get instantSchemes => List.unmodifiable(_schemes);
   KonarSettings get settings => _settings;
 
   Employee get _me => eco.currentEmployee;
@@ -77,6 +79,10 @@ class KonarStore extends ChangeNotifier {
     });
     listen('instant_sales', (rows) {
       _sales = [for (final r in rows) InstantSale.fromMap(r)]..sort(_newestSale);
+      notifyListeners();
+    });
+    listen('scheme_sales', (rows) {
+      _schemes = [for (final r in rows) InstantScheme.fromMap(r)]..sort(_newestScheme);
       notifyListeners();
     });
     listen('workflow_templates', (rows) {
@@ -701,6 +707,79 @@ class KonarStore extends ChangeNotifier {
     notifyListeners();
     _svc.saveDoc('instant_sales', id, {'sheetStatus': 'retry', 'sheetError': ''}, merge: true, what: 'sale');
     return null;
+  }
+
+  static int _newestScheme(InstantScheme a, InstantScheme b) {
+    final d = b.date.compareTo(a.date);
+    return d != 0 ? d : b.createdAt.compareTo(a.createdAt);
+  }
+
+  /// Saves a scheme joining; the server then adds it to the month's scheme
+  /// tab.
+  String? addSchemeSale(InstantScheme draft) {
+    if (!canAddInstantSale) return 'Only the sales team, the OTM or the CEO add schemes.';
+    if (draft.billNo.trim().isEmpty) return 'Write the bill or receipt number.';
+    if (!InstantScheme.schemes.contains(draft.scheme)) return 'Pick the scheme.';
+    if (draft.isDeposit && draft.grams <= 0) return 'Write the grams deposited.';
+    if (!draft.isDeposit && draft.amount <= 0) return 'Write the scheme amount.';
+    if (draft.handledById.isEmpty) return 'Pick who handled it.';
+    if (draft.date.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The date cannot be in the future.';
+    final dup = _schemes.where((s) => s.billNo.trim().toLowerCase() == draft.billNo.trim().toLowerCase() && s.scheme == draft.scheme);
+    if (dup.isNotEmpty) return '${draft.billNo.trim()} (${draft.scheme}) is already added.';
+    final rec = InstantScheme.fromMap({
+      ...draft.toMap(),
+      'id': _id('SCHEME'),
+      'billNo': draft.billNo.trim(),
+      'handledByName': _nameOf(draft.handledById),
+      'createdBy': _me.id,
+      'createdByName': _me.name,
+      'createdAt': _nowIso,
+      'sheetStatus': 'pending',
+      'sheetError': '',
+    });
+    final saved = InstantScheme.fromMap({...rec.toMap(), 'sheetCells': rec.sheetCells});
+    _schemes = [saved, ..._schemes]..sort(_newestScheme);
+    notifyListeners();
+    _svc.saveDoc('scheme_sales', saved.id, saved.toMap(), what: 'scheme');
+    if (saved.handledById != _me.id) {
+      eco.postBroadcastNotification(
+        title: '🪙 Scheme added for you: ${saved.scheme}',
+        content: '${saved.billNo} · ${saved.isDeposit ? '${saved.grams.toStringAsFixed(3)} g' : _rupees(saved.amount)}'
+            ' · added by ${_me.name}',
+        senderName: _me.name,
+        senderRole: _me.role,
+        targetEmpIds: [saved.handledById],
+      );
+    }
+    return null;
+  }
+
+  /// Asks the server to add a scheme to the sheet again.
+  String? retrySchemeSheet(String id) {
+    final i = _schemes.indexWhere((s) => s.id == id);
+    if (i == -1) return 'Scheme not found.';
+    if (_schemes[i].onSheet) return 'It is already on the sheet.';
+    _schemes[i] = InstantScheme.fromMap({..._schemes[i].toMap(), 'sheetStatus': 'retry', 'sheetError': ''});
+    notifyListeners();
+    _svc.saveDoc('scheme_sales', id, {'sheetStatus': 'retry', 'sheetError': ''}, merge: true, what: 'scheme');
+    return null;
+  }
+
+  /// Scheme joinings dated in [month].
+  List<InstantScheme> schemesIn(DateTime month) => _schemes.where((s) => sameMonth(s.date, month)).toList();
+  bool hasSchemesIn(DateTime month) => schemesIn(month).isNotEmpty;
+
+  /// One-time deposits in [month] (grams) and monthly scheme value (₹).
+  (num grams, num amount) schemeTotalsIn(DateTime month, {String? empId}) {
+    num g = 0, a = 0;
+    for (final s in schemesIn(month).where((s) => empId == null || s.handledById == empId)) {
+      if (s.isDeposit) {
+        g += s.grams;
+      } else {
+        a += s.amount;
+      }
+    }
+    return (g, a);
   }
 
   /// Sales billed in [month].

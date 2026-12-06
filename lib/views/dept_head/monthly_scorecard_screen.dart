@@ -306,6 +306,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         model: _model,
         publishedDays: _publishedDays,
         salesFromApp: _salesFromApp,
+        schemesFromApp: _schemesFromApp,
         onSave: (updated) {
           setState(() {
             _model = updated;
@@ -333,6 +334,8 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   /// Whether the app has sales for the month shown (then the sales numbers
   /// follow Instant Sales and converted leads).
   bool get _salesFromApp => context.read<EcosystemProvider>().konar.hasSalesIn(DateTime(_selectedYear, _selectedMonth));
+  bool get _schemesFromApp =>
+      context.read<EcosystemProvider>().konar.hasSchemesIn(DateTime(_selectedYear, _selectedMonth));
 
   @override
   Widget build(BuildContext context) {
@@ -633,7 +636,8 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             child: Text(
               '${_publishedDays == 0 ? 'No daily scorecard published yet this month. Channel numbers fill in as each day is published' : 'Channel numbers are the total of $_publishedDays published daily scorecard${_publishedDays == 1 ? '' : 's'}'}'
               '${typed > 0 ? ' • $typed target${typed == 1 ? '' : 's'} set for the month' : ''}. '
-              'Sales come from Instant Sales and converted leads, the same as on Targets; reels, stories, '
+              'Sales come from Instant Sales and converted leads, the same as on Targets; schemes and gold '
+              'from Instant Sale > Schemes; reels, stories, '
               'carousels, listings and blogs are never less than the app counted.',
               key: const Key('monthly_sync_note'),
               style: GoogleFonts.outfit(fontSize: 12, height: 1.35, color: const Color(0xFF1E3A8A)),
@@ -1501,11 +1505,16 @@ class _EditScorecardSheet extends StatefulWidget {
   /// schemes come from it and cannot be typed here.
   final bool salesFromApp;
 
+  /// The app has scheme joinings this month: deposits, monthly scheme value
+  /// and each person's schemes and gold come from them.
+  final bool schemesFromApp;
+
   const _EditScorecardSheet({
     required this.model,
     required this.onSave,
     this.publishedDays = 0,
     this.salesFromApp = false,
+    this.schemesFromApp = false,
   });
 
   @override
@@ -1749,13 +1758,24 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
         _totalSalesActual,
         _salesOrdersActual,
         _gokulSales,
-        _gokulSchemes,
         _kaaviyaSales,
-        _kaaviyaSchemes,
         _nishaSales,
-        _nishaSchemes,
         _ashaSales,
+      };
+    }
+    if (widget.schemesFromApp) {
+      _lockedActuals = {
+        ..._lockedActuals,
+        _schemeConversionsActual,
+        _monthlySchemeActual,
+        _gokulSchemes,
+        _gokulGold,
+        _kaaviyaSchemes,
+        _kaaviyaGold,
+        _nishaSchemes,
+        _nishaGold,
         _ashaSchemes,
+        _ashaGold,
       };
     }
   }
@@ -2800,6 +2820,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   const SizedBox(height: 4),
                   TextField(
                     controller: ctrl3,
+                    readOnly: _lockedActuals.contains(ctrl3),
                     keyboardType: TextInputType.number,
                     style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFD97706)),
                     decoration: InputDecoration(

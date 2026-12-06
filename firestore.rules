@@ -247,6 +247,17 @@ service cloud.firestore {
     // Instant Sale: staff add a sale in their own name; the server adds it to
     // the sale sheet and records how that went. Staff may only ask it to try
     // again; the OTM / CEO / HR may remove one.
+    match /scheme_sales/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
+        && request.resource.data.sheetStatus == 'pending';
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sheetStatus', 'sheetError'])
+        && request.resource.data.sheetStatus == 'retry'
+        && resource.data.sheetStatus == 'failed';
+      allow delete: if isAdmin() || isLead();
+    }
+
     match /instant_sales/{id} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
