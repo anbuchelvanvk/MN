@@ -11120,6 +11120,37 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Team Lead or CEO reassigns an order to another team member
+  /// The OTM or the CEO removes an online order (running or finished): the
+  /// order, its to-do and its link from the lead go; the handler is told.
+  /// Returns null when done, else why not.
+  String? deleteOnlineOrder(String orderId) {
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can delete an order.';
+    final idx = _onlineOrders.indexWhere((o) => o.orderId == orderId);
+    if (idx == -1) return 'Order not found.';
+    final order = _onlineOrders.removeAt(idx);
+    final taskId = 'task_order_${order.orderId}';
+    _tasks.removeWhere((t) => t.id == taskId);
+    _firebaseEmployeeService.deletePersonalTodo(taskId).catchError((e) => debugPrint('Order to-do delete note: $e'));
+    _firebaseEmployeeService.deleteOnlineOrder(order.orderId);
+    konar.unlinkDeletedOrder(order.orderId);
+    final handlerId = order.currentHandlerEmpId;
+    if (handlerId.isNotEmpty && handlerId != _activeEmpId) {
+      postBroadcastNotification(
+        title: '🗑️ Online order #${order.orderId} deleted',
+        content: '${order.customerName} · ${order.brand}. ${currentEmployee.name} deleted this order; '
+            'nothing more to do on it.',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: [handlerId],
+        id: 'NOTIF-DELORDER-${order.orderId}',
+      );
+    }
+    _notificationMessage = 'Online order #${order.orderId} deleted';
+    notifyListeners();
+    saveDaySummaryNow();
+    return null;
+  }
+
   void reassignOnlineOrder({
     required String orderId,
     required String newEmpId,
