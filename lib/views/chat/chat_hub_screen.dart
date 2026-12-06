@@ -628,7 +628,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                     ),
                   )
                 else if (!hasMention)
-                  const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFFCBD5E1)),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF94A3B8)),
               ],
             ),
           ],

@@ -1056,7 +1056,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.bold,
-            color: Color(0xFFCBD5E1),
+            color: Color(0xFF94A3B8),
           ),
         );
       case HrAttendanceDayType.present:
