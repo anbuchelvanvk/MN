@@ -227,7 +227,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                     ),
                                   ),
                                   Text(
-                                    '${ord.brand} • ${ord.completedCount}/38',
+                                    '${ord.brand} • ${ord.completedCount}/${ord.totalCount}',
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: isSelected ? brandColor : AppColors.textMuted,
@@ -415,7 +415,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         ),
                         Flexible(
                           child: Text(
-                            '${currentOrder.completedCount}/38 (${(currentOrder.progressPercentage * 100).toStringAsFixed(0)}%)',
+                            '${currentOrder.completedCount}/${currentOrder.totalCount} (${(currentOrder.progressPercentage * 100).toStringAsFixed(0)}%)',
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -431,10 +431,12 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         minHeight: 8,
                         backgroundColor: const Color(0xFFF1F5F9),
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          currentOrder.completedCount == 38 ? AppColors.ragGreen : AppColors.sandGold,
+                          currentOrder.completedCount == currentOrder.totalCount ? AppColors.ragGreen : AppColors.sandGold,
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    _NextStepCard(order: currentOrder),
 
                     // TL Reassign Button (If TL or CEO and primary handler is absent or reallocating)
                     if (isTLOrCeo) ...[
@@ -553,6 +555,10 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
   Widget _buildJewellerySpecificationsCard(BuildContext context, OnlineOrderModel order) {
     final cat = order.jewelleryCategory ?? 'Jewellery';
     final reqs = order.jewelleryRequirements ?? {};
+    // "fromLead" is the app's own link to the lead, not something to show.
+    final shownReqs = reqs.entries
+        .where((e) => e.key != 'fromLead' && e.value != null && e.value.toString().trim().isNotEmpty)
+        .toList();
 
     String footerTagline;
     if (cat == 'Pendant') {
@@ -571,11 +577,9 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
       sb.writeln('Order ID: ${order.orderId}');
       sb.writeln('Customer: ${order.customerName}');
       sb.writeln('Category: $cat');
-      reqs.forEach((k, v) {
-        if (v != null && v.toString().trim().isNotEmpty) {
-          sb.writeln('$k: $v');
-        }
-      });
+      for (final e in shownReqs) {
+        sb.writeln('${_reqLabel(e.key)}: ${e.value}');
+      }
       sb.writeln(footerTagline);
       Clipboard.setData(ClipboardData(text: sb.toString()));
       ScaffoldMessenger.of(context).showSnackBar(
@@ -628,7 +632,8 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              InkWell(
+              Flexible(
+                child: InkWell(
                 onTap: copyDetails,
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
@@ -643,22 +648,26 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     children: const [
                       Icon(Icons.copy, size: 12, color: AppColors.magentaPrimary),
                       SizedBox(width: 4),
-                      Text(
-                        'Copy Enquiry Details',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.magentaPrimary,
+                      Flexible(
+                        child: Text(
+                          'Copy Enquiry Details',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.magentaPrimary,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
+              ),
             ],
           ),
           const Divider(color: Color(0xFFE2E8F0), height: 20),
-          ...reqs.entries.where((e) => e.value != null && e.value.toString().trim().isNotEmpty).map((e) {
+          ...shownReqs.map((e) {
             return Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(
@@ -667,7 +676,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                   Expanded(
                     flex: 4,
                     child: Text(
-                      '${e.key}:',
+                      '${_reqLabel(e.key)}:',
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted),
                     ),
                   ),
@@ -2058,7 +2067,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
     buffer.writeln('Order ID: ${order.orderId} | Brand: ${order.brand}');
     buffer.writeln('Customer: ${order.customerName} | Channel: ${order.salesChannel}');
     buffer.writeln('Delivery Date: ${order.expectedDeliveryDate}');
-    buffer.writeln('Progress: ${order.completedCount}/38 completed\n');
+    buffer.writeln('Progress: ${order.completedCount}/${order.totalCount} completed\n');
 
     for (final stageId in ['stage1', 'stage2', 'stage3', 'stage4', 'stage5']) {
       final stage = order.stages[stageId];
@@ -2140,4 +2149,76 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
       ),
     );
   }
+}
+
+/// Field names in an order's requirements, as people read them.
+String _reqLabel(String key) => switch (key) {
+      'notes' => 'Requirement',
+      _ => key.isEmpty ? key : key[0].toUpperCase() + key.substring(1),
+    };
+
+/// What happens next on an order, and who does it: the first unticked item,
+/// the stage it is in, its due date and whether it is late.
+class _NextStepCard extends StatelessWidget {
+  final OnlineOrderModel order;
+  const _NextStepCard({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    final next = order.nextItem;
+    if (next == null) {
+      return _box(
+        const Color(0xFF059669),
+        Icons.verified_rounded,
+        'Order completed',
+        'All ${order.totalCount} steps are done.',
+      );
+    }
+    final stage = order.stages[next.stageId];
+    final stageName = stage?.stageName ?? next.stageId;
+    final left = order.checklist.where((c) => c.stageId == next.stageId && !c.isCompleted).length;
+    final late = order.isStageOverdue(next.stageId);
+    String due = '';
+    final d = DateTime.tryParse(stage?.dueDate ?? '');
+    if (d != null) due = DateFormat('d MMM').format(d);
+    final who = order.currentHandlerName.trim().isEmpty ? 'The order handler' : order.currentHandlerName.trim();
+    return _box(
+      late ? const Color(0xFFDC2626) : AppColors.magentaPrimary,
+      late ? Icons.alarm_rounded : Icons.flag_rounded,
+      'Next: $who - $stageName',
+      '"${next.title}"\n'
+          '$left item${left == 1 ? '' : 's'} left in this stage'
+          '${due.isEmpty ? '' : late ? ' · was due $due (late)' : ' · due $due'}.\n'
+          'Tick each item below as it is done. Stages go in order, and payment is confirmed before dispatch.',
+      key: const Key('order_next_step'),
+    );
+  }
+
+  Widget _box(Color c, IconData icon, String title, String body, {Key? key}) => Container(
+        key: key,
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: c.withOpacity(0.07),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.withOpacity(0.35)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: c),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c)),
+                  const SizedBox(height: 3),
+                  Text(body, style: const TextStyle(fontSize: 11.5, height: 1.35, color: AppColors.textDark)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }
