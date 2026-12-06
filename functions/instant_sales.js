@@ -49,7 +49,25 @@ function placeRow(rows) {
       if (Number.isFinite(n) && n > lastNo) lastNo = n;
     }
   }
-  return { insertAt: total === -1 ? lastData + 1 : total, hasTotal: total !== -1, sno: lastNo + 1 };
+  return { header, insertAt: total === -1 ? lastData + 1 : total, hasTotal: total !== -1, sno: lastNo + 1 };
+}
+
+/**
+ * The row to write for a sale with S.No [sno]: the bill date stays text
+ * ("06/12", as typed on the sheet) instead of becoming a date.
+ */
+function rowFor(sno, cells) {
+  const out = [sno, ...cells];
+  if (typeof out[2] === 'string' && /^\d{1,2}\/\d{1,2}$/.test(out[2])) out[2] = `'${out[2]}`;
+  return out;
+}
+
+/**
+ * The Total row's count (column B) and sale value sum (column F), covering
+ * every sale row (sheet rows [first]..[last]).
+ */
+function totalCells(first, last) {
+  return { b: `=COUNTA(C${first}:C${last})`, f: `=SUM(F${first}:F${last})` };
 }
 
 /** Whether a bill is already on the tab (same bill number and brand). */
@@ -74,7 +92,7 @@ async function appendSale(sale) {
   const rows = res.data.values || [];
   const dup = alreadyOnSheet(rows, cells[0], cells[2]);
   if (dup !== -1) return dup + 1; // already there (e.g. a retry after a timeout)
-  const { insertAt, hasTotal, sno } = placeRow(rows);
+  const { header, insertAt, hasTotal, sno } = placeRow(rows);
   if (hasTotal) {
     await c.request({
       url: `${API}:batchUpdate`,
@@ -94,8 +112,24 @@ async function appendSale(sale) {
   await c.request({
     url: `${API}/values/${target}?valueInputOption=USER_ENTERED`,
     method: 'PUT',
-    data: { values: [[sno, ...cells]] },
+    data: { values: [rowFor(sno, cells)] },
   });
+  if (hasTotal) {
+    // Total now sits one row lower; make it count every sale row.
+    const totalRow = rowNo + 1;
+    const t = totalCells(header + 2, rowNo);
+    await c.request({
+      url: `${API}/values:batchUpdate`,
+      method: 'POST',
+      data: {
+        valueInputOption: 'USER_ENTERED',
+        data: [
+          { range: `'${title}'!B${totalRow}`, values: [[t.b]] },
+          { range: `'${title}'!F${totalRow}`, values: [[t.f]] },
+        ],
+      },
+    });
+  }
   return rowNo;
 }
 
@@ -135,4 +169,4 @@ exports.instantSaleToSheet = onDocumentWritten(
   },
 );
 
-exports._test = { placeRow, alreadyOnSheet, reason };
+exports._test = { placeRow, alreadyOnSheet, reason, rowFor, totalCells };
