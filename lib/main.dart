@@ -35,23 +35,18 @@ void main() async {
   // Initialize Network Connectivity Monitoring
   NetworkConnectivityService().initialize();
 
-  // Restore the signed-in session (stays logged in until the user taps Logout).
+  // Open at once with the session saved on this phone (stays logged in until
+  // the user taps Logout). Firebase sign-in, the server's copy of the login
+  // and push setup are checked in the background after the first screen
+  // shows (see _MnFamilyAppState._finishStartup), so nothing waits on the
+  // network before the app appears.
   String? initialEmpId;
   String? initialRole;
-  try {
-    final session = await SessionStore.restore();
-    if (session != null) {
-      initialEmpId = session.empId;
-      initialRole = session.role;
-    }
-  } catch (_) {}
-
-  // Initialize Native Push Notifications & Request 24/7 Background Exemption Permissions
-  try {
-    await PushNotificationService()
-        .requestAllPriorPermissions(empId: initialEmpId)
-        .timeout(const Duration(seconds: 3));
-  } catch (_) {}
+  final saved = await SessionStore.peek();
+  if (saved != null) {
+    initialEmpId = saved.empId;
+    initialRole = saved.role;
+  }
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -98,8 +93,12 @@ class MnFamilyApp extends StatefulWidget {
 }
 
 class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
-  /// The opening screen (logo + quote) shows first, for 6 seconds.
+  /// The opening screen (logo + quote) shows first, briefly.
   bool _opening = OpeningScreen.duration > Duration.zero;
+
+  /// Who is signed in (starts as the session saved on this phone).
+  late String? _empId = widget.initialEmpId;
+  late String? _role = widget.initialRole;
 
   @override
   void initState() {
@@ -108,7 +107,44 @@ class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
     // Process a deep-link notification payload once, after the first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       PushNotificationService.processPendingPayloadIfAny();
+      _finishStartup();
     });
+  }
+
+  /// After the first screen is up: confirm the sign-in with Firebase (and the
+  /// server's employee ID), then set up push. Corrects the screen only if
+  /// something changed.
+  Future<void> _finishStartup() async {
+    RestoredSession? session;
+    var checked = false;
+    try {
+      session = await SessionStore.restore();
+      checked = true;
+    } catch (_) {}
+    if (!mounted) return;
+    final eco = Provider.of<EcosystemProvider>(context, listen: false);
+    if (checked) {
+      if (session == null && _empId != null) {
+        // The saved sign-in is no longer valid: back to the login page.
+        eco.setLoggedIn(false);
+        PushNotificationService.navigatorKey.currentState?.popUntil((r) => r.isFirst);
+        setState(() {
+          _empId = null;
+          _role = null;
+        });
+      } else if (session != null && (session.empId != _empId || session.role != _role)) {
+        eco.setLoggedIn(true);
+        eco.setActiveEmpId(session.empId, fallbackRole: session.role);
+        if (session.role != _role) PushNotificationService.navigatorKey.currentState?.popUntil((r) => r.isFirst);
+        setState(() {
+          _empId = session!.empId;
+          _role = session.role;
+        });
+      }
+    }
+    try {
+      await PushNotificationService().requestAllPriorPermissions(empId: _empId);
+    } catch (_) {}
   }
 
   @override
@@ -138,13 +174,13 @@ class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
   }
 
   Widget _resolveHomeScreen() {
-    if (widget.initialEmpId == null || widget.initialEmpId!.isEmpty) {
+    if (_empId == null || _empId!.isEmpty) {
       return const LoginScreen();
     }
-    if (widget.initialEmpId == 'MN-CEO01') {
+    if (_empId == 'MN-CEO01') {
       return const MainShell(role: 'ceo');
     }
-    return MainShell.forRole(widget.initialRole);
+    return MainShell.forRole(_role);
   }
 
   @override

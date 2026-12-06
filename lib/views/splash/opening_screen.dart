@@ -8,10 +8,10 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/mn_brand_logo.dart';
 
 /// The opening screen: the MN Family logo with a motivational quote below,
-/// shown for [duration] every time the app starts, then [onDone] runs.
+/// shown briefly ([duration]) every time the app starts, then [onDone] runs.
 class OpeningScreen extends StatefulWidget {
   /// How long the opening screen stays. Tests set it to zero.
-  static Duration duration = const Duration(seconds: 6);
+  static Duration duration = const Duration(milliseconds: 1500);
 
   final VoidCallback onDone;
   const OpeningScreen({super.key, required this.onDone});

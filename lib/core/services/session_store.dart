@@ -132,6 +132,24 @@ class SessionStore {
     }
   }
 
+  /// The session saved on this phone, read without any network or Firebase
+  /// wait, so the app can open at once. [restore] then checks it in the
+  /// background.
+  static Future<RestoredSession?> peek() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final empId = prefs.getString(_kEmpId) ?? '';
+      if (empId.isEmpty) return null;
+      return RestoredSession(
+        empId: empId,
+        role: prefs.getString(_kRole) ?? 'employee',
+        email: (prefs.getString(_kEmail) ?? '').toLowerCase(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Restores the saved session if Firebase still has the user signed in.
   /// If the saved copy is missing (e.g. app data partly cleared), rebuilds it
   /// from the user's staff record.
