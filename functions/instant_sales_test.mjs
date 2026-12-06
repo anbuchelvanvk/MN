@@ -28,4 +28,7 @@ assert.strictEqual(_test.alreadyOnSheet(rows, '9999', 'MN Jewel Park'), -1);
 const noTotal = rows.slice(0, totalRow);
 assert.strictEqual(_test.placeRow(noTotal).insertAt, totalRow);
 assert.match(_test.reason({ response: { status: 403 } }), /not shared/);
+assert.deepStrictEqual(_test.rowFor(25, ['1', '06/12', 'x']), [25, '1', "'06/12", 'x'], 'date kept as text');
+assert.deepStrictEqual(_test.totalCells(16, 40), { b: '=COUNTA(C16:C40)', f: '=SUM(F16:F40)' });
+assert.strictEqual(p.header + 2, 16, 'first sale row is 16');
 console.log('instant_sales ok: inserts at sheet row', p.insertAt + 1, 'S.No', p.sno);
