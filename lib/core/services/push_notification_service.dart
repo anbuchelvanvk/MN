@@ -15,6 +15,7 @@ import '../../models/company_notification_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../widgets/company_notification_sheet.dart';
 import 'notice_links.dart';
+import 'workflow_alarm_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -182,6 +183,16 @@ class PushNotificationService {
     // A reminder's alarm: the alarm pop-up shows by itself over the app.
     if (cleanPayload.startsWith('reminder:')) return;
 
+    // A connected to-do alarm: open that to-do.
+    final alarmWorkflow = WorkflowAlarmService.workflowIdOf(cleanPayload);
+    if (alarmWorkflow != null) {
+      final eco = _eco(context);
+      if (eco == null || !NoticeLinks.open(navState, 'workflow:$alarmWorkflow', eco)) {
+        CompanyNotificationSheet.show(context);
+      }
+      return;
+    }
+
     if (cleanPayload.startsWith('chat:')) {
       // payload format: "chat:PEER_ID|PEER_NAME|PEER_ROLE|IS_GROUP"
       final raw = cleanPayload.substring(5);
@@ -318,10 +329,14 @@ class PushNotificationService {
 
       await _notificationsPlugin.initialize(
         initSettings,
-        onDidReceiveNotificationResponse: (NotificationResponse response) {
+        onDidReceiveNotificationResponse: (NotificationResponse response) async {
           debugPrint('Push notification tapped with payload: ${response.payload}');
+          // A connected to-do alarm's "Remind me in 5 min" / "Dismiss".
+          if (await WorkflowAlarmService.handleAction(response)) return;
+          if (response.actionId == 'wf_dismiss') return;
           handleNotificationPayload(response.payload);
         },
+        onDidReceiveBackgroundNotificationResponse: workflowAlarmBackgroundAction,
       );
 
       // Listen to native Android notification click events

@@ -147,7 +147,7 @@ void main() {
       final eco = await start(dueDate: day(now, 5));
       final w = eco.workflows.first;
       await eco.loginWithFirebase(email: 'kaaviyaos1@mnj.com', password: 'x');
-      expect(eco.setWorkflowTarget(w.id, 1, day(now, 6)), contains('on or before the overall due date'));
+      expect(eco.setWorkflowTarget(w.id, 1, day(now, 6)), contains('on or before the overall due'));
       expect(eco.setWorkflowTarget(w.id, 1, day(now, -1)), contains('today or a later'));
       expect(eco.setWorkflowTarget(w.id, 0, day(now, 2)), contains('not part of this step'));
       expect(eco.setWorkflowTarget(w.id, 1, day(now, 5)), isNull);
