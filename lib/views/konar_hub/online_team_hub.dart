@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/models/monthly_scorecard_model.dart';
+import '../../core/services/scorecard_sync.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
@@ -12,6 +14,8 @@ import '../shell/role_hub_widgets.dart';
 import '../workflows/workflow_screens.dart';
 import 'assets_duties.dart';
 import 'design_ac.dart';
+import 'instant_sale_screen.dart';
+import 'person_month_screen.dart';
 import 'leads_orders.dart';
 import '../orders/online_orders_handler_screen.dart';
 
@@ -63,7 +67,13 @@ class OnlineTeamHubScreen extends StatelessWidget {
     final unrated = k.myUnratedDesign;
     final met = metrics.where((m) => m.met).length;
 
+    final todaySales = k.instantSales.where((s) => konarDayKey(s.billDate) == konarDayKey(now)).length;
     final tools = <HubTool>[
+      if (k.canAddInstantSale || k.instantSales.isNotEmpty)
+        HubTool(Icons.point_of_sale_rounded, 'Instant Sale',
+            todaySales == 0 ? 'Add a sale to the sheet' : '$todaySales added today', const Color(0xFF059669),
+            () => openHubScreen(context, const InstantSaleScreen()),
+            badge: k.instantSales.where((s) => s.sheetFailed).length),
       HubTool(Icons.track_changes_rounded, 'Targets', '$met of ${metrics.length} met', const Color(0xFF2563EB),
           () => openHubScreen(context, const KonarTargetsScreen())),
       HubTool(Icons.person_search_rounded, 'Lead Board', '${k.leads.where((l) => !l.isClosed && !l.isConverted).length} open',
@@ -225,17 +235,41 @@ class KonarTargetsScreen extends StatefulWidget {
 class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
   late DateTime _month;
 
+  /// The month as the monthly scorecard has it (stored numbers and the
+  /// published daily scorecards), so both pages show the same numbers.
+  MonthlyScorecardModel? _scorecard;
+
   @override
   void initState() {
     super.initState();
     final n = DateTime.now();
     _month = DateTime(n.year, n.month);
+    _loadScorecard();
+  }
+
+  Future<void> _loadScorecard() async {
+    final month = _month;
+    final mo = await ScorecardSync.load(month.year, month.month, context.read<EcosystemProvider>().konar);
+    if (!mounted || month != _month) return;
+    setState(() => _scorecard = mo);
+  }
+
+  void _go(int by) {
+    setState(() {
+      _month = DateTime(_month.year, _month.month + by);
+      _scorecard = null;
+    });
+    _loadScorecard();
   }
 
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
-    final metrics = eco.konar.metricsFor(_month);
+    final sc = _scorecard;
+    final metrics = ScorecardSync.overlay(
+      eco.konar.metricsFor(_month),
+      sc == null ? null : ScorecardSync.applyApp(sc, eco.konar),
+    );
     final people = eco.konar.contributions(_month);
     final areas = <String, List<KonarMetric>>{};
     for (final m in metrics) {
@@ -253,7 +287,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
             children: [
               IconButton(
                 key: const Key('targets_prev'),
-                onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
+                onPressed: () => _go(-1),
                 icon: const Icon(Icons.chevron_left_rounded),
               ),
               Expanded(
@@ -262,10 +296,16 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
               ),
               IconButton(
                 key: const Key('targets_next'),
-                onPressed: isThisMonth ? null : () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
+                onPressed: isThisMonth ? null : () => _go(1),
                 icon: const Icon(Icons.chevron_right_rounded),
               ),
             ],
+          ),
+          Text(
+            'The same numbers as the Monthly Scorecard.',
+            key: const Key('targets_synced_note'),
+            textAlign: TextAlign.center,
+            style: kitBody(11.5),
           ),
           const SizedBox(height: 6),
           for (final e in areas.entries) ...[
@@ -286,7 +326,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
           ],
           const SizedBox(height: 6),
           const KitSectionHeader('Who moved the numbers',
-              subtitle: 'Steps done, leads added, orders delivered, designs and duties this month'),
+              subtitle: 'Ranked by sales and conversions, then leads. Tap a name to see what they did.'),
           const SizedBox(height: 8),
           if (people.isEmpty)
             const KitEmptyState(
@@ -296,6 +336,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
               padding: const EdgeInsets.only(bottom: 8),
               child: KitCard(
                 key: Key('contrib_${p.empId}'),
+                onTap: () => openHubScreen(context, PersonMonthScreen(empId: p.empId, month: _month)),
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                 child: Row(
                   children: [
@@ -306,6 +347,8 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
                           Text(p.name, style: kitTitle(14)),
                           Text(
                             [
+                              if (p.sales > 0) '${p.sales} sale${p.sales == 1 ? '' : 's'} ${konarNumber(p.salesValue, unit: '₹')}',
+                              if (p.conversions > 0) '${p.conversions} converted',
                               if (p.stepsDone > 0) '${p.stepsDone} steps',
                               if (p.leadsAdded > 0) '${p.leadsAdded} leads',
                               if (p.ordersDone > 0) '${p.ordersDone} orders',
@@ -318,6 +361,8 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
                       ),
                     ),
                     KitPill('${p.total}', AppColors.primary),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
                   ],
                 ),
               ),
@@ -344,6 +389,7 @@ class _KonarSettingsScreenState extends State<KonarSettingsScreen> {
   late final TextEditingController _reply;
   static const _labels = {
     'sales_value': 'Order & sale value (₹)',
+    'sales_orders': 'Sales orders',
     'conversations': 'New conversations',
     'conversions': 'Leads converted',
     'happy_customers': 'Happy customers',

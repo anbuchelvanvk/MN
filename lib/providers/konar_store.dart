@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/creative_media_asset_model.dart';
 import '../models/employee_model.dart';
+import '../models/instant_sale_model.dart';
 import '../models/konar_models.dart';
 import '../models/online_order_model.dart';
 import '../models/task_model.dart';
@@ -26,12 +27,14 @@ class KonarStore extends ChangeNotifier {
   List<RecurringDuty> _duties = [];
   List<DesignRequest> _designs = [];
   List<AcReport> _acReports = [];
+  List<InstantSale> _sales = [];
   KonarSettings _settings = const KonarSettings();
 
   List<KonarLead> get leads => List.unmodifiable(_leads);
   List<RecurringDuty> get duties => List.unmodifiable(_duties);
   List<DesignRequest> get designs => List.unmodifiable(_designs);
   List<AcReport> get acReports => List.unmodifiable(_acReports);
+  List<InstantSale> get instantSales => List.unmodifiable(_sales);
   KonarSettings get settings => _settings;
 
   Employee get _me => eco.currentEmployee;
@@ -70,6 +73,10 @@ class KonarStore extends ChangeNotifier {
     });
     listen('ac_reports', (rows) {
       _acReports = [for (final r in rows) AcReport.fromMap(r)]..sort((a, b) => b.id.compareTo(a.id));
+      notifyListeners();
+    });
+    listen('instant_sales', (rows) {
+      _sales = [for (final r in rows) InstantSale.fromMap(r)]..sort(_newestSale);
       notifyListeners();
     });
     listen('workflow_templates', (rows) {
@@ -625,6 +632,178 @@ class KonarStore extends ChangeNotifier {
     return null;
   }
 
+  // -------------------------------------------------------- instant sale ---
+
+  static int _newestSale(InstantSale a, InstantSale b) {
+    final d = b.billDate.compareTo(a.billDate);
+    return d != 0 ? d : b.createdAt.compareTo(a.createdAt);
+  }
+
+  /// The sales team (OS1, OS2, the OSH, the e-commerce executive), the OTM
+  /// and the CEO type sales on the Instant Sale page.
+  bool get canAddInstantSale => canAddLeads || _role == 'ECE';
+
+  /// Who a sale can be handled by: the sales people and the e-commerce
+  /// executive.
+  List<Employee> get saleHandlers {
+    final out = eco.allEmployees
+        .where((e) => const {'OS1', 'OS2', 'OSH', 'ECE'}.contains(EcosystemProvider.workflowRoleOf(e)))
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    return out;
+  }
+
+  /// Saves a sale; the server then adds it to the sale sheet.
+  String? addInstantSale(InstantSale draft) {
+    if (!canAddInstantSale) return 'Only the sales team, the OTM or the CEO add sales.';
+    if (draft.billNo.trim().isEmpty) return 'Write the bill number.';
+    if (draft.saleValue <= 0) return 'Write the sale value.';
+    if (draft.product.trim().isEmpty) return 'Write the product.';
+    if (draft.handledById.isEmpty) return 'Pick who handled the sale.';
+    if (draft.isScheme && draft.schemeValue <= 0) return 'Write the scheme amount used.';
+    if (draft.billDate.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The bill date cannot be in the future.';
+    final dup = _sales.where((s) => s.billNo.trim().toLowerCase() == draft.billNo.trim().toLowerCase() && s.brand == draft.brand);
+    if (dup.isNotEmpty) return 'Bill ${draft.billNo.trim()} of ${draft.brand} is already added.';
+    final sale = InstantSale.fromMap({
+      ...draft.toMap(),
+      'id': _id('SALE'),
+      'billNo': draft.billNo.trim(),
+      'product': draft.product.trim(),
+      'handledByName': _nameOf(draft.handledById),
+      'createdBy': _me.id,
+      'createdByName': _me.name,
+      'createdAt': _nowIso,
+      'sheetStatus': 'pending',
+      'sheetError': '',
+    });
+    _sales = [sale, ..._sales]..sort(_newestSale);
+    notifyListeners();
+    _svc.saveDoc('instant_sales', sale.id, sale.toMap(), what: 'sale');
+    if (sale.handledById != _me.id) {
+      eco.postBroadcastNotification(
+        title: '🧾 Sale added for you: ${sale.product}',
+        content: '${sale.brand} · bill ${sale.billNo} · ${_rupees(sale.saleValue)} · added by ${_me.name}',
+        senderName: _me.name,
+        senderRole: _me.role,
+        targetEmpIds: [sale.handledById],
+      );
+    }
+    return null;
+  }
+
+  /// Asks the server to add a sale to the sheet again (after it failed).
+  String? retrySaleSheet(String id) {
+    final i = _sales.indexWhere((s) => s.id == id);
+    if (i == -1) return 'Sale not found.';
+    final s = _sales[i];
+    if (s.onSheet) return 'It is already on the sheet.';
+    _sales[i] = InstantSale.fromMap({...s.toMap(), 'sheetStatus': 'retry', 'sheetError': ''});
+    notifyListeners();
+    _svc.saveDoc('instant_sales', id, {'sheetStatus': 'retry', 'sheetError': ''}, merge: true, what: 'sale');
+    return null;
+  }
+
+  /// Sales billed in [month].
+  List<InstantSale> salesIn(DateTime month) => _sales.where((s) => sameMonth(s.billDate, month)).toList();
+
+  /// Leads converted in [month] that no Instant Sale closed (so a sale typed
+  /// for a lead is counted once).
+  List<KonarLead> _unbilledConversions(DateTime month) {
+    final billed = {for (final s in _sales) if (s.leadId.isNotEmpty) s.leadId};
+    return _leads.where((l) => sameMonth(convertedAt(l), month) && !billed.contains(l.id)).toList();
+  }
+
+  /// The month's sales value: every Instant Sale plus leads converted
+  /// without one.
+  num salesValueIn(DateTime month) =>
+      salesIn(month).fold<num>(0, (s, x) => s + x.saleValue) +
+      _unbilledConversions(month).fold<num>(0, (s, l) => s + l.value);
+
+  /// How many sales the month had (same rule as [salesValueIn]).
+  int salesCountIn(DateTime month) => salesIn(month).length + _unbilledConversions(month).length;
+
+  /// A person's sales value and scheme value in [month].
+  (num sales, num schemes) personSales(String empId, DateTime month) {
+    num sales = 0, schemes = 0;
+    for (final s in salesIn(month).where((s) => s.handledById == empId)) {
+      sales += s.saleValue;
+      if (s.isScheme) schemes += s.schemeValue;
+    }
+    for (final l in _unbilledConversions(month).where((l) => l.ownerId == empId)) {
+      sales += l.value;
+    }
+    return (sales, schemes);
+  }
+
+  /// Whether the app has any sale for [month] (then the monthly scorecard's
+  /// sales numbers follow the app).
+  bool hasSalesIn(DateTime month) => salesIn(month).isNotEmpty || _unbilledConversions(month).isNotEmpty;
+
+  static String _rupees(num v) {
+    final s = v.round().toString();
+    if (s.length <= 3) return '₹$s';
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    return '₹${parts.join(',')},$last3';
+  }
+
+  // --------------------------------------------------- one person's month ---
+
+  /// The workflow steps [empId] finished (or checked) in [month], newest first.
+  List<({String workflowId, String workflow, String step, DateTime at})> stepsBy(String empId, DateTime month) {
+    final out = <({String workflowId, String workflow, String step, DateTime at})>[];
+    for (final w in eco.workflows) {
+      for (final s in w.steps) {
+        for (final v in [s.doneBy[empId], s.checkedBy[empId]]) {
+          final at = DateTime.tryParse(v ?? '');
+          if (at != null && sameMonth(at, month)) {
+            out.add((workflowId: w.id, workflow: w.title, step: s.title, at: at));
+          }
+        }
+      }
+    }
+    out.sort((a, b) => b.at.compareTo(a.at));
+    return out;
+  }
+
+  /// The leads [empId] added or owns that were active in [month], ranked:
+  /// converted first (biggest value first), then the open ones by how far
+  /// along they are, then closed ones.
+  List<KonarLead> leadsOf(String empId, DateTime month) {
+    final mine = _leads
+        .where((l) =>
+            (l.createdBy == empId || l.ownerId == empId) &&
+            (sameMonth(l.createdAt, month) || sameMonth(convertedAt(l), month) || sameMonth(l.updatedAt, month)))
+        .toList();
+    int stage(KonarLead l) {
+      if (sameMonth(convertedAt(l), month) || l.isConverted) return 0;
+      if (l.label == 'Not Interested') return 3;
+      if (l.isClosed) return 2;
+      return 1;
+    }
+
+    mine.sort((a, b) {
+      final s = stage(a).compareTo(stage(b));
+      if (s != 0) return s;
+      final v = b.value.compareTo(a.value);
+      if (v != 0) return v;
+      final la = KonarLead.labels.indexOf(a.label), lb = KonarLead.labels.indexOf(b.label);
+      if (la != lb) return lb.compareTo(la);
+      return b.updatedAt.compareTo(a.updatedAt);
+    });
+    return mine;
+  }
+
+  /// [empId]'s sales in [month], biggest first.
+  List<InstantSale> salesBy(String empId, DateTime month) =>
+      salesIn(month).where((s) => s.handledById == empId).toList()..sort((a, b) => b.saleValue.compareTo(a.saleValue));
+
   // ------------------------------------------------------------- targets ---
 
   int _finished(String key, DateTime month, {String? brand}) => eco.workflows
@@ -668,9 +847,10 @@ class KonarStore extends ChangeNotifier {
           area: 'Sales',
           label: 'Order & sale value',
           target: t('sales_value'),
-          // Value of the leads converted to a sale this month.
-          actual: convertedLeads.fold<num>(0, (s, l) => s + l.value),
+          // Instant Sales plus leads converted without one.
+          actual: salesValueIn(month),
           unit: '₹'),
+      KonarMetric(key: 'sales_orders', area: 'Sales', label: 'Sales orders', target: t('sales_orders'), actual: salesCountIn(month)),
       KonarMetric(key: 'conversations', area: 'Sales', label: 'New conversations', target: t('conversations'), actual: monthLeads.length),
       KonarMetric(key: 'conversions', area: 'Sales', label: 'Leads converted', target: t('conversions'), actual: converted),
       KonarMetric(
@@ -771,6 +951,8 @@ class KonarStore extends ChangeNotifier {
       final duties = eco.tasks
           .where((t) => t.empId == e.id && t.id.startsWith('DUTY-') && t.isCompleted && sameMonth(DateTime.tryParse(t.forDate ?? ''), month))
           .length;
+      final conversions = _leads.where((l) => l.ownerId == e.id && sameMonth(convertedAt(l), month)).length;
+      final sold = salesIn(month).where((s) => s.handledById == e.id).toList();
       final c = KonarContribution(
         empId: e.id,
         name: e.name,
@@ -779,10 +961,14 @@ class KonarStore extends ChangeNotifier {
         ordersDone: orders,
         designsDelivered: designs,
         dutiesDone: duties,
+        conversions: conversions,
+        sales: sold.length,
+        salesValue: sold.fold<num>(0, (s, x) => s + x.saleValue),
+        earn: sold.fold<int>(0, (s, x) => s + x.earn),
       );
       if (c.total > 0) out.add(c);
     }
-    out.sort((a, b) => b.total.compareTo(a.total));
+    out.sort(KonarContribution.byResults);
     return out;
   }
 

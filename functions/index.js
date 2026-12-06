@@ -282,3 +282,6 @@ exports.reminderPush = require('./reminders').reminderPush;
 
 // Blocker tickets: one notice when a ticket passes its due time unsolved.
 exports.blockerOverdue = require('./blockers').blockerOverdue;
+
+// Instant Sale: each sale saved in the app is added to the Team Score sheet.
+exports.instantSaleToSheet = require('./instant_sales').instantSaleToSheet;

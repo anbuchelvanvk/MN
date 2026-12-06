@@ -15,6 +15,7 @@ import '../../core/models/monthly_scorecard_model.dart';
 import '../../core/services/monthly_scorecard_pdf_service.dart';
 import '../../core/services/daily_scorecard_pdf_service.dart';
 import '../../core/services/daily_scorecard_service.dart';
+import '../../core/services/scorecard_sync.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/firebase_employee_service.dart';
@@ -71,8 +72,11 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
     // Channel numbers come from the published daily scorecards.
     final days = await DailyScorecardService.publishedForMonth(_selectedYear, _selectedMonth);
     if (!mounted) return;
+    final konar = context.read<EcosystemProvider>().konar;
     setState(() {
       DailyScorecardService.applyToMonthly(_model, days);
+      // Sales and the counts the Targets page also shows come from the app.
+      _model = ScorecardSync.applyApp(_model, konar);
       _days = days;
       _publishedDays = days.length;
       _isLoading = false;
@@ -301,12 +305,14 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
       builder: (ctx) => _EditScorecardSheet(
         model: _model,
         publishedDays: _publishedDays,
+        salesFromApp: _salesFromApp,
         onSave: (updated) {
           setState(() {
             _model = updated;
             // Channel actuals always follow the daily scorecards; targets
             // follow them too unless typed in for the month.
             DailyScorecardService.applyToMonthly(_model, _days);
+            _model = ScorecardSync.applyApp(_model, context.read<EcosystemProvider>().konar);
           });
           _saveScorecard();
           ScaffoldMessenger.of(context).showSnackBar(
@@ -324,8 +330,17 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
     );
   }
 
+  /// Whether the app has sales for the month shown (then the sales numbers
+  /// follow Instant Sales and converted leads).
+  bool get _salesFromApp => context.read<EcosystemProvider>().konar.hasSalesIn(DateTime(_selectedYear, _selectedMonth));
+
   @override
   Widget build(BuildContext context) {
+    // A sale added (or a to-do finished) while this is open shows at once.
+    final konar = context.watch<EcosystemProvider>().konar;
+    if (!_isLoading && _model.month == _selectedMonth && _model.year == _selectedYear) {
+      _model = ScorecardSync.applyApp(_model, konar);
+    }
     if (_isLoading) {
       return Scaffold(
         backgroundColor: const Color(0xFFF8FAFC),
@@ -616,10 +631,10 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              _publishedDays == 0
-                  ? 'No daily scorecard published yet this month. Channel numbers fill in as each day is published.'
-                  : 'Channel numbers are the total of $_publishedDays published daily scorecard${_publishedDays == 1 ? '' : 's'}'
-                      '${typed > 0 ? ' • $typed target${typed == 1 ? '' : 's'} set for the month' : ''}.',
+              '${_publishedDays == 0 ? 'No daily scorecard published yet this month. Channel numbers fill in as each day is published' : 'Channel numbers are the total of $_publishedDays published daily scorecard${_publishedDays == 1 ? '' : 's'}'}'
+              '${typed > 0 ? ' • $typed target${typed == 1 ? '' : 's'} set for the month' : ''}. '
+              'Sales come from Instant Sales and converted leads, the same as on Targets; reels, stories, '
+              'carousels, listings and blogs are never less than the app counted.',
               key: const Key('monthly_sync_note'),
               style: GoogleFonts.outfit(fontSize: 12, height: 1.35, color: const Color(0xFF1E3A8A)),
             ),
@@ -1482,10 +1497,15 @@ class _EditScorecardSheet extends StatefulWidget {
   /// come from them and cannot be typed here.
   final int publishedDays;
 
+  /// The app has sales this month: sales and each person's sales and
+  /// schemes come from it and cannot be typed here.
+  final bool salesFromApp;
+
   const _EditScorecardSheet({
     required this.model,
     required this.onSave,
     this.publishedDays = 0,
+    this.salesFromApp = false,
   });
 
   @override
@@ -1723,6 +1743,21 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
         _osmXPostActual,
       };
     }
+    if (widget.salesFromApp) {
+      _lockedActuals = {
+        ..._lockedActuals,
+        _totalSalesActual,
+        _salesOrdersActual,
+        _gokulSales,
+        _gokulSchemes,
+        _kaaviyaSales,
+        _kaaviyaSchemes,
+        _nishaSales,
+        _nishaSchemes,
+        _ashaSales,
+        _ashaSchemes,
+      };
+    }
   }
 
   @override
@@ -1907,7 +1942,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     // sum of daily targets.
     final before = _m.toJson();
     final after = updated.toJson();
-    for (final k in MonthlyScorecardModel.dailySyncedTargetKeys) {
+    for (final k in {...MonthlyScorecardModel.dailySyncedTargetKeys, 'totalSalesTarget', 'salesOrdersTarget'}) {
       if (before[k] != after[k]) updated.targetOverrides.add(k);
     }
 
@@ -2703,6 +2738,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   const SizedBox(height: 4),
                   TextField(
                     controller: ctrl1,
+                    readOnly: _lockedActuals.contains(ctrl1),
                     keyboardType: TextInputType.number,
                     style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF047857)),
                     decoration: InputDecoration(
@@ -2733,6 +2769,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   const SizedBox(height: 4),
                   TextField(
                     controller: ctrl2,
+                    readOnly: _lockedActuals.contains(ctrl2),
                     keyboardType: TextInputType.number,
                     style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0284C7)),
                     decoration: InputDecoration(
