@@ -6,6 +6,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
+
+import '../../providers/ecosystem_provider.dart';
+import 'birthday_crown.dart';
 
 /// Profile picture shown everywhere an employee's face appears.
 ///
@@ -19,13 +23,28 @@ class EmployeeAvatar extends StatelessWidget {
   /// Corner radius; defaults to a full circle.
   final double? radius;
 
+  /// Whose photo this is. On their birthday or wedding anniversary the photo
+  /// wears a crown (not on tiny photos).
+  final String? crownFor;
+
   const EmployeeAvatar({
     super.key,
     required this.avatar,
     required this.initials,
     this.size = 40,
     this.radius,
+    this.crownFor,
   });
+
+  /// Whether [empId]'s photo should wear the crown right now.
+  static bool crowned(BuildContext context, String? empId, double size) {
+    if (empId == null || empId.trim().isEmpty || size < 24) return false;
+    try {
+      return Provider.of<EcosystemProvider>(context).isCelebratingToday(empId);
+    } catch (_) {
+      return false;
+    }
+  }
 
   static final Map<String, Uint8List> _decoded = {};
 
@@ -79,10 +98,12 @@ class EmployeeAvatar extends StatelessWidget {
           errorBuilder: (_, __, ___) => fallback);
     }
 
-    return ClipRRect(
+    final photo = ClipRRect(
       borderRadius: BorderRadius.circular(r),
       child: SizedBox(width: size, height: size, child: image),
     );
+    if (!crowned(context, crownFor, size)) return photo;
+    return BirthdayCrown(show: true, size: size, child: photo);
   }
 }
 

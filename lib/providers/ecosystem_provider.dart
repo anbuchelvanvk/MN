@@ -1285,9 +1285,7 @@ class EcosystemProvider extends ChangeNotifier {
         return false;
       }
       final isCeleb = n.type == CompanyNotificationType.birthday || n.type == CompanyNotificationType.anniversary;
-      if (isCeleb) {
-        return n.timestamp.year == now.year && n.timestamp.month == now.month && n.timestamp.day == now.day;
-      }
+      if (isCeleb) return celebrationStillShown(celebrationDay(n.id, n.timestamp), now: now);
       return true;
     }).toList();
 
@@ -1383,8 +1381,7 @@ class EcosystemProvider extends ChangeNotifier {
     for (final notif in remoteNotifs) {
       final isCeleb =
           notif.type == CompanyNotificationType.birthday || notif.type == CompanyNotificationType.anniversary;
-      if (isCeleb &&
-          (notif.timestamp.year != now.year || notif.timestamp.month != now.month || notif.timestamp.day != now.day)) {
+      if (isCeleb && !celebrationStillShown(celebrationDay(notif.id, notif.timestamp), now: now)) {
         _firebaseEmployeeService.deleteCompanyNotification(notif.id).catchError((_) {});
         continue;
       }
@@ -1487,6 +1484,28 @@ class EcosystemProvider extends ChangeNotifier {
     return false;
   }
 
+  String _celebKey = '';
+  Map<String, Set<String>> _celebrating = const {};
+
+  /// True when [empId] has a birthday or wedding anniversary today (or, with
+  /// [type], that one). Their photos wear a crown all day.
+  bool isCelebratingToday(String empId, {String? type}) {
+    final id = empId.trim();
+    if (id.isEmpty) return false;
+    final now = DateTime.now();
+    final key = '${now.year}-${now.month}-${now.day}';
+    if (key != _celebKey) {
+      final map = <String, Set<String>>{};
+      for (final e in todayCelebrations) {
+        map.putIfAbsent(e.employeeId, () => <String>{}).add(e.type);
+      }
+      _celebrating = map;
+      _celebKey = key;
+    }
+    final types = _celebrating[id];
+    return types != null && (type == null || types.contains(type));
+  }
+
   List<CelebrationEvent> get todayCelebrations {
     final now = DateTime.now();
     final List<CelebrationEvent> events = [];
@@ -1532,10 +1551,8 @@ class EcosystemProvider extends ChangeNotifier {
           n.id.contains('NOTIF-MYCELEB');
       if (!isCeleb) return false;
 
-      // 1. Check if it's from a different day
-      final isDifferentDay =
-          n.timestamp.year != now.year || n.timestamp.month != now.month || n.timestamp.day != now.day;
-      if (isDifferentDay) return true;
+      // 1. Older than yesterday (they stay a day for belated wishes)
+      if (!celebrationStillShown(celebrationDay(n.id, n.timestamp), now: now)) return true;
 
       // 2. If it's an anniversary notification, strictly verify the employee is married and has an anniversary date
       //    (only once the live staff directory has loaded, so a real post is never deleted early)
@@ -9686,6 +9703,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   @override
   void notifyListeners() {
+    _celebKey = ''; // staff details may have changed: recheck who is celebrating
     super.notifyListeners();
     if (_isLoggedIn) _scheduleDailyReportSnapshot();
   }

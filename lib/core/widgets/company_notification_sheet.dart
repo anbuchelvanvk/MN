@@ -447,7 +447,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    notif.title
+                    celebrationWording(notif, notif.title)
                         .replaceAll('Dr. K. Senthil Nathan', 'M N Naveenraaj')
                         .replaceAll('Senthil Nathan', 'M N Naveenraaj')
                         .replaceAll('Senthil', 'M N Naveenraaj'),
@@ -460,7 +460,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                   if (notif.content.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      notif.content
+                      celebrationWording(notif, notif.content)
                           .replaceAll('Dr. K. Senthil Nathan', 'M N Naveenraaj')
                           .replaceAll('Senthil Nathan', 'M N Naveenraaj')
                           .replaceAll('Senthil', 'M N Naveenraaj')
@@ -485,7 +485,12 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  // Wraps onto a second line on narrow phones instead of overflowing.
+                  Wrap(
+                    key: Key('notice_actions_${notif.id}'),
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       // Like Button
                       InkWell(
@@ -533,8 +538,6 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-
                       // Comments Button
                       InkWell(
                         key: ValueKey('notif_comments_${notif.id}'),
@@ -577,8 +580,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           ),
                         ),
                       ),
-                      if (notif.isCeoReacted) ...[
-                        const SizedBox(width: 8),
+                      if (notif.isCeoReacted)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                           decoration: BoxDecoration(
@@ -598,8 +600,6 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                             ],
                           ),
                         ),
-                      ],
-                      const Spacer(),
                       if (notif.type == CompanyNotificationType.socialCause ||
                           notif.actionTag?.startsWith('CAUSE-') == true)
                         const Text(
@@ -664,11 +664,11 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
   }
 
   void _showNotificationDetailDialog(BuildContext context, EcosystemProvider eco, CompanyNotification notif) {
-    final title = notif.title
+    final title = celebrationWording(notif, notif.title)
         .replaceAll('Dr. K. Senthil Nathan', 'M N Naveenraaj')
         .replaceAll('Senthil Nathan', 'M N Naveenraaj')
         .replaceAll('Senthil', 'M N Naveenraaj');
-    final content = notif.content
+    final content = celebrationWording(notif, notif.content)
         .replaceAll('Dr. K. Senthil Nathan', 'M N Naveenraaj')
         .replaceAll('Senthil Nathan', 'M N Naveenraaj')
         .replaceAll('Senthil', 'M N Naveenraaj')

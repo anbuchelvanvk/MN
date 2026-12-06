@@ -293,7 +293,8 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
   }
 
   Widget _buildHero(BuildContext context, EcosystemProvider eco, dynamic emp) {
-    final birthdayToday = eco.isLoggedIn && isBirthdayToday('${emp.dob}', parse: EcosystemProvider.parseDob);
+    final birthdayToday = eco.isLoggedIn &&
+        (isBirthdayToday('${emp.dob}', parse: EcosystemProvider.parseDob) || eco.isCelebratingToday('${emp.id}'));
     final topInset = MediaQuery.of(context).padding.top;
     final bool hasLoggedInUser = emp != null && emp.name.isNotEmpty && emp.name != 'Guest User';
     final String name = hasLoggedInUser ? emp.name : 'Guest';
@@ -1458,7 +1459,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
           Row(
             children: [
               // Avatar
-              EmployeeAvatar(avatar: emp.avatar, initials: emp.initials, size: 48, radius: 16),
+              EmployeeAvatar(crownFor: emp.id, avatar: emp.avatar, initials: emp.initials, size: 48, radius: 16),
               const SizedBox(width: 12),
 
               // Title & Subtitle
@@ -1918,7 +1919,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
               ),
               child: Row(
                 children: [
-                  EmployeeAvatar(avatar: emp.avatar, initials: emp.initials, size: 50, radius: 16),
+                  EmployeeAvatar(crownFor: emp.id, avatar: emp.avatar, initials: emp.initials, size: 50, radius: 16),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

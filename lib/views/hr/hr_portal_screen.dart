@@ -161,7 +161,7 @@ class _HrPortalScreenState extends State<HrPortalScreen> {
                             ),
                           ],
                         ),
-                        child: EmployeeAvatar(avatar: (isCeo ? eco.currentEmployee : hrEmp).avatar, initials: (isCeo ? eco.currentEmployee : hrEmp).initials, size: 48),
+                        child: EmployeeAvatar(crownFor: (isCeo ? eco.currentEmployee : hrEmp).id, avatar: (isCeo ? eco.currentEmployee : hrEmp).avatar, initials: (isCeo ? eco.currentEmployee : hrEmp).initials, size: 48),
                       ),
                       const SizedBox(width: 12),
                       Expanded(

@@ -2253,7 +2253,6 @@ class FirebaseEmployeeService {
     if (!isFirebaseAvailable) return;
     try {
       final now = DateTime.now();
-      final todayDateStr = '${now.year}_${now.month}_${now.day}';
       final snapshot = await _notificationsCollection.get();
       for (final doc in snapshot.docs) {
         final data = doc.data();
@@ -2274,26 +2273,15 @@ class FirebaseEmployeeService {
               continue;
             }
           }
-          bool isExpired = true;
-          if (doc.id.endsWith(todayDateStr)) {
-            isExpired = false;
-          } else {
-            final ts = data['timestamp'];
-            if (ts != null) {
-              DateTime? docDate;
-              if (ts is Timestamp) {
-                docDate = ts.toDate();
-              } else if (ts is String) {
-                docDate = DateTime.tryParse(ts);
-              }
-              if (docDate != null &&
-                  docDate.year == now.year &&
-                  docDate.month == now.month &&
-                  docDate.day == now.day) {
-                isExpired = false;
-              }
-            }
+          DateTime? docDate;
+          final ts = data['timestamp'];
+          if (ts is Timestamp) {
+            docDate = ts.toDate();
+          } else if (ts is String) {
+            docDate = DateTime.tryParse(ts);
           }
+          // Kept on the day and the day after (for belated wishes).
+          final isExpired = !celebrationStillShown(celebrationDay(doc.id, docDate ?? DateTime(2000)), now: now);
           if (isExpired) {
             await doc.reference.delete();
           }

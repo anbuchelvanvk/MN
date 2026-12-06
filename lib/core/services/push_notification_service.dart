@@ -234,7 +234,9 @@ class PushNotificationService {
         CompanyNotificationSheet.show(context);
         return;
       }
-      NoticeLinks.open(navState, empId == eco.activeEmpId ? 'group' : 'wish:$kind:$empId', eco);
+      // Tapped after the day itself: a belated wish.
+      final belatedTag = eco.isCelebratingToday(empId, type: kind) ? '' : ':belated';
+      NoticeLinks.open(navState, empId == eco.activeEmpId ? 'group' : 'wish:$kind:$empId$belatedTag', eco);
     } else if (const {'attendance_sheet_updated', 'permission_accepted', 'leave_accepted'}.contains(cleanPayload)) {
       final eco = _eco(context);
       if (eco == null || !NoticeLinks.open(navState, 'attendance', eco)) CompanyNotificationSheet.show(context);

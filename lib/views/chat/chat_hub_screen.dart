@@ -547,7 +547,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
           );
         },
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        leading: EmployeeAvatar(avatar: peer.avatar, initials: initials, size: 44),
+        leading: EmployeeAvatar(crownFor: peer.id, avatar: peer.avatar, initials: initials, size: 44),
         title: Text(
           peer.name,
           style: GoogleFonts.outfit(

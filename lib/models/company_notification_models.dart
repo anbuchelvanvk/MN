@@ -1,6 +1,46 @@
 import 'package:flutter/material.dart';
 import '../core/utils/attendance_date_label.dart';
 
+/// Birthday and anniversary notices stay up on the day and the day after,
+/// so someone who opens them late can still send a (belated) wish.
+final RegExp _celebDay = RegExp(r'(?:CELEB|celeb)-(?:birthday|anniversary)-.+-(\d{4})[_-](\d{1,2})[_-](\d{1,2})$');
+
+/// The day a celebration notice is for: from its id, else its time.
+DateTime celebrationDay(String id, DateTime timestamp) {
+  final m = _celebDay.firstMatch(id);
+  if (m != null) return DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!));
+  return DateTime(timestamp.year, timestamp.month, timestamp.day);
+}
+
+/// True while a celebration notice for [day] is still shown: that day and the next.
+bool celebrationStillShown(DateTime day, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  final d = DateTime(day.year, day.month, day.day);
+  return !d.isAfter(today) && !d.isBefore(DateTime(today.year, today.month, today.day - 1));
+}
+
+/// True when a celebration notice is opened after its day (wishes are belated).
+bool celebrationIsBelated(String id, DateTime timestamp, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  return celebrationDay(id, timestamp).isBefore(DateTime(n.year, n.month, n.day));
+}
+
+/// A celebration notice's text as read the day after: "Today is X's
+/// Birthday" becomes "Yesterday was X's Birthday". Other notices are unchanged.
+String celebrationWording(CompanyNotification n, String text) {
+  final isCeleb = n.type == CompanyNotificationType.birthday ||
+      n.type == CompanyNotificationType.anniversary ||
+      n.id.contains('CELEB-');
+  if (!isCeleb || !celebrationIsBelated(n.id, n.timestamp)) return text;
+  return text
+      .replaceAll('Celebration Today!', 'Celebration Yesterday!')
+      .replaceAll('Today is ', 'Yesterday was ')
+      .replaceAll(', wish her the best!', ', send her a belated wish!')
+      .replaceAll(', wish him the best!', ', send him a belated wish!')
+      .replaceAll(', wish them the best!', ', send them a belated wish!');
+}
+
 enum CompanyNotificationType {
   birthday,
   anniversary,

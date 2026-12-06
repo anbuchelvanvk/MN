@@ -119,7 +119,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                               ),
                             ],
                           ),
-                          child: EmployeeAvatar(avatar: eco.currentEmployee.avatar, initials: eco.currentEmployee.initials, size: 50),
+                          child: EmployeeAvatar(crownFor: eco.currentEmployee.id, avatar: eco.currentEmployee.avatar, initials: eco.currentEmployee.initials, size: 50),
                         ),
                         const SizedBox(width: 14),
                         Expanded(

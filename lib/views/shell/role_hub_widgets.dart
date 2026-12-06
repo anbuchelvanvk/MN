@@ -302,7 +302,7 @@ class HubPersonRow extends StatelessWidget {
           ),
           child: Row(
             children: [
-              EmployeeAvatar(avatar: employee.avatar, initials: employee.initials, size: 40),
+              EmployeeAvatar(crownFor: employee.id, avatar: employee.avatar, initials: employee.initials, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

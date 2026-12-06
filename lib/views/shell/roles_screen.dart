@@ -268,7 +268,7 @@ class _RoleCardState extends State<_RoleCard> {
         children: [
           Row(
             children: [
-              EmployeeAvatar(avatar: e.avatar, initials: e.initials, size: 44),
+              EmployeeAvatar(crownFor: e.id, avatar: e.avatar, initials: e.initials, size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

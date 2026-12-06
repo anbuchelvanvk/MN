@@ -283,7 +283,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     child: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        EmployeeAvatar(avatar: emp.avatar, initials: emp.initials, size: 64),
+                        EmployeeAvatar(crownFor: emp.id, avatar: emp.avatar, initials: emp.initials, size: 64),
                         Positioned(
                           right: -2,
                           bottom: -2,
