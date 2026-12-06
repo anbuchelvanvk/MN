@@ -312,7 +312,7 @@ class _HomeHighlightsCardState extends State<HomeHighlightsCard> {
         ? Container(
             padding: const EdgeInsets.all(2),
             decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-            child: EmployeeAvatar(avatar: item.person!.avatar, initials: item.person!.initials, size: 50),
+            child: EmployeeAvatar(crownFor: item.person!.id, avatar: item.person!.avatar, initials: item.person!.initials, size: 50),
           )
         : Container(
             width: 52,

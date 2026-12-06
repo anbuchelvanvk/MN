@@ -309,7 +309,7 @@ Future<void> _pickAssistantLead(BuildContext context, EcosystemProvider eco, Lis
                   for (final m in staff)
                     ListTile(
                       key: Key('atl_${m.id}'),
-                      leading: EmployeeAvatar(avatar: m.avatar, initials: m.initials, size: 38),
+                      leading: EmployeeAvatar(crownFor: m.id, avatar: m.avatar, initials: m.initials, size: 38),
                       title: Text(m.name, style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
                       subtitle: Text(m.straightCutDesignation, maxLines: 1, overflow: TextOverflow.ellipsis),
                       trailing: Icon(
@@ -644,7 +644,7 @@ class _MemberCard extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  EmployeeAvatar(avatar: employee.avatar, initials: employee.initials, size: 46),
+                  EmployeeAvatar(crownFor: employee.id, avatar: employee.avatar, initials: employee.initials, size: 46),
                   Positioned(
                     right: -1,
                     bottom: -1,

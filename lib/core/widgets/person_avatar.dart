@@ -51,6 +51,7 @@ class PersonAvatar extends StatelessWidget {
       initials: label.isNotEmpty ? initialsOf(label) : (emp?.initials ?? '?'),
       size: size,
       radius: radius,
+      crownFor: emp?.id,
     );
   }
 }

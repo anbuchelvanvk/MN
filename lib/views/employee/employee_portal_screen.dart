@@ -212,7 +212,7 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                 const SizedBox(height: 18),
                 Row(
                   children: [
-                    EmployeeAvatar(avatar: emp.avatar, initials: emp.initials, size: 52),
+                    EmployeeAvatar(crownFor: emp.id, avatar: emp.avatar, initials: emp.initials, size: 52),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(

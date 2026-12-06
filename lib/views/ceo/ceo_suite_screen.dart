@@ -198,7 +198,7 @@ class _CeoSuiteScreenState extends State<CeoSuiteScreen> {
                               ),
                             ],
                           ),
-                          child: EmployeeAvatar(avatar: ceoEmp.avatar, initials: ceoEmp.initials, size: 50),
+                          child: EmployeeAvatar(crownFor: ceoEmp.id, avatar: ceoEmp.avatar, initials: ceoEmp.initials, size: 50),
                         ),
                         const SizedBox(width: 14),
                         Expanded(

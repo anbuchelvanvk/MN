@@ -539,7 +539,7 @@ class _MemberRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: Row(
         children: [
-          EmployeeAvatar(avatar: employee.avatar, initials: employee.initials, size: 42),
+          EmployeeAvatar(crownFor: employee.id, avatar: employee.avatar, initials: employee.initials, size: 42),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

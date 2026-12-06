@@ -67,6 +67,10 @@ class NoticeLinks {
     if (c != null || n.type == CompanyNotificationType.birthday || n.type == CompanyNotificationType.anniversary) {
       final mine = c?.group(1) != null;
       if (c == null || mine) return const NoticeLink('group', 'See wishes in group', Icons.forum_outlined);
+      // Opened the day after: the wish is a belated one.
+      if (celebrationIsBelated(id, n.timestamp)) {
+        return NoticeLink('wish:${c.group(2)}:${c.group(3)}:belated', 'Send belated wish', Icons.cake_outlined);
+      }
       return NoticeLink('wish:${c.group(2)}:${c.group(3)}', 'Wish in group', Icons.cake_outlined);
     }
 
@@ -171,9 +175,15 @@ class NoticeLinks {
     return null;
   }
 
-  /// The ready-to-send wish for [empId]'s birthday or anniversary.
-  static String wishText(String kind, String name) {
+  /// The ready-to-send wish for [empId]'s birthday or anniversary; [belated]
+  /// when it is sent after the day.
+  static String wishText(String kind, String name, {bool belated = false}) {
     final first = name.trim().isEmpty ? 'dear colleague' : name.trim();
+    if (belated) {
+      return kind == 'anniversary'
+          ? '💐 Belated Happy Wedding Anniversary $first! Sorry I missed the day. Wishing you both love and happiness always. 💍'
+          : '🎂 Belated Happy Birthday $first! Sorry I missed the day. Wishing you a wonderful year ahead. 🎉';
+    }
     return kind == 'anniversary'
         ? '💐 Happy Wedding Anniversary $first! Wishing you both love and happiness always. 💍'
         : '🎂 Happy Birthday $first! Wishing you a wonderful year ahead. 🎉';
@@ -210,11 +220,15 @@ class NoticeLinks {
       case 'scorecard_monthly':
         return const MonthlyScorecardScreen();
       case 'wish':
-        final j = arg.indexOf(':');
-        final type = j == -1 ? 'birthday' : arg.substring(0, j);
-        final empId = j == -1 ? arg : arg.substring(j + 1);
+        // wish:<type>:<empId>[:belated]
+        var rest = arg;
+        final belated = rest.endsWith(':belated');
+        if (belated) rest = rest.substring(0, rest.length - ':belated'.length);
+        final j = rest.indexOf(':');
+        final type = j == -1 ? 'birthday' : rest.substring(0, j);
+        final empId = j == -1 ? rest : rest.substring(j + 1);
         final emp = eco.allEmployees.where((e) => e.id == empId || e.empNo == empId).firstOrNull;
-        return group(text: wishText(type, emp?.name ?? ''));
+        return group(text: wishText(type, emp?.name ?? '', belated: belated));
       case 'group':
         return group();
       case 'todo':
