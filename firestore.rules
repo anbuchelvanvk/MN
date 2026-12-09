@@ -262,11 +262,35 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
         && request.resource.data.sheetStatus == 'pending';
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sheetStatus', 'sheetError'])
-        && request.resource.data.sheetStatus == 'retry'
-        && resource.data.sheetStatus == 'failed';
+      allow update: if signedIn() && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sheetStatus', 'sheetError'])
+          && request.resource.data.sheetStatus == 'retry'
+          && resource.data.sheetStatus == 'failed')
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photosStatus', 'photosError'])
+          && request.resource.data.photosStatus == 'retry'
+          && resource.data.photosStatus in ['failed', 'waiting'])
+      );
       allow delete: if isAdmin() || isLead();
+    }
+
+    // Instant Sale photos on their way to Drive (the server moves them and
+    // deletes these).
+    match /instant_sale_photos/{id} {
+      allow read: if signedIn() && (resource.data.createdBy == myEmpId() || isAdmin() || isLead());
+      allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if isAdmin() || isLead();
+    }
+
+    // The Instant Sale question choices and added questions.
+    match /app_settings/instant_sale {
+      allow read: if signedIn();
+      allow write: if isCEO() || isOTM();
+    }
+
+    // Server-only settings (e.g. the Drive upload web app).
+    match /server_config/{id} {
+      allow read, write: if false;
     }
 
     // Customer phone numbers: only the people on the lead / order, the OSH,

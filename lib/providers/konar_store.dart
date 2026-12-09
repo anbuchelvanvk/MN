@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
 import '../models/creative_media_asset_model.dart';
 import '../models/employee_model.dart';
 import '../models/instant_sale_model.dart';
+import '../models/instant_sale_options.dart';
 import '../models/konar_models.dart';
 import '../models/online_order_model.dart';
 import '../models/task_model.dart';
@@ -29,6 +31,7 @@ class KonarStore extends ChangeNotifier {
   List<AcReport> _acReports = [];
   List<InstantSale> _sales = [];
   List<InstantScheme> _schemes = [];
+  InstantSaleOptions _saleOptions = const InstantSaleOptions();
   KonarSettings _settings = const KonarSettings();
 
   List<KonarLead> get leads => List.unmodifiable(_leads);
@@ -37,6 +40,7 @@ class KonarStore extends ChangeNotifier {
   List<AcReport> get acReports => List.unmodifiable(_acReports);
   List<InstantSale> get instantSales => List.unmodifiable(_sales);
   List<InstantScheme> get instantSchemes => List.unmodifiable(_schemes);
+  InstantSaleOptions get saleOptions => _saleOptions;
   KonarSettings get settings => _settings;
 
   Employee get _me => eco.currentEmployee;
@@ -94,6 +98,12 @@ class KonarStore extends ChangeNotifier {
         ]);
       notifyListeners();
     });
+    try {
+      _subs.add(_svc.streamDoc('app_settings', 'instant_sale').listen((m) {
+        _saleOptions = InstantSaleOptions.fromMap(m ?? const {});
+        notifyListeners();
+      }, onError: (e) => debugPrint('Instant sale options note: $e')));
+    } catch (_) {}
     try {
       _subs.add(_svc.streamDoc('app_settings', 'konar').listen((m) {
         _settings = KonarSettings.fromMap(m);
@@ -659,8 +669,40 @@ class KonarStore extends ChangeNotifier {
     return out;
   }
 
-  /// Saves a sale; the server then adds it to the sale sheet.
-  String? addInstantSale(InstantSale draft) {
+  /// The CEO / OTM change the forms' choices and questions for everyone.
+  String? saveSaleOptions(InstantSaleOptions o) {
+    if (!canManage) return 'Only the OTM or the CEO change the Instant Sale questions.';
+    for (final q in o.questions) {
+      if (q.label.trim().isEmpty) return 'Every added question needs a question.';
+      if (q.type == 'choice' && q.options.isEmpty) return '"${q.label}" needs at least one choice.';
+    }
+    _saleOptions = o;
+    notifyListeners();
+    _svc.saveDoc('app_settings', 'instant_sale', o.toMap(), what: 'Instant Sale questions');
+    return null;
+  }
+
+  static const maxProductPhotos = 5;
+  static const maxBillPhotos = 3;
+
+  /// A photo stored as text must fit in one database record (about 1 MB).
+  static const _maxPhotoChars = 900000;
+
+  /// A required added question with no answer, or null.
+  String? _missingAnswer(String form, Map<String, String> answers) {
+    for (final q in _saleOptions.questionsFor(form)) {
+      if (q.required && (answers[q.label] ?? '').trim().isEmpty) return 'Answer "${q.label}".';
+    }
+    return null;
+  }
+
+  /// Saves a sale with its bill and product photos; the server then puts
+  /// the photos in the Drive folder and adds the sale to the sheet.
+  String? addInstantSale(
+    InstantSale draft, {
+    List<Uint8List> billPhotos = const [],
+    List<Uint8List> productPhotos = const [],
+  }) {
     if (!canAddInstantSale) return 'Only the sales team, the OTM or the CEO add sales.';
     if (draft.billNo.trim().isEmpty) return 'Write the bill number.';
     if (draft.saleValue <= 0) return 'Write the sale value.';
@@ -670,9 +712,50 @@ class KonarStore extends ChangeNotifier {
     if (draft.billDate.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The bill date cannot be in the future.';
     final dup = _sales.where((s) => s.billNo.trim().toLowerCase() == draft.billNo.trim().toLowerCase() && s.brand == draft.brand);
     if (dup.isNotEmpty) return 'Bill ${draft.billNo.trim()} of ${draft.brand} is already added.';
+    if (_saleOptions.asks('weight')) {
+      if (draft.byQuantity) {
+        if (draft.quantity < 1) return 'Write how many pieces.';
+        if (draft.gramsEach <= 0) return 'Write the grams of one piece.';
+      } else if (draft.grams <= 0) {
+        return 'Write the total grams.';
+      }
+    }
+    if (billPhotos.isEmpty) return 'Add a photo of the bill.';
+    if (billPhotos.length > maxBillPhotos) return 'Up to $maxBillPhotos bill photos.';
+    if (productPhotos.isEmpty) return 'Add at least one photo of the product.';
+    if (productPhotos.length > maxProductPhotos) return 'Up to $maxProductPhotos product photos.';
+    final encoded = [for (final p in [...billPhotos, ...productPhotos]) base64Encode(p)];
+    if (encoded.any((e) => e.length > _maxPhotoChars)) return 'A photo is too large. Take it again a little farther away.';
+    final missing = _missingAnswer('sale', draft.answers);
+    if (missing != null) return missing;
+    final id = _id('SALE');
+    final billIds = [for (var i = 1; i <= billPhotos.length; i++) '${id}_bill_$i'];
+    final productIds = [for (var i = 1; i <= productPhotos.length; i++) '${id}_product_$i'];
+    // The photos first (the server reads them when the sale arrives).
+    for (var i = 0; i < encoded.length; i++) {
+      final isBill = i < billIds.length;
+      final pid = isBill ? billIds[i] : productIds[i - billIds.length];
+      _svc.saveDoc(
+          'instant_sale_photos',
+          pid,
+          {
+            'id': pid,
+            'saleId': id,
+            'kind': isBill ? 'bill' : 'product',
+            'n': isBill ? i + 1 : i - billIds.length + 1,
+            'mime': 'image/jpeg',
+            'data': encoded[i],
+            'createdBy': _me.id,
+          },
+          what: 'photo');
+    }
     final sale = InstantSale.fromMap({
       ...draft.toMap(),
-      'id': _id('SALE'),
+      'billPhotoIds': billIds,
+      'productPhotoIds': productIds,
+      'photosStatus': 'pending',
+      'photosError': '',
+      'id': id,
       'billNo': draft.billNo.trim(),
       'product': draft.product.trim(),
       'handledByName': _nameOf(draft.handledById),
@@ -709,6 +792,18 @@ class KonarStore extends ChangeNotifier {
     return null;
   }
 
+  /// Sends a sale's photos to the Drive folder again.
+  String? retrySalePhotos(String id) {
+    final i = _sales.indexWhere((s) => s.id == id);
+    if (i == -1) return 'Sale not found.';
+    final s = _sales[i];
+    if (s.photosStatus != 'failed' && s.photosStatus != 'waiting') return 'The photos are not stuck.';
+    _sales[i] = InstantSale.fromMap({...s.toMap(), 'photosStatus': 'retry', 'photosError': ''});
+    notifyListeners();
+    _svc.saveDoc('instant_sales', id, {'photosStatus': 'retry', 'photosError': ''}, merge: true, what: 'sale');
+    return null;
+  }
+
   static int _newestScheme(InstantScheme a, InstantScheme b) {
     final d = b.date.compareTo(a.date);
     return d != 0 ? d : b.createdAt.compareTo(a.createdAt);
@@ -724,6 +819,8 @@ class KonarStore extends ChangeNotifier {
     if (!draft.isDeposit && draft.amount <= 0) return 'Write the scheme amount.';
     if (draft.handledById.isEmpty) return 'Pick who handled it.';
     if (draft.date.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The date cannot be in the future.';
+    final missing = _missingAnswer('scheme', draft.answers);
+    if (missing != null) return missing;
     final dup = _schemes.where((s) => s.billNo.trim().toLowerCase() == draft.billNo.trim().toLowerCase() && s.scheme == draft.scheme);
     if (dup.isNotEmpty) return '${draft.billNo.trim()} (${draft.scheme}) is already added.';
     final rec = InstantScheme.fromMap({
@@ -767,7 +864,13 @@ class KonarStore extends ChangeNotifier {
 
   /// Scheme joinings dated in [month].
   List<InstantScheme> schemesIn(DateTime month) => _schemes.where((s) => sameMonth(s.date, month)).toList();
-  bool hasSchemesIn(DateTime month) => schemesIn(month).isNotEmpty;
+  /// The first month the app records sales and schemes (Instant Sale). From
+  /// then the app's numbers are the scorecard's, zeros included; earlier
+  /// months keep what was typed from the sheet.
+  static final appSalesStart = DateTime(2026, 12);
+  static bool isAppMonth(DateTime month) => !DateTime(month.year, month.month).isBefore(appSalesStart);
+
+  bool hasSchemesIn(DateTime month) => isAppMonth(month) || schemesIn(month).isNotEmpty;
 
   /// One-time deposits in [month] (grams) and monthly scheme value (₹).
   (num grams, num amount) schemeTotalsIn(DateTime month, {String? empId}) {
@@ -780,6 +883,32 @@ class KonarStore extends ChangeNotifier {
       }
     }
     return (g, a);
+  }
+
+  /// One day's sales (same rule as the month: Instant Sales plus leads
+  /// converted without one) and scheme joinings, with each person's share.
+  ({int count, num value, num depositGrams, num schemeAmount, int schemes, List<(String, int, num)> people}) dayTotals(
+      DateTime day) {
+    bool same(DateTime? d) => d != null && d.year == day.year && d.month == day.month && d.day == day.day;
+    final billed = {for (final s in _sales) if (s.leadId.isNotEmpty) s.leadId};
+    final rows = <(String, num)>[
+      for (final s in _sales.where((s) => same(s.billDate))) (s.handledByName, s.saleValue),
+      for (final l in _leads.where((l) => same(convertedAt(l)) && !billed.contains(l.id))) (l.ownerName, l.value),
+    ];
+    final people = <String, (int, num)>{};
+    for (final (name, v) in rows) {
+      final p = people[name] ?? (0, 0);
+      people[name] = (p.$1 + 1, p.$2 + v);
+    }
+    final sch = _schemes.where((s) => same(s.date)).toList();
+    return (
+      count: rows.length,
+      value: rows.fold<num>(0, (s, r) => s + r.$2),
+      depositGrams: sch.where((s) => s.isDeposit).fold<num>(0, (s, x) => s + x.grams),
+      schemeAmount: sch.where((s) => !s.isDeposit).fold<num>(0, (s, x) => s + x.amount),
+      schemes: sch.length,
+      people: [for (final e in people.entries) (e.key, e.value.$1, e.value.$2)]..sort((a, b) => b.$3.compareTo(a.$3)),
+    );
   }
 
   /// Sales billed in [month].
@@ -816,7 +945,8 @@ class KonarStore extends ChangeNotifier {
 
   /// Whether the app has any sale for [month] (then the monthly scorecard's
   /// sales numbers follow the app).
-  bool hasSalesIn(DateTime month) => salesIn(month).isNotEmpty || _unbilledConversions(month).isNotEmpty;
+  bool hasSalesIn(DateTime month) =>
+      isAppMonth(month) || salesIn(month).isNotEmpty || _unbilledConversions(month).isNotEmpty;
 
   static String _rupees(num v) {
     final s = v.round().toString();

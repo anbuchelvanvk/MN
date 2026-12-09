@@ -88,6 +88,28 @@ class InstantSale {
   final String createdByName;
   final DateTime createdAt;
 
+  /// Weight: 'grams' (the total typed) or 'quantity' (grams of one piece ×
+  /// how many).
+  final String weightMode;
+  final num grams;
+  final int quantity;
+  final num gramsEach;
+
+  /// Answers to the questions the CEO / OTM added (question -> answer).
+  final Map<String, String> answers;
+
+  /// Photo records (instant_sale_photos ids) the server moves to Drive.
+  final List<String> billPhotoIds;
+  final List<String> productPhotoIds;
+
+  /// '' (no photos), 'pending', 'added', 'failed' or 'waiting' (Drive is
+  /// not set up yet).
+  final String photosStatus;
+  final String photosError;
+
+  /// Drive files: [{'name': '1935_Bill', 'url': ...}].
+  final List<Map<String, String>> photoLinks;
+
   /// '' / 'pending' (waiting for the server), 'retry', 'sending', 'added'
   /// or 'failed'.
   final String sheetStatus;
@@ -127,7 +149,42 @@ class InstantSale {
     this.sheetTab = '',
     this.sheetRow,
     this.sheetError = '',
+    this.weightMode = 'grams',
+    this.grams = 0,
+    this.quantity = 1,
+    this.gramsEach = 0,
+    this.answers = const {},
+    this.billPhotoIds = const [],
+    this.productPhotoIds = const [],
+    this.photosStatus = '',
+    this.photosError = '',
+    this.photoLinks = const [],
   });
+
+  bool get byQuantity => weightMode == 'quantity';
+
+  /// The total weight: typed, or grams of one piece × quantity.
+  num get totalGrams => byQuantity ? (gramsEach * quantity * 1000).round() / 1000 : grams;
+
+  static String gramsText(num g) => '${g.toStringAsFixed(3)} g';
+
+  /// The product as it goes on the sheet: "Gold Stud (2)" for more than one.
+  String get productCell {
+    final p = product.trim();
+    if (!byQuantity || quantity <= 1 || p.endsWith(')')) return p;
+    return '$p ($quantity)';
+  }
+
+  /// Columns after the sheet's own (Earn Value), each under its heading:
+  /// weight, then the added questions. The server adds the photo links.
+  List<Map<String, Object>> get extraCells => [
+        if (totalGrams > 0) ...[
+          {'header': 'Quantity', 'value': byQuantity ? quantity : 1},
+          {'header': 'Total Grams', 'value': gramsText(totalGrams)},
+        ],
+        for (final e in answers.entries)
+          if (e.value.trim().isNotEmpty) {'header': e.key, 'value': e.value.trim()},
+      ];
 
   bool get isGold => metal == 'Gold';
   bool get onSheet => sheetStatus == 'added';
@@ -225,7 +282,7 @@ class InstantSale {
       saleValue,
       schemeText,
       isScheme ? schemeValue : 'No',
-      product,
+      productCell,
       detail,
       paymentText,
       vaText,
@@ -271,10 +328,22 @@ class InstantSale {
         'incentivePct': incentivePct,
         'earn': earn,
         'sheetCells': sheetCells,
+        'extraCells': extraCells,
         'sheetStatus': sheetStatus,
         'sheetTab': sheetTab,
         if (sheetRow != null) 'sheetRow': sheetRow,
         'sheetError': sheetError,
+        'weightMode': weightMode,
+        'grams': grams,
+        'quantity': quantity,
+        'gramsEach': gramsEach,
+        'totalGrams': totalGrams,
+        'answers': answers,
+        'billPhotoIds': billPhotoIds,
+        'productPhotoIds': productPhotoIds,
+        'photosStatus': photosStatus,
+        'photosError': photosError,
+        'photoLinks': photoLinks,
       };
 
   static num _n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
@@ -311,6 +380,19 @@ class InstantSale {
         sheetTab: '${m['sheetTab'] ?? ''}',
         sheetRow: m['sheetRow'] is num ? (m['sheetRow'] as num).toInt() : null,
         sheetError: '${m['sheetError'] ?? ''}',
+        weightMode: m['weightMode'] == 'quantity' ? 'quantity' : 'grams',
+        grams: _n(m['grams']),
+        quantity: _n(m['quantity']).toInt() < 1 ? 1 : _n(m['quantity']).toInt(),
+        gramsEach: _n(m['gramsEach']),
+        answers: {for (final e in ((m['answers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+        billPhotoIds: [for (final x in (m['billPhotoIds'] as List? ?? const [])) '$x'],
+        productPhotoIds: [for (final x in (m['productPhotoIds'] as List? ?? const [])) '$x'],
+        photosStatus: '${m['photosStatus'] ?? ''}',
+        photosError: '${m['photosError'] ?? ''}',
+        photoLinks: [
+          for (final x in (m['photoLinks'] as List? ?? const []))
+            if (x is Map) {for (final e in x.entries) '${e.key}': '${e.value}'},
+        ],
       );
 }
 
@@ -345,6 +427,9 @@ class InstantScheme {
   final int? sheetRow;
   final String sheetError;
 
+  /// Answers to the questions the CEO / OTM added (question -> answer).
+  final Map<String, String> answers;
+
   const InstantScheme({
     required this.id,
     required this.billNo,
@@ -364,7 +449,14 @@ class InstantScheme {
     this.sheetTab = '',
     this.sheetRow,
     this.sheetError = '',
+    this.answers = const {},
   });
+
+  /// The added questions' answers, each in its own column after Notes.
+  List<Map<String, Object>> get extraCells => [
+        for (final e in answers.entries)
+          if (e.value.trim().isNotEmpty) {'header': e.key, 'value': e.value.trim()},
+      ];
 
   bool get isDeposit => scheme == oneTimeDeposit;
   bool get onSheet => sheetStatus == 'added';
@@ -396,6 +488,8 @@ class InstantScheme {
         'createdByName': createdByName,
         'createdAt': createdAt.toIso8601String(),
         'sheetCells': sheetCells,
+        'extraCells': extraCells,
+        'answers': answers,
         'sheetStatus': sheetStatus,
         'sheetTab': sheetTab,
         if (sheetRow != null) 'sheetRow': sheetRow,
@@ -423,5 +517,6 @@ class InstantScheme {
         sheetTab: '${m['sheetTab'] ?? ''}',
         sheetRow: m['sheetRow'] is num ? (m['sheetRow'] as num).toInt() : null,
         sheetError: '${m['sheetError'] ?? ''}',
+        answers: {for (final e in ((m['answers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
       );
 }

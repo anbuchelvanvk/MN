@@ -51,7 +51,8 @@ class DailyScorecardService {
     await _cache(m);
     if (!FirebaseEmployeeService.isFirebaseAvailable) return false;
     try {
-      await FirebaseFirestore.instance.collection(collection).doc(m.id).set(m.toJson());
+      // Merged, so the day's sales the server records (`sales`) stay.
+      await FirebaseFirestore.instance.collection(collection).doc(m.id).set(m.toJson(), SetOptions(merge: true));
       return true;
     } catch (e) {
       debugPrint('Save daily scorecard: $e');
