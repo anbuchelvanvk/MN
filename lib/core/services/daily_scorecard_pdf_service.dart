@@ -266,7 +266,7 @@ class DailyScorecardPdfService {
 
   /// Ring per item: green when met, blue when over target, red when short.
   static pw.Widget _circle(ScoreItem i, pw.Font bold) {
-    final color = i.done > i.target ? _blue : (i.met ? _green : _red);
+    final color = i.count > i.target ? _blue : (i.met ? _green : _red);
     return pw.Container(
       width: 76,
       height: 76,
@@ -274,7 +274,7 @@ class DailyScorecardPdfService {
       child: pw.Column(
         mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
-          pw.Text(two(i.done), style: pw.TextStyle(font: bold, fontSize: 24, color: color, height: 1)),
+          pw.Text(two(i.count), style: pw.TextStyle(font: bold, fontSize: 24, color: color, height: 1)),
           pw.Container(width: 40, height: 1.5, color: color, margin: const pw.EdgeInsets.symmetric(vertical: 1)),
           pw.Text(two(i.target), style: pw.TextStyle(font: bold, fontSize: 10, color: color)),
           pw.Text(i.label, style: const pw.TextStyle(fontSize: 5.5, color: _muted)),

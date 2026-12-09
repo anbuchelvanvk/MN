@@ -3454,11 +3454,13 @@ class EcosystemProvider extends ChangeNotifier {
     List<List<String>> assignees = const [],
     List<WorkflowStep>? steps,
     String? brand,
+    List<String> platforms = const [],
   }) {
     final t = WorkflowTemplate.byKey(templateKey);
     if (t == null) return 'Unknown workflow type.';
     if (!canStartWorkflows) return 'Only the OTM or the CEO can start a workflow.';
     if (title.trim().isEmpty) return 'Give it a name, e.g. "Diwali necklace reel".';
+    if (t.key == 'website_listing' && platforms.isEmpty) return 'Pick where it will be listed (Website, App, Meta ...).';
     // Steps as edited by the OTM (renamed, added, removed), or the template's.
     final planned = steps ?? stepsFromTemplate(t, assignees: assignees);
     final problem = _workflowStepsProblem(planned);
@@ -3475,6 +3477,7 @@ class EcosystemProvider extends ChangeNotifier {
       dueDate: dueDate,
       kind: t.kind,
       brand: brand ?? t.brand,
+      platforms: [for (final p in Workflow.listingPlatforms) if (platforms.contains(p)) p],
       // Everyone on a connected to-do sets their own target date.
       askTargets: t.kind != 'order',
       steps: [

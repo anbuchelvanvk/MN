@@ -32,6 +32,8 @@ class MonthlyScorecardModel {
   int webMnListingTarget;
   int webVadivamListingActual;
   int webVadivamListingTarget;
+  int metaListingActual;
+  int metaListingTarget;
   int webCampaignActual;
   int webCampaignTarget;
 
@@ -118,7 +120,7 @@ class MonthlyScorecardModel {
   /// scorecards (see DailyScorecardService.applyToMonthly).
   static const Set<String> dailySyncedActualKeys = {
     'instaContentReelActual', 'instaProductReelActual', 'instaStoriesActual', 'instaCarouselActual',
-    'instaCampaignActual', 'webMnListingActual', 'appMnListingActual', 'googleListingActual',
+    'instaCampaignActual', 'webMnListingActual', 'metaListingActual', 'appMnListingActual', 'googleListingActual',
     'waStoriesActual', 'waChannelsActual', 'waCampaignActual', 'appCampaignActual',
     'appNotificationActual', 'googleBlogsActual', 'googleCampaignActual', 'osmSnapchatActual',
     'osmPinterestActual', 'osmShortsActual', 'osmLinkedinActual', 'osmXPostActual',
@@ -153,6 +155,8 @@ class MonthlyScorecardModel {
     this.webMnListingTarget = 0,
     this.webVadivamListingActual = 0,
     this.webVadivamListingTarget = 0,
+    this.metaListingActual = 0,
+    this.metaListingTarget = 0,
     this.webCampaignActual = 0,
     this.webCampaignTarget = 0,
     this.waStoriesActual = 0,
@@ -280,6 +284,8 @@ class MonthlyScorecardModel {
     final metrics = [
       _subCategoryScore(webMnListingActual, webMnListingTarget),
       _subCategoryScore(webVadivamListingActual, webVadivamListingTarget),
+      _subCategoryScore(metaListingActual, metaListingTarget),
+      _subCategoryScore(osmPinterestActual, osmPinterestTarget),
       _subCategoryScore(webCampaignActual, webCampaignTarget),
     ];
     return _calculateAveragePercentage(metrics);
@@ -317,7 +323,6 @@ class MonthlyScorecardModel {
   int get osmPercentage {
     final metrics = [
       _subCategoryScore(osmSnapchatActual, osmSnapchatTarget),
-      _subCategoryScore(osmPinterestActual, osmPinterestTarget),
       _subCategoryScore(osmShortsActual, osmShortsTarget),
       _subCategoryScore(osmLinkedinActual, osmLinkedinTarget),
       _subCategoryScore(osmXPostActual, osmXPostTarget),
@@ -352,6 +357,8 @@ class MonthlyScorecardModel {
     'webMnListingTarget': webMnListingTarget,
     'webVadivamListingActual': webVadivamListingActual,
     'webVadivamListingTarget': webVadivamListingTarget,
+    'metaListingActual': metaListingActual,
+    'metaListingTarget': metaListingTarget,
     'webCampaignActual': webCampaignActual,
     'webCampaignTarget': webCampaignTarget,
     'waStoriesActual': waStoriesActual,
@@ -442,6 +449,8 @@ class MonthlyScorecardModel {
       webMnListingTarget: json['webMnListingTarget'] ?? 0,
       webVadivamListingActual: json['webVadivamListingActual'] ?? 0,
       webVadivamListingTarget: json['webVadivamListingTarget'] ?? 0,
+      metaListingActual: (json['metaListingActual'] as num?)?.toInt() ?? 0,
+      metaListingTarget: (json['metaListingTarget'] as num?)?.toInt() ?? 0,
       webCampaignActual: json['webCampaignActual'] ?? 0,
       webCampaignTarget: json['webCampaignTarget'] ?? 0,
       waStoriesActual: json['waStoriesActual'] ?? 0,

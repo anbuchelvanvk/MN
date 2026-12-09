@@ -99,38 +99,32 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
     _load();
   }
 
+  /// Tests: the day as shown.
+  @visibleForTesting
+  DailyScorecardModel? get debugModel => _m;
+
   Future<void> _load() async {
     setState(() => _m = null);
     final m = await DailyScorecardService.load(_date);
     if (!mounted) return;
+    _applyApp(m);
     setState(() {
       _m = m;
       _dirty = false;
     });
   }
 
-  /// Puts in what the app counted for this day (finished reels, stories,
-  /// carousels, listings and blogs), never lowering a number typed in.
-  void _fillFromApp() {
-    final m = _m;
-    if (m == null) return;
-    final counts = context.read<EcosystemProvider>().konar.dayCounts(_date);
-    var changed = 0;
+  /// What the app counted for the day (finished connected to-dos), as the
+  /// server records it; this phone's own count is used too, so a to-do
+  /// finished a moment ago shows straight away.
+  void _applyApp(DailyScorecardModel m) {
+    final counts = context.read<EcosystemProvider>().konar.dayCounts(m.date);
     for (final c in m.channels) {
       for (final i in c.items) {
-        final v = counts['${c.key}.${i.key}'];
-        if (v != null && v > i.done) {
-          i.done = v;
-          changed++;
-        }
+        final v = counts['${c.key}.${i.key}'] ?? 0;
+        if (v > i.auto) i.auto = v;
       }
     }
-    setState(() => _dirty = _dirty || changed > 0);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(changed == 0
-          ? 'Nothing new from the app for this day.'
-          : '$changed number${changed == 1 ? '' : 's'} filled from finished workflows. Save to keep them.'),
-    ));
   }
 
   Future<void> _goToDay(DateTime day) async {
@@ -420,7 +414,17 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
               children: [
                 Text('${c.name} · ${i.label}', style: kitTitle(18)),
                 const SizedBox(height: 16),
-                stepper('Done today', done, (v) => done = v, doneCtrl, const Key('item_done')),
+                if (i.auto > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'The app counted ${i.auto} from finished connected to-dos. Type more only for work done outside the app.',
+                      key: const Key('item_auto_note'),
+                      style: kitBody(12.5),
+                    ),
+                  ),
+                stepper(i.auto > 0 ? 'Typed (outside the app)' : 'Done today', done, (v) => done = v, doneCtrl,
+                    const Key('item_done')),
                 const SizedBox(height: 10),
                 stepper('Target', target, (v) => target = v, targetCtrl, const Key('item_target')),
                 const SizedBox(height: 18),
@@ -630,11 +634,12 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                   if (_canEdit)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: OutlinedButton.icon(
-                        key: const Key('scorecard_fill_from_app'),
-                        onPressed: _fillFromApp,
-                        icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                        label: const Text('Fill from the app (finished workflows)'),
+                      child: Text(
+                        'Reels, stories, carousels, listings, blogs and WhatsApp sharing count by themselves when '
+                        'their connected to-do is finished. Sales are added below.',
+                        key: const Key('scorecard_auto_note'),
+                        textAlign: TextAlign.center,
+                        style: kitBody(11.5),
                       ),
                     ),
                   if (!canEditRole && !m.isPublished)
@@ -949,7 +954,7 @@ class _Circle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = item;
-    final col = i.done > i.target ? _blue : (i.met ? _green : _red);
+    final col = i.count > i.target ? _blue : (i.met ? _green : _red);
     String two(int v) => v < 10 ? '0$v' : '$v';
     return Container(
       width: 60,
@@ -958,7 +963,7 @@ class _Circle extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(two(i.done), style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: col, height: 1)),
+          Text(two(i.count), style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: col, height: 1)),
           Container(width: 30, height: 1.2, color: col, margin: const EdgeInsets.symmetric(vertical: 1)),
           Text(two(i.target), style: GoogleFonts.outfit(fontSize: 8.5, fontWeight: FontWeight.w800, color: col, height: 1)),
           Text(i.label, maxLines: 1, overflow: TextOverflow.clip, style: GoogleFonts.outfit(fontSize: 5.5, color: AppColors.textMuted)),

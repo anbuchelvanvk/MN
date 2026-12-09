@@ -437,10 +437,10 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             const SizedBox(height: 12),
 
             _buildCategorySection(
-              title: 'Website',
+              title: 'Listing',
               percentage: '${_model.webPercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_website.png',
-              subtitle: 'Target/day: Listing, Orders, Campaign, Retargeting',
+              subtitle: 'Target/day: Website, Meta, Pinterest, Campaign',
               metrics: [
                 _buildCircularMetric(
                   label: 'MN Listing',
@@ -453,6 +453,18 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.webVadivamListingActual,
                   target: _model.webVadivamListingTarget,
                   roleTag: 'OTM / ECE',
+                ),
+                _buildCircularMetric(
+                  label: 'Meta Listing',
+                  actual: _model.metaListingActual,
+                  target: _model.metaListingTarget,
+                  roleTag: 'OTM / ECE',
+                ),
+                _buildCircularMetric(
+                  label: 'Pinterest',
+                  actual: _model.osmPinterestActual,
+                  target: _model.osmPinterestTarget,
+                  roleTag: 'OTM',
                 ),
                 _buildCircularMetric(
                   label: 'Campaign',
@@ -565,19 +577,13 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               title: 'Other Social Media',
               percentage: '${_model.osmPercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_other_social.png',
-              subtitle: 'Target/day: Snapchat, Blogs, Pinterest, Shorts, LinkedIn, X Post',
+              subtitle: 'Target/day: Snapchat, Shorts, LinkedIn, X Post',
               metrics: [
                 _buildCircularMetric(
                   label: 'Snapchat',
                   actual: _model.osmSnapchatActual,
                   target: _model.osmSnapchatTarget,
                   roleTag: 'OSH',
-                ),
-                _buildCircularMetric(
-                  label: 'Pinterest',
-                  actual: _model.osmPinterestActual,
-                  target: _model.osmPinterestTarget,
-                  roleTag: 'OTM',
                 ),
                 _buildCircularMetric(
                   label: 'Shorts',
@@ -1556,6 +1562,8 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
   late TextEditingController _webMnListingTarget;
   late TextEditingController _webVadivamListingActual;
   late TextEditingController _webVadivamListingTarget;
+  late TextEditingController _metaListingActual;
+  late TextEditingController _metaListingTarget;
   late TextEditingController _webCampaignActual;
   late TextEditingController _webCampaignTarget;
 
@@ -1660,6 +1668,8 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     _webMnListingTarget = TextEditingController(text: _m.webMnListingTarget.toString());
     _webVadivamListingActual = TextEditingController(text: _m.webVadivamListingActual.toString());
     _webVadivamListingTarget = TextEditingController(text: _m.webVadivamListingTarget.toString());
+    _metaListingActual = TextEditingController(text: _m.metaListingActual.toString());
+    _metaListingTarget = TextEditingController(text: _m.metaListingTarget.toString());
     _webCampaignActual = TextEditingController(text: _m.webCampaignActual.toString());
     _webCampaignTarget = TextEditingController(text: _m.webCampaignTarget.toString());
 
@@ -1736,6 +1746,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
         _instaCarouselActual,
         _instaCampaignActual,
         _webMnListingActual,
+        _metaListingActual,
         _appMnListingActual,
         _googleListingActual,
         _waStoriesActual,
@@ -1807,6 +1818,8 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     _webMnListingTarget.dispose();
     _webVadivamListingActual.dispose();
     _webVadivamListingTarget.dispose();
+    _metaListingActual.dispose();
+    _metaListingTarget.dispose();
     _webCampaignActual.dispose();
     _webCampaignTarget.dispose();
     _waStoriesActual.dispose();
@@ -1896,6 +1909,8 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
       webMnListingTarget: int.tryParse(_webMnListingTarget.text) ?? _m.webMnListingTarget,
       webVadivamListingActual: int.tryParse(_webVadivamListingActual.text) ?? _m.webVadivamListingActual,
       webVadivamListingTarget: int.tryParse(_webVadivamListingTarget.text) ?? _m.webVadivamListingTarget,
+      metaListingActual: int.tryParse(_metaListingActual.text) ?? _m.metaListingActual,
+      metaListingTarget: int.tryParse(_metaListingTarget.text) ?? _m.metaListingTarget,
       webCampaignActual: int.tryParse(_webCampaignActual.text) ?? _m.webCampaignActual,
       webCampaignTarget: int.tryParse(_webCampaignTarget.text) ?? _m.webCampaignTarget,
       waStoriesActual: int.tryParse(_waStoriesActual.text) ?? _m.waStoriesActual,
@@ -2196,14 +2211,6 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         roleTag: 'OSH',
                       ),
                       _buildDualInput(
-                        title: 'Pinterest',
-                        actualLabel: 'Actual Pins',
-                        actualCtrl: _osmPinterestActual,
-                        targetLabel: 'Target Pins',
-                        targetCtrl: _osmPinterestTarget,
-                        roleTag: 'OTM',
-                      ),
-                      _buildDualInput(
                         title: 'Shorts',
                         actualLabel: 'Actual Shorts',
                         actualCtrl: _osmShortsActual,
@@ -2237,7 +2244,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Website', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text('Listing', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'MN Listing',
@@ -2254,6 +2261,22 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         targetLabel: 'Target Listings',
                         targetCtrl: _webVadivamListingTarget,
                         roleTag: 'OTM / ECE',
+                      ),
+                      _buildDualInput(
+                        title: 'Meta Listing',
+                        actualLabel: 'Actual Listings',
+                        actualCtrl: _metaListingActual,
+                        targetLabel: 'Target Listings',
+                        targetCtrl: _metaListingTarget,
+                        roleTag: 'OTM / ECE',
+                      ),
+                      _buildDualInput(
+                        title: 'Pinterest',
+                        actualLabel: 'Actual Pins',
+                        actualCtrl: _osmPinterestActual,
+                        targetLabel: 'Target Pins',
+                        targetCtrl: _osmPinterestTarget,
+                        roleTag: 'OTM',
                       ),
                       _buildDualInput(
                         title: 'Campaign',

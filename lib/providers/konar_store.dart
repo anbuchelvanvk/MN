@@ -341,6 +341,26 @@ class KonarStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The OTM or the CEO removes a lead from the Lead Board (with its saved
+  /// phone number). A lead with a running order keeps it unless
+  /// [withOrder]: then the order goes too. Returns null, or why not.
+  String? deleteLead(String id, {bool withOrder = false}) {
+    if (!canManage) return 'Only the OTM or the CEO can delete a lead.';
+    final i = _leads.indexWhere((l) => l.id == id);
+    if (i == -1) return 'Lead not found.';
+    final l = _leads[i];
+    final hasOrder = l.orderId.isNotEmpty && eco.onlineOrders.any((o) => o.orderId == l.orderId);
+    if (hasOrder && withOrder) {
+      final err = eco.deleteOnlineOrder(l.orderId);
+      if (err != null) return err;
+    }
+    _leads.removeWhere((x) => x.id == id);
+    notifyListeners();
+    _svc.deleteDoc('leads', id, what: 'lead');
+    _svc.deleteDoc('customer_contacts', id, what: 'phone number');
+    return null;
+  }
+
   List<KonarLead> get myLeads => _leads.where((l) => l.ownerId == _me.id).toList();
   List<KonarLead> get dueFollowUps =>
       _leads.where((l) => l.isFollowUpDue() && (l.ownerId == _me.id || canAssignLeads)).toList()
@@ -1115,23 +1135,52 @@ class KonarStore extends ChangeNotifier {
     ];
   }
 
-  /// What the app counted for one day, by scorecard item ("channel.item").
-  Map<String, int> dayCounts(DateTime day) {
-    int done(String key) => eco.workflows
-        .where((w) {
-          final f = w.finishedAt;
-          return w.templateKey == key && f != null && konarDayKey(f) == konarDayKey(day);
-        })
-        .length;
-    return {
-      'instagram.contentReel': done('content_reel'),
-      'instagram.productReel': done('product_reel'),
-      'instagram.stories': done('stories'),
-      'instagram.carousel': done('carousel'),
-      'listing.website': done('website_listing'),
-      'google.blog': done('blog'),
-    };
+  /// The scorecard items ("channel.item") a finished connected to-do counts
+  /// for, once each. The server (functions/scorecard_sales.js) uses the same
+  /// list. 'listing.websiteVadivam' is only for the monthly Vadivam listing.
+  static List<String> scoreKeysOf(Workflow w) {
+    switch (w.templateKey) {
+      case 'content_reel':
+        return ['instagram.contentReel'];
+      case 'product_reel':
+        return ['instagram.productReel'];
+      case 'stories':
+        return ['instagram.stories'];
+      case 'carousel':
+        return ['instagram.carousel'];
+      case 'blog':
+        return ['google.blog'];
+      case 'whatsapp_assets':
+        return ['whatsapp.stories', 'whatsapp.channels'];
+      case 'google_listing':
+        return ['listing.google'];
+      case 'website_listing':
+        final platforms = w.platforms.isEmpty ? const ['Website'] : w.platforms;
+        return [
+          for (final p in platforms) 'listing.${p.toLowerCase()}',
+          if (w.brand == 'Vadivam' && platforms.contains('Website')) 'listing.websiteVadivam',
+        ];
+    }
+    return const [];
   }
+
+  Map<String, int> _counts(bool Function(DateTime finished) when) {
+    final out = <String, int>{};
+    for (final w in eco.workflows) {
+      final f = w.finishedAt;
+      if (w.isOrder || f == null || !when(f)) continue;
+      for (final k in scoreKeysOf(w)) {
+        out[k] = (out[k] ?? 0) + 1;
+      }
+    }
+    return out;
+  }
+
+  /// What the app counted for one day, by scorecard item ("channel.item").
+  Map<String, int> dayCounts(DateTime day) => _counts((f) => konarDayKey(f) == konarDayKey(day));
+
+  /// What the app counted in [month], by scorecard item.
+  Map<String, int> monthCounts(DateTime month) => _counts((f) => sameMonth(f, month));
 
   /// Who moved which number this month.
   List<KonarContribution> contributions(DateTime month) {

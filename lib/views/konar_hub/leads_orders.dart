@@ -303,6 +303,70 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? ok)));
   }
 
+  Future<void> _deleteOrder(EcosystemProvider eco, String orderId) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete order #$orderId?'),
+        content: const Text('The order, its checklist and its to-do are removed for everyone, and its sale no longer '
+            'counts. The lead stays on the Lead Board. This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            key: const Key('lead_order_delete_go'),
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _show(eco.deleteOnlineOrder(orderId), 'Order #$orderId deleted.');
+  }
+
+  Future<void> _deleteLead(EcosystemProvider eco, KonarLead l) async {
+    final hasOrder = l.orderId.isNotEmpty && eco.onlineOrders.any((o) => o.orderId == l.orderId);
+    var withOrder = hasOrder;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text('Delete ${l.customerName}?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('The lead and its saved phone number are removed from the Lead Board for everyone. '
+                  'This cannot be undone.'),
+              if (hasOrder)
+                CheckboxListTile(
+                  key: const Key('lead_delete_with_order'),
+                  contentPadding: EdgeInsets.zero,
+                  value: withOrder,
+                  onChanged: (v) => set(() => withOrder = v ?? false),
+                  title: Text('Also delete its order #${l.orderId}'),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(
+              key: const Key('lead_delete_go'),
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final err = eco.konar.deleteLead(l.id, withOrder: withOrder);
+    _show(err, 'Lead deleted.');
+    if (err == null && mounted) Navigator.pop(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
@@ -313,7 +377,19 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
     }
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: MnAppBar(title: l.customerName, subtitle: '${l.brand} · ${l.source}'),
+      appBar: MnAppBar(
+        title: l.customerName,
+        subtitle: '${l.brand} · ${l.source}',
+        actions: [
+          if (k.canManage)
+            IconButton(
+              key: const Key('lead_delete'),
+              tooltip: 'Delete lead',
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () => _deleteLead(eco, l),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
@@ -494,6 +570,17 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
                 Expanded(child: Text('Order #${l.orderId} in Online Orders. Open it.', style: kitTitle(14))),
                 const Icon(Icons.chevron_right_rounded),
               ]),
+            ),
+          if (l.orderId.isNotEmpty && k.canManage && eco.onlineOrders.any((o) => o.orderId == l.orderId))
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('lead_order_delete'),
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+                onPressed: () => _deleteOrder(eco, l.orderId),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: Text('Delete order #${l.orderId}'),
+              ),
             ),
           const SizedBox(height: 16),
           const KitSectionHeader('History'),

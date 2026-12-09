@@ -96,7 +96,7 @@ class DailyScorecardService {
   /// published day yet, the stored monthly numbers are left as they are.
   static void applyToMonthly(MonthlyScorecardModel mo, List<DailyScorecardModel> days) {
     if (days.isEmpty) return;
-    int done(String c, String i) => days.fold(0, (s, d) => s + (d.item(c, i)?.done ?? 0));
+    int done(String c, String i) => days.fold(0, (s, d) => s + (d.item(c, i)?.count ?? 0));
     int target(String c, String i) => days.fold(0, (s, d) => s + (d.item(c, i)?.target ?? 0));
     final keep = mo.targetOverrides;
 
@@ -112,6 +112,8 @@ class DailyScorecardService {
     sync('instaCampaign', 'instagram', 'campaign', (v) => mo.instaCampaignActual = v, (v) => mo.instaCampaignTarget = v);
 
     sync('webMnListing', 'listing', 'website', (v) => mo.webMnListingActual = v, (v) => mo.webMnListingTarget = v);
+    sync('metaListing', 'listing', 'meta', (v) => mo.metaListingActual = v, (v) => mo.metaListingTarget = v);
+    sync('osmPinterest', 'listing', 'pinterest', (v) => mo.osmPinterestActual = v, (v) => mo.osmPinterestTarget = v);
     sync('appMnListing', 'listing', 'app', (v) => mo.appMnListingActual = v, (v) => mo.appMnListingTarget = v);
     sync('googleListing', 'listing', 'google', (v) => mo.googleListingActual = v, (v) => mo.googleListingTarget = v);
 
@@ -126,7 +128,6 @@ class DailyScorecardService {
     sync('googleCampaign', 'google', 'campaign', (v) => mo.googleCampaignActual = v, (v) => mo.googleCampaignTarget = v);
 
     sync('osmSnapchat', 'otherSocial', 'snapchat', (v) => mo.osmSnapchatActual = v, (v) => mo.osmSnapchatTarget = v);
-    sync('osmPinterest', 'otherSocial', 'pinterest', (v) => mo.osmPinterestActual = v, (v) => mo.osmPinterestTarget = v);
     sync('osmShorts', 'otherSocial', 'shorts', (v) => mo.osmShortsActual = v, (v) => mo.osmShortsTarget = v);
     sync('osmLinkedin', 'otherSocial', 'linkedin', (v) => mo.osmLinkedinActual = v, (v) => mo.osmLinkedinTarget = v);
     sync('osmXPost', 'otherSocial', 'xpost', (v) => mo.osmXPostActual = v, (v) => mo.osmXPostTarget = v);

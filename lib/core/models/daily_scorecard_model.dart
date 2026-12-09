@@ -2,12 +2,22 @@
 class ScoreItem {
   final String key;
   final String label;
+
+  /// The number the team lead typed.
   int done;
   int target;
-  ScoreItem({required this.key, required this.label, this.done = 0, required this.target});
 
-  double get ratio => target <= 0 ? 1.0 : (done / target).clamp(0.0, 1.0);
-  bool get met => done >= target;
+  /// What the app counted (finished connected to-dos), recorded by the
+  /// server on the day. Not stored with the item.
+  int auto;
+  ScoreItem({required this.key, required this.label, this.done = 0, required this.target, this.auto = 0});
+
+  /// The number that counts: what was typed or what the app counted,
+  /// whichever is more.
+  int get count => done > auto ? done : auto;
+
+  double get ratio => target <= 0 ? 1.0 : (count / target).clamp(0.0, 1.0);
+  bool get met => count >= target;
 
   Map<String, dynamic> toJson() => {'key': key, 'label': label, 'done': done, 'target': target};
   factory ScoreItem.fromJson(Map<String, dynamic> j) => ScoreItem(
@@ -164,12 +174,13 @@ class DailyScorecardModel {
             key: 'listing',
             name: 'Listing',
             weight: 20,
-            targetText: 'Listing, Orders, Campaign, Retargeting',
+            targetText: 'Website, App, Meta, Google, Pinterest',
             items: [
               ScoreItem(key: 'website', label: 'Website', target: 17),
               ScoreItem(key: 'app', label: 'App', target: 17),
               ScoreItem(key: 'meta', label: 'Meta', target: 17),
               ScoreItem(key: 'google', label: 'Google', target: 17),
+              ScoreItem(key: 'pinterest', label: 'Pinterest', target: 1),
             ],
           ),
           ScoreChannel(
@@ -207,10 +218,9 @@ class DailyScorecardModel {
             key: 'otherSocial',
             name: 'Other Social Media',
             weight: 15,
-            targetText: 'SnapChat, Blogs, Pinterest, Shorts, Linkedin, X post',
+            targetText: 'SnapChat, Shorts, Linkedin, X post',
             items: [
               ScoreItem(key: 'snapchat', label: 'SnapChat', target: 2),
-              ScoreItem(key: 'pinterest', label: 'Pinterest', target: 1),
               ScoreItem(key: 'shorts', label: 'Shorts', target: 2),
               ScoreItem(key: 'linkedin', label: 'Linkedin', target: 1),
               ScoreItem(key: 'xpost', label: 'X Post', target: 1),
@@ -250,9 +260,31 @@ class DailyScorecardModel {
     final stored = ((j['channels'] as List?) ?? [])
         .map((e) => ScoreChannel.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList();
+    final channels = stored.isEmpty ? blank.channels : stored;
+    // Pinterest belongs under Listing (older days had it under Other Social
+    // Media).
+    final listing = channels.where((c) => c.key == 'listing').firstOrNull;
+    if (listing != null && !listing.items.any((i) => i.key == 'pinterest')) {
+      ScoreItem? moved;
+      for (final c in channels) {
+        if (c.key == 'listing') continue;
+        final i = c.items.indexWhere((x) => x.key == 'pinterest');
+        if (i != -1) moved = c.items.removeAt(i);
+      }
+      listing.items.add(moved ?? ScoreItem(key: 'pinterest', label: 'Pinterest', target: 1));
+    }
+    // What the app counted that day ("channel.item" -> number).
+    final auto = j['auto'];
+    if (auto is Map) {
+      for (final c in channels) {
+        for (final i in c.items) {
+          i.auto = (auto['${c.key}.${i.key}'] as num?)?.toInt() ?? 0;
+        }
+      }
+    }
     return DailyScorecardModel(
       date: date,
-      channels: stored.isEmpty ? blank.channels : stored,
+      channels: channels,
       feedbackRating: (j['feedbackRating'] as num?)?.toInt() ?? 100,
       feedbackResponses: (j['feedbackResponses'] as num?)?.toInt() ?? 0,
       onTime: j['onTime'] as bool? ?? true,
