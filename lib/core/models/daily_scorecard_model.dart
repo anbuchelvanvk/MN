@@ -230,7 +230,7 @@ class DailyScorecardModel {
         'onTime': onTime,
         'qualityDesign': qualityDesign,
         'designPerfection': designPerfection,
-        if (remark != null) 'remark': remark,
+        'remark': remark,
         'status': status,
         'totalScore': totalScore,
         if (updatedBy != null) 'updatedBy': updatedBy,

@@ -657,6 +657,8 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                       ),
                     _FeedbackBanner(model: m, onTap: _editFeedback),
                   ],
+                  const SizedBox(height: 10),
+                  _DaySalesCard(day: _date),
                 ],
               ),
         bottomNavigationBar: m == null
@@ -717,6 +719,71 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                         ),
                 ),
               ),
+      ),
+    );
+  }
+}
+
+/// The day's sales and scheme joinings, counted by the app (Instant Sale and
+/// converted leads). The server records the same numbers on the day.
+class _DaySalesCard extends StatelessWidget {
+  final DateTime day;
+  const _DaySalesCard({required this.day});
+
+  static String _rupees(num v) {
+    final s = v.round().toString();
+    if (s.length <= 3) return '₹$s';
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final parts = <String>[];
+    while (rest.length > 2) {
+      parts.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) parts.insert(0, rest);
+    return '₹${parts.join(',')},$last3';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<EcosystemProvider>().konar.dayTotals(day);
+    return KitCard(
+      key: const Key('daily_sales_card'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Sales', style: kitTitle(16))),
+              Text('${t.count} sale${t.count == 1 ? '' : 's'} · ${_rupees(t.value)}',
+                  key: const Key('daily_sales_total'), style: kitTitle(14).copyWith(color: AppColors.primary)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            t.schemes == 0
+                ? 'No scheme joining this day.'
+                : 'Schemes: ${t.depositGrams.toStringAsFixed(3)} g deposited · ${_rupees(t.schemeAmount)} monthly',
+            key: const Key('daily_schemes_total'),
+            style: kitBody(12.5),
+          ),
+          if (t.people.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final (name, n, v) in t.people)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(name.isEmpty ? '—' : name, style: kitBody(13).copyWith(color: AppColors.textDark))),
+                    Text('$n · ${_rupees(v)}', style: kitBody(13)),
+                  ],
+                ),
+              ),
+          ],
+          const SizedBox(height: 4),
+          Text('From Instant Sale and converted leads; the month adds these up.', style: kitBody(11)),
+        ],
       ),
     );
   }

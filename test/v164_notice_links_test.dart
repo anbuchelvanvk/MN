@@ -71,12 +71,15 @@ void main() {
     expect(target(notice('NOTIF-DELORDER-L1', '🗑️ Online order #L1 deleted')), isNull, reason: 'nothing left to open');
     expect(target(notice('X2', '📊 Daily Scorecard: 82/100')), 'scorecard_daily');
     expect(target(notice('X3', '📊 Monthly Scorecard Updated')), 'scorecard_monthly');
-    expect(target(notice('NOTIF-CELEB-birthday-65-2026_12_6', '🎂 Birthday Celebration Today!', type: CompanyNotificationType.birthday)),
+    final t = DateTime.now();
+    expect(
+        target(notice('NOTIF-CELEB-birthday-65-${t.year}_${t.month}_${t.day}', '🎂 Birthday Celebration Today!',
+            type: CompanyNotificationType.birthday)),
         'wish:birthday:65');
-    expect(target(notice('NOTIF-CELEB-anniversary-MN-CEO01-2026_12_6', '💐 Wedding Anniversary Celebration Today!',
+    expect(target(notice('NOTIF-CELEB-anniversary-MN-CEO01-${t.year}_${t.month}_${t.day}', '💐 Wedding Anniversary Celebration Today!',
             type: CompanyNotificationType.anniversary)),
         'wish:anniversary:MN-CEO01');
-    expect(target(notice('NOTIF-MYCELEB-birthday-65-2026_12_6', '🎉 Happy Birthday Kaaviya! 🎂', type: CompanyNotificationType.birthday)),
+    expect(target(notice('NOTIF-MYCELEB-birthday-65-${t.year}_${t.month}_${t.day}', '🎉 Happy Birthday Kaaviya! 🎂', type: CompanyNotificationType.birthday)),
         'group');
     expect(target(notice('NUDGE-LEAD-LEAD-1796397277925-0-2026-12-06-am', '📞 Follow up: Gayatri')), 'lead:LEAD-1796397277925-0');
     expect(target(notice('NUDGE-LATE-WF-123-2-2026-12-06-pm', '⏰ Late: Reel shoot')), 'workflow:WF-123');

@@ -286,3 +286,12 @@ exports.blockerOverdue = require('./blockers').blockerOverdue;
 // Instant Sale: each sale saved in the app is added to the Team Score sheet.
 exports.instantSaleToSheet = require('./instant_sales').instantSaleToSheet;
 exports.schemeSaleToSheet = require('./instant_sales').schemeSaleToSheet;
+
+// Sales, schemes and converted leads recorded in the daily and monthly scorecards.
+const scorecardSales = require('./scorecard_sales');
+exports.scorecardOnSale = scorecardSales.scorecardOnSale;
+exports.scorecardOnScheme = scorecardSales.scorecardOnScheme;
+exports.scorecardOnLead = scorecardSales.scorecardOnLead;
+
+// Instant Sale bill and product photos to the team's Drive folder.
+exports.salePhotosToDrive = require('./sale_photos').salePhotosToDrive;

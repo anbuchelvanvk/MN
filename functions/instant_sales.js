@@ -198,6 +198,71 @@ async function linkSchemes(c, month, year) {
   await setCells(c, tab.title, schemeLinkCells(rows, KINDS.scheme.tabName(month, year)));
 }
 
+/** Column letter of 0-based index [i] (0 -> A, 26 -> AA). */
+function colName(i) {
+  let s = '';
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+const colIndex = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+
+/**
+ * Columns for the cells after the sheet's own ([{header, value}]): a column
+ * already headed with the same text on the header row, otherwise the next
+ * free one after [lastCol]. Returns {cells: {colIndex: value}, headers:
+ * {colIndex: header}} (headers = the ones to write).
+ */
+function extraColumns(headerRow, lastCol, extras) {
+  const row = headerRow || [];
+  const first = colIndex(lastCol) + 1;
+  const found = {};
+  let next = first;
+  for (let i = first; i < row.length; i++) {
+    const h = clean(row[i]);
+    if (h) {
+      if (found[h] === undefined) found[h] = i;
+      next = i + 1;
+    }
+  }
+  const cells = {};
+  const headers = {};
+  for (const x of extras || []) {
+    const h = clean(x?.header);
+    if (!h || x.value === undefined || x.value === null || String(x.value).trim() === '') continue;
+    if (found[h] === undefined) {
+      found[h] = next++;
+      headers[found[h]] = String(x.header).trim();
+    }
+    cells[found[h]] = x.value;
+  }
+  return { cells, headers };
+}
+
+/** Photo links as extra cells: the first bill photo as a link, the product
+ * photos' links one per line. */
+function photoCells(links) {
+  const bills = (links || []).filter((l) => /_Bill/.test(l.name || ''));
+  const products = (links || []).filter((l) => /_ProductImage/.test(l.name || ''));
+  const out = [];
+  if (bills.length) out.push({ header: 'Bill Photo', value: `=HYPERLINK("${bills[0].url}","${bills[0].name}")` });
+  if (products.length) out.push({ header: 'Product Photos', value: products.map((l) => l.url).join(String.fromCharCode(10)) });
+  return out;
+}
+
+/** Writes [extras] on row [rowNo] of a tab, adding headings that are not there. */
+async function writeExtras(c, kind, title, rowNo, extras) {
+  if (!extras || !extras.length) return;
+  const rows = await getRows(c, title, KINDS[kind].lastCol);
+  const { header } = placeRow(rows);
+  const hr = header + 1;
+  const res = await c.request({ url: `${API}/values/${encodeURIComponent(`'${title}'!A${hr}:BZ${hr}`)}` });
+  const { cells, headers } = extraColumns((res.data.values || [])[0], KINDS[kind].lastCol, extras);
+  const set = {};
+  for (const [i, h] of Object.entries(headers)) set[`${colName(Number(i))}${hr}`] = h;
+  for (const [i, v] of Object.entries(cells)) set[`${colName(Number(i))}${rowNo}`] = v;
+  await setCells(c, title, set);
+}
+
 async function getRows(c, title, lastCol) {
   const range = encodeURIComponent(`'${title}'!A1:${lastCol}2000`);
   const res = await c.request({ url: `${API}/values/${range}?valueRenderOption=FORMATTED_VALUE` });
@@ -304,13 +369,15 @@ async function appendRow(kind, rec) {
     }
   }
   await linkSchemes(c, when.getMonth(), when.getFullYear());
+  const extras = [...(Array.isArray(rec.extraCells) ? rec.extraCells : []), ...photoCells(rec.photoLinks)];
+  await writeExtras(c, kind, tab.title, rowNo, extras);
   return { tab: tab.title, row: rowNo };
 }
 
 async function clearRow(kind, title, row) {
   const c = await client();
   await c.request({
-    url: `${API}/values/${encodeURIComponent(`'${title}'!B${row}:${KINDS[kind].lastCol}${row}`)}:clear`,
+    url: `${API}/values/${encodeURIComponent(`'${title}'!B${row}:BZ${row}`)}:clear`,
     method: 'POST',
     data: {},
   });
@@ -351,6 +418,11 @@ function trigger(collection, kind) {
         await ref.update({
           sheetStatus: 'added', sheetTab: tab, sheetRow: row, sheetError: '', sheetAddedAt: new Date().toISOString(),
         });
+        // Photos that reached Drive while the row was being added.
+        const now = (await ref.get()).data() || {};
+        if (rec.smokeTest !== true && (now.photoLinks || []).length && !(rec.photoLinks || []).length) {
+          await writeExtras(await client(), kind, tab, row, photoCells(now.photoLinks));
+        }
       } catch (e) {
         console.error(`${kind} to sheet`, event.params.id, e?.response?.data || e);
         await ref.update({ sheetStatus: 'failed', sheetError: reason(e) });
@@ -362,4 +434,7 @@ function trigger(collection, kind) {
 exports.instantSaleToSheet = trigger('instant_sales', 'sale');
 exports.schemeSaleToSheet = trigger('scheme_sales', 'scheme');
 
-exports._test = { placeRow, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells };
+exports.writePhotoLinks = async (title, row, links) => writeExtras(await client(), 'sale', title, row, photoCells(links));
+exports._test = {
+  placeRow, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells, extraColumns, photoCells, colName,
+};

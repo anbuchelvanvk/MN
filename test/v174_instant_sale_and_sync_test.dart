@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -7,7 +9,9 @@ import 'package:mn_family_app/core/services/scorecard_sync.dart';
 import 'package:mn_family_app/models/instant_sale_model.dart';
 import 'package:mn_family_app/models/konar_models.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
+import 'package:mn_family_app/providers/konar_store.dart';
 import 'package:mn_family_app/views/konar_hub/instant_sale_screen.dart';
+import 'package:mn_family_app/views/konar_hub/instant_sale_widgets.dart';
 import 'package:mn_family_app/views/konar_hub/online_team_hub.dart';
 import 'package:mn_family_app/views/konar_hub/person_month_screen.dart';
 
@@ -59,7 +63,15 @@ InstantSale sale({
       createdBy: '6',
       createdByName: 'Gokulakrishnan K',
       createdAt: DateTime.now(),
+      grams: 4.5,
     );
+
+final px = Uint8List.fromList(List.filled(64, 7));
+
+/// A sale with one bill photo and one product photo.
+extension on KonarStore {
+  String? addSale(InstantSale s) => addInstantSale(s, billPhotos: [px], productPhotos: [px]);
+}
 
 void phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(1080, 2340);
@@ -128,11 +140,11 @@ void main() {
       final eco = await as('gokulakrishnanosh@mnj.com');
       final k = eco.konar;
       expect(k.canAddInstantSale, isTrue);
-      expect(k.addInstantSale(sale(bill: '')), contains('bill number'));
-      expect(k.addInstantSale(sale(value: 0)), contains('sale value'));
-      expect(k.addInstantSale(sale(scheme: true)), contains('scheme amount'));
-      expect(k.addInstantSale(sale(bill: '2001')), isNull);
-      expect(k.addInstantSale(sale(bill: '2001')), contains('already added'));
+      expect(k.addSale(sale(bill: '')), contains('bill number'));
+      expect(k.addSale(sale(value: 0)), contains('sale value'));
+      expect(k.addSale(sale(scheme: true)), contains('scheme amount'));
+      expect(k.addSale(sale(bill: '2001')), isNull);
+      expect(k.addSale(sale(bill: '2001')), contains('already added'));
       final s = k.instantSales.single;
       expect(s.sheetStatus, 'pending', reason: 'the server adds it to the sheet');
       expect(s.createdBy, '6');
@@ -140,13 +152,13 @@ void main() {
 
     test('a sale for someone else tells them', () async {
       final eco = await as('gokulakrishnanosh@mnj.com');
-      expect(eco.konar.addInstantSale(sale(bill: '3', handler: '65')), isNull);
+      expect(eco.konar.addSale(sale(bill: '3', handler: '65')), isNull);
       expect(eco.companyNotifications.any((n) => n.targetEmpIds.contains('65') && n.title.startsWith('🧾 Sale added')), isTrue);
     });
 
     test('a failed one can be sent again', () async {
       final eco = await as('gokulakrishnanosh@mnj.com');
-      eco.konar.addInstantSale(sale(bill: '4'));
+      eco.konar.addSale(sale(bill: '4'));
       final id = eco.konar.instantSales.first.id;
       expect(eco.konar.retrySaleSheet(id), isNull);
       expect(eco.konar.instantSales.first.sheetStatus, 'retry');
@@ -164,8 +176,8 @@ void main() {
       expect(k.convertLead(ravi.id), isNull);
       expect(k.convertLead(mala.id), isNull);
       // Ravi's sale is typed on Instant Sale for ₹52,000: counted once.
-      expect(k.addInstantSale(sale(bill: '10', value: 52000, leadId: ravi.id)), isNull);
-      expect(k.addInstantSale(sale(bill: '11', value: 8000)), isNull);
+      expect(k.addSale(sale(bill: '10', value: 52000, leadId: ravi.id)), isNull);
+      expect(k.addSale(sale(bill: '11', value: 8000)), isNull);
       expect(k.salesValueIn(month), 52000 + 8000 + 30000);
       expect(k.salesCountIn(month), 3);
       final m = k.metricsFor(month).firstWhere((m) => m.key == 'sales_value');
@@ -176,9 +188,9 @@ void main() {
     test('the monthly scorecard gets the same sales, per person, and never fewer reels than the app counted', () async {
       final eco = await as('gokulakrishnanosh@mnj.com');
       final k = eco.konar;
-      k.addInstantSale(sale(bill: '20', value: 40000));
-      k.addInstantSale(sale(bill: '21', value: 15000, scheme: true, schemeValue: 5000));
-      k.addInstantSale(sale(bill: '22', value: 9000, handler: '65'));
+      k.addSale(sale(bill: '20', value: 40000));
+      k.addSale(sale(bill: '21', value: 15000, scheme: true, schemeValue: 5000));
+      k.addSale(sale(bill: '22', value: 9000, handler: '65'));
       final mo = MonthlyScorecardModel(month: month.month, year: month.year)
         ..totalSalesActual = 1
         ..instaContentReelActual = 0;
@@ -228,7 +240,7 @@ void main() {
       k.addLead(customerName: 'Open One', source: 'Instagram', brand: 'MN Jewel Park', value: 90000);
       k.addLead(customerName: 'Bought', source: 'Website', brand: 'MN Jewel Park', value: 20000);
       k.convertLead(k.leads.firstWhere((l) => l.customerName == 'Bought').id);
-      k.addInstantSale(sale(bill: '30', value: 70000));
+      k.addSale(sale(bill: '30', value: 70000));
     });
     await tester.pumpWidget(ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: KonarTargetsScreen())));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -266,6 +278,16 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const Key('sale_value')), 200, scrollable: form);
     await tester.enterText(find.byKey(const Key('sale_value')), '7798');
     await tester.pump();
+    // Quantity: 2 coins of 4 g = 8 g.
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_weight_mode')), -200, scrollable: form);
+    await tester.tap(find.byKey(const Key('sale_weight_mode')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quantity (grams of one × how many)').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('sale_grams_each')), '4');
+    await tester.enterText(find.byKey(const Key('sale_qty')), '2');
+    await tester.pump();
+    expect(tester.widget<Text>(find.byKey(const Key('sale_total_grams'))).data, 'Total: 8.000 g');
     final type = find.byKey(const Key('sale_type_Direct Sale'));
     await tester.scrollUntilVisible(type, 200, scrollable: form);
     await tester.tap(type);
@@ -273,10 +295,43 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const Key('sale_incentive')), 300, scrollable: form);
     expect(tester.widget<Text>(find.byKey(const Key('sale_incentive'))).data, contains('0.15%'));
     expect(tester.widget<Text>(find.byKey(const Key('sale_incentive'))).data, contains('earns ₹11'));
+    // Update without photos is refused.
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_update')), 300, scrollable: form);
+    await tester.tap(find.byKey(const Key('sale_update')));
+    await tester.pump();
+    expect(find.text('Add a photo of the bill.'), findsOneWidget);
+    expect(eco.konar.instantSales, isEmpty);
+    ScaffoldMessenger.of(tester.element(find.byType(InstantSaleFormScreen))).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
+    SalePhotoPicker.debugPick = (camera, max) async => List.generate(camera ? 1 : max, (_) => px);
+    addTearDown(() => SalePhotoPicker.debugPick = null);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_bill_photos_camera')), -200, scrollable: form);
+    await tester.tap(find.byKey(const Key('sale_bill_photos_camera')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sale_bill_photos_photo_0')), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_product_photos_gallery')), 200, scrollable: form);
+    await tester.tap(find.byKey(const Key('sale_product_photos_gallery')));
+    await tester.pumpAndSettle();
+    // The gallery fills it up to 5, and then there is no more to add.
+    expect(find.byKey(const Key('sale_product_photos_gallery')), findsNothing);
+    expect(tester.widget<Text>(find.byKey(const Key('sale_product_photos_count'))).data, 'That is the most (5).');
+    await tester.tap(find.byKey(const Key('sale_product_photos_remove_4')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sale_product_photos_photo_4')), findsNothing);
     await tester.scrollUntilVisible(find.byKey(const Key('sale_update')), 300, scrollable: form);
     await tester.tap(find.byKey(const Key('sale_update')));
     await tester.pumpAndSettle();
     final s = eco.konar.instantSales.single;
+    expect(s.byQuantity, isTrue);
+    expect(s.totalGrams, 8);
+    expect(s.productCell, 'Gold Coin (2)');
+    expect(s.billPhotoIds, hasLength(1));
+    expect(s.productPhotoIds, hasLength(4));
+    expect(s.photosStatus, 'pending');
+    expect(s.toMap()['extraCells'], [
+      {'header': 'Quantity', 'value': 2},
+      {'header': 'Total Grams', 'value': '8.000 g'},
+    ]);
     expect(s.billNo, '1999');
     expect(s.isCoin, isTrue);
     expect(s.handledById, '6');
