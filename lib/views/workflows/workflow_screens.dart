@@ -675,6 +675,7 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
   final _note = TextEditingController();
   final _templateName = TextEditingController();
   String? _brand;
+  final Set<String> _platforms = {'Website'};
   bool _saveTemplate = false;
   DateTime? _due;
   List<_Draft> _drafts = [];
@@ -731,6 +732,7 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
       dueDate: _due,
       steps: steps,
       brand: _brandPick ? (_brand ?? 'MN Jewel Park') : null,
+      platforms: _brandPick ? _platforms.toList() : const [],
     );
     if (err != null) {
       setState(() => _error = err);
@@ -801,6 +803,25 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
                   ),
               ],
             ),
+            const SizedBox(height: 10),
+            Text('List it on (pick one or more)', style: kitTitle(13)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final p in Workflow.listingPlatforms)
+                  FilterChip(
+                    key: Key('wf_platform_$p'),
+                    label: Text(p),
+                    selected: _platforms.contains(p),
+                    onSelected: (v) => setState(() => v ? _platforms.add(p) : _platforms.remove(p)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text('Each platform counts on the daily and monthly scorecards when the listing is finished.',
+                style: kitBody(11.5)),
             const SizedBox(height: 10),
           ],
           TextField(
@@ -1011,6 +1032,9 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                   ),
                 const SizedBox(height: 8),
                 Text('Started by ${w.createdByName} on ${_d(w.createdAt)}', style: kitBody(12)),
+                if (w.platforms.isNotEmpty)
+                  Text('${w.brand.isEmpty ? '' : '${w.brand} · '}On ${w.platforms.join(', ')}',
+                      key: const Key('wf_platforms_line'), style: kitBody(12).copyWith(color: AppColors.primary)),
                 if (w.note.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(w.note, style: kitBody(13)),

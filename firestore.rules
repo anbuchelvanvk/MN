@@ -167,7 +167,7 @@ service cloud.firestore {
     // ------------------------------------------------------------ operations
     match /online_orders/{orderId} {
       allow read, create, update: if signedIn();
-      allow delete: if isAdmin() || isLead();
+      allow delete: if isAdmin() || isLead() || isOTM();
     }
 
     // Creative media review board: anyone signed in submits and comments;
@@ -241,7 +241,7 @@ service cloud.firestore {
         resource.data.ownerId == myEmpId() || resource.data.createdBy == myEmpId()
         || isOSH() || isLead() || isAdmin()
       );
-      allow delete: if isAdmin() || isLead();
+      allow delete: if isAdmin() || isLead() || isOTM();
     }
 
     // Instant Sale: staff add a sale in their own name; the server adds it to
@@ -302,7 +302,7 @@ service cloud.firestore {
       allow create, update: if signedIn() && (
         myEmpId() in request.resource.data.ownerIds || isOSH() || isLead() || isAdmin()
       );
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || isOTM();
     }
 
     // Duties on the clock: set by the OTM / CEO, read by everyone.

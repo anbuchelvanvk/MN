@@ -174,12 +174,13 @@ class WorkflowTemplate {
       description: 'A set of stories from selection to leads',
       steps: _contentSteps,
     ),
-    // Website structure in the Konar book (7 steps).
+    // Website structure in the Konar book (7 steps), for every platform
+    // picked when it is started (Website, App, Meta, Google, Pinterest).
     WorkflowTemplate(
       key: 'website_listing',
-      name: 'Website Product Listing',
+      name: 'Listing',
       emoji: '🛍️',
-      description: 'A new product from asset to website, approved at each stage',
+      description: 'A new product listed on the platforms you pick, approved at each stage',
       steps: [
         WorkflowStepTemplate('Asset Master', ['Product photos and video ready'], ['VPE', 'ASS.VPE', 'CC', 'OTM']),
         WorkflowStepTemplate('Stock Approval', ['Stock active or inactive checked', 'MN Jewel Park or Vadivam confirmed'],
@@ -190,7 +191,7 @@ class WorkflowTemplate {
             needsPhoto: false),
         WorkflowStepTemplate('Details Approval', ['Approve, or send back with a note'], ['CEO', 'OSH'],
             type: WorkflowStepType.approval),
-        WorkflowStepTemplate('Website Listing', ['Uploaded to the website'], ['ECE', 'OS1']),
+        WorkflowStepTemplate('Listing', ['Listed on every platform picked'], ['ECE', 'OS1']),
         WorkflowStepTemplate('Final Check', ['Live product checked'], ['OSH', 'OTM']),
         WorkflowStepTemplate('Broadcast & Ads', ['Organic push: posts, links, channel, stories', 'Ads created and approved'],
             ['OTM', 'AC', 'OSS', 'OSH', 'OS1', 'OS2']),
@@ -500,6 +501,12 @@ class Workflow {
   /// The brand a website listing is for (MN Jewel Park or Vadivam).
   final String brand;
 
+  /// Where a Listing goes (some of [listingPlatforms]); each one counts on
+  /// the scorecards once the listing is finished.
+  final List<String> platforms;
+
+  static const listingPlatforms = ['Website', 'App', 'Meta', 'Google', 'Pinterest'];
+
   /// Everyone on it sets a target date for their part (connected to-dos
   /// started once this was added; older ones are not asked).
   final bool askTargets;
@@ -521,6 +528,7 @@ class Workflow {
     this.kind = 'process',
     this.brand = '',
     this.askTargets = false,
+    this.platforms = const [],
   });
 
   /// The overall due date was given with a time.
@@ -651,6 +659,7 @@ class Workflow {
         kind: kind,
         brand: brand,
         askTargets: askTargets,
+        platforms: platforms,
       );
 
   Map<String, dynamic> toMap() => {
@@ -669,6 +678,7 @@ class Workflow {
         'kind': kind,
         if (brand.isNotEmpty) 'brand': brand,
         if (askTargets) 'askTargets': true,
+        if (platforms.isNotEmpty) 'platforms': platforms,
       };
 
   factory Workflow.fromMap(Map<String, dynamic> m) {
@@ -698,6 +708,7 @@ class Workflow {
       kind: '${m['kind'] ?? 'process'}',
       brand: '${m['brand'] ?? ''}',
       askTargets: m['askTargets'] == true,
+      platforms: [for (final x in (m['platforms'] as List? ?? const [])) '$x'],
     );
   }
 }

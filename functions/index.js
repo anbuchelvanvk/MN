@@ -292,6 +292,8 @@ const scorecardSales = require('./scorecard_sales');
 exports.scorecardOnSale = scorecardSales.scorecardOnSale;
 exports.scorecardOnScheme = scorecardSales.scorecardOnScheme;
 exports.scorecardOnLead = scorecardSales.scorecardOnLead;
+exports.scorecardOnWorkflow = scorecardSales.scorecardOnWorkflow;
+exports.scorecardOnDay = scorecardSales.scorecardOnDay;
 
 // Instant Sale bill and product photos to the team's Drive folder.
 exports.salePhotosToDrive = require('./sale_photos').salePhotosToDrive;

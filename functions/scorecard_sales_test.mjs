@@ -56,4 +56,51 @@ const t = touched({ billDate: '2026-11-30T00:00:00.000' }, { billDate: '2026-12-
 assert.deepStrictEqual(t.months, [{ y: 2026, m: 11 }, { y: 2026, m: 12 }]);
 assert.deepStrictEqual(t.days, ['2026-11-30', '2026-12-02']);
 assert.deepStrictEqual(touched(null, leads[1], 'lead').days, ['2026-12-08']);
+// Connected to-dos: counted once finished, on the day the last step was.
+const { scoreKeysOf, workflowFinishedAt, workflowCounts, channelFields } = _test;
+const step = (who, at, extra = {}) => ({ assignees: [who], doneBy: { [who]: at }, needsPhoto: false, ...extra });
+const reel = {
+  templateKey: 'product_reel', stepCount: 2,
+  steps: { 0: step('1', '2026-12-08T10:00:00.000'), 1: step('2', '2026-12-09T15:30:00.000') },
+};
+assert.strictEqual(workflowFinishedAt(reel), '2026-12-09T15:30:00.000');
+const half = { ...reel, steps: { 0: reel.steps[0], 1: { assignees: ['2', '3'], doneBy: { 2: 'x' }, needsPhoto: false } } };
+assert.strictEqual(workflowFinishedAt(half), null, 'not everyone done');
+const noPhoto = { ...reel, steps: { 0: reel.steps[0], 1: { assignees: ['2'], doneBy: { 2: '2026-12-09T10:00:00.000' }, type: 'work' } } };
+assert.strictEqual(workflowFinishedAt(noPhoto), null, 'a work step needs its photo');
+const unchecked = { ...reel, steps: { 0: reel.steps[0], 1: step('2', '2026-12-09T10:00:00.000', { checkers: ['9'] }) } };
+assert.strictEqual(workflowFinishedAt(unchecked), null, 'waiting for the check');
+const listing = {
+  templateKey: 'website_listing', brand: 'Vadivam', platforms: ['Website', 'Meta', 'Pinterest'],
+  steps: [step('1', '2026-12-09T11:00:00.000')],
+};
+assert.deepStrictEqual(scoreKeysOf(listing), ['listing.website', 'listing.meta', 'listing.pinterest', 'listing.websiteVadivam']);
+assert.deepStrictEqual(scoreKeysOf({ templateKey: 'website_listing' }), ['listing.website'], 'older listings: website');
+assert.deepStrictEqual(scoreKeysOf({ templateKey: 'whatsapp_assets' }), ['whatsapp.stories', 'whatsapp.channels']);
+const wa = { templateKey: 'whatsapp_assets', steps: [step('1', '2026-12-07T09:00:00.000')] };
+const day9 = workflowCounts([reel, listing, wa, half], (at) => String(at).startsWith('2026-12-09'));
+assert.strictEqual(day9['instagram.productReel'], 1);
+assert.strictEqual(day9['listing.pinterest'], 1);
+assert.strictEqual(day9['whatsapp.stories'], 0);
+assert.strictEqual(day9['google.blog'], 0, 'every item is written, zeros too');
+
+// The month: a published day counts typed or app, whichever is more; the
+// month never less than the app counted. Pinterest typed under Other Social
+// Media on an older day still counts.
+const days = [
+  { day: 9, status: 'published', channels: [
+    { key: 'instagram', items: [{ key: 'productReel', done: 0 }] },
+    { key: 'otherSocial', items: [{ key: 'pinterest', done: 2 }] },
+  ] },
+  { day: 8, status: 'draft', channels: [{ key: 'instagram', items: [{ key: 'productReel', done: 5 }] }] },
+];
+const f = channelFields([reel, listing, wa], days, { webVadivamListingActual: 0 }, 2026, 12);
+assert.strictEqual(f.instaProductReelActual, 1, 'app count on the published day; drafts do not count');
+assert.strictEqual(f.osmPinterestActual, 2, 'typed 2 beats app 1');
+assert.strictEqual(f.metaListingActual, 1);
+assert.strictEqual(f.waStoriesActual, 1, 'the app counted it in the month (7th, not published)');
+assert.strictEqual(f.webMnListingActual, 1, 'the published day counted the Vadivam website listing too');
+assert.strictEqual(f.webVadivamListingActual, 1);
+// No published day: never less than what is stored.
+assert.strictEqual(channelFields([], [], { instaStoriesActual: 6 }, 2026, 12).instaStoriesActual, 6);
 console.log('scorecard_sales ok');

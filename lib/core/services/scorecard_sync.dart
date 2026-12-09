@@ -37,6 +37,23 @@ class ScorecardSync {
     'blogs': 'googleBlogs',
   };
 
+  /// Daily scorecard item -> monthly scorecard field (without Actual), for
+  /// what finished connected to-dos count. Website listings are split by
+  /// brand separately.
+  static const itemFields = <String, String>{
+    'instagram.contentReel': 'instaContentReel',
+    'instagram.productReel': 'instaProductReel',
+    'instagram.stories': 'instaStories',
+    'instagram.carousel': 'instaCarousel',
+    'listing.meta': 'metaListing',
+    'listing.pinterest': 'osmPinterest',
+    'listing.app': 'appMnListing',
+    'listing.google': 'googleListing',
+    'google.blog': 'googleBlogs',
+    'whatsapp.stories': 'waStories',
+    'whatsapp.channels': 'waChannels',
+  };
+
   /// Monthly scorecard fields the app fills (locked in its edit sheet while
   /// the app has sales for the month).
   static const salesFields = {
@@ -102,13 +119,19 @@ class ScorecardSync {
     if (!keep.contains('totalSalesTarget')) m['totalSalesTarget'] = (metrics['sales_value']?.target ?? 0).toDouble();
     if (!keep.contains('salesOrdersTarget')) m['salesOrdersTarget'] = (metrics['sales_orders']?.target ?? 0).toInt();
 
-    // Channels: never less than the app counted.
-    for (final e in metricFields.entries) {
-      if (e.key == 'sales_value' || e.key == 'sales_orders') continue;
-      final app = metrics[e.key]?.actual.toInt() ?? 0;
-      final f = '${e.value}Actual';
+    // Channels: never less than the app counted from finished connected
+    // to-dos this month.
+    final counts = k.monthCounts(month);
+    int c(String key) => counts[key] ?? 0;
+    final app = <String, int>{
+      for (final e in itemFields.entries) e.value: c(e.key),
+      'webMnListing': c('listing.website') - c('listing.websiteVadivam'),
+      'webVadivamListing': c('listing.websiteVadivam'),
+    };
+    for (final e in app.entries) {
+      final f = '${e.key}Actual';
       final now = (m[f] as num?)?.toInt() ?? 0;
-      if (app > now) m[f] = app;
+      if (e.value > now) m[f] = e.value;
     }
     final out = MonthlyScorecardModel.fromJson(m);
     out.targetOverrides
