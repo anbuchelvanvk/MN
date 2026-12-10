@@ -62,8 +62,7 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
           ? FloatingActionButton.extended(
               key: Key(sales ? 'instant_sale_add' : 'instant_scheme_add'),
               heroTag: null,
-              onPressed: () =>
-                  openHubScreen(context, sales ? const InstantSaleFormScreen() : const InstantSchemeFormScreen()),
+              onPressed: () => sales ? startSale(context) : openHubScreen(context, const InstantSchemeFormScreen()),
               icon: const Icon(Icons.add_rounded),
               label: Text(sales ? 'Add a sale' : 'Add a scheme'),
             )
@@ -129,7 +128,7 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
                 kind: 'sale',
                 title: '${s.productCell} · ${s.brand}${s.totalGrams > 0 ? ' · ${InstantSale.gramsText(s.totalGrams)}' : ''}',
                 value: konarNumber(s.saleValue, unit: '₹'),
-                line: 'Bill ${s.billNo} · ${s.billDate.day} ${konarMonths[s.billDate.month - 1]} · ${s.handledByName}'
+                line: 'Bill ${s.billNo}${s.lineNo > 1 ? ' (product ${s.lineNo})' : ''} · ${s.billDate.day} ${konarMonths[s.billDate.month - 1]} · ${s.handledByName}'
                     ' · ${s.platform} · '
                     '${s.incentivePct == null ? 'scheme' : '${InstantSale.pctText(s.incentivePct!)} = ₹${s.earn}'}',
                 status: s.sheetStatus,
@@ -287,11 +286,181 @@ class _RecordCard extends StatelessWidget {
   }
 }
 
-/// The questions for one sale. Choices are tapped (not typed) wherever the
-/// sheet has a fixed set, and the incentive is worked out from the sheet's
-/// rules as you go.
+/// "Add a sale": asks whether it is a new bill or another product on a
+/// bill already saved; for an existing bill, lists the bills to pick from.
+Future<void> startSale(BuildContext context) async {
+  final k = context.read<EcosystemProvider>().konar;
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Add the sale to', style: kitTitle(16)),
+          const SizedBox(height: 6),
+          ListTile(
+            key: const Key('sale_start_new'),
+            leading: const Icon(Icons.receipt_long_rounded),
+            title: const Text('New bill'),
+            subtitle: const Text('A new bill number, with one or more products'),
+            onTap: () => Navigator.pop(ctx, 'new'),
+          ),
+          ListTile(
+            key: const Key('sale_start_existing'),
+            leading: const Icon(Icons.playlist_add_rounded),
+            title: const Text('Existing bill'),
+            subtitle: const Text('Another product on a bill already saved'),
+            onTap: () => Navigator.pop(ctx, 'existing'),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  if (choice == 'new') {
+    openHubScreen(context, const InstantSaleFormScreen());
+    return;
+  }
+  final bills = k.recentBills();
+  if (bills.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No bills saved in the last 60 days. Add it as a new bill.')));
+    return;
+  }
+  final picked = await showModalBottomSheet<InstantSale>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => _BillPicker(bills: bills, store: k),
+  );
+  if (picked != null && context.mounted) {
+    openHubScreen(context, InstantSaleFormScreen(existingBill: picked));
+  }
+}
+
+/// The saved bills to add a product to, newest first, with a search by
+/// bill number, product or who handled it.
+class _BillPicker extends StatefulWidget {
+  final List<InstantSale> bills;
+  final KonarStore store;
+  const _BillPicker({required this.bills, required this.store});
+
+  @override
+  State<_BillPicker> createState() => _BillPickerState();
+}
+
+class _BillPickerState extends State<_BillPicker> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.trim().toLowerCase();
+    final shown = widget.bills.where((b) {
+      if (q.isEmpty) return true;
+      final lines = widget.store.billLines(b.brand, b.billNo);
+      return b.billNo.toLowerCase().contains(q) ||
+          b.handledByName.toLowerCase().contains(q) ||
+          lines.any((l) => l.product.toLowerCase().contains(q));
+    }).toList();
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.75,
+      child: Column(
+        children: [
+          Text('Pick the bill', style: kitTitle(16)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            child: TextField(
+              key: const Key('sale_bill_search'),
+              decoration: const InputDecoration(
+                hintText: 'Search bill no, product or name',
+                prefixIcon: Icon(Icons.search_rounded),
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (v) => setState(() => _q = v),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final b in shown)
+                  Builder(builder: (_) {
+                    final lines = widget.store.billLines(b.brand, b.billNo);
+                    final total = lines.fold<num>(0, (s, x) => s + x.saleValue);
+                    return ListTile(
+                      key: Key('sale_pick_bill_${b.billNo}'),
+                      leading: const Icon(Icons.receipt_rounded),
+                      title: Text('Bill ${b.billNo} · ${b.brand}'),
+                      subtitle: Text(
+                        '${b.billDate.day} ${konarMonths[b.billDate.month - 1]} · ${b.handledByName} · '
+                        '${lines.length} product${lines.length == 1 ? '' : 's'}: ${lines.map((l) => l.product).join(', ')}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Text(konarNumber(total, unit: '₹')),
+                      onTap: () => Navigator.pop(context, b),
+                    );
+                  }),
+                if (shown.isEmpty)
+                  const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No bill matches.'))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One product on the bill being typed: its own answers and photos.
+class _Line {
+  final product = TextEditingController();
+  final value = TextEditingController();
+  final making = TextEditingController();
+  final grams = TextEditingController();
+  final gramsEach = TextEditingController();
+  final qty = TextEditingController(text: '1');
+  String metal = 'Gold';
+  bool coin = false;
+  String detail;
+  String weightMode = 'grams';
+  String saleType = 'One to one';
+  bool offer = false;
+  String vaLevel = 'full';
+  String coinTag = '2';
+  List<Uint8List> photos = const [];
+
+  _Line({required this.detail});
+
+  /// Another product: the same kind of sale as [o] to start with.
+  factory _Line.after(_Line o) => _Line(detail: o.detail)
+    ..metal = o.metal
+    ..saleType = o.saleType
+    ..offer = o.offer
+    ..vaLevel = o.vaLevel
+    ..weightMode = o.weightMode;
+
+  List<TextEditingController> get controllers => [product, value, making, grams, gramsEach, qty];
+
+  void dispose() {
+    for (final c in controllers) {
+      c.dispose();
+    }
+  }
+}
+
+/// The questions for one bill. The bill's details (number, date, brand, who
+/// handled it, payment, platform, scheme) are asked once; each product on
+/// it ("Add another product") has its own answers, photos and incentive,
+/// and becomes its own row on the sheet with the same Bill No. With
+/// [existingBill] (a saved bill's first product) the products are added to
+/// that bill. Choices are tapped (not typed) wherever the sheet has a fixed
+/// set, and the incentive is worked out from the sheet's rules as you go.
 class InstantSaleFormScreen extends StatefulWidget {
-  const InstantSaleFormScreen({super.key});
+  final InstantSale? existingBill;
+  const InstantSaleFormScreen({super.key, this.existingBill});
 
   @override
   State<InstantSaleFormScreen> createState() => _InstantSaleFormScreenState();
@@ -299,37 +468,25 @@ class InstantSaleFormScreen extends StatefulWidget {
 
 class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
   final _bill = TextEditingController();
-  final _value = TextEditingController();
-  final _product = TextEditingController();
-  final _making = TextEditingController();
   final _schemeName = TextEditingController();
   final _schemeValue = TextEditingController();
   final _notes = TextEditingController();
-  final _grams = TextEditingController();
-  final _gramsEach = TextEditingController();
-  final _qty = TextEditingController(text: '1');
   final _extraCtrls = <String, TextEditingController>{};
+  final _lines = <_Line>[];
 
-  String _weightMode = 'grams';
   List<Uint8List> _billPhotos = const [];
-  List<Uint8List> _productPhotos = const [];
   final _answers = <String, String>{};
 
   String _handler = '';
   String _leadId = '';
   String _brand = InstantSale.brands.first;
   DateTime _date = DateTime.now();
-  String _metal = 'Gold';
-  bool _coin = false;
-  String _detail = InstantSale.details.first;
   String _payment = InstantSale.payments.first;
   bool _oldGold = false;
-  bool _offer = false;
   String _platform = 'WhatsApp';
-  String _saleType = 'One to one';
-  String _vaLevel = 'full';
-  String _coinTag = '2';
   bool _scheme = false;
+
+  InstantSale? get _existing => widget.existingBill;
 
   @override
   void initState() {
@@ -340,24 +497,68 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
     _handler = handlers.any((e) => e.id == me) ? me : (handlers.isEmpty ? '' : handlers.first.id);
     final o = k.saleOptions;
     _brand = o.list('brands').first;
-    _detail = o.list('details').first;
     _payment = o.list('payments').first;
     if (!o.list('platforms').contains(_platform)) _platform = o.list('platforms').first;
-    for (final c in [_bill, _value, _making, _schemeValue, _grams, _gramsEach, _qty]) {
+    final b = _existing;
+    if (b != null) {
+      // The bill's details stay as saved.
+      _bill.text = b.billNo;
+      _brand = b.brand;
+      _date = b.billDate;
+      _handler = b.handledById;
+      _payment = b.payment;
+      _oldGold = b.oldGold;
+      _platform = b.platform;
+      _scheme = b.isScheme;
+      _schemeName.text = b.schemeName;
+      _answers.addAll(b.answers);
+    }
+    _bill.addListener(() => setState(() {}));
+    _schemeValue.addListener(() => setState(() {}));
+    _addLine(first: true);
+  }
+
+  void _addLine({bool first = false}) {
+    final o = context.read<EcosystemProvider>().konar.saleOptions;
+    final l = _lines.isEmpty ? _Line(detail: o.list('details').first) : _Line.after(_lines.last);
+    final b = _existing;
+    if (_lines.isEmpty && b != null) {
+      l
+        ..saleType = b.saleType
+        ..offer = b.isOffer;
+    }
+    for (final c in l.controllers) {
       c.addListener(() => setState(() {}));
     }
+    if (first) {
+      _lines.add(l);
+    } else {
+      setState(() => _lines.add(l));
+    }
+  }
+
+  void _removeLine(int i) {
+    final l = _lines.removeAt(i);
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) => l.dispose());
   }
 
   @override
   void dispose() {
-    for (final c in [_bill, _value, _product, _making, _schemeName, _schemeValue, _notes, _grams, _gramsEach, _qty,
-      ..._extraCtrls.values]) {
+    for (final c in [_bill, _schemeName, _schemeValue, _notes, ..._extraCtrls.values]) {
       c.dispose();
+    }
+    for (final l in _lines) {
+      l.dispose();
     }
     super.dispose();
   }
 
   static num _num(TextEditingController c) => num.tryParse(c.text.replaceAll(',', '').trim()) ?? 0;
+
+  /// Keys: the first product keeps the plain ones ("sale_value"), the next
+  /// ones get "_l1", "_l2" ...
+  static String _k(int i, String base) => i == 0 ? base : '${base}_l$i';
 
   static String platformFor(String source) {
     if (source.startsWith('WhatsApp')) return 'WhatsApp';
@@ -386,43 +587,44 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
       if (l == null) return;
       if (context.read<EcosystemProvider>().konar.saleOptions.list('brands').contains(l.brand)) _brand = l.brand;
       _platform = platformFor(l.source);
-      if (_value.text.trim().isEmpty && l.value > 0) _value.text = '${l.value}';
-      if (_product.text.trim().isEmpty && l.requirement.isNotEmpty) _product.text = l.requirement;
+      final first = _lines.first;
+      if (first.value.text.trim().isEmpty && l.value > 0) first.value.text = '${l.value}';
+      if (first.product.text.trim().isEmpty && l.requirement.isNotEmpty) first.product.text = l.requirement;
     });
   }
 
-  InstantSale _draft(EcosystemProvider eco) => InstantSale(
+  InstantSale _draft(EcosystemProvider eco, _Line l) => InstantSale(
         id: '',
         billNo: _bill.text.trim(),
         billDate: DateTime(_date.year, _date.month, _date.day),
         brand: _brand,
-        saleValue: num.tryParse(_value.text.replaceAll(',', '').trim()) ?? 0,
-        metal: _metal,
-        isCoin: _coin,
-        product: _product.text.trim(),
-        detail: _detail,
+        saleValue: _num(l.value),
+        metal: l.metal,
+        isCoin: l.coin,
+        product: l.product.text.trim(),
+        detail: l.detail,
         payment: _payment,
         oldGold: _oldGold,
-        making: _making.text.trim(),
-        isOffer: _offer,
+        making: l.making.text.trim(),
+        isOffer: l.offer,
         platform: _platform,
         handledById: _handler,
         handledByName: eco.allEmployees.where((e) => e.id == _handler).firstOrNull?.name ?? '',
-        saleType: _saleType,
-        vaLevel: _vaLevel,
-        coinTag: _coinTag,
+        saleType: l.saleType,
+        vaLevel: l.vaLevel,
+        coinTag: l.coinTag,
         isScheme: _scheme,
         schemeName: _schemeName.text.trim(),
-        schemeValue: num.tryParse(_schemeValue.text.replaceAll(',', '').trim()) ?? 0,
-        leadId: _leadId,
+        schemeValue: _num(_schemeValue),
+        leadId: _existing == null ? _leadId : '',
         notes: _notes.text.trim(),
         createdBy: eco.currentEmployee.id,
         createdByName: eco.currentEmployee.name,
         createdAt: DateTime.now(),
-        weightMode: eco.konar.saleOptions.asks('weight') ? _weightMode : 'grams',
-        grams: _weightMode == 'grams' ? _num(_grams) : 0,
-        quantity: _weightMode == 'quantity' ? _num(_qty).toInt() : 1,
-        gramsEach: _weightMode == 'quantity' ? _num(_gramsEach) : 0,
+        weightMode: eco.konar.saleOptions.asks('weight') ? l.weightMode : 'grams',
+        grams: l.weightMode == 'grams' ? _num(l.grams) : 0,
+        quantity: l.weightMode == 'quantity' ? _num(l.qty).toInt() : 1,
+        gramsEach: l.weightMode == 'quantity' ? _num(l.gramsEach) : 0,
         answers: {
           for (final q in eco.konar.saleOptions.questionsFor('sale'))
             if ((_answers[q.label] ?? '').trim().isNotEmpty) q.label: _answers[q.label]!.trim(),
@@ -431,12 +633,19 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
 
   void _submit() {
     final eco = context.read<EcosystemProvider>();
-    final err = eco.konar.addInstantSale(_draft(eco), billPhotos: _billPhotos, productPhotos: _productPhotos);
+    final err = eco.konar.addInstantBill(
+      [for (final l in _lines) (_draft(eco, l), l.photos)],
+      billPhotos: _billPhotos,
+      toExistingBill: _existing != null,
+    );
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), key: const Key('instant_sale_error')));
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved. Adding it to the sheet now.')));
+    final n = _lines.length;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Saved ${n == 1 ? 'the product' : '$n products'} on bill ${_bill.text.trim()}. '
+            'Adding ${n == 1 ? 'it' : 'them'} to the sheet now.')));
     Navigator.pop(context);
   }
 
@@ -478,310 +687,376 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         border: const OutlineInputBorder(),
       );
 
+  /// The answers for product [i].
+  List<Widget> _lineFields(EcosystemProvider eco, int i) {
+    final l = _lines[i];
+    final o = eco.konar.saleOptions;
+    final d = _draft(eco, l);
+    final p = d.incentivePct;
+    final nums = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
+    final details = o.list('details');
+    final picks = o.list(l.metal == 'Gold' ? 'productsGold' : 'productsSilver');
+    final bill = _bill.text.trim().isEmpty ? '[Bill No]' : _bill.text.trim();
+    return [
+      _q(
+        'Metal',
+        Wrap(
+          spacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _chips(_k(i, 'sale_metal'), InstantSale.metals, l.metal, (v) => l.metal = v),
+            FilterChip(
+              key: Key(_k(i, 'sale_coin')),
+              label: const Text('Coin'),
+              selected: l.coin,
+              onSelected: (v) => setState(() => l.coin = v),
+            ),
+          ],
+        ),
+      ),
+      _q(
+        'Product',
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final x in picks)
+                  ActionChip(
+                    key: Key('${_k(i, 'sale_product')}_$x'),
+                    label: Text(x),
+                    onPressed: () => setState(() {
+                      l.product.text = x;
+                      if (x.toLowerCase().contains('coin')) l.coin = true;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: Key(_k(i, 'sale_product')),
+              controller: l.product,
+              decoration: _box('Or type it, e.g. Gold Stud (2)'),
+            ),
+          ],
+        ),
+      ),
+      if (o.asks('weight'))
+        _q(
+          'Weight',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<String>(
+                key: Key(_k(i, 'sale_weight_mode')),
+                value: l.weightMode,
+                isExpanded: true,
+                decoration: _box('How to write the weight'),
+                items: const [
+                  DropdownMenuItem(value: 'grams', child: Text('Grams (total weight)')),
+                  DropdownMenuItem(value: 'quantity', child: Text('Quantity (grams of one × how many)')),
+                ],
+                onChanged: (v) => setState(() => l.weightMode = v ?? 'grams'),
+              ),
+              const SizedBox(height: 8),
+              if (l.weightMode == 'grams')
+                TextField(
+                  key: Key(_k(i, 'sale_grams')),
+                  controller: l.grams,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: nums,
+                  decoration: _box('Total grams, e.g. 8.250'),
+                )
+              else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: Key(_k(i, 'sale_grams_each')),
+                        controller: l.gramsEach,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: nums,
+                        decoration: _box('Grams of one piece'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: Key(_k(i, 'sale_qty')),
+                        controller: l.qty,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: _box('Quantity'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Total: ${InstantSale.gramsText(d.totalGrams)}',
+                  key: Key(_k(i, 'sale_total_grams')),
+                  style: kitTitle(13).copyWith(color: AppColors.primary),
+                ),
+              ],
+            ],
+          ),
+        ),
+      if (o.asks('detail'))
+        _q('Details',
+            _chips(_k(i, 'sale_detail'), details, details.contains(l.detail) ? l.detail : details.first, (v) => l.detail = v)),
+      _q(
+        'Sale value of this product (with GST)',
+        TextField(
+          key: Key(_k(i, 'sale_value')),
+          controller: l.value,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: nums,
+          decoration: _box('Value on the bill', prefix: '₹ '),
+        ),
+      ),
+      if (o.asks('making'))
+        _q(
+          l.metal == 'Gold' ? 'VA on the bill (%)' : 'MC on the bill (Rs per gram)',
+          TextField(
+            key: Key(_k(i, 'sale_making')),
+            controller: l.making,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: nums,
+            decoration: _box(l.metal == 'Gold' ? 'e.g. 13' : 'e.g. 400', prefix: l.metal == 'Gold' ? null : 'Rs. '),
+          ),
+        ),
+      if (!_scheme) ...[
+        _q('Sale type', _chips(_k(i, 'sale_type'), InstantSale.saleTypes, l.saleType, (v) => l.saleType = v)),
+        if (o.asks('offer'))
+          _q('Offer sale?',
+              _chips(_k(i, 'sale_offer'), const ['No', 'Yes'], l.offer ? 'Yes' : 'No', (v) => l.offer = v == 'Yes')),
+        if (!l.offer && l.coin)
+          _q('Coin tag',
+              _chips(_k(i, 'sale_cointag'), InstantSale.coinTags.keys.toList(), l.coinTag, (v) => l.coinTag = v,
+                  labels: InstantSale.coinTags)),
+        if (!l.offer && !l.coin && l.saleType == 'One to one')
+          _q(
+            l.metal == 'Gold' ? 'VA kept from the tag' : 'MC kept from the tag',
+            _chips(_k(i, 'sale_va'), InstantSale.vaLevels.keys.toList(), l.vaLevel, (v) => l.vaLevel = v,
+                labels: InstantSale.vaLevels),
+          ),
+      ],
+      SalePhotoSection(
+        title: 'Product photos',
+        keyPrefix: _k(i, 'sale_product_photos'),
+        photos: l.photos,
+        min: 1,
+        max: KonarStore.maxProductPhotos,
+        onChanged: (v) => setState(() => l.photos = v),
+      ),
+      const SizedBox(height: 4),
+      Text('Saved in the Drive folder as ${bill}_ProductImage.', style: kitBody(11.5)),
+      const SizedBox(height: 10),
+      Text(
+        p == null
+            ? 'Scheme member: no incentive.'
+            : 'Incentive ${InstantSale.pctText(p)} · without GST ${konarNumber(d.withoutGst, unit: '₹')}'
+                ' · earns ₹${d.earn}',
+        key: Key(_k(i, 'sale_incentive')),
+        style: kitBody(13).copyWith(color: AppColors.textDark),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final k = eco.konar;
     final handlers = k.saleHandlers;
     final leads = _leadsFor(k);
-    final d = _draft(eco);
-    final p = d.incentivePct;
     final nums = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
     final o = k.saleOptions;
     final brands = o.list('brands');
-    final details = o.list('details');
     final payments = o.list('payments');
     final platforms = o.list('platforms');
-    final picks = o.list(_metal == 'Gold' ? 'productsGold' : 'productsSilver');
+    final b = _existing;
+    final saved = b == null ? const <InstantSale>[] : k.billLines(b.brand, b.billNo);
+    final drafts = [for (final l in _lines) _draft(eco, l)];
+    final total = drafts.fold<num>(0, (s, d) => s + d.saleValue);
+    final earn = drafts.fold<num>(0, (s, d) => s + d.earn);
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'New sale', subtitle: 'Fill it in, then Update'),
+      appBar: MnAppBar(
+        title: b == null ? 'New bill' : 'Add to bill ${b.billNo}',
+        subtitle: b == null
+            ? 'Fill it in, then Update'
+            : '${b.brand} · ${saved.length} product${saved.length == 1 ? '' : 's'} saved',
+      ),
       body: ListView(
         key: const Key('instant_sale_form'),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
-          _q(
-            'Handled by',
-            DropdownButtonFormField<String>(
-              key: const Key('sale_handler'),
-              value: handlers.any((e) => e.id == _handler) ? _handler : null,
-              isExpanded: true,
-              decoration: _box('Who sold it'),
-              items: [
-                for (final e in handlers)
-                  DropdownMenuItem(value: e.id, child: Text('${e.name} · ${EcosystemProvider.workflowRoleOf(e)}')),
-              ],
-              onChanged: (v) => setState(() {
-                _handler = v ?? '';
-                _leadId = '';
-              }),
-            ),
-          ),
-          if (leads.isNotEmpty && o.asks('lead'))
-            _q(
-              'Did this sale close a lead? (fills in the brand, platform and value)',
-              DropdownButtonFormField<String>(
-                key: const Key('sale_lead'),
-                value: _leadId.isEmpty ? '' : _leadId,
-                isExpanded: true,
-                decoration: _box('No lead'),
-                items: [
-                  const DropdownMenuItem(value: '', child: Text('No lead')),
-                  for (final l in leads)
-                    DropdownMenuItem(
-                        value: l.id,
-                        child: Text('${l.customerName} · ${l.brand} · ${l.source}', overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (v) => _pickLead(leads.where((l) => l.id == v).firstOrNull),
-              ),
-            ),
-          _q('Brand', _chips('sale_brand', brands, brands.contains(_brand) ? _brand : brands.first, (v) => _brand = v)),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _q(
-                  'Bill No',
-                  TextField(key: const Key('sale_bill'), controller: _bill, decoration: _box('e.g. 1935')),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _q(
-                  'Bill date',
-                  OutlinedButton.icon(
-                    key: const Key('sale_date'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), backgroundColor: Colors.white),
-                    onPressed: () async {
-                      final now = DateTime.now();
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _date,
-                        firstDate: DateTime(now.year - 1),
-                        lastDate: now,
-                      );
-                      if (picked != null) setState(() => _date = picked);
-                    },
-                    icon: const Icon(Icons.event_rounded, size: 18),
-                    label: Text('${_date.day} ${konarMonths[_date.month - 1]} ${_date.year}'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          _q(
-            'Metal',
-            Wrap(
-              spacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _chips('sale_metal', InstantSale.metals, _metal, (v) => _metal = v),
-                FilterChip(
-                  key: const Key('sale_coin'),
-                  label: const Text('Coin'),
-                  selected: _coin,
-                  onSelected: (v) => setState(() => _coin = v),
-                ),
-              ],
-            ),
-          ),
-          _q(
-            'Product',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final x in picks)
-                      ActionChip(
-                        key: Key('sale_product_$x'),
-                        label: Text(x),
-                        onPressed: () => setState(() {
-                          _product.text = x;
-                          if (x.toLowerCase().contains('coin')) _coin = true;
-                        }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  key: const Key('sale_product'),
-                  controller: _product,
-                  decoration: _box('Or type it, e.g. Gold Stud (2)'),
-                ),
-              ],
-            ),
-          ),
-          if (o.asks('weight'))
-            _q(
-              'Weight',
-              Column(
+          if (b != null)
+            KitCard(
+              key: const Key('sale_existing_bill_card'),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DropdownButtonFormField<String>(
-                    key: const Key('sale_weight_mode'),
-                    value: _weightMode,
-                    isExpanded: true,
-                    decoration: _box('How to write the weight'),
-                    items: const [
-                      DropdownMenuItem(value: 'grams', child: Text('Grams (total weight)')),
-                      DropdownMenuItem(value: 'quantity', child: Text('Quantity (grams of one × how many)')),
-                    ],
-                    onChanged: (v) => setState(() => _weightMode = v ?? 'grams'),
+                  Text('Bill ${b.billNo} · ${b.brand}', style: kitTitle(15)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${b.billDate.day} ${konarMonths[b.billDate.month - 1]} ${b.billDate.year} · ${b.handledByName}'
+                    ' · ${b.payment} · ${b.platform}',
+                    style: kitBody(12.5),
                   ),
-                  const SizedBox(height: 8),
-                  if (_weightMode == 'grams')
-                    TextField(
-                      key: const Key('sale_grams'),
-                      controller: _grams,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: nums,
-                      decoration: _box('Total grams, e.g. 8.250'),
-                    )
-                  else ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            key: const Key('sale_grams_each'),
-                            controller: _gramsEach,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: nums,
-                            decoration: _box('Grams of one piece'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            key: const Key('sale_qty'),
-                            controller: _qty,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                            decoration: _box('Quantity'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Total: ${InstantSale.gramsText(d.totalGrams)}',
-                      key: const Key('sale_total_grams'),
-                      style: kitTitle(13).copyWith(color: AppColors.primary),
-                    ),
-                  ],
+                  const SizedBox(height: 6),
+                  for (final s in saved)
+                    Text('${s.lineNo}. ${s.productCell} · ${konarNumber(s.saleValue, unit: '₹')}', style: kitBody(12.5)),
+                  const SizedBox(height: 6),
+                  Text('The new products go on this bill, under its rows on the sheet.', style: kitBody(11.5)),
                 ],
               ),
-            ),
-          if (o.asks('detail'))
-            _q('Details', _chips('sale_detail', details, details.contains(_detail) ? _detail : details.first, (v) => _detail = v)),
-          _q(
-            'Sale value (with GST)',
-            TextField(
-              key: const Key('sale_value'),
-              controller: _value,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: nums,
-              decoration: _box('Bill total', prefix: '₹ '),
-            ),
-          ),
-          if (o.asks('making'))
-          _q(
-            _metal == 'Gold' ? 'VA on the bill (%)' : 'MC on the bill (Rs per gram)',
-            TextField(
-              key: const Key('sale_making'),
-              controller: _making,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: nums,
-              decoration: _box(_metal == 'Gold' ? 'e.g. 13' : 'e.g. 400', prefix: _metal == 'Gold' ? null : 'Rs. '),
-            ),
-          ),
-          if (o.asks('scheme'))
-          _q(
-            'Scheme member?',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _chips('sale_scheme', const ['No', 'Yes'], _scheme ? 'Yes' : 'No', (v) => _scheme = v == 'Yes'),
-                if (_scheme) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: const Key('sale_scheme_name'),
-                          controller: _schemeName,
-                          decoration: _box('Scheme, e.g. 11 Scheme'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          key: const Key('sale_scheme_value'),
-                          controller: _schemeValue,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          inputFormatters: nums,
-                          decoration: _box('Scheme amount', prefix: '₹ '),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (!_scheme) ...[
-            _q('Sale type', _chips('sale_type', InstantSale.saleTypes, _saleType, (v) => _saleType = v)),
-            if (o.asks('offer'))
+            )
+          else ...[
             _q(
-              'Offer sale?',
-              _chips('sale_offer', const ['No', 'Yes'], _offer ? 'Yes' : 'No', (v) => _offer = v == 'Yes'),
-            ),
-            if (!_offer && _coin)
-              _q('Coin tag', _chips('sale_cointag', InstantSale.coinTags.keys.toList(), _coinTag, (v) => _coinTag = v,
-                  labels: InstantSale.coinTags)),
-            if (!_offer && !_coin && _saleType == 'One to one')
-              _q(
-                _metal == 'Gold' ? 'VA kept from the tag' : 'MC kept from the tag',
-                _chips('sale_va', InstantSale.vaLevels.keys.toList(), _vaLevel, (v) => _vaLevel = v,
-                    labels: InstantSale.vaLevels),
+              'Handled by',
+              DropdownButtonFormField<String>(
+                key: const Key('sale_handler'),
+                value: handlers.any((e) => e.id == _handler) ? _handler : null,
+                isExpanded: true,
+                decoration: _box('Who sold it'),
+                items: [
+                  for (final e in handlers)
+                    DropdownMenuItem(value: e.id, child: Text('${e.name} · ${EcosystemProvider.workflowRoleOf(e)}')),
+                ],
+                onChanged: (v) => setState(() {
+                  _handler = v ?? '';
+                  _leadId = '';
+                }),
               ),
-          ],
-          if (o.asks('payment') || o.asks('oldGold'))
-          _q(
-            'Mode of payment',
-            Column(
+            ),
+            if (leads.isNotEmpty && o.asks('lead'))
+              _q(
+                'Did this sale close a lead? (fills in the brand, platform and value)',
+                DropdownButtonFormField<String>(
+                  key: const Key('sale_lead'),
+                  value: _leadId.isEmpty ? '' : _leadId,
+                  isExpanded: true,
+                  decoration: _box('No lead'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('No lead')),
+                    for (final l in leads)
+                      DropdownMenuItem(
+                          value: l.id,
+                          child: Text('${l.customerName} · ${l.brand} · ${l.source}', overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (v) => _pickLead(leads.where((l) => l.id == v).firstOrNull),
+                ),
+              ),
+            _q('Brand', _chips('sale_brand', brands, brands.contains(_brand) ? _brand : brands.first, (v) => _brand = v)),
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (o.asks('payment'))
-                  _chips('sale_payment', payments, payments.contains(_payment) ? _payment : payments.first, (v) => _payment = v),
-                const SizedBox(height: 4),
-                if (o.asks('oldGold'))
-                FilterChip(
-                  key: const Key('sale_oldgold'),
-                  label: const Text('Old gold exchanged'),
-                  selected: _oldGold,
-                  onSelected: (v) => setState(() => _oldGold = v),
+                Expanded(
+                  child: _q(
+                    'Bill No',
+                    TextField(key: const Key('sale_bill'), controller: _bill, decoration: _box('e.g. 1935')),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _q(
+                    'Bill date',
+                    OutlinedButton.icon(
+                      key: const Key('sale_date'),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), backgroundColor: Colors.white),
+                      onPressed: () async {
+                        final now = DateTime.now();
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _date,
+                          firstDate: DateTime(now.year - 1),
+                          lastDate: now,
+                        );
+                        if (picked != null) setState(() => _date = picked);
+                      },
+                      icon: const Icon(Icons.event_rounded, size: 18),
+                      label: Text('${_date.day} ${konarMonths[_date.month - 1]} ${_date.year}'),
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-          if (o.asks('platform'))
-            _q('Which platform',
-                _chips('sale_platform', platforms, platforms.contains(_platform) ? _platform : platforms.first, (v) => _platform = v)),
-          SaleExtraQuestions(
-            questions: o.questionsFor('sale'),
-            answers: _answers,
-            controllers: _extraCtrls,
-            onAnswer: (label, v) => setState(() => _answers[label] = v),
-          ),
-          if (o.asks('notes'))
-          _q(
-            'Notes (not on the sheet)',
-            TextField(key: const Key('sale_notes'), controller: _notes, maxLines: 2, decoration: _box('Anything else')),
-          ),
+            if (o.asks('scheme'))
+              _q(
+                'Scheme member?',
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _chips('sale_scheme', const ['No', 'Yes'], _scheme ? 'Yes' : 'No', (v) => _scheme = v == 'Yes'),
+                    if (_scheme) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              key: const Key('sale_scheme_name'),
+                              controller: _schemeName,
+                              decoration: _box('Scheme, e.g. 11 Scheme'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              key: const Key('sale_scheme_value'),
+                              controller: _schemeValue,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: nums,
+                              decoration: _box('Scheme amount', prefix: '₹ '),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            if (o.asks('payment') || o.asks('oldGold'))
+              _q(
+                'Mode of payment',
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (o.asks('payment'))
+                      _chips('sale_payment', payments, payments.contains(_payment) ? _payment : payments.first,
+                          (v) => _payment = v),
+                    const SizedBox(height: 4),
+                    if (o.asks('oldGold'))
+                      FilterChip(
+                        key: const Key('sale_oldgold'),
+                        label: const Text('Old gold exchanged'),
+                        selected: _oldGold,
+                        onSelected: (v) => setState(() => _oldGold = v),
+                      ),
+                  ],
+                ),
+              ),
+            if (o.asks('platform'))
+              _q(
+                  'Which platform',
+                  _chips('sale_platform', platforms, platforms.contains(_platform) ? _platform : platforms.first,
+                      (v) => _platform = v)),
+            SaleExtraQuestions(
+              questions: o.questionsFor('sale'),
+              answers: _answers,
+              controllers: _extraCtrls,
+              onAnswer: (label, v) => setState(() => _answers[label] = v),
+            ),
+            if (o.asks('notes'))
+              _q(
+                'Notes (not on the sheet)',
+                TextField(key: const Key('sale_notes'), controller: _notes, maxLines: 2, decoration: _box('Anything else')),
+              ),
+          ],
           KitCard(
             key: const Key('sale_photos'),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -789,30 +1064,59 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SalePhotoSection(
-                  title: 'Bill photo',
+                  title: b == null ? 'Bill photo' : 'More bill photos (optional)',
                   keyPrefix: 'sale_bill_photos',
                   photos: _billPhotos,
-                  min: 1,
+                  min: b == null ? 1 : 0,
                   max: KonarStore.maxBillPhotos,
                   onChanged: (v) => setState(() => _billPhotos = v),
                 ),
-                const Divider(height: 22),
-                SalePhotoSection(
-                  title: 'Product photos',
-                  keyPrefix: 'sale_product_photos',
-                  photos: _productPhotos,
-                  min: 1,
-                  max: KonarStore.maxProductPhotos,
-                  onChanged: (v) => setState(() => _productPhotos = v),
-                ),
                 const SizedBox(height: 6),
                 Text(
-                  'Saved in the Drive folder as ${_bill.text.trim().isEmpty ? '[Bill No]' : _bill.text.trim()}_Bill'
-                  ' and ${_bill.text.trim().isEmpty ? '[Bill No]' : _bill.text.trim()}_ProductImage.',
+                  'Saved in the Drive folder as ${_bill.text.trim().isEmpty ? '[Bill No]' : _bill.text.trim()}_Bill.',
                   style: kitBody(11.5),
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < _lines.length; i++) ...[
+            KitCard(
+              key: Key(_k(i, 'sale_line')),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Product ${saved.length + i + 1}${b == null && _lines.length == 1 ? '' : ' on this bill'}',
+                          style: kitTitle(15),
+                        ),
+                      ),
+                      if (i > 0)
+                        IconButton(
+                          key: Key('sale_line_remove_$i'),
+                          tooltip: 'Remove this product',
+                          icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),
+                          onPressed: () => _removeLine(i),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ..._lineFields(eco, i),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          OutlinedButton.icon(
+            key: const Key('sale_add_product'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: Colors.white),
+            onPressed: _addLine,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Add another product to this bill'),
           ),
           const SizedBox(height: 14),
           KitCard(
@@ -824,11 +1128,9 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                 Text('Worked out for the sheet', style: kitTitle(13)),
                 const SizedBox(height: 6),
                 Text(
-                  p == null
-                      ? 'Scheme member: no incentive.'
-                      : 'Incentive ${InstantSale.pctText(p)} · without GST ${konarNumber(d.withoutGst, unit: '₹')}'
-                          ' · earns ₹${d.earn}',
-                  key: const Key('sale_incentive'),
+                  '${_lines.length} product${_lines.length == 1 ? '' : 's'} · ${konarNumber(total, unit: '₹')}'
+                  ' · earns ₹$earn${_lines.length > 1 ? ' · one row each, same Bill No' : ''}',
+                  key: const Key('sale_bill_total'),
                   style: kitBody(13).copyWith(color: AppColors.textDark),
                 ),
               ],

@@ -192,6 +192,8 @@ void main() {
       // The form now asks it, and no longer asks about offers.
       await tester.tap(find.byKey(const Key('instant_sale_add')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sale_start_new')));
+      await tester.pumpAndSettle();
       final form = find.descendant(of: find.byKey(const Key('instant_sale_form')), matching: find.byType(Scrollable)).first;
       await tester.scrollUntilVisible(find.byKey(Key('extra_q_${o.questions.single.id}')), 300, scrollable: form);
       expect(find.byKey(Key('extra_${o.questions.single.id}_Yes')), findsOneWidget);

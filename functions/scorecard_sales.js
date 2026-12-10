@@ -63,12 +63,17 @@ function records(sales, schemes, leads) {
   const billed = new Set(sales.map((s) => s.leadId).filter(Boolean));
   const out = [];
   for (const s of sales) {
-    out.push({ empId: String(s.handledById || ''), name: String(s.handledByName || ''), value: num(s.saleValue), at: s.billDate });
+    // bill: the products of one bill are one order.
+    const no = String(s.billNo || '').trim().toLowerCase();
+    const bill = s.billKey || (no ? `${String(s.brand || '').trim()}|${no}` : `sale|${s.id || out.length}`);
+    out.push({
+      empId: String(s.handledById || ''), name: String(s.handledByName || ''), value: num(s.saleValue), at: s.billDate, bill,
+    });
   }
   for (const l of leads) {
     const at = convertedAt(l);
     if (!at || billed.has(l.id)) continue;
-    out.push({ empId: String(l.ownerId || ''), name: String(l.ownerName || ''), value: num(l.value), at });
+    out.push({ empId: String(l.ownerId || ''), name: String(l.ownerName || ''), value: num(l.value), at, bill: `lead|${l.id}` });
   }
   const sch = schemes.map((s) => ({
     empId: String(s.handledById || ''),
@@ -91,6 +96,8 @@ const onDay = (at, key) => {
 };
 
 const round2 = (v) => Math.round(v * 100) / 100;
+/** How many orders (bills) [rows] are. */
+const bills = (rows) => new Set(rows.map((r) => r.bill)).size;
 const round3 = (v) => Math.round(v * 1000) / 1000;
 
 /** Monthly scorecard fields for month [m] of [y]. [slotOf] maps empId -> slot. */
@@ -101,7 +108,7 @@ function monthFields(recs, y, m, slotOf) {
   const always = isAppMonth(y, m);
   if (sales.length || always) {
     out.totalSalesActual = round2(sales.reduce((s, r) => s + r.value, 0));
-    out.salesOrdersActual = sales.length;
+    out.salesOrdersActual = bills(sales);
     for (const slot of Object.keys(SLOTS)) out[`${slot}Sales`] = 0;
     for (const r of sales) {
       const slot = slotOf[r.empId];
@@ -131,12 +138,14 @@ function dayFields(recs, key) {
   const schemes = recs.schemes.filter((r) => onDay(r.at, key));
   const people = {};
   for (const r of sales) {
-    const p = (people[r.empId || r.name] ||= { empId: r.empId, name: r.name, sales: 0, value: 0 });
-    p.sales += 1;
+    const p = (people[r.empId || r.name] ||= { empId: r.empId, name: r.name, sales: 0, value: 0, _b: new Set() });
+    p._b.add(r.bill);
+    p.sales = p._b.size;
     p.value = round2(p.value + r.value);
   }
+  for (const p of Object.values(people)) delete p._b;
   return {
-    count: sales.length,
+    count: bills(sales),
     value: round2(sales.reduce((s, r) => s + r.value, 0)),
     depositGrams: round3(schemes.filter((r) => r.deposit).reduce((s, r) => s + r.grams, 0)),
     schemeAmount: round2(schemes.filter((r) => !r.deposit).reduce((s, r) => s + r.amount, 0)),

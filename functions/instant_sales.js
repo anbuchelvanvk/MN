@@ -34,7 +34,10 @@ const KINDS = {
     tabName: (m, y) => `${MONTHS[m]} ${y}`,
     cells: 18, // C (Bill No) .. T (Earn Value)
     lastCol: 'T',
-    sameRow: (r, cells) => clean(r[2]) === clean(cells[0]) && clean(r[4]) === clean(cells[2]),
+    // A bill can have several products (one row each): the same bill, brand,
+    // product and value.
+    sameRow: (r, cells) => clean(r[2]) === clean(cells[0]) && clean(r[4]) === clean(cells[2]) &&
+      clean(r[8]) === clean(cells[6]) && num(r[5]) === num(cells[3]),
   },
   scheme: {
     templateGid: 1833568072, // "Sheet16" (TEAM SCHEME PERFORMANCE)
@@ -54,6 +57,7 @@ async function client() {
 }
 
 const clean = (v) => String(v ?? '').trim().toLowerCase();
+const num = (v) => Number(String(v ?? '').replace(/[^0-9.-]/g, '')) || 0;
 const isTotal = (r) => [1, 2, 3, 4].some((i) => clean((r || [])[i]) === 'total');
 
 /**
@@ -101,9 +105,35 @@ function rowFor(sno, cells) {
   return out;
 }
 
-/** Whether the row is already on the tab (a retry after a timeout). */
-function alreadyOnSheet(rows, kind, cells) {
-  return rows.findIndex((r) => clean((r || [])[2]) !== '' && KINDS[kind].sameRow(r || [], cells));
+/**
+ * Whether the row is already on the tab (a retry after a timeout): the
+ * index of the matching row, or -1. [before] lines of the same bill look
+ * exactly the same (two equal products), so the row is only there once
+ * more than [before] matching rows are.
+ */
+function alreadyOnSheet(rows, kind, cells, before = 0) {
+  const hits = [];
+  rows.forEach((r, i) => {
+    if (clean((r || [])[2]) !== '' && KINDS[kind].sameRow(r || [], cells)) hits.push(i);
+  });
+  return hits.length > before ? hits[before] : -1;
+}
+
+/**
+ * Another product on a bill already on the tab goes right under the
+ * bill's last row, with the bill's S.No: { insertAt, sno } or null.
+ * Bill No is column C, brand E (the bill numbers are per brand).
+ */
+function placeUnderBill(rows, header, cells) {
+  let last = -1;
+  for (let i = header + 1; i < rows.length; i++) {
+    const r = rows[i] || [];
+    if (isTotal(r)) break;
+    if (clean(r[2]) !== '' && clean(r[2]) === clean(cells[0]) && clean(r[4]) === clean(cells[2])) last = i;
+  }
+  if (last === -1) return null;
+  const sno = Number(String((rows[last] || [])[1] ?? '').trim());
+  return { insertAt: last + 1, sno: Number.isFinite(sno) && sno > 0 ? sno : '' };
 }
 
 const col = (i) => String.fromCharCode(65 + i);
@@ -124,7 +154,8 @@ function summaryCells(kind, rows, first, last, totalRow, shift = 1) {
     out[`F${totalRow}`] = `=SUM(F${first}:F${last})`;
     return out;
   }
-  out[`B${totalRow}`] = `=COUNTA(C${first}:C${last})`;
+  // Orders are bills: a bill with three products (three rows) is one.
+  out[`B${totalRow}`] = `=COUNTUNIQUE(C${first}:C${last})`;
   out[`F${totalRow}`] = `=SUM(F${first}:F${last})`;
   const top = Math.min(rows.length, first - 2);
   for (let i = 0; i < top; i++) {
@@ -132,7 +163,7 @@ function summaryCells(kind, rows, first, last, totalRow, shift = 1) {
     r.forEach((v, j) => {
       const h = clean(v);
       if (h === 'total sales / order') out[`${col(j)}${i + 2}`] = `=SUM(F${first}:F${last})`;
-      if (h === 'sales orders') out[`${col(j)}${i + 2}`] = `=COUNTA(C${first}:C${last})`;
+      if (h === 'sales orders') out[`${col(j)}${i + 2}`] = `=COUNTUNIQUE(C${first}:C${last})`;
     });
   }
   // Rows under Total moved down by [shift] (1 when a row was inserted).
@@ -337,9 +368,19 @@ async function appendRow(kind, rec) {
   const c = await client();
   const tab = await monthTab(c, kind, when.getMonth(), when.getFullYear());
   const rows = await getRows(c, tab.title, k.lastCol);
-  const dup = alreadyOnSheet(rows, kind, cells);
+  const dup = alreadyOnSheet(rows, kind, cells, rec._sameBefore || 0);
   if (dup !== -1) return { tab: tab.title, row: dup + 1 };
-  const { header, total, insertAt, insert, hasTotal, sno } = placeRow(rows);
+  const placed = placeRow(rows);
+  const { header, total, hasTotal } = placed;
+  let { insertAt, insert, sno } = placed;
+  // Another product on a bill already there: under the bill's rows.
+  const under = kind === 'sale' ? placeUnderBill(rows, header, cells) : null;
+  if (under && (total === -1 || under.insertAt < total) && under.insertAt < insertAt) {
+    ({ insertAt, sno } = under);
+    insert = true;
+  } else if (under) {
+    sno = under.sno;
+  }
   if (insert) {
     await batch(c, [{
       insertDimension: {
@@ -354,8 +395,9 @@ async function appendRow(kind, rec) {
     method: 'PUT',
     data: { values: [rowFor(sno, cells)] },
   });
+  if (insert && rec._shifted) await rec._shifted(tab.title, rowNo);
   if (hasTotal) {
-    const totalRow = insert ? rowNo + 1 : total + 1;
+    const totalRow = insert ? total + 2 : total + 1;
     await setCells(c, tab.title, summaryCells(kind, rows, header + 2, totalRow - 1, totalRow, insert ? 1 : 0));
     if (kind === 'scheme') {
       // The rupee total (the template's cell is formatted for grams).
@@ -411,6 +453,29 @@ function trigger(collection, kind) {
       });
       if (!claimed) return;
       try {
+        if (kind === 'sale' && rec.billKey && (rec.lineNo || 1) > 1) {
+          // Earlier products of the bill that look exactly the same.
+          const same = await getFirestore().collection(collection).where('billKey', '==', rec.billKey).get();
+          const mine = JSON.stringify(rec.sheetCells || []);
+          rec._sameBefore = same.docs.filter((d) => d.id !== after.id && (d.data().lineNo || 1) < rec.lineNo &&
+            JSON.stringify(d.data().sheetCells || []) === mine).length;
+        }
+        // Rows put between others push the rows under them down by one:
+        // move the rows saved on those records too (photo links use them).
+        rec._shifted = async (tab, row) => {
+          const db = getFirestore();
+          const on = await db.collection(collection).where('sheetTab', '==', tab).get();
+          const w = db.batch();
+          let n = 0;
+          for (const d of on.docs) {
+            const x = d.data();
+            if (d.id !== after.id && typeof x.sheetRow === 'number' && x.sheetRow >= row) {
+              w.update(d.ref, { sheetRow: x.sheetRow + 1 });
+              n++;
+            }
+          }
+          if (n) await w.commit();
+        };
         const { tab, row } = await appendRow(kind, rec);
         // A check from tools/instant_sale_smoke.mjs: empty the row again (the
         // next real entry fills the blank row).
@@ -436,5 +501,5 @@ exports.schemeSaleToSheet = trigger('scheme_sales', 'scheme');
 
 exports.writePhotoLinks = async (title, row, links) => writeExtras(await client(), 'sale', title, row, photoCells(links));
 exports._test = {
-  placeRow, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells, extraColumns, photoCells, colName,
+  placeRow, placeUnderBill, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells, extraColumns, photoCells, colName,
 };

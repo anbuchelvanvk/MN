@@ -110,6 +110,16 @@ class InstantSale {
   /// Drive files: [{'name': '1935_Bill', 'url': ...}].
   final List<Map<String, String>> photoLinks;
 
+  /// The product's place on its bill: 1 for the first, 2 for another
+  /// product on the same bill, ... Each product is its own record and its
+  /// own sheet row (under the bill's other rows, with the same Bill No).
+  final int lineNo;
+
+  /// Where this product's photo names start ("1935_ProductImage_3" when
+  /// two product photos were saved on the bill before).
+  final int billPhotoStart;
+  final int productPhotoStart;
+
   /// '' / 'pending' (waiting for the server), 'retry', 'sending', 'added'
   /// or 'failed'.
   final String sheetStatus;
@@ -159,7 +169,17 @@ class InstantSale {
     this.photosStatus = '',
     this.photosError = '',
     this.photoLinks = const [],
+    this.lineNo = 1,
+    this.billPhotoStart = 1,
+    this.productPhotoStart = 1,
   });
+
+  /// The bill this product is on (bill numbers are per brand).
+  String get billKey => billKeyOf(brand, billNo);
+  static String billKeyOf(String brand, String billNo) => '${brand.trim()}|${billNo.trim().toLowerCase()}';
+
+  /// A copy for another product line of the same bill.
+  InstantSale copyAsLine(Map<String, dynamic> changes) => InstantSale.fromMap({...toMap(), ...changes});
 
   bool get byQuantity => weightMode == 'quantity';
 
@@ -344,6 +364,10 @@ class InstantSale {
         'photosStatus': photosStatus,
         'photosError': photosError,
         'photoLinks': photoLinks,
+        'lineNo': lineNo,
+        'billKey': billKey,
+        'billPhotoStart': billPhotoStart,
+        'productPhotoStart': productPhotoStart,
       };
 
   static num _n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
@@ -393,6 +417,9 @@ class InstantSale {
           for (final x in (m['photoLinks'] as List? ?? const []))
             if (x is Map) {for (final e in x.entries) '${e.key}': '${e.value}'},
         ],
+        lineNo: _n(m['lineNo']).toInt() < 1 ? 1 : _n(m['lineNo']).toInt(),
+        billPhotoStart: _n(m['billPhotoStart']).toInt() < 1 ? 1 : _n(m['billPhotoStart']).toInt(),
+        productPhotoStart: _n(m['productPhotoStart']).toInt() < 1 ? 1 : _n(m['productPhotoStart']).toInt(),
       );
 }
 

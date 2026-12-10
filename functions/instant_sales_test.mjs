@@ -22,17 +22,30 @@ const totalRow = rows.findIndex((r) => (r[4] || '').trim() === 'Total');
 assert.strictEqual(p.insertAt, totalRow, 'goes just above the Total row');
 assert.strictEqual(p.insert, true);
 assert.strictEqual(p.sno, 25, 'next S.No after 24');
-assert.notStrictEqual(_test.alreadyOnSheet(rows, 'sale', ['1935', '31/10', 'MN Jewel Park']), -1, 'bill 1935 is there');
+const r1935 = rows.findIndex((r) => (r[2] || '').trim() === '1935');
+const c1935 = rows[r1935].slice(2);
+assert.strictEqual(_test.alreadyOnSheet(rows, 'sale', c1935), r1935, 'bill 1935 is there');
+assert.strictEqual(_test.alreadyOnSheet(rows, 'sale', c1935, 1), -1, 'a second, equal product of 1935 is not');
+const other = [...c1935]; other[6] = 'Another product';
+assert.strictEqual(_test.alreadyOnSheet(rows, 'sale', other), -1, 'another product on bill 1935 is not there yet');
 assert.strictEqual(_test.alreadyOnSheet(rows, 'sale', ['9999', '31/10', 'MN Jewel Park']), -1);
+// Another product on bill 1935 goes right under it, with its S.No.
+const hdr = rows.findIndex((r) => (r[1] || '').trim() === 'S.No');
+const u = _test.placeUnderBill(rows, hdr, other);
+assert.strictEqual(u.insertAt, r1935 + 1);
+assert.strictEqual(String(u.sno), String(rows[r1935][1]).trim());
+assert.strictEqual(_test.placeUnderBill(rows, hdr, ['9999', '', 'MN Jewel Park']), null);
+const vad = [...other]; vad[2] = 'Vadivam';
+assert.strictEqual(_test.placeUnderBill(rows, hdr, vad), null, 'bill numbers are per brand');
 assert.deepStrictEqual(_test.rowFor(25, ['1', '06/12', 'x']), [25, '1', "'06/12", 'x'], 'date kept as text');
 assert.deepStrictEqual(_test.rowFor(3, ['b', '06/12/2026']), [3, 'b', "'06/12/2026"]);
 
 // After a row goes in at sheet row 40, Total is row 41.
 const cells = _test.summaryCells('sale', rows, 16, 40, 41, 1);
-assert.strictEqual(cells.B41, '=COUNTA(C16:C40)');
+assert.strictEqual(cells.B41, '=COUNTUNIQUE(C16:C40)');
 assert.strictEqual(cells.F41, '=SUM(F16:F40)');
 assert.strictEqual(cells.F5, '=SUM(F16:F40)', 'TOTAL SALES / ORDER');
-assert.strictEqual(cells.J5, '=COUNTA(C16:C40)', 'SALES ORDERS');
+assert.strictEqual(cells.J5, '=COUNTUNIQUE(C16:C40)', 'SALES ORDERS');
 const kaaviya = rows.findIndex((r) => (r[16] || '').trim() === 'Kaaviya');
 const gokul = rows.findIndex((r) => (r[16] || '').trim() === 'Gokul');
 assert.strictEqual(cells[`R${kaaviya + 2}`], `=SUMIF(O16:O40,Q${kaaviya + 2},T16:T40)`, "Kaaviya's earn, one row lower");
@@ -45,7 +58,7 @@ assert.strictEqual(b.insertAt, 15);
 assert.strictEqual(b.insert, false);
 assert.strictEqual(b.sno, 1);
 const bc = _test.summaryCells('sale', blankTab, 16, 16, 17, 0);
-assert.strictEqual(bc.B17, '=COUNTA(C16:C16)');
+assert.strictEqual(bc.B17, '=COUNTUNIQUE(C16:C16)');
 const k2 = blankTab.findIndex((r) => (r[16] || '').trim() === 'Kaaviya');
 assert.strictEqual(bc[`R${k2 + 1}`], `=SUMIF(O16:O16,Q${k2 + 1},T16:T16)`, 'rows under Total stay put');
 

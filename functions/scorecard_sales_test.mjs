@@ -104,3 +104,21 @@ assert.strictEqual(f.webVadivamListingActual, 1);
 // No published day: never less than what is stored.
 assert.strictEqual(channelFields([], [], { instaStoriesActual: 6 }, 2026, 12).instaStoriesActual, 6);
 console.log('scorecard_sales ok');
+
+// A bill with two products is one order; its values add up.
+{
+  const two = records([
+    { handledById: '6', handledByName: 'Gokul', saleValue: 1000, billDate: '2026-12-09T00:00:00.000', billNo: '77', brand: 'MN Jewel Park', billKey: 'MN Jewel Park|77' },
+    { handledById: '6', handledByName: 'Gokul', saleValue: 500, billDate: '2026-12-09T00:00:00.000', billNo: '77', brand: 'MN Jewel Park', billKey: 'MN Jewel Park|77' },
+    { handledById: '6', handledByName: 'Gokul', saleValue: 200, billDate: '2026-12-09T00:00:00.000', billNo: '77', brand: 'Vadivam' },
+  ], [], []);
+  const mf = monthFields(two, 2026, 12, {});
+  assert.equal(mf.salesOrdersActual, 2);
+  assert.equal(mf.totalSalesActual, 1700);
+  const df = dayFields(two, '2026-12-09');
+  assert.equal(df.count, 2);
+  assert.equal(df.people[0].sales, 2);
+  assert.equal(df.people[0].value, 1700);
+  assert.equal(df.people[0]._b, undefined);
+  console.log('bills ok');
+}
