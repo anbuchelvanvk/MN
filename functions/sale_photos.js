@@ -69,8 +69,12 @@ async function sendPhotos(db, ref, sale) {
     return;
   }
   const jobs = [
-    ...(sale.billPhotoIds || []).map((id, i) => ({ id, kind: 'bill', n: i + 1 })),
-    ...(sale.productPhotoIds || []).map((id, i) => ({ id, kind: 'product', n: i + 1 })),
+    // Another product on the same bill goes on counting from where the
+    // bill's earlier products stopped ("1935_ProductImage_3").
+    ...(sale.billPhotoIds || []).map((id, i) => ({ id, kind: 'bill', n: (Number(sale.billPhotoStart) || 1) + i })),
+    ...(sale.productPhotoIds || []).map((id, i) => ({
+      id, kind: 'product', n: (Number(sale.productPhotoStart) || 1) + i,
+    })),
   ];
   const links = [];
   for (const j of jobs) {
