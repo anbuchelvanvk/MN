@@ -67,3 +67,21 @@ assert.strictEqual(_test.handlerName('Bernet', 'Bernet asha', opts), 'Asha');
 assert.strictEqual(_test.handlerName('Gokulakrishnan', 'Gokulakrishnan K', opts), 'Gokul');
 assert.strictEqual(_test.handlerName('Mithra', 'Mithra M', opts), 'Mithra');
 console.log('full names: ok');
+
+// Added columns styled like the table.
+const st = _test.styleRequests('sale', 7, [{ startRowIndex: 13, endRowIndex: 14, startColumnIndex: 1, endColumnIndex: 22 }],
+  14, 20, cols, 21, 26, { 22: 'Silver Type', 23: 'Full Price', 24: 'Paid Of Full Price', 25: 'Bill Photo', 26: 'Product Photos' });
+const heading = st[0].copyPaste;
+assert.deepStrictEqual([heading.source.startColumnIndex, heading.destination.startColumnIndex, heading.destination.endColumnIndex], [21, 22, 27]);
+assert.ok(st.some((x) => x.unmergeCells) && st.some((x) => x.mergeCells?.range.endColumnIndex === 27), 'banner widened to AA');
+const rowsFmt = st.find((x) => x.copyPaste && x.copyPaste.source.startRowIndex === 15);
+assert.deepStrictEqual([rowsFmt.copyPaste.source.startRowIndex, rowsFmt.copyPaste.source.endRowIndex], [15, 21], 'each row like its own Earn Value');
+const price = st.find((x) => x.repeatCell && x.repeatCell.range.startColumnIndex === 23);
+assert.strictEqual(price.repeatCell.cell.userEnteredFormat.numberFormat.pattern, '₹#,##0.00');
+const lc = _test.linkCell(7, 20, 26, [{ name: 'a_1.jpg', url: 'u1' }, { name: 'a_2.jpg', url: 'u2' }]).updateCells;
+assert.strictEqual(lc.rows[0].values[0].userEnteredValue.stringValue, 'a_1.jpg\na_2.jpg');
+assert.deepStrictEqual(lc.rows[0].values[0].textFormatRuns.map((r) => [r.startIndex, r.format.link.uri]), [[0, 'u1'], [8, 'u2']]);
+console.log('styling: ok');
+assert.strictEqual(rowsFmt.copyPaste.source.startColumnIndex, 21, 'borders from Earn Value (V)');
+assert.strictEqual(st.find((x) => x.repeatCell && x.repeatCell.range.startColumnIndex === 24).repeatCell.cell.userEnteredFormat.numberFormat.type, 'PERCENT');
+console.log('borders and formats: ok');
