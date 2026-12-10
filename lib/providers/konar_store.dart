@@ -681,9 +681,15 @@ class KonarStore extends ChangeNotifier {
 
   /// Who a sale can be handled by: the sales people and the e-commerce
   /// executive.
+  /// Who can be picked as "Who handled it": everyone in the online team
+  /// (its department, so new members show up by themselves), plus the
+  /// sales roles wherever they sit.
   List<Employee> get saleHandlers {
     final out = eco.allEmployees
-        .where((e) => const {'OS1', 'OS2', 'OSH', 'ECE'}.contains(EcosystemProvider.workflowRoleOf(e)))
+        .where((e) =>
+            !e.isCeo &&
+            (e.dept.toLowerCase().contains('online') ||
+                const {'OS1', 'OS2', 'OSH', 'ECE', 'OTM'}.contains(EcosystemProvider.workflowRoleOf(e))))
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     return out;
