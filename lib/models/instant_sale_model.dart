@@ -77,6 +77,17 @@ class InstantSale {
   final String saleType;
   final String vaLevel;
   final String coinTag;
+
+  /// Gold: the VA on the product's tag (the actual VA), e.g. "13". The VA on
+  /// the bill is [making]; how far the bill went below the tag sets the
+  /// one-to-one incentive ([goldLevel]).
+  final String actualVa;
+
+  /// A direct sale (website / app) that was not ready stock (against order
+  /// ...) becomes a one-to-one sale and earns 0.50% once the customer has
+  /// the product: [delivered] is set then ("Customer received it").
+  final bool delivered;
+  final String deliveredAt;
   final bool isScheme;
   final String schemeName;
   final num schemeValue;
@@ -147,6 +158,9 @@ class InstantSale {
     required this.saleType,
     this.vaLevel = 'full',
     this.coinTag = '2',
+    this.actualVa = '',
+    this.delivered = false,
+    this.deliveredAt = '',
     this.isScheme = false,
     this.schemeName = '',
     this.schemeValue = 0,
@@ -202,6 +216,8 @@ class InstantSale {
           {'header': 'Quantity', 'value': byQuantity ? quantity : 1},
           {'header': 'Total Grams', 'value': gramsText(totalGrams)},
         ],
+        if (isGold && !isCoin && actualVa.trim().isNotEmpty)
+          {'header': 'Actual VA', 'value': actualVa.trim().endsWith('%') ? actualVa.trim() : '${actualVa.trim()}%'},
         for (final e in answers.entries)
           if (e.value.trim().isNotEmpty) {'header': e.key, 'value': e.value.trim()},
       ];
@@ -216,9 +232,52 @@ class InstantSale {
         isOffer: isOffer,
         isCoin: isCoin,
         saleType: saleType,
-        vaLevel: vaLevel,
+        vaLevel: effectiveVaLevel,
         coinTag: coinTag,
+        readyStock: detail == 'Ready Stock',
+        delivered: delivered,
       );
+
+  static num? _pctNum(String v) => num.tryParse(v.replaceAll('%', '').replaceAll(',', '').trim());
+
+  /// Gold one-to-one: the level from the tag's VA ([actual]) and the bill's
+  /// VA ([bill]). Reduction = actual - bill (in % points):
+  ///  * none (the full tag VA)  -> 'full'     0.50%
+  ///  * above 0, up to 3        -> 'changed'  0.35%  (even 13% -> 12.9%)
+  ///  * above 3, up to 4.5      -> 'more'     0.15%
+  ///  * more than 4.5           -> 'marginal' 0%
+  /// Null when either is missing.
+  static String? goldLevel(String actual, String bill) {
+    final a = _pctNum(actual);
+    final b = _pctNum(bill);
+    if (a == null || b == null || a <= 0) return null;
+    final cut = ((a - b) * 1000).round() / 1000;
+    if (cut <= 0) return 'full';
+    if (cut <= 3) return 'changed';
+    if (cut <= 4.5) return 'more';
+    return 'marginal';
+  }
+
+  /// The level the incentive uses: "Director's reference" when ticked, gold
+  /// worked out from the actual and bill VA, otherwise the level tapped
+  /// (silver's MC, and older sales).
+  String get effectiveVaLevel {
+    if (vaLevel == 'reference') return 'reference';
+    if (isGold && !isCoin && actualVa.trim().isNotEmpty) return goldLevel(actualVa, making) ?? vaLevel;
+    return vaLevel;
+  }
+
+  /// A direct sale that was not ready stock, until the customer has it.
+  bool get awaitsDelivery =>
+      !isScheme && !isOffer && !isCoin && saleType == 'Direct Sale' && detail != 'Ready Stock' && !delivered;
+
+  /// The sale type for the sheet: a delivered against-order direct sale
+  /// became one to one.
+  String get saleTypeText {
+    if (isScheme) return '';
+    if (saleType != 'Direct Sale' || isOffer || isCoin || detail == 'Ready Stock') return saleType;
+    return delivered ? 'One to one' : 'Direct Sale (awaiting delivery)';
+  }
 
   static double? incentiveFor({
     required bool isScheme,
@@ -227,6 +286,8 @@ class InstantSale {
     required String saleType,
     String vaLevel = 'full',
     String coinTag = '2',
+    bool readyStock = true,
+    bool delivered = false,
   }) {
     if (isScheme) return null;
     final oneToOne = saleType == 'One to one';
@@ -241,7 +302,10 @@ class InstantSale {
           return 0;
       }
     }
-    if (!oneToOne) return 0.15;
+    // Direct sale (website / app): ready stock is minimal staff
+    // involvement, 0.15%. Otherwise (against order ...) it becomes one to
+    // one: 0.50% once the customer has the product, 0 until then.
+    if (!oneToOne) return readyStock ? 0.15 : (delivered ? 0.5 : 0);
     switch (vaLevel) {
       case 'full':
         return 0.5;
@@ -309,7 +373,7 @@ class InstantSale {
       mcText,
       platform,
       handledByName.split(' ').first,
-      isScheme ? '' : saleType,
+      saleTypeText,
       p == null ? '' : pctText(p),
       saleValue,
       withoutGst,
@@ -337,6 +401,9 @@ class InstantSale {
         'saleType': saleType,
         'vaLevel': vaLevel,
         'coinTag': coinTag,
+        'actualVa': actualVa,
+        'delivered': delivered,
+        'deliveredAt': deliveredAt,
         'isScheme': isScheme,
         'schemeName': schemeName,
         'schemeValue': schemeValue,
@@ -392,6 +459,9 @@ class InstantSale {
         saleType: '${m['saleType'] ?? 'One to one'}',
         vaLevel: '${m['vaLevel'] ?? 'full'}',
         coinTag: '${m['coinTag'] ?? '2'}',
+        actualVa: '${m['actualVa'] ?? ''}',
+        delivered: m['delivered'] == true,
+        deliveredAt: '${m['deliveredAt'] ?? ''}',
         isScheme: m['isScheme'] == true,
         schemeName: '${m['schemeName'] ?? ''}',
         schemeValue: _n(m['schemeValue']),

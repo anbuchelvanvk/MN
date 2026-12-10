@@ -30,6 +30,7 @@ InstantSale line(String product, num value, {String bill = '501', String brand =
       detail: 'Ready Stock',
       payment: 'Bank Transfer',
       making: '13',
+      actualVa: '13',
       isOffer: false,
       platform: 'WhatsApp',
       handledById: '6',
@@ -149,12 +150,16 @@ void main() {
     await type('sale_product', 'Gold Stud');
     await type('sale_grams', '3');
     await type('sale_value', '25000');
+    await type('sale_actual_va', '13');
+    await type('sale_making', '13');
     await tap('sale_product_photos_gallery');
     await tap('sale_add_product');
     expect(find.byKey(const Key('sale_line_l1')), findsOneWidget);
     await type('sale_product_l1', 'Gold Chain');
     await type('sale_grams_l1', '5');
     await type('sale_value_l1', '40000');
+    await type('sale_actual_va_l1', '14');
+    await type('sale_making_l1', '12');
     await tap('sale_product_photos_l1_gallery');
     expect(find.textContaining('2 products'), findsOneWidget);
     await tap('sale_update');
@@ -162,6 +167,7 @@ void main() {
     final lines = eco.konar.billLines('MN Jewel Park', '8801');
     expect(lines.map((s) => s.product), ['Gold Stud', 'Gold Chain']);
     expect(lines.map((s) => s.saleValue), [25000, 40000]);
+    expect(lines.map((s) => s.incentivePct), [0.5, 0.35], reason: 'full tag VA; 14% -> 12%');
     expect(lines.map((s) => s.billNo).toSet(), {'8801'});
     expect(tester.takeException(), isNull);
   });
@@ -201,6 +207,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('sale_grams')), '2');
     await show('sale_value');
     await tester.enterText(find.byKey(const Key('sale_value')), '15000');
+    await show('sale_actual_va');
+    await tester.enterText(find.byKey(const Key('sale_actual_va')), '13');
+    await show('sale_making');
+    await tester.enterText(find.byKey(const Key('sale_making')), '13');
     await show('sale_product_photos_gallery');
     await tester.tap(find.byKey(const Key('sale_product_photos_gallery')));
     await tester.pumpAndSettle();
