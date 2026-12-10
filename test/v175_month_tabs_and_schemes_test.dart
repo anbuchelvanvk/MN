@@ -29,6 +29,7 @@ InstantScheme scheme({
       scheme: type,
       grams: grams,
       amount: amount,
+      depositValue: grams > 0 ? grams * 12000 : 0,
       payment: 'App',
       platform: 'WhatsApp',
       handledById: handler,
@@ -99,8 +100,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('scheme_bill')), 'OGE - 183');
     await tester.enterText(find.byKey(const Key('scheme_value')), '15.302');
+    await tester.pump();
     final form = find.descendant(of: find.byKey(const Key('instant_scheme_form')), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.byKey(const Key('scheme_update')), 300, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('scheme_deposit_value')).hitTestable(), 150, scrollable: form);
+    await tester.enterText(find.byKey(const Key('scheme_deposit_value')), '183000');
+    await tester.pump();
+    await tester.scrollUntilVisible(find.byKey(const Key('scheme_update')).hitTestable(), 150, scrollable: form);
     await tester.tap(find.byKey(const Key('scheme_update')));
     await tester.pumpAndSettle();
     final s = eco.konar.instantSchemes.single;
