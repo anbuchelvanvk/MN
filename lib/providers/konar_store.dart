@@ -784,6 +784,11 @@ class KonarStore extends ChangeNotifier {
         }
       }
       if (!d.isScheme && d.saleKind == 'price' && d.fixedPrice <= 0) return '${which}Write the fixed price.';
+      if (!d.isGold && !d.isScheme && d.saleKind != 'price') {
+        if (!InstantSale.silverTypes.containsKey(d.silverType)) return '${which}Pick Silver Jewellery or Silver Articles.';
+        if (d.fixedPrice <= 0) return '${which}Write the full price before any discount.';
+        if (d.silverType == 'jewellery' && d.totalGrams <= 0) return '${which}Write the grams (silver jewellery is paid per gram).';
+      }
       if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'coin' && d.making.trim().isEmpty) {
         return '${which}Write the VA on the bill.';
       }

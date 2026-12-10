@@ -88,7 +88,13 @@ class InstantSale {
   final String kind;
 
   /// Price-based product: its fixed price (₹) and whether an offer is on.
+  /// Silver: the full price before any discount (₹), to see how much of it
+  /// was paid.
   final num fixedPrice;
+
+  /// Silver: 'jewellery' (paid per gram) or 'articles' (paid in %); '' on
+  /// gold and older silver sales.
+  final String silverType;
   final bool priceOffer;
 
   /// A direct sale (website / app) that was not ready stock (against order
@@ -170,6 +176,7 @@ class InstantSale {
     this.kind = '',
     this.fixedPrice = 0,
     this.priceOffer = false,
+    this.silverType = '',
     this.delivered = false,
     this.deliveredAt = '',
     this.isScheme = false,
@@ -228,6 +235,11 @@ class InstantSale {
           {'header': 'Total Grams', 'value': gramsText(totalGrams)},
         ],
         if (saleKind != 'regular') {'header': 'Sale Kind', 'value': kinds[saleKind]!},
+        if (isSilverRule) ...[
+          {'header': 'Silver Type', 'value': silverTypes[silverType]!},
+          {'header': 'Full Price', 'value': fixedPrice},
+          if (paidShare != null) {'header': 'Paid Of Full Price', 'value': '${(paidShare! * 100).floor()}%'},
+        ],
         if (saleKind == 'price') ...[
           {'header': 'Fixed Price', 'value': fixedPrice},
           if (priceOffer) {'header': 'Offer Time', 'value': 'Yes'},
@@ -264,6 +276,59 @@ class InstantSale {
   /// Price-based product: sold at the full fixed price (or more).
   bool get atFixedPrice => fixedPrice > 0 && saleValue >= fixedPrice;
 
+  static const silverTypes = <String, String>{'jewellery': 'Silver Jewellery', 'articles': 'Silver Articles'};
+
+  /// A silver sale under the silver rules (jewellery or articles).
+  bool get isSilverRule => !isGold && silverTypes.containsKey(silverType) && saleKind != 'price' && !isScheme;
+
+  /// Silver: the share of the full price that was paid (1.0 = 100%), or
+  /// null without a full price.
+  double? get paidShare => fixedPrice > 0 ? saleValue / fixedPrice : null;
+
+  /// Silver: 'full' (100%), 'mid' (80% to 99%) or 'low' (below 80%).
+  String get paidBand {
+    final p = paidShare;
+    if (p == null) return 'low';
+    if (p >= 1 - 1e-9) return 'full';
+    if (p >= 0.8 - 1e-9) return 'mid';
+    return 'low';
+  }
+
+  /// Silver: needed help, support or an against order -> one to one.
+  bool get silverOneToOne => saleType == 'One to one' || detail != 'Ready Stock';
+
+  /// Silver jewellery: rupees per gram.
+  ///  * One to one (or needed help / against order): 100% paid ₹20/g;
+  ///    80% to 99% ₹5/g; below 80% nothing.
+  ///  * Direct, offer or reference sale at 100%: ₹5/g; customized coin at
+  ///    100%: ₹0.25/g; anything less, nothing.
+  double? get perGramRate {
+    if (!isSilverRule || silverType != 'jewellery') return null;
+    final band = paidBand;
+    if (silverOneToOne) return band == 'full' ? 20 : (band == 'mid' ? 5 : 0);
+    if (band != 'full') return 0;
+    return saleKind == 'coin' ? 0.25 : 5;
+  }
+
+  /// Silver articles: % of the amount without GST.
+  ///  * One to one (or needed help / against order): 100% paid 1.50%;
+  ///    80% to 99% 0.75%; below 80% nothing.
+  ///  * Direct, offer or reference sale at 100%: 0.25%; less, nothing.
+  double? get _silverArticlePct {
+    final band = paidBand;
+    if (silverOneToOne) return band == 'full' ? 1.5 : (band == 'mid' ? 0.75 : 0);
+    return band == 'full' ? 0.25 : 0;
+  }
+
+  /// The incentive as the sheet shows it: "0.50%", "₹20 / g", or '' for a
+  /// scheme member's purchase.
+  String get incentiveText {
+    if (isScheme) return '';
+    final g = perGramRate;
+    if (g != null) return '₹${g == g.roundToDouble() ? g.toInt() : g} / g';
+    return pctText(incentivePct ?? 0);
+  }
+
   /// Gold coin: the tag level from the VA on the bill (2% or more, 1.5% to
   /// 1.9%, below 1.5%); silver coins (and older sales) keep the level tapped.
   String get effectiveCoinTag {
@@ -286,6 +351,7 @@ class InstantSale {
   ///    and bill VA, silver from the MC level tapped.
   double? get incentivePct {
     if (isScheme) return null;
+    if (isSilverRule) return silverType == 'articles' ? _silverArticlePct : null;
     return switch (saleKind) {
       'price' => atFixedPrice ? (priceOffer ? 0.15 : 1.5) : 0,
       'reference' => 0.15,
@@ -333,13 +399,14 @@ class InstantSale {
 
   /// A direct sale that was not ready stock, until the customer has it.
   bool get awaitsDelivery =>
-      !isScheme && saleKind == 'regular' && saleType == 'Direct Sale' && detail != 'Ready Stock' && !delivered;
+      !isScheme && isGold && saleKind == 'regular' && saleType == 'Direct Sale' && detail != 'Ready Stock' && !delivered;
 
   /// The sale type for the sheet: a delivered against-order direct sale
   /// became one to one.
   String get saleTypeText {
     if (isScheme) return '';
-    if (saleType != 'Direct Sale' || saleKind != 'regular' || detail == 'Ready Stock') return saleType;
+    if (isSilverRule) return silverOneToOne ? 'One to one' : saleType;
+    if (saleType != 'Direct Sale' || saleKind != 'regular' || detail == 'Ready Stock' || !isGold) return saleType;
     return delivered ? 'One to one' : 'Direct Sale (awaiting delivery)';
   }
 
@@ -389,6 +456,8 @@ class InstantSale {
 
   /// What the person earns on it, in whole rupees (as the sheet rounds down).
   int get earn {
+    final g = perGramRate;
+    if (g != null) return (g * totalGrams + 1e-9).floor();
     final p = incentivePct;
     if (p == null) return 0;
     return (withoutGst * p / 100 + 1e-9).floor();
@@ -422,7 +491,6 @@ class InstantSale {
   /// The row for the sheet, columns C to T (Bill No … Earn Value). The
   /// server puts the next S.No in column B.
   List<Object> get sheetCells {
-    final p = incentivePct;
     return [
       billNo,
       _dm(billDate),
@@ -438,10 +506,10 @@ class InstantSale {
       platform,
       handledByName.split(' ').first,
       saleTypeText,
-      p == null ? '' : pctText(p),
+      incentiveText,
       saleValue,
       withoutGst,
-      p == null ? '' : earn,
+      isScheme ? '' : earn,
     ];
   }
 
@@ -469,6 +537,7 @@ class InstantSale {
         'kind': kind,
         'fixedPrice': fixedPrice,
         'priceOffer': priceOffer,
+        'silverType': silverType,
         'delivered': delivered,
         'deliveredAt': deliveredAt,
         'isScheme': isScheme,
@@ -530,6 +599,7 @@ class InstantSale {
         kind: '${m['kind'] ?? ''}',
         fixedPrice: _n(m['fixedPrice']),
         priceOffer: m['priceOffer'] == true,
+        silverType: '${m['silverType'] ?? ''}',
         delivered: m['delivered'] == true,
         deliveredAt: '${m['deliveredAt'] ?? ''}',
         isScheme: m['isScheme'] == true,
