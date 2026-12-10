@@ -656,6 +656,14 @@ class Employee {
   bool get _isHrRecord => !_isCeoRecord && (roleType.toLowerCase() == 'hr' || id.toUpperCase() == 'MN-HR1001');
   bool get _isLeadRecord => roleType.toLowerCase() == 'team_lead' || roleType.toLowerCase() == 'dept_head' || id.toUpperCase() == 'MN-TL1002';
 
+  /// A team lead's own title ("Accounts Head"), or "Team Lead" when the
+  /// title is only the generic lead wording.
+  String get _leadTitle {
+    final t = role.trim();
+    const generic = {'', 'team_lead', 'dept_head', 'team lead', 'dept head', 'dept head / team lead', 'department head'};
+    return generic.contains(t.toLowerCase()) ? 'Team Lead' : t;
+  }
+
   /// Straight-cut short role acronym (e.g. 'CEO', 'HR', 'OTM', 'OSH', 'OS1', 'OS2', 'VPE', 'Ass.VPE', 'AC', 'OSS', 'DVP', 'CC')
   /// From the role type and role code first; the job title is only read for
   /// whole words or clear phrases.
@@ -664,7 +672,10 @@ class Employee {
     if (_isCeoRecord) return 'CEO';
     if (_isHrRecord) return 'HR';
     final code = roleCode.trim();
-    if (code.isNotEmpty) return code.toUpperCase() == 'ASS.VPE' ? 'Ass.VPE' : code.toUpperCase();
+    // "GEN" is only the placeholder code of a new hire: not a role to show.
+    if (code.isNotEmpty && code.toUpperCase() != 'GEN') {
+      return code.toUpperCase() == 'ASS.VPE' ? 'Ass.VPE' : code.toUpperCase();
+    }
     if (id.toUpperCase() == 'MN-TL1002' || r.contains('team manager') || _hasWord(r, 'otm')) return 'OTM';
     if (r.contains('sale head') || r.contains('sales head') || _hasWord(r, 'osh')) return 'OSH';
     if (r.contains('assistant photographer') || _hasWord(r, 'ass.vpe')) return 'Ass.VPE';
@@ -692,7 +703,7 @@ class Employee {
     final r = role.toLowerCase();
     if (_isCeoRecord) return 'CEO';
     if (_isHrRecord) return 'HR Manager';
-    if (_isLeadRecord) return 'Team Lead';
+    if (_isLeadRecord) return _leadTitle;
     if (roleCode.isNotEmpty && ['VPE', 'AC', 'OSS', 'DVP', 'CC', 'ECE', 'OSH', 'OS1', 'OS2', 'Ass.VPE'].contains(roleCode)) {
       return roleCode;
     }
@@ -712,7 +723,7 @@ class Employee {
     final r = role.toLowerCase();
     if (_isCeoRecord) return 'Managing Director & CEO';
     if (_isHrRecord) return 'HR Manager';
-    if (_isLeadRecord) return 'Team Lead';
+    if (_isLeadRecord) return _leadTitle;
     if (isExternalSupport) {
       if (_hasWord(r, 'vpe') || r.contains('videographer') || r.contains('photographer') || r.contains('video editor')) {
         return 'Chief Photographer & Video Editor (VPE)';
