@@ -107,6 +107,18 @@ void main() {
     expect(k.addInstantSale(silver(), billPhotos: [px], productPhotos: [px]), isNull);
   });
 
+  test('"Who handled it" lists the whole online team, not the CEO or admin staff', () async {
+    final eco = EcosystemProvider();
+    await eco.loginWithFirebase(email: 'gokulakrishnanosh@mnj.com', password: 'x');
+    final ids = eco.konar.saleHandlers.map((e) => e.id).toSet();
+    final online = eco.allEmployees.where((e) => !e.isCeo && e.dept.toLowerCase().contains('online')).map((e) => e.id);
+    expect(ids, containsAll(online));
+    expect(ids, containsAll(['6', '65', '67', '73']));
+    expect(eco.konar.saleHandlers.any((e) => e.isCeo), isFalse);
+    expect(eco.konar.saleHandlers.any((e) => e.dept.toLowerCase().contains('administration')), isFalse);
+    expect(ids.length, greaterThan(4), reason: online.join(','));
+  });
+
   testWidgets('the "How incentives work" page lists every kind', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: IncentiveRulesScreen()));
     await tester.pump();
