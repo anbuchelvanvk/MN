@@ -342,7 +342,8 @@ function photoCells(links) {
   const products = (links || []).filter((l) => /_ProductImage/.test(l.name || ''));
   const out = [];
   if (bills.length) out.push({ header: 'Bill Photo', value: `=HYPERLINK("${bills[0].url}","${bills[0].name}")` });
-  if (products.length) out.push({ header: 'Product Photos', value: products.map((l) => l.url).join(String.fromCharCode(10)) });
+  // Each photo's name, one per line, each a link to it.
+  if (products.length) out.push({ header: 'Product Photos', value: { links: products.map((l) => ({ name: l.name, url: l.url })) } });
   return out;
 }
 
@@ -353,14 +354,103 @@ async function writeExtras(c, kind, title, rowNo, extras) {
   const { header } = placeRow(rows);
   const hr = header + 1;
   const headerRow = rows[header] || [];
+  // [rows] is used again below to style the table.
   const taken = cellColumns(kind, headerRow).filter((x) => x >= 0);
   const { cells, headers } = extraColumns(headerRow, KINDS[kind].lastCol, extras, taken);
   const need = Math.max(-1, ...Object.keys(cells).map(Number), ...Object.keys(headers).map(Number)) + 1;
   await growColumns(c, title, need);
   const set = {};
+  const linked = {};
   for (const [i, h] of Object.entries(headers)) set[`${colName(Number(i))}${hr}`] = h;
-  for (const [i, v] of Object.entries(cells)) set[`${colName(Number(i))}${rowNo}`] = v;
+  for (const [i, v] of Object.entries(cells)) {
+    if (v && typeof v === 'object' && Array.isArray(v.links)) linked[i] = v.links;
+    else set[`${colName(Number(i))}${rowNo}`] = v;
+  }
   await setCells(c, title, set);
+  const meta = await c.request({ url: `${API}?fields=sheets(properties(sheetId,title),merges)` });
+  const sheet = (meta.data.sheets || []).find((x) => x.properties.title === title);
+  if (!sheet) return;
+  const sheetId = sheet.properties.sheetId;
+  const req = Object.entries(linked).map(([i, links]) => linkCell(sheetId, rowNo - 1, Number(i), links));
+  if (req.length) await batch(c, req);
+  // The added columns look like the table: headings, banner, row borders.
+  const headerAfter = { ...Object.fromEntries((headerRow || []).map((v, i) => [i, v])), ...headers };
+  const lastExtra = Math.max(...Object.keys(headerAfter).filter((i) => String(headerAfter[i] ?? '').trim()).map(Number));
+  const cols = cellColumns(kind, headerRow);
+  const mainLast = Math.max(...cols);
+  if (lastExtra > mainLast) {
+    const p = placeRow(rows);
+    const lastData = (p.hasTotal ? p.total : p.insertAt) - 1;
+    const names = {};
+    for (let i = mainLast + 1; i <= lastExtra; i++) names[i] = headerAfter[i];
+    await batch(c, styleRequests(kind, sheetId, sheet.merges || [], header, Math.max(lastData, rowNo - 1), cols,
+      mainLast, lastExtra, names));
+  }
+}
+
+/** A cell of names, one per line, each a link (updateCells with link runs). */
+function linkCell(sheetId, row, colI, links) {
+  let text = '';
+  const runs = [];
+  links.forEach((l, k) => {
+    if (k) text += String.fromCharCode(10);
+    runs.push({ startIndex: text.length, format: { link: { uri: l.url } } });
+    text += l.name || `Photo ${k + 1}`;
+  });
+  return {
+    updateCells: {
+      rows: [{ values: [{ userEnteredValue: { stringValue: text }, textFormatRuns: runs }] }],
+      fields: 'userEnteredValue,textFormatRuns',
+      start: { sheetId, rowIndex: row, columnIndex: colI },
+    },
+  };
+}
+
+const MONEY = new Set(['fullprice', 'fixedprice', 'depositvalue', 'withoutgst', 'earnvalue']);
+
+/**
+ * Requests that style the added columns [from+1 .. to] like the table: the
+ * heading as the last heading of the sheet's own (colour, font, borders),
+ * the banner above it widened over them, each data row as the row's
+ * Product (or Scheme) cell, money columns in rupees, sensible widths.
+ */
+function styleRequests(kind, sheetId, merges, header, lastData, cols, from, to, names) {
+  const range = (r0, r1, c0, c1) => ({ sheetId, startRowIndex: r0, endRowIndex: r1, startColumnIndex: c0, endColumnIndex: c1 });
+  const out = [];
+  const lastHead = cols[cols.length - 1];
+  out.push({ copyPaste: { source: range(header, header + 1, lastHead, lastHead + 1),
+    destination: range(header, header + 1, from + 1, to + 1), pasteType: 'PASTE_FORMAT' } });
+  const banner = merges.find((m) => m.startRowIndex === header - 1 && m.endRowIndex === header &&
+    m.startColumnIndex <= 1 && m.endColumnIndex > 1);
+  if (banner && banner.endColumnIndex < to + 1) {
+    out.push({ unmergeCells: { range: range(header - 1, header, banner.startColumnIndex, banner.endColumnIndex) } });
+    out.push({ copyPaste: { source: range(header - 1, header, banner.endColumnIndex - 1, banner.endColumnIndex),
+      destination: range(header - 1, header, banner.endColumnIndex, to + 1), pasteType: 'PASTE_FORMAT' } });
+    out.push({ mergeCells: { range: range(header - 1, header, banner.startColumnIndex, to + 1), mergeType: 'MERGE_ALL' } });
+  }
+  if (lastData > header) {
+    // The last column of the table's own has the row borders.
+    const src = lastHead;
+    // Each row as the same row's last cell (the team styles rows their way).
+    out.push({ copyPaste: { source: range(header + 1, lastData + 1, src, src + 1),
+      destination: range(header + 1, lastData + 1, from + 1, to + 1), pasteType: 'PASTE_FORMAT' } });
+    for (let i = from + 1; i <= to; i++) {
+      const n = norm(names[i]);
+      const fmt = { horizontalAlignment: 'CENTER', verticalAlignment: 'MIDDLE',
+        wrapStrategy: n.includes('photo') ? 'WRAP' : 'OVERFLOW_CELL' };
+      // Rupees, a percent, or plain (cleared: the copied cell may be rupees).
+      if (MONEY.has(n)) fmt.numberFormat = { type: 'CURRENCY', pattern: '₹#,##0.00' };
+      else if (n.startsWith('paid') || n.includes('%')) fmt.numberFormat = { type: 'PERCENT', pattern: '0%' };
+      out.push({ repeatCell: { range: range(header + 1, lastData + 1, i, i + 1), cell: { userEnteredFormat: fmt },
+        fields: 'userEnteredFormat(horizontalAlignment,verticalAlignment,wrapStrategy,numberFormat)' } });
+    }
+  }
+  for (let i = from + 1; i <= to; i++) {
+    const n = norm(names[i]);
+    out.push({ updateDimensionProperties: { range: { sheetId, dimension: 'COLUMNS', startIndex: i, endIndex: i + 1 },
+      properties: { pixelSize: n.includes('photo') ? 190 : 130 }, fields: 'pixelSize' } });
+  }
+  return out;
 }
 
 /**
@@ -666,5 +756,5 @@ exports.schemeSaleToSheet = trigger('scheme_sales', 'scheme');
 exports.writePhotoLinks = async (title, row, links) => writeExtras(await client(), 'sale', title, row, photoCells(links));
 exports._test = {
   placeRow, placeUnderBill, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells, extraColumns, photoCells, colName,
-  cellColumns, rowWrites, recordExtras, dropdownName, handlerName,
+  cellColumns, rowWrites, recordExtras, dropdownName, handlerName, styleRequests, linkCell,
 };
