@@ -56,6 +56,14 @@ InstantSale sale({
       saleType: saleType,
       vaLevel: vaLevel,
       coinTag: coinTag,
+      // The tag VA that gives [vaLevel] for the bill's VA [making].
+      actualVa: switch (vaLevel) {
+        'full' => making,
+        'changed' => '${(num.tryParse(making) ?? 0) + 2}',
+        'more' => '${(num.tryParse(making) ?? 0) + 4}',
+        'marginal' => '${(num.tryParse(making) ?? 0) + 6}',
+        _ => '',
+      },
       isScheme: scheme,
       schemeName: scheme ? '11 Scheme' : '',
       schemeValue: schemeValue,

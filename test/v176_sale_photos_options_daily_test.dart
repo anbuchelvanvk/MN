@@ -43,6 +43,7 @@ InstantSale sale({
       detail: 'Ready Stock',
       payment: 'Bank Transfer',
       making: '13',
+      actualVa: '13',
       isOffer: false,
       platform: 'WhatsApp',
       handledById: handler,

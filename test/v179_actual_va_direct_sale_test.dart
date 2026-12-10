@@ -1,0 +1,168 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mn_family_app/models/instant_sale_model.dart';
+import 'package:mn_family_app/providers/ecosystem_provider.dart';
+import 'package:mn_family_app/views/konar_hub/instant_sale_screen.dart';
+
+Future<EcosystemProvider> as(String email) async {
+  final eco = EcosystemProvider();
+  await eco.loginWithFirebase(email: email, password: 'x');
+  return eco;
+}
+
+final px = Uint8List.fromList(List.filled(64, 7));
+
+InstantSale sale({
+  String bill = '601',
+  String actual = '13',
+  String billVa = '13',
+  String saleType = 'One to one',
+  String detail = 'Ready Stock',
+  String metal = 'Gold',
+  String vaLevel = 'full',
+  bool delivered = false,
+}) =>
+    InstantSale(
+      id: '',
+      billNo: bill,
+      billDate: DateTime.now(),
+      brand: 'MN Jewel Park',
+      saleValue: 144975,
+      metal: metal,
+      isCoin: false,
+      product: 'Gold Stud',
+      detail: detail,
+      payment: 'Bank Transfer',
+      making: billVa,
+      isOffer: false,
+      platform: 'WhatsApp',
+      handledById: '6',
+      handledByName: 'Gokulakrishnan K',
+      saleType: saleType,
+      vaLevel: vaLevel,
+      actualVa: actual,
+      delivered: delivered,
+      createdBy: '6',
+      createdByName: 'Gokulakrishnan K',
+      createdAt: DateTime.now(),
+      grams: 4.5,
+    );
+
+void phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2340);
+  tester.view.devicePixelRatio = 3.0;
+  addTearDown(tester.view.reset);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('Gold one to one: actual VA against the bill VA', () {
+    test('only the full tag VA gets 0.50%; any cut up to 3 points 0.35%; to 4.5 points 0.15%; more 0%', () {
+      expect(sale(billVa: '13').incentivePct, 0.5);
+      expect(sale(billVa: '14').incentivePct, 0.5, reason: 'more than the tag is still the full VA');
+      expect(sale(billVa: '12.9').incentivePct, 0.35, reason: 'even a small cut (99%) is 0.35%');
+      expect(sale(billVa: '12').incentivePct, 0.35);
+      expect(sale(billVa: '10').incentivePct, 0.35, reason: 'a 3 point cut');
+      expect(sale(billVa: '9.9').incentivePct, 0.15);
+      expect(sale(billVa: '8.5').incentivePct, 0.15, reason: 'a 4.5 point cut');
+      expect(sale(billVa: '8.4').incentivePct, 0, reason: 'marginal sale');
+      expect(sale(billVa: '13 %', actual: '13%').incentivePct, 0.5);
+      expect(sale(billVa: '5', vaLevel: 'reference').incentivePct, 0.15, reason: "Director's reference");
+    });
+
+    test('the sheet row: bill VA in the VA column, the tag VA in its own Actual VA column', () {
+      final s = sale(billVa: '12');
+      expect(s.vaText, '12%');
+      expect(s.extraCells.where((c) => c['header'] == 'Actual VA').single['value'], '13%');
+      expect(s.sheetCells[14], '0.35%');
+      // Silver keeps the MC levels tapped.
+      final silver = sale(metal: 'Silver', billVa: '400', actual: '', vaLevel: 'changed');
+      expect(silver.incentivePct, 0.35);
+      expect(silver.extraCells.where((c) => c['header'] == 'Actual VA'), isEmpty);
+    });
+
+    test('a gold one-to-one sale needs both VAs', () async {
+      final eco = await as('gokulakrishnanosh@mnj.com');
+      final k = eco.konar;
+      expect(k.addInstantSale(sale(actual: ''), billPhotos: [px], productPhotos: [px]),
+          'Write the actual VA on the tag of the product.');
+      expect(k.addInstantSale(sale(billVa: ''), billPhotos: [px], productPhotos: [px]), 'Write the VA on the bill.');
+      expect(k.addInstantSale(sale(actual: '', vaLevel: 'reference'), billPhotos: [px], productPhotos: [px]), isNull);
+      expect(k.addInstantSale(sale(bill: '602', saleType: 'Direct Sale', actual: ''), billPhotos: [px], productPhotos: [px]),
+          isNull, reason: 'a direct sale needs no VA');
+    });
+  });
+
+  group('Direct sale (website / app)', () {
+    test('ready stock 0.15%; against order nothing until delivered, then one to one 0.50%', () {
+      expect(sale(saleType: 'Direct Sale').incentivePct, 0.15);
+      final waiting = sale(saleType: 'Direct Sale', detail: 'Against Order');
+      expect(waiting.incentivePct, 0);
+      expect(waiting.awaitsDelivery, isTrue);
+      expect(waiting.sheetCells[13], 'Direct Sale (awaiting delivery)');
+      final got = sale(saleType: 'Direct Sale', detail: 'Against Order', delivered: true);
+      expect(got.incentivePct, 0.5);
+      expect(got.awaitsDelivery, isFalse);
+      expect(got.sheetCells[13], 'One to one');
+      expect(got.earn, greaterThan(0));
+    });
+
+    test('"Customer received it" makes it 0.50% and asks the server to update the row', () async {
+      final eco = await as('gokulakrishnanosh@mnj.com');
+      final k = eco.konar;
+      expect(
+          k.addInstantSale(sale(bill: '603', saleType: 'Direct Sale', detail: 'Against Order'),
+              billPhotos: [px], productPhotos: [px]),
+          isNull);
+      final s = k.instantSales.firstWhere((x) => x.billNo == '603');
+      expect(s.incentivePct, 0);
+      expect(k.markSaleDelivered(s.id), isNull);
+      final after = k.instantSales.firstWhere((x) => x.id == s.id);
+      expect(after.delivered, isTrue);
+      expect(after.incentivePct, 0.5);
+      expect(after.deliveredAt, isNotEmpty);
+      expect(k.markSaleDelivered(s.id), 'This sale is not waiting for delivery.');
+    });
+  });
+
+  testWidgets('the form asks the actual VA and shows what the cut earns', (tester) async {
+    phone(tester);
+    late EcosystemProvider eco;
+    await tester.runAsync(() async => eco = await as('gokulakrishnanosh@mnj.com'));
+    await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: InstantSaleFormScreen())));
+    await tester.pump();
+    final form = find.descendant(of: find.byKey(const Key('instant_sale_form')), matching: find.byType(Scrollable)).first;
+    Future<void> show(String key) async {
+      if (find.byKey(Key(key)).hitTestable().evaluate().isEmpty) {
+        await tester.scrollUntilVisible(find.byKey(Key(key)).hitTestable(), 150, scrollable: form, maxScrolls: 120);
+      }
+      await tester.pumpAndSettle();
+    }
+
+    String level() => tester.widget<Text>(find.byKey(const Key('sale_va_level'))).data!;
+    await show('sale_actual_va');
+    await tester.enterText(find.byKey(const Key('sale_actual_va')), '13');
+    await show('sale_making');
+    await tester.enterText(find.byKey(const Key('sale_making')), '13');
+    await show('sale_va_level');
+    expect(level(), contains('0.50%'));
+    expect(find.byKey(const Key('sale_va_full')), findsNothing, reason: 'gold no longer taps the level');
+    await tester.enterText(find.byKey(const Key('sale_making')), '12.9');
+    await tester.pump();
+    expect(level(), contains('0.35%'));
+    await tester.enterText(find.byKey(const Key('sale_making')), '9');
+    await tester.pump();
+    expect(level(), contains('0.15%'));
+    await tester.enterText(find.byKey(const Key('sale_making')), '8');
+    await tester.pump();
+    expect(level(), contains('marginal'));
+    expect(tester.takeException(), isNull);
+  });
+}

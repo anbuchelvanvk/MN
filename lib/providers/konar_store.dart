@@ -783,6 +783,11 @@ class KonarStore extends ChangeNotifier {
           return '${which}Write the total grams.';
         }
       }
+      if (_saleOptions.asks('making') && d.isGold && !d.isCoin && !d.isOffer && !d.isScheme &&
+          d.saleType == 'One to one' && d.vaLevel != 'reference') {
+        if (InstantSale.goldLevel(d.actualVa, '0') == null) return '${which}Write the actual VA on the tag of the product.';
+        if (InstantSale.goldLevel(d.actualVa, d.making) == null) return '${which}Write the VA on the bill.';
+      }
       if (photos.isEmpty) return '${which}Add at least one photo of the product.';
       if (photos.length > maxProductPhotos) return '${which}Up to $maxProductPhotos product photos.';
     }
@@ -879,6 +884,37 @@ class KonarStore extends ChangeNotifier {
         targetEmpIds: [first.handledById],
       );
     }
+    return null;
+  }
+
+  /// "Customer received it": an against-order direct sale became one to one
+  /// and now earns 0.50%. The server updates its sheet row.
+  String? markSaleDelivered(String id) {
+    if (!canAddInstantSale) return 'Only the sales team, the OTM or the CEO update sales.';
+    final i = _sales.indexWhere((s) => s.id == id);
+    if (i == -1) return 'Sale not found.';
+    final s = _sales[i];
+    if (!s.awaitsDelivery) return 'This sale is not waiting for delivery.';
+    final next = InstantSale.fromMap({...s.toMap(), 'delivered': true, 'deliveredAt': _nowIso});
+    final status = s.onSheet ? 'update' : (s.sheetStatus == 'failed' ? 'retry' : s.sheetStatus);
+    final saved = InstantSale.fromMap({...next.toMap(), 'sheetStatus': status, 'sheetError': ''});
+    _sales[i] = saved;
+    notifyListeners();
+    _svc.saveDoc(
+        'instant_sales',
+        id,
+        {
+          'delivered': true,
+          'deliveredAt': saved.deliveredAt,
+          'incentivePct': saved.incentivePct,
+          'earn': saved.earn,
+          'sheetCells': saved.sheetCells,
+          'extraCells': saved.extraCells,
+          'sheetStatus': status,
+          'sheetError': '',
+        },
+        merge: true,
+        what: 'sale');
     return null;
   }
 

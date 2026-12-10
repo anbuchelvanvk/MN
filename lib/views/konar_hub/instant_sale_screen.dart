@@ -122,7 +122,7 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
             const KitEmptyState(
                 icon: Icons.savings_rounded, title: 'No scheme yet', message: 'Tap "Add a scheme" when someone joins.'),
           if (sales)
-            for (final s in k.instantSales.take(100))
+            for (final s in k.instantSales.take(100)) ...[
               _RecordCard(
                 id: s.id,
                 kind: 'sale',
@@ -140,7 +140,39 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
                 photosError: s.photosError,
                 photoCount: s.billPhotoIds.length + s.productPhotoIds.length,
                 onRetryPhotos: () => k.retrySalePhotos(s.id),
-              )
+              ),
+              if (s.awaitsDelivery && k.canAddInstantSale)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: OutlinedButton.icon(
+                    key: Key('sale_delivered_${s.id}'),
+                    style: OutlinedButton.styleFrom(backgroundColor: Colors.white),
+                    icon: const Icon(Icons.local_shipping_rounded, size: 18),
+                    label: const Text('Customer received it (0.50%)'),
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Customer received it?'),
+                          content: Text('Bill ${s.billNo}: ${s.productCell}. It becomes a one to one sale and earns 0.50%; '
+                              'the sheet row is updated.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                            FilledButton(
+                                key: const Key('sale_delivered_go'),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Yes, received')),
+                          ],
+                        ),
+                      );
+                      if (ok != true || !context.mounted) return;
+                      final err = k.markSaleDelivered(s.id);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(err ?? 'Updated. The sheet row now shows one to one, 0.50%.')));
+                    },
+                  ),
+                ),
+            ]
           else
             for (final s in k.instantSchemes.take(100))
               _RecordCard(
@@ -422,6 +454,7 @@ class _Line {
   final grams = TextEditingController();
   final gramsEach = TextEditingController();
   final qty = TextEditingController(text: '1');
+  final actualVa = TextEditingController();
   String metal = 'Gold';
   bool coin = false;
   String detail;
@@ -442,7 +475,7 @@ class _Line {
     ..vaLevel = o.vaLevel
     ..weightMode = o.weightMode;
 
-  List<TextEditingController> get controllers => [product, value, making, grams, gramsEach, qty];
+  List<TextEditingController> get controllers => [product, value, making, grams, gramsEach, qty, actualVa];
 
   void dispose() {
     for (final c in controllers) {
@@ -613,6 +646,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         saleType: l.saleType,
         vaLevel: l.vaLevel,
         coinTag: l.coinTag,
+        actualVa: l.metal == 'Gold' && !l.coin && eco.konar.saleOptions.asks('making') ? l.actualVa.text.trim() : '',
         isScheme: _scheme,
         schemeName: _schemeName.text.trim(),
         schemeValue: _num(_schemeValue),
@@ -686,6 +720,22 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         fillColor: Colors.white,
         border: const OutlineInputBorder(),
       );
+
+  /// What the gold VA works out to, as the person types.
+  static String _goldLevelText(InstantSale d) {
+    if (d.vaLevel == 'reference') return "Director's reference: 0.15%.";
+    final a = InstantSale.goldLevel(d.actualVa, d.making);
+    if (a == null) return 'Write the actual VA and the VA on the bill.';
+    num n(String v) => num.tryParse(v.replaceAll('%', '').replaceAll(',', '').trim()) ?? 0;
+    final cut = n(d.actualVa) - n(d.making);
+    final c = cut <= 0 ? 'Full tag VA' : 'Reduced by ${InstantSale.pctText(cut.toDouble()).trim()}';
+    return switch (a) {
+      'full' => '$c: 0.50%.',
+      'changed' => '$c (up to 3%): 0.35%.',
+      'more' => '$c (3% to 4.5%): 0.15%.',
+      _ => '$c (more than 4.5%): marginal sale, 0%.',
+    };
+  }
 
   /// The answers for product [i].
   List<Widget> _lineFields(EcosystemProvider eco, int i) {
@@ -816,6 +866,17 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           decoration: _box('Value on the bill', prefix: '₹ '),
         ),
       ),
+      if (o.asks('making') && l.metal == 'Gold' && !l.coin)
+        _q(
+          'Actual VA for the product (on the tag, %)',
+          TextField(
+            key: Key(_k(i, 'sale_actual_va')),
+            controller: l.actualVa,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: nums,
+            decoration: _box('e.g. 13'),
+          ),
+        ),
       if (o.asks('making'))
         _q(
           l.metal == 'Gold' ? 'VA on the bill (%)' : 'MC on the bill (Rs per gram)',
@@ -836,7 +897,38 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           _q('Coin tag',
               _chips(_k(i, 'sale_cointag'), InstantSale.coinTags.keys.toList(), l.coinTag, (v) => l.coinTag = v,
                   labels: InstantSale.coinTags)),
-        if (!l.offer && !l.coin && l.saleType == 'One to one')
+        if (!l.offer && !l.coin && l.saleType == 'One to one' && l.metal == 'Gold' && o.asks('making'))
+          _q(
+            'VA kept from the tag',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _goldLevelText(d),
+                  key: Key(_k(i, 'sale_va_level')),
+                  style: kitBody(13).copyWith(color: AppColors.textDark),
+                ),
+                const SizedBox(height: 6),
+                FilterChip(
+                  key: Key(_k(i, 'sale_reference')),
+                  label: const Text("Director's reference"),
+                  selected: l.vaLevel == 'reference',
+                  onSelected: (v) => setState(() => l.vaLevel = v ? 'reference' : 'full'),
+                ),
+              ],
+            ),
+          ),
+        if (!l.offer && !l.coin && l.saleType == 'Direct Sale' && l.detail != 'Ready Stock')
+          Padding(
+            key: Key(_k(i, 'sale_direct_note')),
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Text(
+              'Not ready stock: this direct sale becomes one to one. It earns 0.50% once the customer has the '
+              'product (tap "Customer received it" on the sale), nothing until then.',
+              style: kitBody(12.5),
+            ),
+          ),
+        if (!l.offer && !l.coin && l.saleType == 'One to one' && !(l.metal == 'Gold' && o.asks('making')))
           _q(
             l.metal == 'Gold' ? 'VA kept from the tag' : 'MC kept from the tag',
             _chips(_k(i, 'sale_va'), InstantSale.vaLevels.keys.toList(), l.vaLevel, (v) => l.vaLevel = v,

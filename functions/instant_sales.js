@@ -416,6 +416,32 @@ async function appendRow(kind, rec) {
   return { tab: tab.title, row: rowNo };
 }
 
+/**
+ * Rewrites a sale's row that is already on the sheet (after "Customer
+ * received it"): found by bill, brand, product and value (rows may have
+ * moved), its S.No kept.
+ */
+async function updateRow(kind, rec) {
+  const k = KINDS[kind];
+  const cells = Array.isArray(rec.sheetCells) ? rec.sheetCells : [];
+  if (cells.length !== k.cells) throw new Error('The record has no sheet row.');
+  const title = rec.sheetTab;
+  if (!title) return appendRow(kind, rec);
+  const c = await client();
+  const rows = await getRows(c, title, k.lastCol);
+  let at = rec.sheetRow ? rec.sheetRow - 1 : -1;
+  if (at < 0 || !k.sameRow(rows[at] || [], cells)) at = alreadyOnSheet(rows, kind, cells, rec._sameBefore || 0);
+  if (at === -1) return appendRow(kind, rec); // not there (any more): add it
+  const rowNo = at + 1;
+  await c.request({
+    url: `${API}/values/${encodeURIComponent(`'${title}'!B${rowNo}:${k.lastCol}${rowNo}`)}?valueInputOption=USER_ENTERED`,
+    method: 'PUT',
+    data: { values: [rowFor((rows[at] || [])[1] ?? '', cells)] },
+  });
+  await writeExtras(c, kind, title, rowNo, Array.isArray(rec.extraCells) ? rec.extraCells : []);
+  return { tab: title, row: rowNo };
+}
+
 async function clearRow(kind, title, row) {
   const c = await client();
   await c.request({
@@ -441,13 +467,13 @@ function trigger(collection, kind) {
       if (!after?.exists) return;
       const rec = after.data();
       const status = rec.sheetStatus || 'pending';
-      if (status !== 'pending' && status !== 'retry') return;
+      if (status !== 'pending' && status !== 'retry' && status !== 'update') return;
       const ref = after.ref;
       // Claim it so a second run does not add it twice.
       const claimed = await getFirestore().runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         const s = snap.data()?.sheetStatus || 'pending';
-        if (s !== 'pending' && s !== 'retry') return false;
+        if (s !== 'pending' && s !== 'retry' && s !== 'update') return false;
         tx.update(ref, { sheetStatus: 'sending' });
         return true;
       });
@@ -476,7 +502,7 @@ function trigger(collection, kind) {
           }
           if (n) await w.commit();
         };
-        const { tab, row } = await appendRow(kind, rec);
+        const { tab, row } = status === 'update' || (status === 'retry' && rec.sheetTab) ? await updateRow(kind, rec) : await appendRow(kind, rec);
         // A check from tools/instant_sale_smoke.mjs: empty the row again (the
         // next real entry fills the blank row).
         if (rec.smokeTest === true) await clearRow(kind, tab, row);
