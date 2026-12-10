@@ -716,85 +716,167 @@ class KonarStore extends ChangeNotifier {
     return null;
   }
 
-  /// Saves a sale with its bill and product photos; the server then puts
-  /// the photos in the Drive folder and adds the sale to the sheet.
+  /// Saves a sale with its bill and product photos (a bill with one
+  /// product); see [addInstantBill].
   String? addInstantSale(
     InstantSale draft, {
     List<Uint8List> billPhotos = const [],
     List<Uint8List> productPhotos = const [],
+  }) =>
+      addInstantBill([(draft, productPhotos)], billPhotos: billPhotos);
+
+  /// The products already saved on a bill, first to last.
+  List<InstantSale> billLines(String brand, String billNo) {
+    final key = InstantSale.billKeyOf(brand, billNo);
+    return _sales.where((s) => s.billKey == key).toList()..sort((a, b) => a.lineNo.compareTo(b.lineNo));
+  }
+
+  /// Bills saved lately (each bill's first product), newest first: the
+  /// ones another product can be added to.
+  List<InstantSale> recentBills({int days = 60}) {
+    final since = DateTime.now().subtract(Duration(days: days));
+    final first = <String, InstantSale>{};
+    for (final s in _sales) {
+      if (s.billDate.isBefore(since)) continue;
+      final f = first[s.billKey];
+      if (f == null || s.lineNo < f.lineNo) first[s.billKey] = s;
+    }
+    return first.values.toList()..sort(_newestSale);
+  }
+
+  /// Saves one bill: one or more products ([lines]: each product with its
+  /// photos), as a new bill, or added to a bill already saved
+  /// ([toExistingBill]: same bill number and brand). Each product is its
+  /// own record and sheet row; the bill details (number, date, brand, who
+  /// handled it, payment, platform, scheme) are the same on every line.
+  /// The server puts the photos in the Drive folder and the rows on the
+  /// sheet, under the bill's other rows.
+  String? addInstantBill(
+    List<(InstantSale, List<Uint8List>)> lines, {
+    List<Uint8List> billPhotos = const [],
+    bool toExistingBill = false,
   }) {
     if (!canAddInstantSale) return 'Only the sales team, the OTM or the CEO add sales.';
-    if (draft.billNo.trim().isEmpty) return 'Write the bill number.';
-    if (draft.saleValue <= 0) return 'Write the sale value.';
-    if (draft.product.trim().isEmpty) return 'Write the product.';
-    if (draft.handledById.isEmpty) return 'Pick who handled the sale.';
-    if (draft.isScheme && draft.schemeValue <= 0) return 'Write the scheme amount used.';
-    if (draft.billDate.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The bill date cannot be in the future.';
-    final dup = _sales.where((s) => s.billNo.trim().toLowerCase() == draft.billNo.trim().toLowerCase() && s.brand == draft.brand);
-    if (dup.isNotEmpty) return 'Bill ${draft.billNo.trim()} of ${draft.brand} is already added.';
-    if (_saleOptions.asks('weight')) {
-      if (draft.byQuantity) {
-        if (draft.quantity < 1) return 'Write how many pieces.';
-        if (draft.gramsEach <= 0) return 'Write the grams of one piece.';
-      } else if (draft.grams <= 0) {
-        return 'Write the total grams.';
-      }
+    if (lines.isEmpty) return 'Add a product.';
+    final head = lines.first.$1;
+    final billNo = head.billNo.trim();
+    if (billNo.isEmpty) return 'Write the bill number.';
+    if (head.handledById.isEmpty) return 'Pick who handled the sale.';
+    if (head.billDate.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The bill date cannot be in the future.';
+    final existing = billLines(head.brand, billNo);
+    if (!toExistingBill && existing.isNotEmpty) {
+      return 'Bill $billNo of ${head.brand} is already added. Pick it under "Existing bill" to add another product.';
     }
-    if (billPhotos.isEmpty) return 'Add a photo of the bill.';
+    if (toExistingBill && existing.isEmpty) return 'Bill $billNo of ${head.brand} is not saved yet.';
+    if (!toExistingBill && head.isScheme && head.schemeValue <= 0) return 'Write the scheme amount used.';
+    if (!toExistingBill && billPhotos.isEmpty) return 'Add a photo of the bill.';
+    for (var n = 0; n < lines.length; n++) {
+      final (d, photos) = lines[n];
+      final which = lines.length > 1 ? 'Product ${n + 1}: ' : '';
+      if (d.product.trim().isEmpty) return '${which}Write the product.';
+      if (d.saleValue <= 0) return '${which}Write the sale value.';
+      if (_saleOptions.asks('weight')) {
+        if (d.byQuantity) {
+          if (d.quantity < 1) return '${which}Write how many pieces.';
+          if (d.gramsEach <= 0) return '${which}Write the grams of one piece.';
+        } else if (d.grams <= 0) {
+          return '${which}Write the total grams.';
+        }
+      }
+      if (photos.isEmpty) return '${which}Add at least one photo of the product.';
+      if (photos.length > maxProductPhotos) return '${which}Up to $maxProductPhotos product photos.';
+    }
     if (billPhotos.length > maxBillPhotos) return 'Up to $maxBillPhotos bill photos.';
-    if (productPhotos.isEmpty) return 'Add at least one photo of the product.';
-    if (productPhotos.length > maxProductPhotos) return 'Up to $maxProductPhotos product photos.';
-    final encoded = [for (final p in [...billPhotos, ...productPhotos]) base64Encode(p)];
-    if (encoded.any((e) => e.length > _maxPhotoChars)) return 'A photo is too large. Take it again a little farther away.';
-    final missing = _missingAnswer('sale', draft.answers);
+    final all = [...billPhotos, for (final l in lines) ...l.$2];
+    if (all.any((p) => base64Encode(p).length > _maxPhotoChars)) {
+      return 'A photo is too large. Take it again a little farther away.';
+    }
+    final missing = _missingAnswer('sale', head.answers);
     if (missing != null) return missing;
-    final id = _id('SALE');
-    final billIds = [for (var i = 1; i <= billPhotos.length; i++) '${id}_bill_$i'];
-    final productIds = [for (var i = 1; i <= productPhotos.length; i++) '${id}_product_$i'];
-    // The photos first (the server reads them when the sale arrives).
-    for (var i = 0; i < encoded.length; i++) {
-      final isBill = i < billIds.length;
-      final pid = isBill ? billIds[i] : productIds[i - billIds.length];
-      _svc.saveDoc(
+
+    // Numbering continues on an existing bill: lines, bill and product photos.
+    var lineNo = existing.fold<int>(0, (m, s) => s.lineNo > m ? s.lineNo : m);
+    var billStart = existing.fold<int>(0, (n, s) => n + s.billPhotoIds.length) + 1;
+    var productStart = existing.fold<int>(0, (n, s) => n + s.productPhotoIds.length) + 1;
+    final base = existing.isNotEmpty ? existing.first : head;
+    final saved = <InstantSale>[];
+    for (var n = 0; n < lines.length; n++) {
+      final (d, photos) = lines[n];
+      lineNo++;
+      final id = _id('SALE');
+      final bills = n == 0 ? billPhotos : const <Uint8List>[];
+      final billIds = [for (var i = 1; i <= bills.length; i++) '${id}_bill_$i'];
+      final productIds = [for (var i = 1; i <= photos.length; i++) '${id}_product_$i'];
+      // The photos first (the server reads them when the sale arrives).
+      void photo(String pid, String kind, int i, Uint8List bytes) => _svc.saveDoc(
           'instant_sale_photos',
           pid,
           {
             'id': pid,
             'saleId': id,
-            'kind': isBill ? 'bill' : 'product',
-            'n': isBill ? i + 1 : i - billIds.length + 1,
+            'kind': kind,
+            'n': i,
             'mime': 'image/jpeg',
-            'data': encoded[i],
+            'data': base64Encode(bytes),
             'createdBy': _me.id,
           },
           what: 'photo');
+      for (var i = 0; i < bills.length; i++) {
+        photo(billIds[i], 'bill', i + 1, bills[i]);
+      }
+      for (var i = 0; i < photos.length; i++) {
+        photo(productIds[i], 'product', i + 1, photos[i]);
+      }
+      final sale = InstantSale.fromMap({
+        ...d.toMap(),
+        // The bill's details, the same on every product line.
+        'billNo': base.billNo.trim().isEmpty ? billNo : base.billNo.trim(),
+        'brand': base.brand,
+        'billDate': base.billDate.toIso8601String(),
+        'handledById': base.handledById,
+        'handledByName': _nameOf(base.handledById),
+        'payment': base.payment,
+        'oldGold': base.oldGold,
+        'platform': base.platform,
+        'isScheme': base.isScheme,
+        'schemeName': base.schemeName,
+        // The scheme amount and the lead belong to the bill's first line.
+        'schemeValue': lineNo == 1 ? base.schemeValue : 0,
+        'leadId': lineNo == 1 ? base.leadId : '',
+        'answers': base.answers,
+        'billPhotoIds': billIds,
+        'productPhotoIds': productIds,
+        'billPhotoStart': billStart,
+        'productPhotoStart': productStart,
+        'lineNo': lineNo,
+        'photosStatus': 'pending',
+        'photosError': '',
+        'id': id,
+        'product': d.product.trim(),
+        'createdBy': _me.id,
+        'createdByName': _me.name,
+        'createdAt': _nowIso,
+        'sheetStatus': 'pending',
+        'sheetError': '',
+      });
+      billStart += billIds.length;
+      productStart += productIds.length;
+      saved.add(sale);
     }
-    final sale = InstantSale.fromMap({
-      ...draft.toMap(),
-      'billPhotoIds': billIds,
-      'productPhotoIds': productIds,
-      'photosStatus': 'pending',
-      'photosError': '',
-      'id': id,
-      'billNo': draft.billNo.trim(),
-      'product': draft.product.trim(),
-      'handledByName': _nameOf(draft.handledById),
-      'createdBy': _me.id,
-      'createdByName': _me.name,
-      'createdAt': _nowIso,
-      'sheetStatus': 'pending',
-      'sheetError': '',
-    });
-    _sales = [sale, ..._sales]..sort(_newestSale);
+    _sales = [...saved, ..._sales]..sort(_newestSale);
     notifyListeners();
-    _svc.saveDoc('instant_sales', sale.id, sale.toMap(), what: 'sale');
-    if (sale.handledById != _me.id) {
+    for (final sale in saved) {
+      _svc.saveDoc('instant_sales', sale.id, sale.toMap(), what: 'sale');
+    }
+    final first = saved.first;
+    if (first.handledById != _me.id) {
+      final total = saved.fold<num>(0, (s, x) => s + x.saleValue);
       eco.postBroadcastNotification(
-        title: '🧾 Sale added for you: ${sale.product}',
-        content: '${sale.brand} · bill ${sale.billNo} · ${_rupees(sale.saleValue)} · added by ${_me.name}',
+        title: '🧾 Sale added for you: ${saved.map((s) => s.product).join(', ')}',
+        content: '${first.brand} · bill ${first.billNo} · ${_rupees(total)} · added by ${_me.name}',
         senderName: _me.name,
         senderRole: _me.role,
-        targetEmpIds: [sale.handledById],
+        targetEmpIds: [first.handledById],
       );
     }
     return null;
@@ -911,23 +993,24 @@ class KonarStore extends ChangeNotifier {
       DateTime day) {
     bool same(DateTime? d) => d != null && d.year == day.year && d.month == day.month && d.day == day.day;
     final billed = {for (final s in _sales) if (s.leadId.isNotEmpty) s.leadId};
-    final rows = <(String, num)>[
-      for (final s in _sales.where((s) => same(s.billDate))) (s.handledByName, s.saleValue),
-      for (final l in _leads.where((l) => same(convertedAt(l)) && !billed.contains(l.id))) (l.ownerName, l.value),
+    // (who, bill, value): products of one bill are one order.
+    final rows = <(String, String, num)>[
+      for (final s in _sales.where((s) => same(s.billDate))) (s.handledByName, s.billKey, s.saleValue),
+      for (final l in _leads.where((l) => same(convertedAt(l)) && !billed.contains(l.id))) (l.ownerName, 'lead|${l.id}', l.value),
     ];
-    final people = <String, (int, num)>{};
-    for (final (name, v) in rows) {
-      final p = people[name] ?? (0, 0);
-      people[name] = (p.$1 + 1, p.$2 + v);
+    final people = <String, (Set<String>, num)>{};
+    for (final (name, bill, v) in rows) {
+      final p = people[name] ?? (<String>{}, 0);
+      people[name] = (p.$1..add(bill), p.$2 + v);
     }
     final sch = _schemes.where((s) => same(s.date)).toList();
     return (
-      count: rows.length,
-      value: rows.fold<num>(0, (s, r) => s + r.$2),
+      count: {for (final r in rows) r.$2}.length,
+      value: rows.fold<num>(0, (s, r) => s + r.$3),
       depositGrams: sch.where((s) => s.isDeposit).fold<num>(0, (s, x) => s + x.grams),
       schemeAmount: sch.where((s) => !s.isDeposit).fold<num>(0, (s, x) => s + x.amount),
       schemes: sch.length,
-      people: [for (final e in people.entries) (e.key, e.value.$1, e.value.$2)]..sort((a, b) => b.$3.compareTo(a.$3)),
+      people: [for (final e in people.entries) (e.key, e.value.$1.length, e.value.$2)]..sort((a, b) => b.$3.compareTo(a.$3)),
     );
   }
 
@@ -948,7 +1031,10 @@ class KonarStore extends ChangeNotifier {
       _unbilledConversions(month).fold<num>(0, (s, l) => s + l.value);
 
   /// How many sales the month had (same rule as [salesValueIn]).
-  int salesCountIn(DateTime month) => salesIn(month).length + _unbilledConversions(month).length;
+  int salesCountIn(DateTime month) => billsOf(salesIn(month)) + _unbilledConversions(month).length;
+
+  /// How many bills [sales] are on (a bill with three products is one order).
+  static int billsOf(Iterable<InstantSale> sales) => {for (final s in sales) s.billKey}.length;
 
   /// A person's sales value and scheme value in [month].
   (num sales, num schemes) personSales(String empId, DateTime month) {
@@ -1220,7 +1306,7 @@ class KonarStore extends ChangeNotifier {
         designsDelivered: designs,
         dutiesDone: duties,
         conversions: conversions,
-        sales: sold.length,
+        sales: billsOf(sold),
         salesValue: sold.fold<num>(0, (s, x) => s + x.saleValue),
         earn: sold.fold<int>(0, (s, x) => s + x.earn),
       );

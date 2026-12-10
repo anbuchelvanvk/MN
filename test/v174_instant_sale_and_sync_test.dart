@@ -270,16 +270,21 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('instant_sale_add')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sale_start_new')));
+    await tester.pumpAndSettle();
     expect(find.byType(InstantSaleFormScreen), findsOneWidget);
     await tester.enterText(find.byKey(const Key('sale_bill')), '1999');
+    final form = find.descendant(of: find.byKey(const Key('instant_sale_form')), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_product_Gold Coin')).hitTestable(), 150, scrollable: form);
     await tester.tap(find.byKey(const Key('sale_product_Gold Coin')));
     await tester.pump();
-    final form = find.descendant(of: find.byKey(const Key('instant_sale_form')), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.byKey(const Key('sale_value')), 200, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_value')).hitTestable(), 150, scrollable: form);
     await tester.enterText(find.byKey(const Key('sale_value')), '7798');
     await tester.pump();
     // Quantity: 2 coins of 4 g = 8 g.
-    await tester.scrollUntilVisible(find.byKey(const Key('sale_weight_mode')), -200, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_weight_mode')).hitTestable(), -150, scrollable: form);
+    await tester.ensureVisible(find.byKey(const Key('sale_weight_mode')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sale_weight_mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Quantity (grams of one × how many)').last);
@@ -289,14 +294,14 @@ void main() {
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('sale_total_grams'))).data, 'Total: 8.000 g');
     final type = find.byKey(const Key('sale_type_Direct Sale'));
-    await tester.scrollUntilVisible(type, 200, scrollable: form);
+    await tester.scrollUntilVisible(type.hitTestable(), 150, scrollable: form);
     await tester.tap(type);
     await tester.pump();
-    await tester.scrollUntilVisible(find.byKey(const Key('sale_incentive')), 300, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_incentive')).hitTestable(), 150, scrollable: form);
     expect(tester.widget<Text>(find.byKey(const Key('sale_incentive'))).data, contains('0.15%'));
     expect(tester.widget<Text>(find.byKey(const Key('sale_incentive'))).data, contains('earns ₹11'));
     // Update without photos is refused.
-    await tester.scrollUntilVisible(find.byKey(const Key('sale_update')), 300, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_update')).hitTestable(), 150, scrollable: form);
     await tester.tap(find.byKey(const Key('sale_update')));
     await tester.pump();
     expect(find.text('Add a photo of the bill.'), findsOneWidget);
@@ -305,11 +310,13 @@ void main() {
     await tester.pumpAndSettle();
     SalePhotoPicker.debugPick = (camera, max) async => List.generate(camera ? 1 : max, (_) => px);
     addTearDown(() => SalePhotoPicker.debugPick = null);
-    await tester.scrollUntilVisible(find.byKey(const Key('sale_bill_photos_camera')), -200, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_bill_photos_camera')).hitTestable(), -150, scrollable: form);
     await tester.tap(find.byKey(const Key('sale_bill_photos_camera')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sale_bill_photos_photo_0')), findsOneWidget);
-    await tester.scrollUntilVisible(find.byKey(const Key('sale_product_photos_gallery')), 200, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_product_photos_gallery')).hitTestable(), 150, scrollable: form);
+    await tester.ensureVisible(find.byKey(const Key('sale_product_photos_gallery')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sale_product_photos_gallery')));
     await tester.pumpAndSettle();
     // The gallery fills it up to 5, and then there is no more to add.
@@ -318,8 +325,11 @@ void main() {
     await tester.tap(find.byKey(const Key('sale_product_photos_remove_4')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sale_product_photos_photo_4')), findsNothing);
-    await tester.scrollUntilVisible(find.byKey(const Key('sale_update')), 300, scrollable: form);
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_update')).hitTestable(), 150, scrollable: form);
     await tester.tap(find.byKey(const Key('sale_update')));
+    await tester.pump();
+    final err = find.descendant(of: find.byKey(const Key('instant_sale_error')), matching: find.byType(Text));
+    expect(err, findsNothing, reason: err.evaluate().isEmpty ? '' : tester.widget<Text>(err.first).data);
     await tester.pumpAndSettle();
     final s = eco.konar.instantSales.single;
     expect(s.byQuantity, isTrue);
