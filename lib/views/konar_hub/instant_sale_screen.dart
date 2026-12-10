@@ -130,7 +130,7 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
                 value: konarNumber(s.saleValue, unit: '₹'),
                 line: 'Bill ${s.billNo}${s.lineNo > 1 ? ' (product ${s.lineNo})' : ''} · ${s.billDate.day} ${konarMonths[s.billDate.month - 1]} · ${s.handledByName}'
                     ' · ${s.platform} · '
-                    '${s.incentivePct == null ? 'scheme' : '${InstantSale.pctText(s.incentivePct!)} = ₹${s.earn}'}',
+                    '${s.isScheme ? 'scheme' : '${s.incentiveText} = ₹${s.earn}'}',
                 status: s.sheetStatus,
                 tab: s.sheetTab,
                 row: s.sheetRow,
@@ -461,6 +461,9 @@ class _Line {
   /// One of InstantSale.kinds; only that kind's rule counts.
   String kind = 'regular';
   bool priceOffer = false;
+
+  /// Silver: 'jewellery' or 'articles'.
+  String silverType = 'jewellery';
   bool get coin => kind == 'coin';
   bool get offer => kind == 'offer';
   String detail;
@@ -478,6 +481,7 @@ class _Line {
     ..saleType = o.saleType
     ..kind = o.kind
     ..priceOffer = o.priceOffer
+    ..silverType = o.silverType
     ..vaLevel = o.vaLevel
     ..weightMode = o.weightMode;
 
@@ -654,7 +658,8 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         coinTag: l.coinTag,
         actualVa: l.metal == 'Gold' && l.kind == 'regular' && eco.konar.saleOptions.asks('making') ? l.actualVa.text.trim() : '',
         kind: l.kind,
-        fixedPrice: l.kind == 'price' ? _num(l.fixedPrice) : 0,
+        fixedPrice: l.kind == 'price' || l.metal == 'Silver' ? _num(l.fixedPrice) : 0,
+        silverType: l.metal == 'Silver' ? l.silverType : '',
         priceOffer: l.kind == 'price' && l.priceOffer,
         isScheme: _scheme,
         schemeName: _schemeName.text.trim(),
@@ -733,6 +738,22 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
   /// What this product's kind works out to, as the person types.
   static String _ruleText(InstantSale d, {required bool askVa}) {
     num n(String v) => num.tryParse(v.replaceAll('%', '').replaceAll(',', '').trim()) ?? 0;
+    if (d.isSilverRule) {
+      final share = d.paidShare;
+      if (share == null) return 'Write the full price before any discount.';
+      final paid = 'Paid ${(share * 100).floor()}% of the full price';
+      final jew = d.silverType == 'jewellery';
+      if (d.silverOneToOne) {
+        return switch (d.paidBand) {
+          'full' => '$paid, one to one: ${jew ? '₹20 per gram' : '1.50%'}.',
+          'mid' => '$paid (80% to 99%), one to one: ${jew ? '₹5 per gram' : '0.75%'}.',
+          _ => '$paid: below 80%, no incentive.',
+        };
+      }
+      if (d.paidBand != 'full') return '$paid: a direct, offer, reference or coin sale needs 100%, so no incentive.';
+      if (!jew) return '$paid: 0.25%.';
+      return '$paid: ${d.saleKind == 'coin' ? '₹0.25 per gram' : '₹5 per gram'}.';
+    }
     switch (d.saleKind) {
       case 'price':
         if (d.fixedPrice <= 0) return 'Write the fixed price.';
@@ -784,19 +805,37 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           spacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            _chips(_k(i, 'sale_metal'), InstantSale.metals, l.metal, (v) => l.metal = v),
+            _chips(_k(i, 'sale_metal'), InstantSale.metals, l.metal, (v) {
+              l.metal = v;
+              // Silver articles have no coin kind.
+              if (v == 'Silver' && l.silverType == 'articles' && l.kind == 'coin') l.kind = 'regular';
+            }),
           ],
         ),
       ),
+      if (l.metal == 'Silver')
+        _q(
+          'Silver Jewellery or Silver Articles?',
+          _chips(_k(i, 'sale_silver'), InstantSale.silverTypes.keys.toList(), l.silverType, (v) {
+            l.silverType = v;
+            if (v == 'articles' && l.kind == 'coin') l.kind = 'regular';
+          }, labels: InstantSale.silverTypes),
+        ),
       if (!_scheme)
         _q(
           'Kind of sale (only this one counts)',
           _chips(
             _k(i, 'sale_kind'),
-            [for (final k in InstantSale.kinds.keys) if (k != 'offer' || o.asks('offer')) k],
+            [
+              for (final k in InstantSale.kinds.keys)
+                if ((k != 'offer' || o.asks('offer')) && !(k == 'coin' && l.metal == 'Silver' && l.silverType == 'articles')) k
+            ],
             l.kind,
             (v) => l.kind = v,
-            labels: InstantSale.kinds,
+            labels: {
+              ...InstantSale.kinds,
+              if (l.metal == 'Silver') 'coin': 'Customized coin',
+            },
           ),
         ),
       _q(
@@ -912,6 +951,17 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
             decoration: _box('e.g. 13'),
           ),
         ),
+      if (l.metal == 'Silver' && l.kind != 'price' && !_scheme)
+        _q(
+          'Full price before any discount (₹, with GST)',
+          TextField(
+            key: Key(_k(i, 'sale_full_price')),
+            controller: l.fixedPrice,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: nums,
+            decoration: _box('The tag price, e.g. 12000', prefix: '₹ '),
+          ),
+        ),
       if (l.kind == 'price' && !_scheme) ...[
         _q(
           'Fixed price of the product (₹, with GST)',
@@ -939,20 +989,11 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           ),
         ),
       if (!_scheme) ...[
-        if (l.kind != 'price' && l.kind != 'reference')
-          _q('Sale type', _chips(_k(i, 'sale_type'), InstantSale.saleTypes, l.saleType, (v) => l.saleType = v)),
-        if (l.kind == 'coin' && l.metal == 'Silver')
-          _q('Coin tag',
-              _chips(_k(i, 'sale_cointag'), InstantSale.coinTags.keys.toList(), l.coinTag, (v) => l.coinTag = v,
-                  labels: InstantSale.coinTags)),
-        if (l.kind == 'regular' && l.saleType == 'One to one' && l.metal == 'Silver')
+        if (l.kind != 'price' && (l.kind != 'reference' || l.metal == 'Silver'))
           _q(
-            'MC kept from the tag',
-            _chips(_k(i, 'sale_va'), [for (final k in InstantSale.vaLevels.keys) if (k != 'reference') k], l.vaLevel,
-                (v) => l.vaLevel = v,
-                labels: InstantSale.vaLevels),
-          ),
-        if (l.kind == 'regular' && l.saleType == 'Direct Sale' && l.detail != 'Ready Stock')
+              l.metal == 'Silver' ? 'Sale type (needed help, support or against order = One to one)' : 'Sale type',
+              _chips(_k(i, 'sale_type'), InstantSale.saleTypes, l.saleType, (v) => l.saleType = v)),
+        if (l.metal == 'Gold' && l.kind == 'regular' && l.saleType == 'Direct Sale' && l.detail != 'Ready Stock')
           Padding(
             key: Key(_k(i, 'sale_direct_note')),
             padding: const EdgeInsets.only(bottom: 14),
@@ -983,10 +1024,12 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
       Text('Saved in the Drive folder as ${bill}_ProductImage.', style: kitBody(11.5)),
       const SizedBox(height: 10),
       Text(
-        p == null
+        p == null && d.perGramRate == null
             ? 'Scheme member: no incentive.'
-            : 'Incentive ${InstantSale.pctText(p)} · without GST ${konarNumber(d.withoutGst, unit: '₹')}'
-                ' · earns ₹${d.earn}',
+            : d.perGramRate != null
+                ? 'Incentive ${d.incentiveText} × ${InstantSale.gramsText(d.totalGrams)} · earns ₹${d.earn}'
+                : 'Incentive ${d.incentiveText} · without GST ${konarNumber(d.withoutGst, unit: '₹')}'
+                    ' · earns ₹${d.earn}',
         key: Key(_k(i, 'sale_incentive')),
         style: kitBody(13).copyWith(color: AppColors.textDark),
       ),
@@ -1022,6 +1065,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         key: const Key('instant_sale_form'),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
+          const IncentiveRulesButton(),
           if (b != null)
             KitCard(
               key: const Key('sale_existing_bill_card'),
@@ -1402,6 +1446,7 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
         key: const Key('instant_scheme_form'),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
+          const IncentiveRulesButton(),
           _q(
             'Handled by',
             DropdownButtonFormField<String>(
@@ -1511,4 +1556,144 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
       ),
     );
   }
+}
+
+/// "How incentives work": every rule in plain words, the same ones the app
+/// uses to work the incentive out.
+class IncentiveRulesScreen extends StatelessWidget {
+  const IncentiveRulesScreen({super.key});
+
+  static const sections = <(String, String, List<(String, String)>)>[
+    (
+      'Start here',
+      'Each product picks ONE kind of sale. Only that kind\'s rule counts; they are never added together.',
+      [
+        ('Without GST', '97% of the bill value. Every % below is of this amount.'),
+        ('One to one', 'No stock, or the customer needed help or support, or against order.'),
+        ('Direct sale', 'Ready stock, no help needed: just check and give.'),
+        ('Scheme member', 'A purchase paid from a scheme earns no incentive.'),
+      ],
+    ),
+    (
+      'Gold',
+      'Type the Actual VA (on the tag) and the VA on the bill. The app works out the cut.',
+      [
+        ('One to one, full tag VA', '0.50%'),
+        ('Cut by any amount up to 3%', '0.35%  (even 13% → 12.9%)'),
+        ('Cut by 3% to 4.5%', '0.15%'),
+        ('Cut by more than 4.5%', '0%  (marginal sale)'),
+        ('Direct sale, ready stock', '0.15%'),
+        ('Direct sale, not ready stock', 'Becomes one to one: 0.50% after "Customer received it"'),
+        ('Coin: VA kept at 2%', '0.15%'),
+        ('Coin: VA 1.9% to 1.5%', '0.05%'),
+        ('Coin: VA below 1.5%', 'No incentive'),
+        ('Offer sale: direct / one to one', '0.05% / 0.15%'),
+        ("Director's reference", '0.15%, always'),
+      ],
+    ),
+    (
+      'Silver Jewellery (paid per gram)',
+      'Type the full price before any discount. The app works out how much of it was paid.',
+      [
+        ('One to one, 100% paid', '₹20 per gram'),
+        ('One to one, 80% to 99% paid', '₹5 per gram'),
+        ('One to one, below 80%', 'No incentive'),
+        ('Direct sale, 100% paid', '₹5 per gram'),
+        ('Offer sale, 100% paid', '₹5 per gram'),
+        ('Reference sale, 100% paid', '₹5 per gram'),
+        ('Customized coin, 100% paid', '₹0.25 per gram'),
+        ('Needed help or against order', 'Counted as one to one (the first three lines)'),
+      ],
+    ),
+    (
+      'Silver Articles (% of the amount without GST)',
+      'Type the full price before any discount. The app works out how much of it was paid.',
+      [
+        ('One to one, 100% paid', '1.50%'),
+        ('One to one, 80% to 99% paid', '0.75%'),
+        ('One to one, below 80%', 'No incentive'),
+        ('Direct sale, 100% paid', '0.25%'),
+        ('Offer sale, 100% paid', '0.25%'),
+        ('Referral sale, 100% paid', '0.25%'),
+        ('Needed help or against order', 'Counted as one to one (the first three lines)'),
+      ],
+    ),
+    (
+      'Price-based product',
+      'Specific products with a fixed price. When picked, no other rule counts.',
+      [
+        ('Sold at the full fixed price', '1.50%'),
+        ('Full fixed price, in offer time', '0.15%'),
+        ('Below the fixed price', 'No incentive'),
+      ],
+    ),
+    (
+      'Schemes',
+      'Of the scheme amount without GST (a one-time deposit: its rupee value).',
+      [
+        ('First time in any scheme at MN Jewel Park', '5%'),
+        ('Already a scheme customer', '2.5%'),
+      ],
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: const MnAppBar(title: 'How incentives work', subtitle: 'The app works it out from these'),
+      body: ListView(
+        key: const Key('incentive_rules'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        children: [
+          for (final (title, note, rows) in sections) ...[
+            KitCard(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: kitTitle(15)),
+                  const SizedBox(height: 4),
+                  Text(note, style: kitBody(12.5)),
+                  const SizedBox(height: 8),
+                  for (final (cond, gets) in rows)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 3, child: Text(cond, style: kitBody(13).copyWith(color: AppColors.textDark))),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: Text(gets, style: kitTitle(13).copyWith(color: AppColors.primary)),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The "How incentives work" button.
+class IncentiveRulesButton extends StatelessWidget {
+  const IncentiveRulesButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const Key('sale_rules'),
+          onPressed: () => openHubScreen(context, const IncentiveRulesScreen()),
+          icon: const Icon(Icons.help_outline_rounded, size: 18),
+          label: const Text('How incentives work'),
+        ),
+      );
 }
