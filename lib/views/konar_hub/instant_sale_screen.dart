@@ -455,12 +455,17 @@ class _Line {
   final gramsEach = TextEditingController();
   final qty = TextEditingController(text: '1');
   final actualVa = TextEditingController();
+  final fixedPrice = TextEditingController();
   String metal = 'Gold';
-  bool coin = false;
+
+  /// One of InstantSale.kinds; only that kind's rule counts.
+  String kind = 'regular';
+  bool priceOffer = false;
+  bool get coin => kind == 'coin';
+  bool get offer => kind == 'offer';
   String detail;
   String weightMode = 'grams';
   String saleType = 'One to one';
-  bool offer = false;
   String vaLevel = 'full';
   String coinTag = '2';
   List<Uint8List> photos = const [];
@@ -471,11 +476,12 @@ class _Line {
   factory _Line.after(_Line o) => _Line(detail: o.detail)
     ..metal = o.metal
     ..saleType = o.saleType
-    ..offer = o.offer
+    ..kind = o.kind
+    ..priceOffer = o.priceOffer
     ..vaLevel = o.vaLevel
     ..weightMode = o.weightMode;
 
-  List<TextEditingController> get controllers => [product, value, making, grams, gramsEach, qty, actualVa];
+  List<TextEditingController> get controllers => [product, value, making, grams, gramsEach, qty, actualVa, fixedPrice];
 
   void dispose() {
     for (final c in controllers) {
@@ -558,7 +564,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
     if (_lines.isEmpty && b != null) {
       l
         ..saleType = b.saleType
-        ..offer = b.isOffer;
+        ..kind = b.saleKind == 'offer' ? 'offer' : 'regular';
     }
     for (final c in l.controllers) {
       c.addListener(() => setState(() {}));
@@ -646,7 +652,10 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         saleType: l.saleType,
         vaLevel: l.vaLevel,
         coinTag: l.coinTag,
-        actualVa: l.metal == 'Gold' && !l.coin && eco.konar.saleOptions.asks('making') ? l.actualVa.text.trim() : '',
+        actualVa: l.metal == 'Gold' && l.kind == 'regular' && eco.konar.saleOptions.asks('making') ? l.actualVa.text.trim() : '',
+        kind: l.kind,
+        fixedPrice: l.kind == 'price' ? _num(l.fixedPrice) : 0,
+        priceOffer: l.kind == 'price' && l.priceOffer,
         isScheme: _scheme,
         schemeName: _schemeName.text.trim(),
         schemeValue: _num(_schemeValue),
@@ -721,12 +730,33 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         border: const OutlineInputBorder(),
       );
 
-  /// What the gold VA works out to, as the person types.
-  static String _goldLevelText(InstantSale d) {
-    if (d.vaLevel == 'reference') return "Director's reference: 0.15%.";
+  /// What this product's kind works out to, as the person types.
+  static String _ruleText(InstantSale d, {required bool askVa}) {
+    num n(String v) => num.tryParse(v.replaceAll('%', '').replaceAll(',', '').trim()) ?? 0;
+    switch (d.saleKind) {
+      case 'price':
+        if (d.fixedPrice <= 0) return 'Write the fixed price.';
+        if (!d.atFixedPrice) return 'Below the fixed price: 0%.';
+        return d.priceOffer ? 'Full fixed price in offer time: 0.15%.' : 'Full fixed price: 1.50%.';
+      case 'reference':
+        return "Director's reference: 0.15%.";
+      case 'offer':
+        return d.saleType == 'One to one' ? 'Offer sale, one to one: 0.15%.' : 'Offer sale, direct: 0.05%.';
+      case 'coin':
+        if (d.isGold && d.making.trim().isEmpty) return 'Write the VA on the bill.';
+        return switch (d.effectiveCoinTag) {
+          '2' => 'Coin, tag VA kept at 2%: 0.15%.',
+          '1.5' => 'Coin, tag VA 1.9% to 1.5%: 0.05%.',
+          _ => 'Coin, below 1.5%: no incentive.',
+        };
+    }
+    if (d.saleType == 'Direct Sale') {
+      if (d.detail == 'Ready Stock') return 'Direct sale, ready stock: 0.15%.';
+      return 'Direct sale, not ready stock: 0.50% after delivery.';
+    }
+    if (!d.isGold || !askVa) return 'One to one: ${InstantSale.pctText(d.incentivePct ?? 0)}.';
     final a = InstantSale.goldLevel(d.actualVa, d.making);
     if (a == null) return 'Write the actual VA and the VA on the bill.';
-    num n(String v) => num.tryParse(v.replaceAll('%', '').replaceAll(',', '').trim()) ?? 0;
     final cut = n(d.actualVa) - n(d.making);
     final c = cut <= 0 ? 'Full tag VA' : 'Reduced by ${InstantSale.pctText(cut.toDouble()).trim()}';
     return switch (a) {
@@ -755,15 +785,20 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _chips(_k(i, 'sale_metal'), InstantSale.metals, l.metal, (v) => l.metal = v),
-            FilterChip(
-              key: Key(_k(i, 'sale_coin')),
-              label: const Text('Coin'),
-              selected: l.coin,
-              onSelected: (v) => setState(() => l.coin = v),
-            ),
           ],
         ),
       ),
+      if (!_scheme)
+        _q(
+          'Kind of sale (only this one counts)',
+          _chips(
+            _k(i, 'sale_kind'),
+            [for (final k in InstantSale.kinds.keys) if (k != 'offer' || o.asks('offer')) k],
+            l.kind,
+            (v) => l.kind = v,
+            labels: InstantSale.kinds,
+          ),
+        ),
       _q(
         'Product',
         Column(
@@ -779,7 +814,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                     label: Text(x),
                     onPressed: () => setState(() {
                       l.product.text = x;
-                      if (x.toLowerCase().contains('coin')) l.coin = true;
+                      if (x.toLowerCase().contains('coin')) l.kind = 'coin';
                     }),
                   ),
               ],
@@ -866,7 +901,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           decoration: _box('Value on the bill', prefix: '₹ '),
         ),
       ),
-      if (o.asks('making') && l.metal == 'Gold' && !l.coin)
+      if (o.asks('making') && l.metal == 'Gold' && l.kind == 'regular')
         _q(
           'Actual VA for the product (on the tag, %)',
           TextField(
@@ -877,7 +912,22 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
             decoration: _box('e.g. 13'),
           ),
         ),
-      if (o.asks('making'))
+      if (l.kind == 'price' && !_scheme) ...[
+        _q(
+          'Fixed price of the product (₹, with GST)',
+          TextField(
+            key: Key(_k(i, 'sale_fixed_price')),
+            controller: l.fixedPrice,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: nums,
+            decoration: _box('e.g. 25000', prefix: '₹ '),
+          ),
+        ),
+        _q('Offer going on?',
+            _chips(_k(i, 'sale_price_offer'), const ['No', 'Yes'], l.priceOffer ? 'Yes' : 'No',
+                (v) => l.priceOffer = v == 'Yes')),
+      ],
+      if (o.asks('making') && !(l.kind == 'price' || l.kind == 'reference') || (_scheme && o.asks('making')))
         _q(
           l.metal == 'Gold' ? 'VA on the bill (%)' : 'MC on the bill (Rs per gram)',
           TextField(
@@ -889,36 +939,20 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           ),
         ),
       if (!_scheme) ...[
-        _q('Sale type', _chips(_k(i, 'sale_type'), InstantSale.saleTypes, l.saleType, (v) => l.saleType = v)),
-        if (o.asks('offer'))
-          _q('Offer sale?',
-              _chips(_k(i, 'sale_offer'), const ['No', 'Yes'], l.offer ? 'Yes' : 'No', (v) => l.offer = v == 'Yes')),
-        if (!l.offer && l.coin)
+        if (l.kind != 'price' && l.kind != 'reference')
+          _q('Sale type', _chips(_k(i, 'sale_type'), InstantSale.saleTypes, l.saleType, (v) => l.saleType = v)),
+        if (l.kind == 'coin' && l.metal == 'Silver')
           _q('Coin tag',
               _chips(_k(i, 'sale_cointag'), InstantSale.coinTags.keys.toList(), l.coinTag, (v) => l.coinTag = v,
                   labels: InstantSale.coinTags)),
-        if (!l.offer && !l.coin && l.saleType == 'One to one' && l.metal == 'Gold' && o.asks('making'))
+        if (l.kind == 'regular' && l.saleType == 'One to one' && l.metal == 'Silver')
           _q(
-            'VA kept from the tag',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _goldLevelText(d),
-                  key: Key(_k(i, 'sale_va_level')),
-                  style: kitBody(13).copyWith(color: AppColors.textDark),
-                ),
-                const SizedBox(height: 6),
-                FilterChip(
-                  key: Key(_k(i, 'sale_reference')),
-                  label: const Text("Director's reference"),
-                  selected: l.vaLevel == 'reference',
-                  onSelected: (v) => setState(() => l.vaLevel = v ? 'reference' : 'full'),
-                ),
-              ],
-            ),
+            'MC kept from the tag',
+            _chips(_k(i, 'sale_va'), [for (final k in InstantSale.vaLevels.keys) if (k != 'reference') k], l.vaLevel,
+                (v) => l.vaLevel = v,
+                labels: InstantSale.vaLevels),
           ),
-        if (!l.offer && !l.coin && l.saleType == 'Direct Sale' && l.detail != 'Ready Stock')
+        if (l.kind == 'regular' && l.saleType == 'Direct Sale' && l.detail != 'Ready Stock')
           Padding(
             key: Key(_k(i, 'sale_direct_note')),
             padding: const EdgeInsets.only(bottom: 14),
@@ -928,12 +962,14 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
               style: kitBody(12.5),
             ),
           ),
-        if (!l.offer && !l.coin && l.saleType == 'One to one' && !(l.metal == 'Gold' && o.asks('making')))
-          _q(
-            l.metal == 'Gold' ? 'VA kept from the tag' : 'MC kept from the tag',
-            _chips(_k(i, 'sale_va'), InstantSale.vaLevels.keys.toList(), l.vaLevel, (v) => l.vaLevel = v,
-                labels: InstantSale.vaLevels),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            _ruleText(d, askVa: o.asks('making')),
+            key: Key(_k(i, 'sale_va_level')),
+            style: kitBody(13).copyWith(color: AppColors.textDark),
           ),
+        ),
       ],
       SalePhotoSection(
         title: 'Product photos',
@@ -1253,7 +1289,9 @@ class InstantSchemeFormScreen extends StatefulWidget {
 class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
   final _bill = TextEditingController();
   final _value = TextEditingController();
+  final _depositValue = TextEditingController();
   final _notes = TextEditingController();
+  bool _firstTime = false;
   String _handler = '';
   String _scheme = InstantScheme.schemes.first;
   DateTime _date = DateTime.now();
@@ -1272,11 +1310,12 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
     final o = eco.konar.saleOptions;
     _payment = o.list('schemePayments').first;
     if (!o.list('platforms').contains(_platform)) _platform = o.list('platforms').first;
+    _value.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    for (final c in [_bill, _value, _notes, ..._extraCtrls.values]) {
+    for (final c in [_bill, _value, _depositValue, _notes, ..._extraCtrls.values]) {
       c.dispose();
     }
     super.dispose();
@@ -1294,6 +1333,8 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
       scheme: _scheme,
       grams: _deposit ? v : 0,
       amount: _deposit ? 0 : v,
+      firstTime: _firstTime,
+      depositValue: _deposit ? (num.tryParse(_depositValue.text.replaceAll(',', '').trim()) ?? 0) : 0,
       payment: _payment,
       platform: _platform,
       handledById: _handler,
@@ -1415,6 +1456,39 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
               decoration: _deposit ? _box('e.g. 56.000', suffix: 'g') : _box('e.g. 5000', prefix: '₹ '),
             ),
           ),
+          if (_deposit)
+            _q(
+              'Value of the deposit (₹)',
+              TextField(
+                key: const Key('scheme_deposit_value'),
+                controller: _depositValue,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                onChanged: (_) => setState(() {}),
+                decoration: _box('e.g. 400000', prefix: '₹ '),
+              ),
+            ),
+          _q(
+            'First time in a scheme at MN Jewel Park?',
+            _chips('scheme_first_time', const ['Yes', 'No'], _firstTime ? 'Yes' : 'No', (v) => _firstTime = v == 'Yes'),
+          ),
+          Builder(builder: (_) {
+            final n = num.tryParse((_deposit ? _depositValue : _value).text.replaceAll(',', '').trim()) ?? 0;
+            final d = InstantScheme(
+              id: '', billNo: '', date: _date, scheme: _scheme, amount: _deposit ? 0 : n, depositValue: _deposit ? n : 0,
+              firstTime: _firstTime, payment: '', platform: '', handledById: '', handledByName: '',
+              createdBy: '', createdByName: '', createdAt: _date,
+            );
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(
+                '${_firstTime ? 'First-time customer' : 'Already a scheme customer'}: ${InstantSale.pctText(d.incentivePct)}'
+                ' of ${konarNumber(d.withoutGst, unit: '₹')} (without GST) = earns ₹${d.earn}',
+                key: const Key('scheme_incentive'),
+                style: kitBody(13).copyWith(color: AppColors.textDark),
+              ),
+            );
+          }),
           _q('Mode of payment',
               _chips('scheme_payment', payments, payments.contains(_payment) ? _payment : payments.first, (v) => _payment = v)),
           _q('Which platform',

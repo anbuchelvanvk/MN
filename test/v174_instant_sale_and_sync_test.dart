@@ -48,7 +48,8 @@ InstantSale sale({
       product: coin ? 'Gold Coin' : 'Gold Stud',
       detail: 'Ready Stock',
       payment: 'Bank Transfer',
-      making: making,
+      // A gold coin's level comes from the VA on its bill.
+      making: coin ? switch (coinTag) { '2' => '2', '1.5' => '1.5', _ => '1' } : making,
       isOffer: offer,
       platform: 'WhatsApp',
       handledById: handler,
@@ -301,6 +302,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('sale_qty')), '2');
     await tester.pump();
     expect(tester.widget<Text>(find.byKey(const Key('sale_total_grams'))).data, 'Total: 8.000 g');
+    // A gold coin: the VA on its bill sets the level (2% kept: 0.15%).
+    await tester.scrollUntilVisible(find.byKey(const Key('sale_making')).hitTestable(), 150, scrollable: form);
+    await tester.enterText(find.byKey(const Key('sale_making')), '2');
+    await tester.pump();
     final type = find.byKey(const Key('sale_type_Direct Sale'));
     await tester.scrollUntilVisible(type.hitTestable(), 150, scrollable: form);
     await tester.tap(type);
@@ -349,6 +354,7 @@ void main() {
     expect(s.toMap()['extraCells'], [
       {'header': 'Quantity', 'value': 2},
       {'header': 'Total Grams', 'value': '8.000 g'},
+      {'header': 'Sale Kind', 'value': 'Coin'},
     ]);
     expect(s.billNo, '1999');
     expect(s.isCoin, isTrue);

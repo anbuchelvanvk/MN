@@ -83,6 +83,14 @@ class InstantSale {
   /// one-to-one incentive ([goldLevel]).
   final String actualVa;
 
+  /// The kind of sale ([kinds]); '' on older sales (worked out from their
+  /// coin / offer / reference ticks).
+  final String kind;
+
+  /// Price-based product: its fixed price (₹) and whether an offer is on.
+  final num fixedPrice;
+  final bool priceOffer;
+
   /// A direct sale (website / app) that was not ready stock (against order
   /// ...) becomes a one-to-one sale and earns 0.50% once the customer has
   /// the product: [delivered] is set then ("Customer received it").
@@ -159,6 +167,9 @@ class InstantSale {
     this.vaLevel = 'full',
     this.coinTag = '2',
     this.actualVa = '',
+    this.kind = '',
+    this.fixedPrice = 0,
+    this.priceOffer = false,
     this.delivered = false,
     this.deliveredAt = '',
     this.isScheme = false,
@@ -216,7 +227,12 @@ class InstantSale {
           {'header': 'Quantity', 'value': byQuantity ? quantity : 1},
           {'header': 'Total Grams', 'value': gramsText(totalGrams)},
         ],
-        if (isGold && !isCoin && actualVa.trim().isNotEmpty)
+        if (saleKind != 'regular') {'header': 'Sale Kind', 'value': kinds[saleKind]!},
+        if (saleKind == 'price') ...[
+          {'header': 'Fixed Price', 'value': fixedPrice},
+          if (priceOffer) {'header': 'Offer Time', 'value': 'Yes'},
+        ],
+        if (isGold && saleKind == 'regular' && actualVa.trim().isNotEmpty)
           {'header': 'Actual VA', 'value': actualVa.trim().endsWith('%') ? actualVa.trim() : '${actualVa.trim()}%'},
         for (final e in answers.entries)
           if (e.value.trim().isNotEmpty) {'header': e.key, 'value': e.value.trim()},
@@ -226,17 +242,65 @@ class InstantSale {
   bool get onSheet => sheetStatus == 'added';
   bool get sheetFailed => sheetStatus == 'failed';
 
+  /// The kinds of sale. Each product is exactly one of them, and only that
+  /// kind's rule sets the incentive (they are never mixed).
+  static const kinds = <String, String>{
+    'regular': 'Regular',
+    'coin': 'Coin',
+    'offer': 'Offer sale',
+    'price': 'Price-based product',
+    'reference': "Director's reference",
+  };
+
+  /// This product's kind ([kind] as saved; older sales from their ticks).
+  String get saleKind {
+    if (kinds.containsKey(kind)) return kind;
+    if (vaLevel == 'reference') return 'reference';
+    if (isOffer) return 'offer';
+    if (isCoin) return 'coin';
+    return 'regular';
+  }
+
+  /// Price-based product: sold at the full fixed price (or more).
+  bool get atFixedPrice => fixedPrice > 0 && saleValue >= fixedPrice;
+
+  /// Gold coin: the tag level from the VA on the bill (2% or more, 1.5% to
+  /// 1.9%, below 1.5%); silver coins (and older sales) keep the level tapped.
+  String get effectiveCoinTag {
+    if (!isGold) return coinTag;
+    final v = _pctNum(making);
+    if (v == null) return coinTag;
+    if (v >= 2) return '2';
+    if (v >= 1.5) return '1.5';
+    return 'below';
+  }
+
   /// The incentive % for this sale (null: a scheme member's, none paid).
-  double? get incentivePct => incentiveFor(
-        isScheme: isScheme,
-        isOffer: isOffer,
-        isCoin: isCoin,
-        saleType: saleType,
-        vaLevel: effectiveVaLevel,
-        coinTag: coinTag,
-        readyStock: detail == 'Ready Stock',
-        delivered: delivered,
-      );
+  ///  * Price-based product: 1.50% at the full fixed price (0.15% in offer
+  ///    time), otherwise 0. Nothing else counts.
+  ///  * Director's reference: 0.15%, always.
+  ///  * Offer sale: direct 0.05%, one to one 0.15%.
+  ///  * Coin: tag VA kept at 2% 0.15%; 1.9% to 1.5% 0.05%; below, 0.
+  ///  * Regular: direct sale (ready stock) 0.15%; not ready stock 0.50%
+  ///    once delivered (0 until then); one to one: gold from the actual
+  ///    and bill VA, silver from the MC level tapped.
+  double? get incentivePct {
+    if (isScheme) return null;
+    return switch (saleKind) {
+      'price' => atFixedPrice ? (priceOffer ? 0.15 : 1.5) : 0,
+      'reference' => 0.15,
+      _ => incentiveFor(
+          isScheme: false,
+          isOffer: saleKind == 'offer',
+          isCoin: saleKind == 'coin',
+          saleType: saleType,
+          vaLevel: effectiveVaLevel,
+          coinTag: effectiveCoinTag,
+          readyStock: detail == 'Ready Stock',
+          delivered: delivered,
+        ),
+    };
+  }
 
   static num? _pctNum(String v) => num.tryParse(v.replaceAll('%', '').replaceAll(',', '').trim());
 
@@ -262,20 +326,20 @@ class InstantSale {
   /// worked out from the actual and bill VA, otherwise the level tapped
   /// (silver's MC, and older sales).
   String get effectiveVaLevel {
-    if (vaLevel == 'reference') return 'reference';
-    if (isGold && !isCoin && actualVa.trim().isNotEmpty) return goldLevel(actualVa, making) ?? vaLevel;
-    return vaLevel;
+    if (saleKind == 'reference') return 'reference';
+    if (isGold && saleKind == 'regular' && actualVa.trim().isNotEmpty) return goldLevel(actualVa, making) ?? vaLevel;
+    return vaLevel == 'reference' ? 'full' : vaLevel;
   }
 
   /// A direct sale that was not ready stock, until the customer has it.
   bool get awaitsDelivery =>
-      !isScheme && !isOffer && !isCoin && saleType == 'Direct Sale' && detail != 'Ready Stock' && !delivered;
+      !isScheme && saleKind == 'regular' && saleType == 'Direct Sale' && detail != 'Ready Stock' && !delivered;
 
   /// The sale type for the sheet: a delivered against-order direct sale
   /// became one to one.
   String get saleTypeText {
     if (isScheme) return '';
-    if (saleType != 'Direct Sale' || isOffer || isCoin || detail == 'Ready Stock') return saleType;
+    if (saleType != 'Direct Sale' || saleKind != 'regular' || detail == 'Ready Stock') return saleType;
     return delivered ? 'One to one' : 'Direct Sale (awaiting delivery)';
   }
 
@@ -341,14 +405,14 @@ class InstantSale {
     if (!isGold) return 'Nil';
     final m = making.trim();
     if (m.isEmpty) return 'Nil';
-    return '${m.endsWith('%') ? m : '$m%'}${isOffer ? ' (Offer)' : ''}';
+    return '${m.endsWith('%') ? m : '$m%'}${saleKind == 'offer' || (saleKind == 'price' && priceOffer) ? ' (Offer)' : ''}';
   }
 
   String get mcText {
     if (isGold) return 'Nil';
     final m = making.trim();
     if (m.isEmpty) return 'Nil';
-    return 'Rs. $m / g${isOffer ? ' (Offer)' : ''}';
+    return 'Rs. $m / g${saleKind == 'offer' || (saleKind == 'price' && priceOffer) ? ' (Offer)' : ''}';
   }
 
   String get paymentText => oldGold ? '$payment (old Gold)' : payment;
@@ -402,6 +466,9 @@ class InstantSale {
         'vaLevel': vaLevel,
         'coinTag': coinTag,
         'actualVa': actualVa,
+        'kind': kind,
+        'fixedPrice': fixedPrice,
+        'priceOffer': priceOffer,
         'delivered': delivered,
         'deliveredAt': deliveredAt,
         'isScheme': isScheme,
@@ -460,6 +527,9 @@ class InstantSale {
         vaLevel: '${m['vaLevel'] ?? 'full'}',
         coinTag: '${m['coinTag'] ?? '2'}',
         actualVa: '${m['actualVa'] ?? ''}',
+        kind: '${m['kind'] ?? ''}',
+        fixedPrice: _n(m['fixedPrice']),
+        priceOffer: m['priceOffer'] == true,
         delivered: m['delivered'] == true,
         deliveredAt: '${m['deliveredAt'] ?? ''}',
         isScheme: m['isScheme'] == true,
@@ -527,6 +597,13 @@ class InstantScheme {
   /// Answers to the questions the CEO / OTM added (question -> answer).
   final Map<String, String> answers;
 
+  /// First time in any scheme at MN Jewel Park (5%), or already a scheme
+  /// customer (2.5%).
+  final bool firstTime;
+
+  /// One-time deposit: its rupee value (the incentive is worked out on it).
+  final num depositValue;
+
   const InstantScheme({
     required this.id,
     required this.billNo,
@@ -547,12 +624,31 @@ class InstantScheme {
     this.sheetRow,
     this.sheetError = '',
     this.answers = const {},
+    this.firstTime = false,
+    this.depositValue = 0,
   });
 
-  /// The added questions' answers, each in its own column after Notes.
+  /// The rupee value the incentive is on: the monthly amount, or the
+  /// deposit's value.
+  num get schemeValue => isDeposit ? depositValue : amount;
+
+  /// Without GST, the same way as sales (the sheet's 97%).
+  double get withoutGst => (schemeValue * InstantSale.withoutGstFactor * 100).round() / 100;
+
+  /// 5% for a first-time scheme customer, 2.5% for one already in a scheme.
+  double get incentivePct => firstTime ? 5 : 2.5;
+  int get earn => (withoutGst * incentivePct / 100 + 1e-9).floor();
+
+  /// The added questions' answers, each in its own column after Notes, then
+  /// the incentive columns.
   List<Map<String, Object>> get extraCells => [
         for (final e in answers.entries)
           if (e.value.trim().isNotEmpty) {'header': e.key, 'value': e.value.trim()},
+        {'header': 'First Time Customer', 'value': firstTime ? 'Yes' : 'No'},
+        if (isDeposit) {'header': 'Deposit Value', 'value': depositValue},
+        {'header': 'Without GST', 'value': withoutGst},
+        {'header': 'Incentive', 'value': InstantSale.pctText(incentivePct)},
+        {'header': 'Earn Value', 'value': earn},
       ];
 
   bool get isDeposit => scheme == oneTimeDeposit;
@@ -587,6 +683,10 @@ class InstantScheme {
         'sheetCells': sheetCells,
         'extraCells': extraCells,
         'answers': answers,
+        'firstTime': firstTime,
+        'depositValue': depositValue,
+        'incentivePct': incentivePct,
+        'earn': earn,
         'sheetStatus': sheetStatus,
         'sheetTab': sheetTab,
         if (sheetRow != null) 'sheetRow': sheetRow,
@@ -615,5 +715,7 @@ class InstantScheme {
         sheetRow: m['sheetRow'] is num ? (m['sheetRow'] as num).toInt() : null,
         sheetError: '${m['sheetError'] ?? ''}',
         answers: {for (final e in ((m['answers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
+        firstTime: m['firstTime'] == true,
+        depositValue: InstantSale._n(m['depositValue']),
       );
 }

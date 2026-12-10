@@ -783,8 +783,12 @@ class KonarStore extends ChangeNotifier {
           return '${which}Write the total grams.';
         }
       }
-      if (_saleOptions.asks('making') && d.isGold && !d.isCoin && !d.isOffer && !d.isScheme &&
-          d.saleType == 'One to one' && d.vaLevel != 'reference') {
+      if (!d.isScheme && d.saleKind == 'price' && d.fixedPrice <= 0) return '${which}Write the fixed price.';
+      if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'coin' && d.making.trim().isEmpty) {
+        return '${which}Write the VA on the bill.';
+      }
+      if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'regular' &&
+          d.saleType == 'One to one') {
         if (InstantSale.goldLevel(d.actualVa, '0') == null) return '${which}Write the actual VA on the tag of the product.';
         if (InstantSale.goldLevel(d.actualVa, d.making) == null) return '${which}Write the VA on the bill.';
       }
@@ -954,6 +958,7 @@ class KonarStore extends ChangeNotifier {
     if (draft.billNo.trim().isEmpty) return 'Write the bill or receipt number.';
     if (!InstantScheme.schemes.contains(draft.scheme)) return 'Pick the scheme.';
     if (draft.isDeposit && draft.grams <= 0) return 'Write the grams deposited.';
+    if (draft.isDeposit && draft.depositValue <= 0) return 'Write the value of the deposit (₹).';
     if (!draft.isDeposit && draft.amount <= 0) return 'Write the scheme amount.';
     if (draft.handledById.isEmpty) return 'Pick who handled it.';
     if (draft.date.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The date cannot be in the future.';
