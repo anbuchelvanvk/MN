@@ -32,8 +32,13 @@ const KINDS = {
   sale: {
     templateGid: 0, // "Team Score"
     tabName: (m, y) => `${MONTHS[m]} ${y}`,
-    cells: 18, // C (Bill No) .. T (Earn Value)
+    cells: 18, // C (Bill No) .. T (Earn Value) on the template
     lastCol: 'T',
+    // Each cell's heading: the cell goes under it wherever the team has
+    // moved it (they add columns such as Grams and Quantity).
+    heads: ['Bill No', 'Bill Date', 'Brand', 'Sale Value', 'Scheme Member', 'Scheme Member Value', 'Product', 'Details',
+      'Mode of Payment', 'Bills ( VA )', 'Bills ( MC )', 'Which platform', 'Handle By', 'Sale Type', 'Incentive %',
+      'with GST value', 'without GST value', 'Earn Value'],
     // A bill can have several products (one row each): the same bill, brand,
     // product and value.
     sameRow: (r, cells) => clean(r[2]) === clean(cells[0]) && clean(r[4]) === clean(cells[2]) &&
@@ -44,6 +49,7 @@ const KINDS = {
     tabName: (m, y) => `Schemes ${MONTHS[m]} ${y}`,
     cells: 8, // C (Bill No) .. J (Notes)
     lastCol: 'J',
+    heads: ['Bill No', 'Date', 'Scheme', 'Value', 'Mode of Payment', 'Which platform', 'Handle By', 'Notes'],
     sameRow: (r, cells) => clean(r[2]) === clean(cells[0]) && clean(r[4]) === clean(cells[2]),
   },
 };
@@ -57,6 +63,10 @@ async function client() {
 }
 
 const clean = (v) => String(v ?? '').trim().toLowerCase();
+// Headings compared without spaces, brackets or case ("Bills ( VA )" = "bills(va)").
+const norm = (v) => clean(v).replace(/[^a-z0-9%]/g, '');
+// Every column a row may use (wide enough for the added ones).
+const WIDE = 'BZ';
 const num = (v) => Number(String(v ?? '').replace(/[^0-9.-]/g, '')) || 0;
 const isTotal = (r) => [1, 2, 3, 4].some((i) => clean((r || [])[i]) === 'total');
 
@@ -148,12 +158,18 @@ const col = (i) => String.fromCharCode(65 + i);
  *  * scheme: Total F = sum of the Value column (F) (the rupee schemes; grams
  *    are text).
  */
-function summaryCells(kind, rows, first, last, totalRow, shift = 1) {
+function summaryCells(kind, rows, first, last, totalRow, shift = 1, cols = null) {
   const out = {};
+  const at = (i, d) => colName(cols && cols[i] >= 0 ? cols[i] : d);
   if (kind === 'scheme') {
-    out[`F${totalRow}`] = `=SUM(F${first}:F${last})`;
+    const v = at(3, 5);
+    out[`${v}${totalRow}`] = `=SUM(${v}${first}:${v}${last})`;
     return out;
   }
+  // Handle By, Earn Value, and the "<name> <earn>" lines' name / earn
+  // columns (under Incentive % and with GST value).
+  const [H, E, N, V] = [at(12, 14), at(17, 19), at(14, 16), at(15, 17)];
+  const [n, v] = [colIndex(N), colIndex(V)];
   // Orders are bills: a bill with three products (three rows) is one.
   out[`B${totalRow}`] = `=COUNTUNIQUE(C${first}:C${last})`;
   out[`F${totalRow}`] = `=SUM(F${first}:F${last})`;
@@ -169,10 +185,10 @@ function summaryCells(kind, rows, first, last, totalRow, shift = 1) {
   // Rows under Total moved down by [shift] (1 when a row was inserted).
   for (let i = totalRow - shift; i < rows.length; i++) {
     const r = rows[i] || [];
-    const name = String(r[16] ?? '').trim();
-    const at = i + 1 + shift;
-    if (name && /^[A-Za-z][A-Za-z .]*$/.test(name) && String(r[17] ?? '').trim() !== '') {
-      out[`R${at}`] = `=SUMIF(O${first}:O${last},Q${at},T${first}:T${last})`;
+    const name = String(r[n] ?? '').trim();
+    const rowAt = i + 1 + shift;
+    if (name && /^[A-Za-z][A-Za-z .]*$/.test(name) && String(r[v] ?? '').trim() !== '') {
+      out[`${V}${rowAt}`] = `=SUMIF(${H}${first}:${H}${last},${N}${rowAt},${E}${first}:${E}${last})`;
     }
   }
   return out;
@@ -238,27 +254,77 @@ function colName(i) {
 const colIndex = (letters) => [...letters].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
 /**
+ * The column of each of a record's cells: under its heading on [headerRow]
+ * (the team may add or move columns), otherwise where the template has it
+ * (C onwards) if that column is not another cell's.
+ */
+function cellColumns(kind, headerRow) {
+  const heads = KINDS[kind].heads;
+  const row = headerRow || [];
+  const where = {};
+  row.forEach((v, j) => {
+    const h = norm(v);
+    if (h && where[h] === undefined) where[h] = j;
+  });
+  const cols = heads.map((h) => where[norm(h)]);
+  const taken = new Set(cols.filter((c) => c !== undefined));
+  return cols.map((c, i) => {
+    if (c !== undefined) return c;
+    const d = 2 + i;
+    if (taken.has(d) || norm(row[d])) return -1; // nowhere safe: left out
+    taken.add(d);
+    return d;
+  });
+}
+
+/** A1 -> value for a record's row: S.No in B, each cell under its column. */
+function rowWrites(rowNo, sno, cells, cols) {
+  const vals = rowFor(sno, cells);
+  const out = { [`B${rowNo}`]: vals[0] };
+  cols.forEach((c, i) => {
+    if (c >= 0) out[`${colName(c)}${rowNo}`] = vals[i + 1];
+  });
+  return out;
+}
+
+/**
+ * Cells the team added headings for that the server can fill from the
+ * record: Grams and Quantity. With a Grams column the app's own "Total
+ * Grams" is not added again.
+ */
+function recordExtras(kind, rec, headerRow, extras) {
+  if (kind !== 'sale') return extras || [];
+  const heads = new Set((headerRow || []).map(norm));
+  const out = [];
+  const grams = Number(rec.totalGrams ?? rec.grams) || 0;
+  if (heads.has('grams') && grams > 0) out.push({ header: 'Grams', value: `${grams.toFixed(3)}g` });
+  if (heads.has('quantity')) out.push({ header: 'Quantity', value: Number(rec.quantity) > 0 ? Number(rec.quantity) : 1 });
+  const skip = new Set(out.map((x) => norm(x.header)));
+  if (heads.has('grams')) skip.add('totalgrams');
+  return [...out, ...(extras || []).filter((x) => !skip.has(norm(x?.header)))];
+}
+
+/**
  * Columns for the cells after the sheet's own ([{header, value}]): a column
  * already headed with the same text on the header row, otherwise the next
  * free one after [lastCol]. Returns {cells: {colIndex: value}, headers:
  * {colIndex: header}} (headers = the ones to write).
  */
-function extraColumns(headerRow, lastCol, extras) {
+function extraColumns(headerRow, lastCol, extras, taken = []) {
   const row = headerRow || [];
-  const first = colIndex(lastCol) + 1;
+  const used = new Set(taken);
   const found = {};
-  let next = first;
-  for (let i = first; i < row.length; i++) {
-    const h = clean(row[i]);
-    if (h) {
-      if (found[h] === undefined) found[h] = i;
-      next = i + 1;
-    }
+  let next = colIndex(lastCol) + 1;
+  for (let i = 2; i < row.length; i++) {
+    const h = norm(row[i]);
+    if (!h) continue;
+    if (found[h] === undefined && !used.has(i)) found[h] = i;
+    next = Math.max(next, i + 1);
   }
   const cells = {};
   const headers = {};
   for (const x of extras || []) {
-    const h = clean(x?.header);
+    const h = norm(x?.header);
     if (!h || x.value === undefined || x.value === null || String(x.value).trim() === '') continue;
     if (found[h] === undefined) {
       found[h] = next++;
@@ -283,15 +349,84 @@ function photoCells(links) {
 /** Writes [extras] on row [rowNo] of a tab, adding headings that are not there. */
 async function writeExtras(c, kind, title, rowNo, extras) {
   if (!extras || !extras.length) return;
-  const rows = await getRows(c, title, KINDS[kind].lastCol);
+  const rows = await getRows(c, title, WIDE);
   const { header } = placeRow(rows);
   const hr = header + 1;
-  const res = await c.request({ url: `${API}/values/${encodeURIComponent(`'${title}'!A${hr}:BZ${hr}`)}` });
-  const { cells, headers } = extraColumns((res.data.values || [])[0], KINDS[kind].lastCol, extras);
+  const headerRow = rows[header] || [];
+  const taken = cellColumns(kind, headerRow).filter((x) => x >= 0);
+  const { cells, headers } = extraColumns(headerRow, KINDS[kind].lastCol, extras, taken);
+  const need = Math.max(-1, ...Object.keys(cells).map(Number), ...Object.keys(headers).map(Number)) + 1;
+  await growColumns(c, title, need);
   const set = {};
   for (const [i, h] of Object.entries(headers)) set[`${colName(Number(i))}${hr}`] = h;
   for (const [i, v] of Object.entries(cells)) set[`${colName(Number(i))}${rowNo}`] = v;
   await setCells(c, title, set);
+}
+
+/**
+ * The Handle By dropdown's name for [name] ("Gokulakrishnan" -> "Gokul"),
+ * so the row passes the column's check and the per-person earn lines count
+ * it: an option that starts the name, or that the name starts. [name] as it
+ * is when nothing matches.
+ */
+function dropdownName(name, options) {
+  const n = clean(name);
+  if (!n || !options || !options.length) return name;
+  const hit = options.find((o) => clean(o) === n) ||
+    options.filter((o) => clean(o) && (n.startsWith(clean(o)) || clean(o).startsWith(n)))
+      .sort((a, b) => String(b).length - String(a).length)[0];
+  return hit ? String(hit) : name;
+}
+
+/** The dropdown choices of a cell (0-based row / column), or []. */
+async function dropdownOf(c, title, row, colI) {
+  if (colI < 0) return [];
+  const a1 = `${colName(colI)}${row + 1}`;
+  const res = await c.request({
+    url: `${API}?ranges=${encodeURIComponent(`'${title}'!${a1}`)}&fields=sheets(data(rowData(values(dataValidation))))`,
+  });
+  const dv = res.data.sheets?.[0]?.data?.[0]?.rowData?.[0]?.values?.[0]?.dataValidation;
+  return (dv?.condition?.type === 'ONE_OF_LIST' ? dv.condition.values || [] : []).map((v) => v.userEnteredValue);
+}
+
+/** ₹ format on a row's money cells (without GST value, Earn Value). */
+async function moneyFormat(c, sheetId, rowNo, cols) {
+  const req = [16, 17].map((i) => cols[i]).filter((x) => x >= 0).map((x) => ({
+    repeatCell: {
+      range: { sheetId, startRowIndex: rowNo - 1, endRowIndex: rowNo, startColumnIndex: x, endColumnIndex: x + 1 },
+      cell: { userEnteredFormat: { numberFormat: { type: 'CURRENCY', pattern: '"₹"#,##0.00' } } },
+      fields: 'userEnteredFormat.numberFormat',
+    },
+  }));
+  if (req.length) await batch(c, req);
+}
+
+/** The sale's cells with Handle By as the column's dropdown has it. */
+async function withHandler(c, kind, title, rowNo, cells, cols, fullName) {
+  if (kind !== 'sale' || cols[12] < 0) return cells;
+  const opts = await dropdownOf(c, title, rowNo - 1, cols[12]).catch(() => []);
+  const out = [...cells];
+  out[12] = handlerName(out[12], fullName, opts);
+  return out;
+}
+
+/** The first name, or any other word of the full name, the dropdown has. */
+function handlerName(first, fullName, opts) {
+  for (const w of [first, ...String(fullName || '').split(/\s+/)]) {
+    const hit = dropdownName(w, opts);
+    if (opts.map(clean).includes(clean(hit))) return hit;
+  }
+  return first;
+}
+
+/** Adds columns to the tab so it has at least [count]. */
+async function growColumns(c, title, count) {
+  if (count <= 0) return;
+  const meta = await c.request({ url: `${API}?fields=sheets.properties` });
+  const t = (meta.data.sheets || []).map((x) => x.properties).find((x) => x.title === title);
+  const have = t?.gridProperties?.columnCount ?? 0;
+  if (!t || have >= count) return;
+  await batch(c, [{ appendDimension: { sheetId: t.sheetId, dimension: 'COLUMNS', length: count - have } }]);
 }
 
 async function getRows(c, title, lastCol) {
@@ -367,7 +502,7 @@ async function appendRow(kind, rec) {
   const when = new Date(rec.billDate || rec.date || Date.now());
   const c = await client();
   const tab = await monthTab(c, kind, when.getMonth(), when.getFullYear());
-  const rows = await getRows(c, tab.title, k.lastCol);
+  const rows = await getRows(c, tab.title, WIDE);
   const dup = alreadyOnSheet(rows, kind, cells, rec._sameBefore || 0);
   if (dup !== -1) return { tab: tab.title, row: dup + 1 };
   const placed = placeRow(rows);
@@ -390,15 +525,14 @@ async function appendRow(kind, rec) {
     }]);
   }
   const rowNo = insertAt + 1;
-  await c.request({
-    url: `${API}/values/${encodeURIComponent(`'${tab.title}'!B${rowNo}:${k.lastCol}${rowNo}`)}?valueInputOption=USER_ENTERED`,
-    method: 'PUT',
-    data: { values: [rowFor(sno, cells)] },
-  });
+  const headerRow = rows[header] || [];
+  const cols = cellColumns(kind, headerRow);
+  await setCells(c, tab.title, rowWrites(rowNo, sno, await withHandler(c, kind, tab.title, rowNo, cells, cols, rec.handledByName), cols));
+  if (kind === 'sale') await moneyFormat(c, tab.sheetId, rowNo, cols);
   if (insert && rec._shifted) await rec._shifted(tab.title, rowNo);
   if (hasTotal) {
     const totalRow = insert ? total + 2 : total + 1;
-    await setCells(c, tab.title, summaryCells(kind, rows, header + 2, totalRow - 1, totalRow, insert ? 1 : 0));
+    await setCells(c, tab.title, summaryCells(kind, rows, header + 2, totalRow - 1, totalRow, insert ? 1 : 0, cols));
     if (kind === 'scheme') {
       // The rupee total (the template's cell is formatted for grams).
       await batch(c, [{
@@ -411,7 +545,8 @@ async function appendRow(kind, rec) {
     }
   }
   await linkSchemes(c, when.getMonth(), when.getFullYear());
-  const extras = [...(Array.isArray(rec.extraCells) ? rec.extraCells : []), ...photoCells(rec.photoLinks)];
+  const extras = recordExtras(kind, rec, headerRow,
+    [...(Array.isArray(rec.extraCells) ? rec.extraCells : []), ...photoCells(rec.photoLinks)]);
   await writeExtras(c, kind, tab.title, rowNo, extras);
   return { tab: tab.title, row: rowNo };
 }
@@ -428,17 +563,20 @@ async function updateRow(kind, rec) {
   const title = rec.sheetTab;
   if (!title) return appendRow(kind, rec);
   const c = await client();
-  const rows = await getRows(c, title, k.lastCol);
+  const rows = await getRows(c, title, WIDE);
   let at = rec.sheetRow ? rec.sheetRow - 1 : -1;
   if (at < 0 || !k.sameRow(rows[at] || [], cells)) at = alreadyOnSheet(rows, kind, cells, rec._sameBefore || 0);
   if (at === -1) return appendRow(kind, rec); // not there (any more): add it
   const rowNo = at + 1;
-  await c.request({
-    url: `${API}/values/${encodeURIComponent(`'${title}'!B${rowNo}:${k.lastCol}${rowNo}`)}?valueInputOption=USER_ENTERED`,
-    method: 'PUT',
-    data: { values: [rowFor((rows[at] || [])[1] ?? '', cells)] },
-  });
-  await writeExtras(c, kind, title, rowNo, Array.isArray(rec.extraCells) ? rec.extraCells : []);
+  const headerRow = rows[placeRow(rows).header] || [];
+  const cols = cellColumns(kind, headerRow);
+  await setCells(c, title, rowWrites(rowNo, (rows[at] || [])[1] ?? '', await withHandler(c, kind, title, rowNo, cells, cols, rec.handledByName), cols));
+  if (kind === 'sale') {
+    const meta = await c.request({ url: `${API}?fields=sheets.properties` });
+    const t = (meta.data.sheets || []).map((x) => x.properties).find((x) => x.title === title);
+    if (t) await moneyFormat(c, t.sheetId, rowNo, cols);
+  }
+  await writeExtras(c, kind, title, rowNo, recordExtras(kind, rec, headerRow, Array.isArray(rec.extraCells) ? rec.extraCells : []));
   return { tab: title, row: rowNo };
 }
 
@@ -528,4 +666,5 @@ exports.schemeSaleToSheet = trigger('scheme_sales', 'scheme');
 exports.writePhotoLinks = async (title, row, links) => writeExtras(await client(), 'sale', title, row, photoCells(links));
 exports._test = {
   placeRow, placeUnderBill, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells, extraColumns, photoCells, colName,
+  cellColumns, rowWrites, recordExtras, dropdownName, handlerName,
 };
