@@ -2,6 +2,7 @@ import '../reminders/reminders_screen.dart';
 import 'package:flutter/material.dart';
 import '../workflows/workflow_screens.dart';
 import '../konar_hub/online_team_hub.dart';
+import '../purchase/purchase_hub_screen.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
@@ -48,6 +49,10 @@ class EmployeeHubScreen extends StatelessWidget {
         HubTool(Icons.hub_rounded, 'Online Team', 'Leads, orders, targets', const Color(0xFF1D4ED8),
             () => openHubScreen(context, const OnlineTeamHubScreen()),
             badge: eco.konar.dueFollowUps.length + (eco.konar.myUnratedDesign == null ? 0 : 1)),
+      if (eco.purchase.canSee)
+        HubTool(Icons.shopping_cart_checkout_rounded, 'Purchase', 'Inward, bills, stock, follow-up', const Color(0xFF7C3AED),
+            () => openHubScreen(context, const PurchaseHubScreen()),
+            badge: eco.purchase.alerts.fold(0, (s, a) => s + a.$3)),
       HubTool(Icons.alarm_rounded, 'Reminder', '${eco.reminders.upcoming.length} set', const Color(0xFFDC2626),
           () => openHubScreen(context, const RemindersScreen())),
       HubTool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),

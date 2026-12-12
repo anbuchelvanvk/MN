@@ -30,6 +30,7 @@ import 'todo_history_screen.dart';
 import 'my_todo_list_card.dart';
 import '../../models/attendance_models.dart';
 import '../dept_head/daily_scorecard_screen.dart';
+import '../purchase/purchase_hub_screen.dart';
 
 /// Shared layout for the CEO Suite and HR Desk tabs.
 class _RoleHub extends StatelessWidget {
@@ -209,6 +210,9 @@ class CeoHubScreen extends StatelessWidget {
       tools: (context, eco) => [
         HubTool(Icons.hub_rounded, 'Online Team', 'Targets, leads, orders', const Color(0xFF1D4ED8),
             () => openHubScreen(context, const OnlineTeamHubScreen())),
+        HubTool(Icons.shopping_cart_checkout_rounded, 'Purchase', 'Inward, bills, stock, follow-up', const Color(0xFF7C3AED),
+            () => openHubScreen(context, const PurchaseHubScreen()),
+            badge: eco.purchase.alerts.fold(0, (s, a) => s + a.$3)),
         HubTool(Icons.badge_rounded, 'Staff Dossiers', '${eco.employees.length} people', AppColors.primary,
             () => openHubScreen(context, const CeoStaffDossiersScreen())),
         HubTool(Icons.fingerprint_rounded, 'Attendance', 'Daily status', const Color(0xFF059669),

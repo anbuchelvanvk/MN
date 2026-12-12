@@ -23,6 +23,7 @@ import 'daily_scorecard_screen.dart';
 import '../shell/team_todo_board_screen.dart';
 import '../shell/todo_history_screen.dart';
 import '../workflows/workflow_screens.dart';
+import '../purchase/purchase_hub_screen.dart';
 import '../konar_hub/online_team_hub.dart';
 import '../shell/opening_quote_screen.dart';
 
@@ -84,6 +85,9 @@ class TeamHubScreen extends StatelessWidget {
       if (isOnline || eco.canStartWorkflows)
         _Tool(Icons.hub_rounded, 'Online Team', 'Leads, orders, targets', const Color(0xFF1D4ED8),
             () => _open(context, const OnlineTeamHubScreen())),
+      if (eco.purchase.canSee)
+        _Tool(Icons.shopping_cart_checkout_rounded, 'Purchase', 'Inward, bills, stock, follow-up', const Color(0xFF7C3AED),
+            () => _open(context, const PurchaseHubScreen())),
       _Tool(Icons.alarm_rounded, 'Reminder', '${eco.reminders.upcoming.length} set', const Color(0xFFDC2626),
           () => _open(context, const RemindersScreen())),
       _Tool(Icons.route_rounded, 'Workflows', 'Connected to-dos', const Color(0xFF9D174D),
