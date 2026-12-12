@@ -1180,6 +1180,15 @@ class FirebaseEmployeeService {
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
+    // Added again after being removed: take it off the removed list, or it
+    // would vanish again for everyone.
+    try {
+      await _firestore.collection('system_metadata').doc('departments_metadata').set({
+        'deletedDepartments': FieldValue.arrayRemove([cleanName.toLowerCase(), cleanName]),
+        'lastUpdated': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (_) {}
+
     return deptColName;
   
     } catch (e) {
