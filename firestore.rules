@@ -71,6 +71,33 @@ service cloud.firestore {
       return signedIn() && (myEmail() == 'praveenkumarotm@mnj.com' || myRoleCode() == 'OTM');
     }
 
+    // The job title on the caller's own staff profile (lower case), from the
+    // collection and id their users/{email} doc names.
+    function myProfileRole() {
+      let u = get(userDocPath()).data;
+      let path = /databases/$(database)/documents/$(u.get('collection', 'none'))/$(u.get('empId', 'none'));
+      return exists(path) ? get(path).data.get('role', '').lower() : '';
+    }
+
+    function myDept() {
+      return hasUserDoc() ? get(userDocPath()).data.get('dept', '').lower() : '';
+    }
+
+    // Purchase Department: the purchase team enters the work, the CEO and
+    // the Administration lead too; accounts approve.
+    function isPurchaseTeam() {
+      return hasUserDoc() && (myDept().matches('.*purchase.*') || myProfileRole().matches('.*purchase.*'));
+    }
+
+    function isAccountsTeam() {
+      return hasUserDoc() && (myDept().matches('.*account.*') || myProfileRole().matches('.*account.*'));
+    }
+
+    function canPurchaseWork() {
+      return isCEO() || isPurchaseTeam()
+        || ((myRole() == 'team_lead' || myRole() == 'dept_head') && myDept().matches('.*administration.*'));
+    }
+
     function isLead() {
       return signedIn() && (
         myRole() == 'team_lead' ||
@@ -280,6 +307,53 @@ service cloud.firestore {
       allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
       allow delete: if isAdmin() || isLead();
+    }
+
+    // ---------------------------------------------- Purchase Department
+    // Parcels (Product Inward Entry): the purchase team moves them along;
+    // accounts change only their approval.
+    match /purchase_inwards/{id} {
+      allow read: if signedIn();
+      allow create: if canPurchaseWork() && request.resource.data.createdBy == myEmpId();
+      allow update: if canPurchaseWork() || (isAccountsTeam()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'accountsStatus', 'accountsChecks', 'accountsById', 'accountsByName', 'accountsAt', 'accountsRemarks',
+          'notes', 'updatedAt', 'stage']));
+      allow delete: if isCEO() || isPurchaseTeam();
+    }
+
+    match /purchase_bills/{id} {
+      allow read: if signedIn();
+      allow create: if canPurchaseWork() && request.resource.data.createdBy == myEmpId();
+      allow update: if canPurchaseWork() || (isAccountsTeam()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'accountsStatus', 'accountsByName', 'accountsAt', 'accountsRemarks', 'verified', 'status']));
+      allow delete: if isCEO() || isPurchaseTeam();
+    }
+
+    match /purchase_stock_orders/{id} {
+      allow read: if signedIn();
+      allow create, update: if canPurchaseWork();
+      allow delete: if isCEO() || isPurchaseTeam();
+    }
+
+    // Orders given to someone to follow up: that person updates its status,
+    // remarks and next date.
+    match /purchase_followups/{id} {
+      allow read: if signedIn();
+      allow create: if canPurchaseWork() && request.resource.data.createdBy == myEmpId();
+      allow update: if canPurchaseWork() || (resource.data.assignedToId == myEmpId()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'remarks', 'nextFollowUp', 'updatedAt']));
+      allow delete: if canPurchaseWork();
+    }
+
+    // Photos of parcels, products, bills and stock references (made small
+    // on the phone).
+    match /purchase_photos/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if canPurchaseWork();
     }
 
     // The Instant Sale question choices and added questions.

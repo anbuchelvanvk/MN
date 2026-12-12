@@ -41,6 +41,7 @@ import '../core/services/notice_links.dart';
 import '../core/services/auto_steps_service.dart';
 import '../core/services/staff_access_service.dart';
 import '../core/utils/password_generator.dart';
+import 'purchase_store.dart';
 
 class EcosystemProvider extends ChangeNotifier {
   bool _isLoggedIn = false;
@@ -3263,6 +3264,7 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     konar.subscribe();
+    purchase.subscribe();
     reminders.subscribe();
     listen(_firebaseEmployeeService.streamCollection('media_assets'), (rows) {
       final list = <CreativeMediaAsset>[];
@@ -3324,6 +3326,9 @@ class EcosystemProvider extends ChangeNotifier {
 
   // ---- Konar online-team records (leads, duties, assets, designs, AC) ----
   late final KonarStore konar = KonarStore(this)..addListener(notifyListeners);
+
+  // ---- Purchase Department (parcels, bills, stock orders, follow-ups) ----
+  late final PurchaseStore purchase = PurchaseStore(this)..addListener(notifyListeners);
 
   /// The signed-in person's reminders (alarm at a date and time).
   late final ReminderStore reminders = ReminderStore(this)..addListener(notifyListeners);
@@ -5085,6 +5090,7 @@ class EcosystemProvider extends ChangeNotifier {
     _workflowsSubscription?.cancel();
     _workflowsSubscription = null;
     konar.cancel();
+    purchase.cancel();
     reminders.cancel();
     for (final sub in _sharedSubs) {
       sub.cancel();
