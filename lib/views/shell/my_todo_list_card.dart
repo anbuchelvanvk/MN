@@ -33,8 +33,9 @@ class MyTodoListCard extends StatelessWidget {
       if (da != db) return da.compareTo(db);
       return minutes(a.due).compareTo(minutes(b.due));
     });
-    final pending = tasks.where((t) => t.status != 'completed').length;
-    final completed = tasks.length - pending;
+    // Connected to-do steps that are mine now count as pending too.
+    final pending = tasks.where((t) => t.status != 'completed').length + provider.myWorkflowActions.length;
+    final completed = tasks.where((t) => t.status == 'completed').length;
 
 
     return KitCard(
@@ -70,7 +71,7 @@ class MyTodoListCard extends StatelessWidget {
           const SizedBox(height: 10),
           // Steps of connected to-dos (workflows) waiting for me.
           const MyConnectedTodos(),
-          if (tasks.isEmpty)
+          if (tasks.isEmpty && provider.myWorkflowActions.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: Text('Nothing on your list yet.', textAlign: TextAlign.center, style: kitBody(13)),

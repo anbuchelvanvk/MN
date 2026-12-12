@@ -1,3 +1,4 @@
+import '../../views/workflows/workflow_screens.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'carry_note.dart';
 import 'add_todo_dialog.dart';
@@ -51,9 +52,12 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
         return _priorityRank(a.priority) - _priorityRank(b.priority);
       });
 
-    final pendingCount = allUserTasks.where((t) => t.status != 'completed').length;
+    // Their own list also holds the connected to-do steps that are theirs now.
+    final isMine = targetEmpId == eco.activeEmpId;
+    final connectedNow = isMine ? eco.myWorkflowActions.length : 0;
+    final pendingCount = allUserTasks.where((t) => t.status != 'completed').length + connectedNow;
     final completedCount = allUserTasks.where((t) => t.status == 'completed').length;
-    final total = allUserTasks.length;
+    final total = allUserTasks.length + connectedNow;
     final progress = total == 0 ? 0.0 : completedCount / total;
 
     return Column(
@@ -162,7 +166,9 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
         ),
         const SizedBox(height: 14),
 
-        if (filteredTasks.isEmpty)
+        if (isMine && _filter != 'completed' && _selectedCategory == 'All') const MyConnectedTodos(),
+
+        if (filteredTasks.isEmpty && !(isMine && _filter != 'completed' && connectedNow > 0))
           Container(
             padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
             decoration: BoxDecoration(
