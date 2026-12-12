@@ -264,6 +264,45 @@ exports.disableStaffLogin = onCall(async (req) => {
   return { ok: true };
 });
 
+/**
+ * Rejoining: a relieved staff member hired again gets their sign-in back
+ * on, with the password HR typed in the hire form (when given). HR or CEO
+ * only, and only for a login that was switched off by relieving (an active
+ * login is never changed here, so this cannot reset anyone's password).
+ */
+exports.enableStaffLogin = onCall(async (req) => {
+  const role = await callerRole(req.auth);
+  if (role !== 'hr' && role !== 'ceo') {
+    throw new HttpsError('permission-denied', 'Only HR or the CEO can do this.');
+  }
+  const email = cleanEmail(req.data && req.data.email);
+  if (!email || !email.includes('@')) {
+    throw new HttpsError('invalid-argument', 'Missing email.');
+  }
+  const password = String((req.data && req.data.password) || '');
+  // They must be back on the staff list (the hire saved users/{email}).
+  const userDoc = await db.collection('users').doc(email).get();
+  if (!userDoc.exists) {
+    throw new HttpsError('failed-precondition', 'Add them as staff first.');
+  }
+  let user;
+  try {
+    user = await getAuth().getUserByEmail(email);
+  } catch (e) {
+    if (e && e.code === 'auth/user-not-found') return { ok: true, note: 'no sign-in account' };
+    throw e;
+  }
+  const relievedRef = db.collection('relieved_staff').doc(email);
+  const relieved = await relievedRef.get();
+  if (!user.disabled && !relieved.exists) return { ok: true, note: 'already active' };
+  await getAuth().updateUser(user.uid, {
+    disabled: false,
+    ...(password.length >= 6 ? { password } : {}),
+  });
+  await relievedRef.delete();
+  return { ok: true, enabled: true, passwordSet: password.length >= 6 };
+});
+
 Object.assign(exports, require('./data_vault'));
 
 // Push notifications for notices and chat (see push.js).
