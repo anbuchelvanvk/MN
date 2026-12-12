@@ -7605,6 +7605,7 @@ class EcosystemProvider extends ChangeNotifier {
     // 1. CEO Executive CEO (M N Naveenraaj)
     'ceoofmn@mnjpark.com': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
     'ceo@mnj.com': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
+    'admin@mnj.com': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'admin@mnj.com'),
     'mn-ceo01': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
     'ceo': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),
     'naveenraaj': (roleType: 'ceo', empId: 'MN-CEO01', defaultEmail: 'ceoofmn@mnjpark.com'),

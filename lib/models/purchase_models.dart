@@ -196,6 +196,10 @@ class PurchaseInward {
   final Map<String, bool> stock;
   final List<PurchaseNote> notes;
 
+  /// When the parcel first reached each stage (for the CEO's compliance:
+  /// was the QC and the accounts approval done in time).
+  final Map<String, DateTime> stageAt;
+
   final String createdBy;
   final String createdByName;
   final DateTime createdAt;
@@ -224,11 +228,23 @@ class PurchaseInward {
     this.handoverOn,
     this.stock = const {},
     this.notes = const [],
+    this.stageAt = const {},
     required this.createdBy,
     required this.createdByName,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  /// When QC was over for the whole parcel (it moved past QC), or null.
+  DateTime? get qcDoneAt {
+    final after = [for (final k in const ['tagging', 'accounts', 'stock', 'counters', 'completed', 'rejected']) stageAt[k]]
+        .whereType<DateTime>()
+        .toList()
+      ..sort();
+    return after.isEmpty ? null : after.first;
+  }
+
+  DateTime? get completedAt => stageAt['completed'];
 
   bool get isCourier => method == 'Courier';
   List<InwardItem> get selected => items.where((i) => i.isSelected).toList();
@@ -293,6 +309,7 @@ class PurchaseInward {
     DateTime? handoverOn,
     Map<String, bool>? stock,
     List<PurchaseNote>? notes,
+    Map<String, DateTime>? stageAt,
     DateTime? updatedAt,
   }) =>
       PurchaseInward(
@@ -318,6 +335,7 @@ class PurchaseInward {
         handoverOn: handoverOn ?? this.handoverOn,
         stock: stock ?? this.stock,
         notes: notes ?? this.notes,
+        stageAt: stageAt ?? this.stageAt,
         createdBy: createdBy,
         createdByName: createdByName,
         createdAt: createdAt,
@@ -348,6 +366,7 @@ class PurchaseInward {
         'stock': stock,
         'notes': [for (final n in notes) n.toMap()],
         'stage': stage,
+        'stageAt': {for (final e in stageAt.entries) e.key: e.value.toIso8601String()},
         'createdBy': createdBy,
         'createdByName': createdByName,
         'createdAt': createdAt.toIso8601String(),
@@ -377,11 +396,63 @@ class PurchaseInward {
         handoverOn: _d(m['handoverOn']),
         stock: {for (final e in ((m['stock'] as Map?) ?? const {}).entries) _s(e.key): e.value == true},
         notes: [for (final n in (m['notes'] as List?) ?? const []) if (n is Map) PurchaseNote.fromMap(n)],
+        stageAt: {
+          for (final e in ((m['stageAt'] as Map?) ?? const {}).entries)
+            if (_d(e.value) != null) _s(e.key): _d(e.value)!,
+        },
         createdBy: _s(m['createdBy']),
         createdByName: _s(m['createdByName']),
         createdAt: _d(m['createdAt']) ?? DateTime.now(),
         updatedAt: _d(m['updatedAt']) ?? _d(m['createdAt']) ?? DateTime.now(),
       );
+}
+
+/// One compliance measure: how many of [total] were done right.
+class ComplianceLine {
+  final String key;
+  final String label;
+  final String rule;
+  final int done;
+  final int total;
+  const ComplianceLine(this.key, this.label, this.rule, this.done, this.total);
+
+  /// 0..1, or null when there was nothing to measure.
+  double? get ratio => total == 0 ? null : done / total;
+}
+
+/// The Purchase Department's compliance for a month, for the CEO.
+class PurchaseCompliance {
+  final DateTime month;
+  final int parcels;
+  final int completed;
+  final int open;
+  final int products;
+  final int selected;
+  final int rejected;
+  final num netWeight;
+  final num billAmount;
+  final double? avgDaysToComplete;
+  final List<ComplianceLine> lines;
+  const PurchaseCompliance({
+    required this.month,
+    required this.parcels,
+    required this.completed,
+    required this.open,
+    required this.products,
+    required this.selected,
+    required this.rejected,
+    required this.netWeight,
+    required this.billAmount,
+    required this.avgDaysToComplete,
+    required this.lines,
+  });
+
+  /// The average of the measures that had something to measure (0..1), or
+  /// null when nothing happened in the month.
+  double? get score {
+    final r = lines.map((l) => l.ratio).whereType<double>().toList();
+    return r.isEmpty ? null : r.reduce((a, b) => a + b) / r.length;
+  }
 }
 
 /// A supplier's purchase bill: typed, checked by the purchase team, then

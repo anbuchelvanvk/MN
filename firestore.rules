@@ -318,7 +318,7 @@ service cloud.firestore {
       allow update: if canPurchaseWork() || (isAccountsTeam()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'accountsStatus', 'accountsChecks', 'accountsById', 'accountsByName', 'accountsAt', 'accountsRemarks',
-          'notes', 'updatedAt', 'stage']));
+          'notes', 'updatedAt', 'stage', 'stageAt']));
       allow delete: if isCEO() || isPurchaseTeam();
     }
 
