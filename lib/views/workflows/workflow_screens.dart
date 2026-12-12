@@ -1740,13 +1740,10 @@ class MyConnectedTodos extends StatelessWidget {
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final me = eco.currentEmployee.id;
-    // Steps waiting for you now, and connected to-dos where you still have
-    // to set your target date.
-    final actions = [
-      ...eco.myWorkflowActions,
-      for (final w in eco.workflows)
-        if (w.isActive && w.missingTargets(me).isNotEmpty && w.myActionStep(me) == null) (w, w.missingTargets(me).first),
-    ];
+    // Only the steps that are yours to do now: the connected to-do is going
+    // and has reached your step. One not started yet, or still on someone
+    // else's step before yours, stays off your list until it reaches you.
+    final actions = eco.myWorkflowActions;
     if (actions.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
