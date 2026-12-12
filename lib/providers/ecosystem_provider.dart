@@ -9913,8 +9913,12 @@ class EcosystemProvider extends ChangeNotifier {
     // Background Firestore sync with password for auth
     _firebaseEmployeeService
         .addEmployee(employee: newEmp, requesterRole: _activeRole, password: effectivePassword)
+        // Rejoining after being relieved: switch their sign-in back on (with
+        // this password); nothing changes for a new or active login.
+        .then((_) => StaffAccessService.enableLogin(newEmp.email, password: effectivePassword))
         .catchError((err) {
           debugPrint('Firestore remote add note: $err');
+          return false;
         });
     // Welcome line in the all-staff group chat.
     postGroupFamilyLine(joinLine(newEmp));
