@@ -8,6 +8,7 @@ import 'package:mn_family_app/models/employee_model.dart';
 import 'package:mn_family_app/models/purchase_models.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
 import 'package:mn_family_app/providers/purchase_store.dart';
+import 'package:mn_family_app/views/ceo/ceo_teams_screen.dart';
 import 'package:mn_family_app/views/konar_hub/instant_sale_widgets.dart';
 import 'package:mn_family_app/views/purchase/inward_screens.dart';
 import 'package:mn_family_app/views/purchase/purchase_hub_screen.dart';
@@ -313,4 +314,74 @@ void main() {
     expect(eco.purchase.inward(p.id)!.items.single.tagging['tagged'], isTrue);
     expect(tester.takeException(), isNull);
   });
+
+  test('CEO compliance: each rule counted for the month, late parcels show', () async {
+    final eco = await staff();
+    as(eco, '17');
+    final s = eco.purchase;
+    final month = DateTime(DateTime.now().year, DateTime.now().month);
+    expect(s.compliance(month).score, isNull, reason: 'nothing yet');
+    final id = parcel(s);
+    s.addItem(id, name: 'Stud', metal: 'Gold', grossWeight: 2, netWeight: 1.9, photos: [px]);
+    final item = s.inward(id)!.items.single.id;
+    for (final c in InwardItem.qcChecks.keys) {
+      s.setQc(id, item, c, 'pass');
+    }
+    s.decide(id, item, select: true);
+    expect(s.inward(id)!.stageAt.keys, containsAll(['products', 'qc', 'tagging']));
+    expect(PurchaseInward.fromMap(s.inward(id)!.toMap()).qcDoneAt, isNotNull, reason: 'saved and read back');
+    s.addBill(supplier: 'SGJ', billNo: '9', billDate: DateTime.now(), photos: [px], amount: 5000);
+
+    var c = s.compliance(month);
+    Map<String, (int, int)> lines() => {for (final l in c.lines) l.key: (l.done, l.total)};
+    expect(lines()['moving'], (1, 1));
+    expect(lines()['qc'], (1, 1));
+    expect(lines()['bills'], (0, 1));
+    expect(lines()['accounts'], (0, 0));
+    expect(c.score, closeTo(2 / 3, 1e-9));
+    expect(c.parcels, 1);
+    expect(c.selected, 1);
+    expect(c.billAmount, 5000);
+
+    // Four days on, the parcel still sits in tagging: no longer "moving on".
+    c = s.compliance(month, now: DateTime.now().add(const Duration(days: 4)));
+    expect(lines()['moving'], (0, 1));
+  });
+
+  testWidgets('CEO Departments: Purchase is listed with its compliance; its page shows the purchase section',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    late EcosystemProvider eco;
+    await tester.runAsync(() async => eco = await staff());
+    as(eco, '17');
+    parcel(eco.purchase);
+
+    await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: CeoTeamsScreen(embedded: true))));
+    await tester.pumpAndSettle();
+    expect(find.text('Departments'), findsWidgets);
+    final list = find.descendant(of: find.byKey(const Key('ceo_departments')), matching: find.byType(Scrollable)).first;
+    final card = find.byKey(const Key('dept_card_Purchase Department'));
+    await tester.scrollUntilVisible(card.hitTestable(), 200, scrollable: list, maxScrolls: 40);
+    expect(find.descendant(of: card, matching: find.textContaining('Compliance')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.textContaining('waiting')), findsOneWidget);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('dept_purchase_section')), findsOneWidget);
+    expect(find.byKey(const Key('compliance_qc')), findsOneWidget);
+    expect(find.text('Purchase compliance'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('admin@mnj.com signs in as the CEO', () async {
+    final eco = EcosystemProvider();
+    await eco.loginWithFirebase(email: 'admin@mnj.com', password: 'x');
+    expect(eco.activeEmpId, 'MN-CEO01');
+    expect(eco.activeRole, 'ceo');
+    expect(EcosystemProvider.corporateRegistry['admin@mnj.com']!.defaultEmail, 'admin@mnj.com',
+        reason: 'its own login, not the other CEO email and password');
+  });
 }
+

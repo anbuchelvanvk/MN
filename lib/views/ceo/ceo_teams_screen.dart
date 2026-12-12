@@ -11,7 +11,9 @@ import '../../models/ecosystem_models.dart';
 import '../../models/employee_model.dart';
 import '../../models/task_model.dart';
 import '../../providers/ecosystem_provider.dart';
+import '../../providers/purchase_store.dart';
 import '../hr/hr_employee_inspection_screen.dart';
+import 'dept_sections.dart';
 import '../shell/role_hub_widgets.dart';
 
 /// Live numbers for one department, worked out from what the app already
@@ -58,9 +60,20 @@ class DeptSnapshot {
   List<Blocker> get activeBlockers => blockers.where((b) => b.status != 'resolved').toList();
   int get resolvedBlockers => blockers.where((b) => b.status == 'resolved').length;
 
+  /// The Purchase Department: its own page though its people sit in
+  /// another team (the Purchase Head is in Administration).
+  static const purchaseDept = 'Purchase Department';
+  static bool isPurchase(String dept) => dept.toLowerCase().contains('purchase');
+  static bool isAccounts(String dept) => dept.toLowerCase().contains('account');
+
   /// Who belongs to [dept]: Administration holds the CEO and HR; outside
-  /// support has its own entry; everyone else goes by team.
+  /// support has its own entry; Purchase is the purchase team; everyone
+  /// else goes by team.
   static List<Employee> membersOf(EcosystemProvider eco, String dept) {
+    if (isPurchase(dept)) {
+      return eco.employees.where((e) => !e.isCeo && PurchaseStore.isPurchaseTeam(e)).toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+    }
     final key = EcosystemProvider.teamKey(dept);
     final isAdmin = Employee.normalizeDept(dept) == Employee.administrationDept;
     final isOutside = dept.toLowerCase().contains('external support');
@@ -124,14 +137,23 @@ String _attendanceHeadline(AttendanceTally t) {
 Color _scoreColor(double v) =>
     v >= 0.8 ? const Color(0xFF059669) : (v >= 0.5 ? const Color(0xFFD97706) : const Color(0xFFDC2626));
 
-/// CEO: every department in MN Family, with live numbers.
+/// The departments the CEO sees: every team, plus Purchase.
+List<String> ceoDepartments(EcosystemProvider eco) {
+  final list = eco.availableDepartments.toList();
+  if (!list.any(DeptSnapshot.isPurchase)) list.add(DeptSnapshot.purchaseDept);
+  return list;
+}
+
+/// CEO: every department in MN Family, with live numbers. [embedded]: the
+/// CEO's "Departments" tab (no back button).
 class CeoTeamsScreen extends StatelessWidget {
-  const CeoTeamsScreen({super.key});
+  final bool embedded;
+  const CeoTeamsScreen({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
-    final depts = eco.availableDepartments.toList()
+    final depts = ceoDepartments(eco)
       ..sort((a, b) {
         int w(String k) => Employee.normalizeDept(k) == Employee.administrationDept
             ? 0
@@ -151,11 +173,12 @@ class CeoTeamsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: MnAppBar(title: 'Teams', subtitle: '${depts.length} departments • live'),
+      appBar: MnAppBar(title: 'Departments', subtitle: '${depts.length} departments • live', showBack: !embedded),
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () => eco.refreshAllData(),
         child: ListView(
+          key: const Key('ceo_departments'),
           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
@@ -258,6 +281,28 @@ class _CompanySummary extends StatelessWidget {
       );
 }
 
+/// A department's own numbers on its card: Purchase's compliance and what
+/// is waiting; Accounts' approvals.
+List<Widget> _extraPills(BuildContext context, String dept) {
+  final p = context.watch<EcosystemProvider>().purchase;
+  if (DeptSnapshot.isPurchase(dept)) {
+    final now = DateTime.now();
+    final score = p.compliance(DateTime(now.year, now.month)).score;
+    final waiting = p.alerts.fold(0, (s, a) => s + a.$3);
+    return [
+      KitPill(score == null ? 'Compliance –' : 'Compliance ${(score * 100).round()}%',
+          score == null ? AppColors.textMuted : complianceColor(score), icon: Icons.verified_user_rounded),
+      if (waiting > 0) KitPill('$waiting waiting', const Color(0xFFD97706), icon: Icons.inventory_2_rounded),
+    ];
+  }
+  if (DeptSnapshot.isAccounts(dept)) {
+    final n = p.inStage('accounts').where((x) => x.accountsStatus == 'pending').length +
+        p.bills.where((b) => b.verified && b.accountsStatus == 'pending').length;
+    if (n > 0) return [KitPill('$n to approve', const Color(0xFF7C3AED), icon: Icons.fact_check_rounded)];
+  }
+  return const [];
+}
+
 class _DeptCard extends StatelessWidget {
   final DeptSnapshot snap;
   final VoidCallback onTap;
@@ -317,6 +362,7 @@ class _DeptCard extends StatelessWidget {
               if (s.pendingRequests > 0)
                 KitPill('${s.pendingRequests} request${s.pendingRequests == 1 ? '' : 's'}', const Color(0xFFD97706),
                     icon: Icons.pending_actions_rounded),
+              ..._extraPills(context, s.name),
             ],
           ),
         ],
@@ -409,6 +455,10 @@ class DepartmentDashboardScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+
+            // The department's own work first.
+            if (DeptSnapshot.isPurchase(department)) const PurchaseDeptSection(),
+            if (DeptSnapshot.isAccounts(department)) const AccountsDeptSection(),
 
             const KitSectionHeader('Attendance today'),
             const SizedBox(height: 8),

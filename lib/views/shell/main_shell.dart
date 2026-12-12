@@ -1,3 +1,4 @@
+import '../ceo/ceo_teams_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -57,6 +58,10 @@ class _MainShellState extends State<MainShell> {
     return [
       _ShellTab('Home', Icons.home_outlined, Icons.home_rounded,
           (_) => const ModernHomeScreen(isEmbedded: true)),
+      // The CEO sees every department in one place (Purchase included).
+      if (_isCeo)
+        _ShellTab('Departments', Icons.apartment_outlined, Icons.apartment_rounded,
+            (_) => const CeoTeamsScreen(embedded: true)),
       _ShellTab('Roles', Icons.assignment_ind_outlined, Icons.assignment_ind_rounded,
           (_) => const RolesScreen()),
       workspace,

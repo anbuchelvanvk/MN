@@ -164,7 +164,12 @@ class PurchaseStore extends ChangeNotifier {
   PurchaseInward? inward(String id) => _inwards.where((i) => i.id == id).firstOrNull;
 
   void _saveInward(PurchaseInward p) {
-    final saved = p.copyWith(updatedAt: _now);
+    // The first time it reaches a stage, note when.
+    final stage = p.stage;
+    final saved = p.copyWith(
+      updatedAt: _now,
+      stageAt: p.stageAt.containsKey(stage) ? null : {...p.stageAt, stage: _now},
+    );
     _inwards = [saved, ..._inwards.where((x) => x.id != p.id)]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     notifyListeners();
     _svc.saveDoc(inwardsCol, saved.id, saved.toMap(), what: 'parcel');
@@ -683,6 +688,77 @@ class PurchaseStore extends ChangeNotifier {
       _inwards.where((p) => _thisMonth(p.receivedOn)).fold(0, (s, p) => s + p.rejected.length);
 
   List<PurchaseInward> inStage(String stage) => _inwards.where((p) => p.stage == stage).toList();
+
+  // ----------------------------------------------------- compliance ---
+
+  static const _day = Duration(hours: 24);
+  static const stuckAfterDays = 3;
+
+  /// The department's compliance for [month] (parcels received, bills dated,
+  /// stock orders due and follow-ups due in it), measured as of [now].
+  PurchaseCompliance compliance(DateTime month, {DateTime? now}) {
+    final at = now ?? _now;
+    bool inMonth(DateTime d) => d.year == month.year && d.month == month.month;
+    DateTime endOf(DateTime d) => DateTime(d.year, d.month, d.day, 23, 59, 59);
+    final parcels = _inwards.where((p) => inMonth(p.receivedOn)).toList();
+    final products = parcels.expand((p) => p.items).toList();
+
+    // Moved on: done, or still open but not for more than 3 days.
+    final stuck = parcels.where((p) => p.isOpen && at.difference(p.createdAt).inDays >= stuckAfterDays).length;
+    // QC finished within a day of the parcel being entered.
+    final qcDone = parcels.where((p) => p.qcDoneAt != null).toList();
+    final qcLate = parcels.where((p) => p.qcDoneAt == null && p.items.isNotEmpty && at.difference(p.createdAt) > _day);
+    final qcOnTime = qcDone.where((p) => p.qcDoneAt!.difference(p.createdAt) <= _day).length;
+    // Accounts approved within a day of it reaching them.
+    final reached = parcels.where((p) => p.stageAt['accounts'] != null).toList();
+    final accOnTime = reached.where((p) {
+      final from = p.stageAt['accounts']!;
+      final to = p.accountsStatus == 'approved' ? (p.accountsAt ?? p.updatedAt) : at;
+      return to.difference(from) <= _day;
+    }).length;
+    final rejectedItems = products.where((i) => i.isRejected).toList();
+    final bills = _bills.where((b) => inMonth(b.billDate)).toList();
+    // Stock orders due this month (up to today): received by their date.
+    final due = _stockOrders
+        .where((o) => o.status != 'Cancelled' && inMonth(o.expectedDate) && !o.expectedDate.isAfter(endOf(at)))
+        .toList();
+    final dueOnTime = due.where((o) => o.receivedOn != null && !o.receivedOn!.isAfter(endOf(o.expectedDate))).length;
+    final follows = _followUps
+        .where((f) => f.status != 'Cancelled' && inMonth(f.deadline) && !f.deadline.isAfter(endOf(at)))
+        .toList();
+    final followOnTime = follows.where((f) => f.status == 'Completed' && !f.updatedAt.isAfter(endOf(f.deadline))).length;
+    final done = parcels.where((p) => p.completedAt != null).toList();
+    return PurchaseCompliance(
+      month: DateTime(month.year, month.month),
+      parcels: parcels.length,
+      completed: parcels.where((p) => p.stage == 'completed').length,
+      open: parcels.where((p) => p.isOpen).length,
+      products: products.fold(0, (s, i) => s + i.qty),
+      selected: products.where((i) => i.isSelected).fold(0, (s, i) => s + i.qty),
+      rejected: rejectedItems.fold(0, (s, i) => s + i.qty),
+      netWeight: products.where((i) => i.isSelected).fold<num>(0, (s, i) => s + i.netWeight * i.qty),
+      billAmount: bills.fold<num>(0, (s, b) => s + b.amount),
+      avgDaysToComplete: done.isEmpty
+          ? null
+          : done.map((p) => p.completedAt!.difference(p.createdAt).inHours / 24).reduce((a, b) => a + b) / done.length,
+      lines: [
+        ComplianceLine('moving', 'Parcels moving on', 'Not left open for $stuckAfterDays days or more',
+            parcels.length - stuck, parcels.length),
+        ComplianceLine('qc', 'QC within a day', 'Hallmark, design and damage QC done within 24 hours of receiving',
+            qcOnTime, qcDone.length + qcLate.length),
+        ComplianceLine('accounts', 'Accounts approval within a day', 'Approved within 24 hours of being sent to accounts',
+            accOnTime, reached.length),
+        ComplianceLine('bills', 'Purchase bills updated', 'Verified and approved by accounts',
+            bills.where((b) => b.isUpdated).length, bills.length),
+        ComplianceLine('returns', 'Rejected products sent back', 'Every QC-rejected product returned to the supplier',
+            rejectedItems.where((i) => i.returned).length, rejectedItems.length),
+        ComplianceLine('stock', 'Stock orders received on time', 'Received on or before the expected date',
+            dueOnTime, due.length),
+        ComplianceLine('followups', 'Follow-ups closed by the deadline', 'Completed on or before the deadline',
+            followOnTime, follows.length),
+      ],
+    );
+  }
 
   /// "Needs attention", as the handbook's alerts: (key, text, count).
   List<(String, String, int)> get alerts {
