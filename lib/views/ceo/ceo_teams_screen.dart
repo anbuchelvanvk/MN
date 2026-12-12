@@ -140,7 +140,9 @@ Color _scoreColor(double v) =>
 /// The departments the CEO sees: every team, plus Purchase.
 List<String> ceoDepartments(EcosystemProvider eco) {
   final list = eco.availableDepartments.toList();
-  if (!list.any(DeptSnapshot.isPurchase)) list.add(DeptSnapshot.purchaseDept);
+  if (!list.any(DeptSnapshot.isPurchase) && !eco.isDepartmentRemoved(DeptSnapshot.purchaseDept)) {
+    list.add(DeptSnapshot.purchaseDept);
+  }
   return list;
 }
 
@@ -414,7 +416,19 @@ class DepartmentDashboardScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: MnAppBar(title: department, subtitle: '${s.members.length} people • live'),
+      appBar: MnAppBar(
+        title: department,
+        subtitle: '${s.members.length} people • live',
+        actions: [
+          if (eco.canRemoveDepartment(department))
+            IconButton(
+              key: const Key('dept_remove'),
+              tooltip: 'Remove this department',
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () => confirmRemoveDepartment(context, department),
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () => eco.refreshAllData(),

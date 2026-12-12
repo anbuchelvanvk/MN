@@ -237,3 +237,97 @@ class AccountsDeptSection extends StatelessWidget {
     return KitPill(h < 1 ? 'Just now' : (h < 24 ? '$h h' : '${h ~/ 24} d'), late ? const Color(0xFFDC2626) : const Color(0xFFD97706));
   }
 }
+
+/// CEO: remove [department]. If people are in it, they are moved to another
+/// department or (only when the CEO picks it) removed too. Closes the
+/// department's page when done.
+Future<void> confirmRemoveDepartment(BuildContext context, String department) async {
+  final eco = context.read<EcosystemProvider>();
+  final lower = department.trim().toLowerCase();
+  final members = eco.employees.where((e) => e.dept.trim().toLowerCase() == lower).toList();
+  final targets = eco.availableDepartments
+      .where((d) => d.trim().toLowerCase() != lower && !d.toLowerCase().contains('external support'))
+      .toList()
+    ..sort();
+  String? moveTo = targets.isEmpty ? null : targets.first;
+  var removeStaff = false;
+
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        key: const Key('dept_remove_dialog'),
+        title: Text('Remove $department?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                members.isEmpty
+                    ? 'No one is in this department. It will be removed from the app for everyone, with its Konar Book.'
+                    : '${members.length} ${members.length == 1 ? 'person is' : 'people are'} in it: '
+                        '${members.map((e) => e.name).join(', ')}.',
+                style: kitBody(13.5).copyWith(color: AppColors.textDark),
+              ),
+              if (members.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                RadioListTile<bool>(
+                  key: const Key('dept_remove_move'),
+                  contentPadding: EdgeInsets.zero,
+                  value: false,
+                  groupValue: removeStaff,
+                  onChanged: targets.isEmpty ? null : (v) => setLocal(() => removeStaff = false),
+                  title: const Text('Move them to another department'),
+                ),
+                if (!removeStaff && targets.isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    key: const Key('dept_remove_target'),
+                    value: moveTo,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Move to'),
+                    items: [for (final d in targets) DropdownMenuItem(value: d, child: Text(d))],
+                    onChanged: (v) => setLocal(() => moveTo = v),
+                  ),
+                RadioListTile<bool>(
+                  key: const Key('dept_remove_staff'),
+                  contentPadding: EdgeInsets.zero,
+                  value: true,
+                  groupValue: removeStaff,
+                  onChanged: (v) => setLocal(() => removeStaff = true),
+                  title: const Text('Remove them too'),
+                  subtitle: const Text('Their staff records are deleted; add them again later from Hire.'),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text('This cannot be undone from the app.', style: kitBody(12).copyWith(color: const Color(0xFFDC2626))),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            key: const Key('dept_remove_go'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (go != true || !context.mounted) return;
+
+  final refused = await eco.deleteDepartmentWithWorkflow(
+    deptName: department,
+    deleteEmployees: members.isEmpty || removeStaff,
+    reallocateToDept: members.isNotEmpty && !removeStaff ? moveTo : null,
+    alsoRemoveStaff: removeStaff,
+  );
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    key: const Key('dept_remove_result'),
+    content: Text(refused ?? '$department removed.'),
+  ));
+  if (refused == null) Navigator.of(context).maybePop();
+}

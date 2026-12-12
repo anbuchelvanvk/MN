@@ -4331,14 +4331,19 @@ class EcosystemProvider extends ChangeNotifier {
   /// Completely deletes a department with executive workflow (Strictly CEO Privilege)
   /// If [deleteEmployees] is false, reallocates members to [reallocateToDept]
   /// Returns why the department was not deleted, or null when deleted.
+  ///
+  /// [alsoRemoveStaff]: the CEO chose to remove the people in it too (their
+  /// staff records); without it a department with people is never removed.
   Future<String?> deleteDepartmentWithWorkflow({
     required String deptName,
     required bool deleteEmployees,
     String? reallocateToDept,
+    bool alsoRemoveStaff = false,
   }) async {
     final cleanDept = deptName.trim();
     if (cleanDept.isEmpty) return 'Choose a department.';
     final lower = cleanDept.toLowerCase();
+    if (alsoRemoveStaff && !canRemoveDepartment(cleanDept)) return 'Only the CEO removes this department.';
 
     // Checkpoint: never delete a department that still has staff in it.
     final members = _employees.where((e) => e.dept.trim().toLowerCase() == lower).toList();
@@ -4346,7 +4351,7 @@ class EcosystemProvider extends ChangeNotifier {
         reallocateToDept != null &&
         reallocateToDept.trim().isNotEmpty &&
         reallocateToDept.trim().toLowerCase() != lower;
-    if (members.isNotEmpty && !moving) {
+    if (members.isNotEmpty && !moving && !(alsoRemoveStaff && deleteEmployees)) {
       final msg =
           '"$cleanDept" still has ${members.length} staff '
           '(${members.take(3).map((e) => e.name).join(', ')}${members.length > 3 ? '…' : ''}). '
@@ -4384,6 +4389,19 @@ class EcosystemProvider extends ChangeNotifier {
       debugPrint('Error executing department deletion in Firestore: $e');
     }
     return null;
+  }
+
+  /// Whether [dept] was removed (it never comes back by itself).
+  bool isDepartmentRemoved(String dept) => _deletedDepartments.contains(dept.trim().toLowerCase());
+
+  /// The CEO can remove any department except Administration, the Online
+  /// Department and outside support, which the app is built around.
+  bool canRemoveDepartment(String dept) {
+    if (!(_iAmCeo || currentEmployee.isCeo || _activeRole.toLowerCase() == 'ceo')) return false;
+    final d = dept.trim().toLowerCase();
+    if (d.isEmpty || Employee.isAdministrationDept(d) || isOnlineDept(dept)) return false;
+    if (d.contains('external support') || d.contains('outside support')) return false;
+    return availableDepartments.any((a) => a.trim().toLowerCase() == d);
   }
 
   // Real-time Workforce Chat Engine
