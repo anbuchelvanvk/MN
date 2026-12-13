@@ -1434,6 +1434,9 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
         visible = allTasks;
     }
     final shown = visible.take(_todoShowCount).toList();
+    // Connected to-do steps that are mine now are my tasks too (pending).
+    final connected = eco.myWorkflowActions.length;
+    final showConnected = _selectedFilter == 'all' || _selectedFilter == 'pending';
 
     return Container(
       decoration: BoxDecoration(
@@ -1478,7 +1481,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${pending.length} pending,  ${completed.length} completed',
+                      '${pending.length + connected} pending,  ${completed.length} completed',
                       style: GoogleFonts.outfit(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w400,
@@ -1543,13 +1546,13 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             child: Row(
               children: [
                 _buildFilterPill(
-                  label: 'Show All (${allTasks.length})',
+                  label: 'Show All (${allTasks.length + connected})',
                   filterKey: 'all',
                   isSelected: _selectedFilter == 'all',
                 ),
                 const SizedBox(width: 8),
                 _buildFilterPill(
-                  label: 'Pending (${pending.length})',
+                  label: 'Pending (${pending.length + connected})',
                   filterKey: 'pending',
                   isSelected: _selectedFilter == 'pending',
                 ),
@@ -1572,11 +1575,11 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
           const SizedBox(height: 18),
 
           // Steps of connected to-dos (workflows) waiting for me.
-          const MyConnectedTodos(),
+          if (showConnected) const MyConnectedTodos(),
           const SizedBox(height: 6),
 
           // Timeline To-Do items with vertical dashed line
-          if (shown.isEmpty)
+          if (shown.isEmpty && !(showConnected && connected > 0))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Center(

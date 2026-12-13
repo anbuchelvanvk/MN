@@ -184,6 +184,12 @@ void main() {
       eco.resolveBlocker(blk.id);
       await tester.pumpAndSettle();
 
+      // A solved ticket leaves the open list for "Finished".
+      expect(find.text('RESOLVED'), findsNothing);
+      await tester.ensureVisible(find.text('Finished (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Finished (1)'));
+      await tester.pumpAndSettle();
       expect(find.text('RESOLVED'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

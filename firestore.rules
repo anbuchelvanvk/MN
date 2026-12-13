@@ -465,6 +465,12 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------- company-wide feeds
+    function isWorkflowPerson(workflowId) {
+      let w = /databases/$(database)/documents/workflows/$(workflowId);
+      return exists(w) && (get(w).data.get('createdBy', '') == myEmpId()
+        || myEmpId() in get(w).data.get('memberIds', []));
+    }
+
     match /company_notifications/{notifId} {
       allow read: if signedIn();
       allow create: if signedIn();
@@ -476,7 +482,11 @@ service cloud.firestore {
               .hasOnly(['readByStaffIds', 'likedStaffIds', 'dismissedByStaffIds', 'comments', 'isRead']));
       // A personal notice is removed once its person has read it.
       allow delete: if isAdmin()
-        || (signedIn() && resource.data.get('targetEmpId', '') != '' && resource.data.get('targetEmpId', '') == myEmpId());
+        || (signedIn() && resource.data.get('targetEmpId', '') != '' && resource.data.get('targetEmpId', '') == myEmpId())
+        // A connected to-do's overdue notice, removed once it is finished, by
+        // whoever started it or anyone on it.
+        || (signedIn() && notifId.matches('NOTIF-WFOVERDUE-.*')
+            && isWorkflowPerson(notifId.replace('NOTIF-WFOVERDUE-', '')));
     }
 
     match /social_causes/{causeId} {

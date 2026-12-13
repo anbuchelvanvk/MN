@@ -2133,18 +2133,23 @@ class FirebaseEmployeeService {
     }
   }
 
-  Stream<List<Workflow>> streamWorkflows() {
+  /// The connected to-dos, and whether this copy is the phone's offline
+  /// cache (possibly days old) rather than live from the server.
+  Stream<(List<Workflow>, bool)> streamWorkflows() {
     if (!isFirebaseAvailable) return const Stream.empty();
-    return _firestore.collection('workflows').snapshots().map((snap) => snap.docs
-        .map((d) {
-          try {
-            return Workflow.fromMap({...d.data(), 'id': d.id});
-          } catch (_) {
-            return null;
-          }
-        })
-        .whereType<Workflow>()
-        .toList());
+    return _firestore.collection('workflows').snapshots(includeMetadataChanges: true).map((snap) => (
+          snap.docs
+              .map((d) {
+                try {
+                  return Workflow.fromMap({...d.data(), 'id': d.id});
+                } catch (_) {
+                  return null;
+                }
+              })
+              .whereType<Workflow>()
+              .toList(),
+          snap.metadata.isFromCache,
+        ));
   }
 
   /// The day's to-do snapshot for the 9 PM report group.

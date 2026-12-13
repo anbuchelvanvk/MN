@@ -98,8 +98,21 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
     ).toList();
 
     final outsideSupport = filteredEmployees.where((e) => e.isExternalSupport && !adminEmployees.contains(e)).toList();
-    final onlineEmployees =
-        filteredEmployees.where((e) => !adminEmployees.contains(e) && !outsideSupport.contains(e)).toList();
+    // Everyone else under their own department: Online first, then the
+    // others (Accounts, Order, Purchase ...) by name.
+    final byDept = <String, List<Employee>>{};
+    for (final e in filteredEmployees) {
+      if (adminEmployees.contains(e) || outsideSupport.contains(e)) continue;
+      final d = EcosystemProvider.isOnlineDept(e.dept) || e.dept.trim().isEmpty
+          ? 'Online Department'
+          : Employee.normalizeDept(e.dept);
+      byDept.putIfAbsent(d, () => []).add(e);
+    }
+    final deptNames = byDept.keys.toList()
+      ..sort((a, b) {
+        final oa = a == 'Online Department' ? 0 : 1, ob = b == 'Online Department' ? 0 : 1;
+        return oa != ob ? oa - ob : a.compareTo(b);
+      });
     final outsideTotal = allEmployees.where((e) => e.isExternalSupport).length;
 
     return HrSubpageScaffold(
@@ -193,18 +206,22 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
               const SizedBox(height: 14),
             ],
 
-            // Section 2: Online Department
-            if (onlineEmployees.isNotEmpty) ...[
-              _departmentHeader(
-                title: 'Online Department',
-                icon: Icons.corporate_fare_rounded,
-                count: onlineEmployees.length,
-                bg: AppColors.magentaSubtle,
-                border: AppColors.magentaBorder,
-                accent: AppColors.magentaPrimary,
+            // Section 2: each department (Online, then the others)
+            for (final d in deptNames) ...[
+              KeyedSubtree(
+                key: Key('staff_dept_$d'),
+                child: _departmentHeader(
+                  title: d,
+                  icon: Icons.corporate_fare_rounded,
+                  count: byDept[d]!.length,
+                  bg: AppColors.magentaSubtle,
+                  border: AppColors.magentaBorder,
+                  accent: AppColors.magentaPrimary,
+                ),
               ),
               const SizedBox(height: 10),
-              ...onlineEmployees.map((emp) => _buildStaffCard(context, eco, emp)),
+              ...byDept[d]!.map((emp) => _buildStaffCard(context, eco, emp)),
+              const SizedBox(height: 14),
             ],
 
             // Section 3: Outside support (not MN Jewel Park staff)
