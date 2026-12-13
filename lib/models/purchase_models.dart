@@ -113,6 +113,15 @@ class CollectRequest {
 class InwardItem {
   static const metals = ['Gold', 'Silver', 'Platinum', 'Diamond'];
 
+  /// The metals a product's weight is split into (Gold, Silver or both).
+  static const splitMetals = ['Gold', 'Silver'];
+
+  /// "Gold", "Silver" or "Gold + Silver" for [grams].
+  static String metalLabel(Map<String, num> grams) {
+    final names = [for (final m in splitMetals) if ((grams[m] ?? 0) > 0) m];
+    return names.isEmpty ? 'Gold' : names.join(' + ');
+  }
+
   /// The three QC questions; the answer that is fine for each.
   static const qcQuestions = {
     'hallmark': 'Hallmark present?',
@@ -130,6 +139,10 @@ class InwardItem {
   final int qty;
   final List<String> photoIds;
   final List<String> weightProofIds;
+
+  /// The weight split by metal, e.g. {'Gold': 4.2, 'Silver': 1.3}: together
+  /// exactly the gross weight. Empty on products added before the split.
+  final Map<String, num> metalGrams;
 
   /// 'yes' / 'no' for each of [qcQuestions] (missing until answered).
   final Map<String, String> qc;
@@ -167,6 +180,7 @@ class InwardItem {
     this.qty = 1,
     this.photoIds = const [],
     this.weightProofIds = const [],
+    this.metalGrams = const {},
     this.qc = const {},
     this.qcRemarks = '',
     this.qcProofIds = const [],
@@ -183,6 +197,10 @@ class InwardItem {
   });
 
   bool get qcSubmitted => qcAt != null;
+
+  /// Grams of [m] in this product ([metalGrams], or the whole weight for
+  /// older products recorded with one metal).
+  num gramsOf(String m) => metalGrams.isNotEmpty ? (metalGrams[m] ?? 0) : (metal == m ? grossWeight : 0);
 
   /// A QC answer means it goes back (design not as ordered, or damaged).
   bool get qcWantsReturn => qc['design'] == 'no' || qc['damage'] == 'yes';
@@ -254,6 +272,7 @@ class InwardItem {
         qty: qty ?? this.qty,
         photoIds: photoIds ?? this.photoIds,
         weightProofIds: weightProofIds ?? this.weightProofIds,
+        metalGrams: metalGrams,
         qc: qc ?? this.qc,
         qcRemarks: qcRemarks ?? this.qcRemarks,
         qcProofIds: qcProofIds ?? this.qcProofIds,
@@ -279,6 +298,7 @@ class InwardItem {
         'qty': qty,
         'photoIds': photoIds,
         'weightProofIds': weightProofIds,
+        'metalGrams': metalGrams,
         'qc': qc,
         'qcRemarks': qcRemarks,
         'qcProofIds': qcProofIds,
@@ -304,6 +324,10 @@ class InwardItem {
         qty: _n(m['qty']).toInt() <= 0 ? 1 : _n(m['qty']).toInt(),
         photoIds: _ls(m['photoIds']),
         weightProofIds: _ls(m['weightProofIds']),
+        metalGrams: {
+          for (final e in _m(m['metalGrams']).entries)
+            if (_n(e.value) > 0) e.key: _n(e.value),
+        },
         qc: {for (final e in _m(m['qc']).entries) e.key: _s(e.value)},
         qcRemarks: _s(m['qcRemarks']),
         qcProofIds: _ls(m['qcProofIds']),
@@ -322,7 +346,7 @@ class InwardItem {
 
 /// Products handed to one or more people, for one kind of order.
 class InwardHandover {
-  static const orderTypes = ['Against order', 'Vadivam order', 'Counter order'];
+  static const orderTypes = ['Against order', 'Vadivam order', 'Counter order', 'MN Jewel Park'];
 
   final String id;
   final List<String> itemIds;
@@ -767,134 +791,507 @@ class PurchaseCompliance {
   }
 }
 
-/// A supplier's purchase bill: typed, checked by the purchase team, then
-/// approved by accounts.
-class PurchaseBill {
+/// A vendor (supplier) purchase bills come from. Saved once, picked from the
+/// list after that.
+class PurchaseVendor {
+  /// India's GSTIN: 2-digit state code, the PAN (5 letters, 4 digits, 1
+  /// letter), the entity number, "Z", and a check character.
+  static final gstPattern = RegExp(r'^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$');
+
   final String id;
-  final String supplier;
-  final String billNo;
-  final DateTime billDate;
-  final List<String> photoIds;
-  final int qty;
-  final num grossWeight;
-  final num netWeight;
-  final num amount;
-  final String inwardId;
-
-  /// Checked against the parcel by the purchase team.
-  final bool verified;
-
-  /// 'pending' / 'approved' / 'rejected'.
-  final String accountsStatus;
-  final String accountsByName;
-  final DateTime? accountsAt;
-  final String accountsRemarks;
+  final String name;
+  final String gstNo;
+  final String address;
+  final String mobile;
   final String createdBy;
   final String createdByName;
   final DateTime createdAt;
 
-  const PurchaseBill({
+  const PurchaseVendor({
     required this.id,
-    required this.supplier,
-    required this.billNo,
-    required this.billDate,
-    this.photoIds = const [],
-    this.qty = 0,
-    this.grossWeight = 0,
-    this.netWeight = 0,
-    this.amount = 0,
-    this.inwardId = '',
-    this.verified = false,
-    this.accountsStatus = 'pending',
-    this.accountsByName = '',
-    this.accountsAt,
-    this.accountsRemarks = '',
+    required this.name,
+    this.gstNo = '',
+    this.address = '',
+    this.mobile = '',
     required this.createdBy,
-    required this.createdByName,
+    this.createdByName = '',
     required this.createdAt,
   });
 
-  /// "Bill update status": waiting for the check, for accounts, updated, or
-  /// rejected.
-  String get status {
-    if (accountsStatus == 'rejected') return 'Rejected by accounts';
-    if (!verified) return 'Waiting for verification';
-    if (accountsStatus != 'approved') return 'Waiting for accounts';
-    return 'Updated';
-  }
-
-  bool get isUpdated => status == 'Updated';
-
-  PurchaseBill copyWith({
-    bool? verified,
-    String? accountsStatus,
-    String? accountsByName,
-    DateTime? accountsAt,
-    String? accountsRemarks,
-    List<String>? photoIds,
-  }) =>
-      PurchaseBill(
-        id: id,
-        supplier: supplier,
-        billNo: billNo,
-        billDate: billDate,
-        photoIds: photoIds ?? this.photoIds,
-        qty: qty,
-        grossWeight: grossWeight,
-        netWeight: netWeight,
-        amount: amount,
-        inwardId: inwardId,
-        verified: verified ?? this.verified,
-        accountsStatus: accountsStatus ?? this.accountsStatus,
-        accountsByName: accountsByName ?? this.accountsByName,
-        accountsAt: accountsAt ?? this.accountsAt,
-        accountsRemarks: accountsRemarks ?? this.accountsRemarks,
-        createdBy: createdBy,
-        createdByName: createdByName,
-        createdAt: createdAt,
-      );
-
   Map<String, dynamic> toMap() => {
         'id': id,
-        'supplier': supplier,
-        'billNo': billNo,
-        'billDate': billDate.toIso8601String(),
-        'photoIds': photoIds,
-        'qty': qty,
-        'grossWeight': grossWeight,
-        'netWeight': netWeight,
-        'amount': amount,
-        'inwardId': inwardId,
-        'verified': verified,
-        'accountsStatus': accountsStatus,
-        'accountsByName': accountsByName,
-        'accountsAt': _iso(accountsAt),
-        'accountsRemarks': accountsRemarks,
-        'status': status,
+        'name': name,
+        'gstNo': gstNo,
+        'address': address,
+        'mobile': mobile,
         'createdBy': createdBy,
         'createdByName': createdByName,
         'createdAt': createdAt.toIso8601String(),
       };
 
-  factory PurchaseBill.fromMap(Map m) => PurchaseBill(
+  factory PurchaseVendor.fromMap(Map m) => PurchaseVendor(
         id: _s(m['id']),
-        supplier: _s(m['supplier']),
-        billNo: _s(m['billNo']),
-        billDate: _d(m['billDate']) ?? DateTime.now(),
-        photoIds: _ls(m['photoIds']),
-        qty: _n(m['qty']).toInt(),
-        grossWeight: _n(m['grossWeight']),
-        netWeight: _n(m['netWeight']),
-        amount: _n(m['amount']),
-        inwardId: _s(m['inwardId']),
-        verified: _b(m['verified']),
-        accountsStatus: const {'approved', 'rejected'}.contains(_s(m['accountsStatus'])) ? _s(m['accountsStatus']) : 'pending',
-        accountsByName: _s(m['accountsByName']),
-        accountsAt: _d(m['accountsAt']),
-        accountsRemarks: _s(m['accountsRemarks']),
+        name: _s(m['name']),
+        gstNo: _s(m['gstNo']),
+        address: _s(m['address']),
+        mobile: _s(m['mobile']),
         createdBy: _s(m['createdBy']),
         createdByName: _s(m['createdByName']),
         createdAt: _d(m['createdAt']) ?? DateTime.now(),
+      );
+}
+
+/// The day's metal rates per gram, from IBJA (India Bullion and Jewellers
+/// Association, the official benchmark; published on working days, without
+/// GST) and the diamond rate per carat typed in by the Purchase Department,
+/// Accounts or the CEO (there is no official daily diamond rate).
+class MetalRates {
+  static const keys = ['Gold 24K', 'Gold 22K', 'Gold 18K', 'Silver', 'Platinum'];
+
+  final Map<String, num> perGram;
+
+  /// The IBJA date these rates are for, and its session (AM / PM).
+  final DateTime? date;
+  final String session;
+  final String source;
+  final DateTime? fetchedAt;
+  final num diamondPerCarat;
+  final String diamondByName;
+  final DateTime? diamondAt;
+
+  const MetalRates({
+    this.perGram = const {},
+    this.date,
+    this.session = '',
+    this.source = '',
+    this.fetchedAt,
+    this.diamondPerCarat = 0,
+    this.diamondByName = '',
+    this.diamondAt,
+  });
+
+  static const none = MetalRates();
+
+  bool get hasRates => perGram.values.any((v) => v > 0);
+
+  /// The rate per gram for a bill line's metal (and gold purity).
+  num rateFor(String metal, String purity) => perGram[metal == 'Gold' ? 'Gold $purity' : metal] ?? 0;
+
+  /// From `metal_rates/latest` (the server) and `metal_rates/manual`.
+  factory MetalRates.fromMaps(Map? latest, Map? manual) {
+    final l = latest ?? const {};
+    final m = manual ?? const {};
+    return MetalRates(
+      perGram: {
+        for (final e in _m(l['perGram']).entries)
+          if (_n(e.value) > 0) e.key: _n(e.value),
+      },
+      date: _d(l['date']),
+      session: _s(l['session']),
+      source: _s(l['source']),
+      fetchedAt: _d(l['fetchedAt']),
+      diamondPerCarat: _n(m['diamondPerCarat']),
+      diamondByName: _s(m['diamondByName']),
+      diamondAt: _d(m['diamondAt']),
+    );
+  }
+}
+
+/// One product on a purchase bill ("Product Category"), with the bill maths:
+///
+///   net weight      = grams − stone weight
+///   VA weight       = net weight × VA %
+///   weight with VA  = net weight + VA weight
+///   metal value     = weight with VA × metal rate per gram
+///   making charge   = net weight × MC per gram
+///   stone value     = stone weight × stone rate per gram
+///   line total      = metal value + making charge + hallmark + stone value
+class BillLine {
+  static const metals = ['Gold', 'Silver', 'Platinum'];
+  static const goldPurities = ['22K', '24K', '18K'];
+
+  final String id;
+
+  /// The parcel product it came from ('' if added on the bill).
+  final String itemId;
+  final String metal;
+
+  /// Gold only: 22K, 24K or 18K (sets the rate used).
+  final String purity;
+  final String name;
+  final String design;
+  final num grams;
+  final num stoneWeight;
+  final num vaPercent;
+  final num mcPerGram;
+  final num hallmark;
+  final num stonePerGram;
+
+  /// The metal rate per gram used (today's IBJA rate, unless changed).
+  final num rate;
+
+  const BillLine({
+    required this.id,
+    this.itemId = '',
+    this.metal = 'Gold',
+    this.purity = '22K',
+    this.name = '',
+    this.design = '',
+    this.grams = 0,
+    this.stoneWeight = 0,
+    this.vaPercent = 0,
+    this.mcPerGram = 0,
+    this.hallmark = 0,
+    this.stonePerGram = 0,
+    this.rate = 0,
+  });
+
+  static num _r3(num v) => (v * 1000).round() / 1000;
+  static num _r2(num v) => (v * 100).round() / 100;
+
+  num get netWeight => _r3(grams - stoneWeight < 0 ? 0 : grams - stoneWeight);
+  num get vaWeight => _r3(netWeight * vaPercent / 100);
+  num get weightWithVa => _r3(netWeight + vaWeight);
+  num get metalValue => _r2(weightWithVa * rate);
+  num get makingCharge => _r2(netWeight * mcPerGram);
+  num get stoneValue => _r2(stoneWeight * stonePerGram);
+  num get total => _r2(metalValue + makingCharge + hallmark + stoneValue);
+  String get rateKey => metal == 'Gold' ? 'Gold $purity' : metal;
+
+  /// Why this line cannot be saved, or null.
+  String? get problem {
+    final who = name.trim().isEmpty ? 'A product' : name.trim();
+    if (!metals.contains(metal)) return '$who: pick gold, silver or platinum.';
+    if (metal == 'Gold' && !goldPurities.contains(purity)) return '$who: pick the gold purity.';
+    if (name.trim().isEmpty) return 'Write the name of each jewellery (chain, ring ...).';
+    if (design.trim().isEmpty) return '$who: write the design name.';
+    if (grams <= 0) return '$who: write the grams.';
+    if (stoneWeight < 0) return '$who: the stone weight cannot be below zero.';
+    if (stoneWeight >= grams) return '$who: the stone weight must be less than the grams.';
+    if (vaPercent < 0 || vaPercent > 100) return '$who: VA must be between 0 and 100 %.';
+    if (mcPerGram < 0 || hallmark < 0 || stonePerGram < 0) return '$who: amounts cannot be below zero.';
+    if (stonePerGram > 0 && stoneWeight == 0) return '$who: write the stone weight for the stone rate.';
+    if (rate <= 0) return "$who: today's ${rateKey.toLowerCase()} rate is missing.";
+    return null;
+  }
+
+  BillLine copyWith({
+    String? metal,
+    String? purity,
+    String? name,
+    String? design,
+    num? grams,
+    num? stoneWeight,
+    num? vaPercent,
+    num? mcPerGram,
+    num? hallmark,
+    num? stonePerGram,
+    num? rate,
+  }) =>
+      BillLine(
+        id: id,
+        itemId: itemId,
+        metal: metal ?? this.metal,
+        purity: purity ?? this.purity,
+        name: name ?? this.name,
+        design: design ?? this.design,
+        grams: grams ?? this.grams,
+        stoneWeight: stoneWeight ?? this.stoneWeight,
+        vaPercent: vaPercent ?? this.vaPercent,
+        mcPerGram: mcPerGram ?? this.mcPerGram,
+        hallmark: hallmark ?? this.hallmark,
+        stonePerGram: stonePerGram ?? this.stonePerGram,
+        rate: rate ?? this.rate,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'itemId': itemId,
+        'metal': metal,
+        'purity': purity,
+        'name': name,
+        'design': design,
+        'grams': grams,
+        'stoneWeight': stoneWeight,
+        'vaPercent': vaPercent,
+        'mcPerGram': mcPerGram,
+        'hallmark': hallmark,
+        'stonePerGram': stonePerGram,
+        'rate': rate,
+        // The worked-out values, for anyone reading the saved record.
+        'netWeight': netWeight,
+        'weightWithVa': weightWithVa,
+        'metalValue': metalValue,
+        'makingCharge': makingCharge,
+        'stoneValue': stoneValue,
+        'total': total,
+      };
+
+  factory BillLine.fromMap(Map m) => BillLine(
+        id: _s(m['id']),
+        itemId: _s(m['itemId']),
+        metal: _s(m['metal']).isEmpty ? 'Gold' : _s(m['metal']),
+        purity: _s(m['purity']).isEmpty ? '22K' : _s(m['purity']),
+        name: _s(m['name']),
+        design: _s(m['design']),
+        grams: _n(m['grams']),
+        stoneWeight: _n(m['stoneWeight']),
+        vaPercent: _n(m['vaPercent']),
+        mcPerGram: _n(m['mcPerGram']),
+        hallmark: _n(m['hallmark']),
+        stonePerGram: _n(m['stonePerGram']),
+        rate: _n(m['rate']),
+      );
+}
+
+/// A payment made to the vendor against a bill, with its proof.
+class BillPayment {
+  static const modes = ['Bank transfer', 'UPI', 'Cheque', 'Cash'];
+
+  final String id;
+  final num amount;
+  final DateTime paidOn;
+  final String mode;
+  final String reference;
+  final List<String> proofIds;
+  final String byId;
+  final String byName;
+  final DateTime at;
+
+  const BillPayment({
+    required this.id,
+    required this.amount,
+    required this.paidOn,
+    required this.mode,
+    this.reference = '',
+    this.proofIds = const [],
+    required this.byId,
+    this.byName = '',
+    required this.at,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'amount': amount,
+        'paidOn': paidOn.toIso8601String(),
+        'mode': mode,
+        'reference': reference,
+        'proofIds': proofIds,
+        'byId': byId,
+        'byName': byName,
+        'at': at.toIso8601String(),
+      };
+
+  factory BillPayment.fromMap(Map m) => BillPayment(
+        id: _s(m['id']),
+        amount: _n(m['amount']),
+        paidOn: _d(m['paidOn']) ?? DateTime.now(),
+        mode: _s(m['mode']),
+        reference: _s(m['reference']),
+        proofIds: _ls(m['proofIds']),
+        byId: _s(m['byId']),
+        byName: _s(m['byName']),
+        at: _d(m['at']) ?? DateTime.now(),
+      );
+}
+
+/// A purchase bill for one finished parcel ("Bill Update"): entered by the
+/// Purchase Department (or Accounts), verified by Accounts (green), then
+/// payable until it is paid with proof. Seen only by the Purchase
+/// Department, Accounts and the CEO.
+class PurchaseBill {
+  /// entered (waiting for Accounts) · sentBack (Accounts found a problem) ·
+  /// verified (green: payable) · paid (closed).
+  static const statuses = ['entered', 'sentBack', 'verified', 'paid'];
+  static const statusText = {
+    'entered': 'Waiting for Accounts',
+    'sentBack': 'Sent back to Purchase',
+    'verified': 'Verified · payable',
+    'paid': 'Paid · closed',
+  };
+
+  /// What a bill can be for: the handover's kinds of order, and MN Jewel
+  /// Park's own stock.
+  static const orderTypes = InwardHandover.orderTypes;
+
+  static String idFor(String inwardId) => 'BILL-$inwardId';
+
+  final String id;
+  final String inwardId;
+  final String billNo;
+  final DateTime billDate;
+  final String vendorId;
+  final String vendorName;
+  final String vendorGst;
+  final DateTime deliveryDate;
+  final String orderType;
+  final String hsn;
+  final List<BillLine> lines;
+  final List<String> photoIds;
+
+  /// The IBJA date and session of the rates used.
+  final DateTime? rateDate;
+  final String rateSource;
+  final String status;
+
+  /// Accounts' note: why it was sent back, or a note when verifying.
+  final String accountsRemarks;
+  final String accountsById;
+  final String accountsByName;
+  final DateTime? accountsAt;
+  final List<BillPayment> payments;
+  final String createdBy;
+  final String createdByName;
+  final DateTime createdAt;
+  final DateTime? updatedAt;
+
+  const PurchaseBill({
+    required this.id,
+    required this.inwardId,
+    required this.billNo,
+    required this.billDate,
+    required this.vendorId,
+    required this.vendorName,
+    this.vendorGst = '',
+    required this.deliveryDate,
+    required this.orderType,
+    required this.hsn,
+    this.lines = const [],
+    this.photoIds = const [],
+    this.rateDate,
+    this.rateSource = '',
+    this.status = 'entered',
+    this.accountsRemarks = '',
+    this.accountsById = '',
+    this.accountsByName = '',
+    this.accountsAt,
+    this.payments = const [],
+    required this.createdBy,
+    required this.createdByName,
+    required this.createdAt,
+    this.updatedAt,
+  });
+
+  static num _r2(num v) => (v * 100).round() / 100;
+
+  num get amount => _r2(lines.fold<num>(0, (s, l) => s + l.total));
+  num get paid => _r2(payments.fold<num>(0, (s, p) => s + p.amount));
+  num get balance => _r2(amount - paid);
+  num get grossWeight => lines.fold<num>(0, (s, l) => s + l.grams);
+  num get netWeight => lines.fold<num>(0, (s, l) => s + l.netWeight);
+  String get supplier => vendorName;
+
+  bool get isVerified => status == 'verified' || status == 'paid';
+  bool get isPaid => status == 'paid';
+  bool get isPayable => status == 'verified';
+
+  /// Verified by Accounts (or paid): counts as updated.
+  bool get isUpdated => isVerified;
+  String get statusLabel => statusText[status] ?? status;
+
+  PurchaseBill copyWith({
+    String? billNo,
+    DateTime? billDate,
+    String? vendorId,
+    String? vendorName,
+    String? vendorGst,
+    DateTime? deliveryDate,
+    String? orderType,
+    String? hsn,
+    List<BillLine>? lines,
+    List<String>? photoIds,
+    DateTime? rateDate,
+    String? rateSource,
+    String? status,
+    String? accountsRemarks,
+    String? accountsById,
+    String? accountsByName,
+    DateTime? accountsAt,
+    List<BillPayment>? payments,
+    DateTime? updatedAt,
+  }) =>
+      PurchaseBill(
+        id: id,
+        inwardId: inwardId,
+        billNo: billNo ?? this.billNo,
+        billDate: billDate ?? this.billDate,
+        vendorId: vendorId ?? this.vendorId,
+        vendorName: vendorName ?? this.vendorName,
+        vendorGst: vendorGst ?? this.vendorGst,
+        deliveryDate: deliveryDate ?? this.deliveryDate,
+        orderType: orderType ?? this.orderType,
+        hsn: hsn ?? this.hsn,
+        lines: lines ?? this.lines,
+        photoIds: photoIds ?? this.photoIds,
+        rateDate: rateDate ?? this.rateDate,
+        rateSource: rateSource ?? this.rateSource,
+        status: status ?? this.status,
+        accountsRemarks: accountsRemarks ?? this.accountsRemarks,
+        accountsById: accountsById ?? this.accountsById,
+        accountsByName: accountsByName ?? this.accountsByName,
+        accountsAt: accountsAt ?? this.accountsAt,
+        payments: payments ?? this.payments,
+        createdBy: createdBy,
+        createdByName: createdByName,
+        createdAt: createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'inwardId': inwardId,
+        'billNo': billNo,
+        'billDate': billDate.toIso8601String(),
+        'vendorId': vendorId,
+        'vendorName': vendorName,
+        'vendorGst': vendorGst,
+        'deliveryDate': deliveryDate.toIso8601String(),
+        'orderType': orderType,
+        'hsn': hsn,
+        'lines': [for (final l in lines) l.toMap()],
+        'photoIds': photoIds,
+        'rateDate': _iso(rateDate),
+        'rateSource': rateSource,
+        'status': status,
+        'accountsRemarks': accountsRemarks,
+        'accountsById': accountsById,
+        'accountsByName': accountsByName,
+        'accountsAt': _iso(accountsAt),
+        'payments': [for (final p in payments) p.toMap()],
+        'amount': amount,
+        'paid': paid,
+        'balance': balance,
+        'createdBy': createdBy,
+        'createdByName': createdByName,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': _iso(updatedAt),
+      };
+
+  factory PurchaseBill.fromMap(Map m) => PurchaseBill(
+        id: _s(m['id']),
+        inwardId: _s(m['inwardId']),
+        billNo: _s(m['billNo']),
+        billDate: _d(m['billDate']) ?? DateTime.now(),
+        vendorId: _s(m['vendorId']),
+        vendorName: _s(m['vendorName']),
+        vendorGst: _s(m['vendorGst']),
+        deliveryDate: _d(m['deliveryDate']) ?? DateTime.now(),
+        orderType: _s(m['orderType']),
+        hsn: _s(m['hsn']),
+        lines: [for (final l in (m['lines'] as List?) ?? const []) if (l is Map) BillLine.fromMap(l)],
+        photoIds: _ls(m['photoIds']),
+        rateDate: _d(m['rateDate']),
+        rateSource: _s(m['rateSource']),
+        status: statuses.contains(_s(m['status'])) ? _s(m['status']) : 'entered',
+        accountsRemarks: _s(m['accountsRemarks']),
+        accountsById: _s(m['accountsById']),
+        accountsByName: _s(m['accountsByName']),
+        accountsAt: _d(m['accountsAt']),
+        payments: [for (final p in (m['payments'] as List?) ?? const []) if (p is Map) BillPayment.fromMap(p)],
+        createdBy: _s(m['createdBy']),
+        createdByName: _s(m['createdByName']),
+        createdAt: _d(m['createdAt']) ?? DateTime.now(),
+        updatedAt: _d(m['updatedAt']),
       );
 }
 

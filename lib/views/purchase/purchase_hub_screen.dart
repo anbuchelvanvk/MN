@@ -10,6 +10,7 @@ import '../../models/purchase_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../konar_hub/instant_sale_widgets.dart';
 import '../shell/role_hub_widgets.dart';
+import 'bill_screens.dart';
 import 'inward_screens.dart';
 import 'purchase_widgets.dart';
 
@@ -35,7 +36,9 @@ class PurchaseHubScreen extends StatelessWidget {
     final open = s.followUps.where((f) => f.isOpen).length;
     void go(Widget w) => openHubScreen(context, w);
     Widget? target(String key) => switch (key) {
-          'bills' => const PurchaseBillsScreen(),
+          'billsToEnter' || 'billsBack' => const BillsScreen(tab: 'enter'),
+          'billsToVerify' => const BillsScreen(tab: 'accounts'),
+          'billsPayable' => const BillsScreen(tab: 'payable'),
           'stockDue' || 'stockLate' => const StockOrdersScreen(),
           'followLate' || 'followDue' => const FollowUpsScreen(),
           'ceoReturns' || 'ceoWeights' || 'ceoReceipts' => const InwardListScreen(stage: 'ceo'),
@@ -140,8 +143,10 @@ class PurchaseHubScreen extends StatelessWidget {
           HubToolGrid(tools: [
             HubTool(Icons.move_to_inbox_rounded, 'Product Inward', '${s.inwards.where((p) => p.isOpen).length} open',
                 const Color(0xFF2563EB), () => go(const InwardListScreen())),
-            HubTool(Icons.receipt_long_rounded, 'Bills Update', '${s.bills.where((b) => !b.isUpdated).length} to update',
-                const Color(0xFF7C3AED), () => go(const PurchaseBillsScreen())),
+            if (s.canSeeBills)
+              HubTool(Icons.receipt_long_rounded, 'Bill Update',
+                  '${s.billableParcels.length + s.billsIn('entered').length} waiting · ${s.payables.length} payable',
+                  const Color(0xFF7C3AED), () => go(const BillsScreen())),
             HubTool(Icons.local_shipping_rounded, 'Stock Order',
                 '${s.stockOrders.where((o) => o.isOpen).length} on the way', const Color(0xFF0F766E),
                 () => go(const StockOrdersScreen()),
@@ -154,228 +159,8 @@ class PurchaseHubScreen extends StatelessWidget {
           Text('Flow: parcel arrival (photo, who delivered it) → docket & bill → unboxing video in front of two staff → '
               'product photo, weight & weight proof → QC (hallmark, design, damage; returns approved by the CEO) → '
               'tagging (weight checked again) → handed over for an against / Vadivam / counter order → staff confirm → '
-              'Floor Incharge confirms it reached the departments.', style: kitBody(12)),
-        ],
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------------- bills ---
-
-class PurchaseBillsScreen extends StatelessWidget {
-  const PurchaseBillsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final eco = context.watch<EcosystemProvider>();
-    final s = eco.purchase;
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'Bills Update', subtitle: 'Supplier bills'),
-      floatingActionButton: s.canWork
-          ? FloatingActionButton.extended(
-              key: const Key('bill_new'),
-              onPressed: () => openHubScreen(context, const AddPurchaseBillScreen()),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add bill'),
-            )
-          : null,
-      body: ListView(
-        key: const Key('bill_list'),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-        children: [
-          if (s.bills.isEmpty)
-            const KitEmptyState(icon: Icons.receipt_long_outlined, title: 'No bills yet', message: 'Add each supplier bill.'),
-          for (final b in s.bills) ...[
-            KitCard(
-              key: Key('bill_card_${b.id}'),
-              padding: const EdgeInsets.all(14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text('${b.supplier} · bill ${b.billNo}', style: kitTitle(14.5))),
-                  KitPill(b.status, pStageColor(b.status)),
-                ]),
-                const SizedBox(height: 4),
-                Text(
-                  '${pDate(b.billDate)} · ${pRupees(b.amount)}'
-                  '${b.qty > 0 ? ' · ${b.qty} pc' : ''}${b.grossWeight > 0 ? ' · gross ${pGrams(b.grossWeight)}' : ''}'
-                  '${b.netWeight > 0 ? ' · net ${pGrams(b.netWeight)}' : ''}',
-                  style: kitBody(12.5),
-                ),
-                if (b.accountsRemarks.isNotEmpty) Text('Accounts: ${b.accountsRemarks}', style: kitBody(12.5)),
-                const SizedBox(height: 8),
-                PPhotoStrip(b.photoIds, size: 56),
-                const SizedBox(height: 4),
-                Wrap(spacing: 8, children: [
-                  if (s.canWork && b.accountsStatus != 'approved' && !b.verified)
-                    FilledButton(
-                      key: Key('bill_verify_${b.id}'),
-                      onPressed: () => pDone(context, s.verifyBill(b.id, true), ok: 'Verified. Sent to accounts.'),
-                      child: const Text('Bill verified'),
-                    ),
-                  if (s.canApprove && b.verified && b.accountsStatus == 'pending') ...[
-                    FilledButton(
-                      key: Key('bill_approve_${b.id}'),
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.ragGreen),
-                      onPressed: () => pDone(context, s.billAccounts(b.id, approve: true), ok: 'Approved.'),
-                      child: const Text('Approve'),
-                    ),
-                    OutlinedButton(
-                      key: Key('bill_reject_${b.id}'),
-                      onPressed: () async {
-                        final t = await pAsk(context, 'Why is it not approved?', go: 'Not approved');
-                        if (t != null && context.mounted) pDone(context, s.billAccounts(b.id, approve: false, remarks: t));
-                      },
-                      child: const Text('Not approved'),
-                    ),
-                  ],
-                ]),
-              ]),
-            ),
-            const SizedBox(height: 10),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class AddPurchaseBillScreen extends StatefulWidget {
-  const AddPurchaseBillScreen({super.key});
-
-  @override
-  State<AddPurchaseBillScreen> createState() => _AddPurchaseBillScreenState();
-}
-
-class _AddPurchaseBillScreenState extends State<AddPurchaseBillScreen> {
-  final _supplier = TextEditingController();
-  final _bill = TextEditingController();
-  final _qty = TextEditingController();
-  final _gross = TextEditingController();
-  final _net = TextEditingController();
-  final _amount = TextEditingController();
-  DateTime _date = DateTime.now();
-  List<Uint8List> _photos = [];
-  String _inward = '';
-
-  @override
-  void dispose() {
-    for (final c in [_supplier, _bill, _qty, _gross, _net, _amount]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  /// Fills the bill from a parcel already received.
-  void _fromParcel(PurchaseInward p) => setState(() {
-        _inward = p.id;
-        if (p.isCompany && _supplier.text.trim().isEmpty) _supplier.text = p.companyName;
-        _bill.text = p.billNo;
-        _date = p.arrivedAt;
-        _qty.text = '${p.pieces}';
-        _gross.text = p.grossWeight.toStringAsFixed(3);
-        _net.text = p.netWeight.toStringAsFixed(3);
-      });
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<EcosystemProvider>().purchase;
-    final billed = s.bills.map((b) => b.inwardId).toSet();
-    final parcels = s.inwards.where((p) => p.items.isNotEmpty && !billed.contains(p.id)).toList();
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'Add bill', subtitle: 'Bills Update'),
-      body: ListView(
-        key: const Key('bill_form'),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-        children: [
-          if (parcels.isNotEmpty)
-            pQ(
-              'From a parcel (fills the bill in)',
-              DropdownButtonFormField<String>(
-                key: const Key('bill_parcel'),
-                value: _inward.isEmpty ? null : _inward,
-                isExpanded: true,
-                decoration: pBox('Pick a parcel'),
-                items: [for (final p in parcels) DropdownMenuItem(value: p.id, child: Text('${p.title} · ${pDate(p.arrivedAt)}'))],
-                onChanged: (v) => _fromParcel(parcels.firstWhere((p) => p.id == v)),
-              ),
-            ),
-          SalePhotoSection(
-            title: 'Bill photo',
-            keyPrefix: 'bill_photo',
-            photos: _photos,
-            min: 1,
-            max: 6,
-            onChanged: (v) => setState(() => _photos = v),
-          ),
-          const SizedBox(height: 14),
-          pQ('Supplier name', TextField(key: const Key('bill_supplier'), controller: _supplier, decoration: pBox('Supplier'))),
-          pQ('Bill number', TextField(key: const Key('bill_no'), controller: _bill, decoration: pBox('e.g. 1452'))),
-          pQ('Bill date', PDateField('bill_date', _date, (d) => setState(() => _date = d), last: DateTime.now())),
-          Row(children: [
-            Expanded(
-              child: pQ('Quantity', TextField(
-                key: const Key('bill_qty'),
-                controller: _qty,
-                keyboardType: TextInputType.number,
-                inputFormatters: pInts,
-                decoration: pBox('pcs'),
-              )),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: pQ('Amount', TextField(
-                key: const Key('bill_amount'),
-                controller: _amount,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: pNums,
-                decoration: pBox('0', prefix: '₹ '),
-              )),
-            ),
-          ]),
-          Row(children: [
-            Expanded(
-              child: pQ('Gross weight', TextField(
-                key: const Key('bill_gross'),
-                controller: _gross,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: pNums,
-                decoration: pBox('0.000', suffix: 'g'),
-              )),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: pQ('Net weight', TextField(
-                key: const Key('bill_net'),
-                controller: _net,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: pNums,
-                decoration: pBox('0.000', suffix: 'g'),
-              )),
-            ),
-          ]),
-          const SizedBox(height: 6),
-          FilledButton.icon(
-            key: const Key('bill_save'),
-            onPressed: () {
-              final err = s.addBill(
-                supplier: _supplier.text,
-                billNo: _bill.text,
-                billDate: _date,
-                photos: _photos,
-                qty: pNum(_qty).toInt(),
-                grossWeight: pNum(_gross),
-                netWeight: pNum(_net),
-                amount: pNum(_amount),
-                inwardId: _inward,
-              );
-              if (pDone(context, err, ok: 'Bill saved. Verify it to send it to accounts.')) Navigator.pop(context);
-            },
-            icon: const Icon(Icons.check_rounded),
-            label: const Text('Save bill'),
-          ),
+              'Floor Incharge confirms it reached the departments → Bill Update (vendor, HSN, each product priced on '
+              "today's IBJA rate) → Accounts verify (green) → payable → paid with proof.", style: kitBody(12)),
         ],
       ),
     );

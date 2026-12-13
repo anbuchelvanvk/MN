@@ -68,26 +68,7 @@ void main() {
     expect(eco.purchase.canProcess, isFalse);
   });
 
-  test('Bills Update: add, verify, accounts approve; duplicates refused', () async {
-    final eco = await staff();
-    as(eco, '17');
-    final s = eco.purchase;
-    expect(s.addBill(supplier: 'SGJ', billNo: '1452', billDate: DateTime.now(), photos: [], amount: 100), 'Add a photo of the bill.');
-    expect(s.addBill(supplier: 'SGJ', billNo: '1452', billDate: DateTime.now(), photos: [px], amount: 0), 'Write the purchase amount.');
-    expect(s.addBill(supplier: 'SGJ', billNo: '1452', billDate: DateTime.now(), photos: [px], amount: 152000, qty: 3, grossWeight: 12, netWeight: 11.9), isNull);
-    expect(s.addBill(supplier: 'sgj', billNo: '1452', billDate: DateTime.now(), photos: [px], amount: 1), contains('already added'));
-    final b = s.bills.single;
-    expect(b.status, 'Waiting for verification');
-    as(eco, '7');
-    expect(s.billAccounts(b.id, approve: true), 'The purchase team has not verified it yet.');
-    as(eco, '17');
-    expect(s.verifyBill(b.id, true), isNull);
-    expect(s.bill(b.id)!.status, 'Waiting for accounts');
-    as(eco, '7');
-    expect(s.billAccounts(b.id, approve: true), isNull);
-    expect(s.bill(b.id)!.isUpdated, isTrue);
-    expect(s.alerts.where((a) => a.$1 == 'bills'), isEmpty);
-  });
+  // Bill Update (bills, vendors, verification, payments): test/v189_bill_update_test.dart.
 
   test('Stock Order: due soon and overdue alerts; received closes it', () async {
     final eco = await staff();
@@ -138,25 +119,24 @@ void main() {
     final month = DateTime(DateTime.now().year, DateTime.now().month);
     expect(s.compliance(month).score, isNull, reason: 'nothing yet');
     final id = parcel(eco);
-    s.addItem(id, name: 'Stud', metal: 'Gold', grossWeight: 2, netWeight: 1.9, photos: [px], weightProof: [px]);
+    s.addItem(id, name: 'Stud', metalGrams: {'Gold': 2}, grossWeight: 2, netWeight: 1.9, photos: [px], weightProof: [px]);
     s.finishProducts(id);
     final item = s.inward(id)!.items.single.id;
     expect(s.submitQc(id, item, hallmark: 'yes', design: 'yes', damage: 'no'), isNull);
     expect(s.inward(id)!.stageAt.keys, containsAll(['docket', 'unboxing', 'products', 'qc', 'tagging']));
     expect(PurchaseInward.fromMap(s.inward(id)!.toMap()).qcDoneAt, isNotNull, reason: 'saved and read back');
-    s.addBill(supplier: 'SGJ', billNo: '9', billDate: DateTime.now(), photos: [px], amount: 5000);
 
     var c = s.compliance(month);
     Map<String, (int, int)> lines() => {for (final l in c.lines) l.key: (l.done, l.total)};
     expect(lines()['moving'], (1, 1));
     expect(lines()['qc'], (1, 1));
     expect(lines()['unboxing'], (1, 1));
-    expect(lines()['bills'], (0, 1));
+    expect(lines()['bills'], (0, 0), reason: 'no bill until the parcel is completed');
     expect(lines().containsKey('accounts'), isFalse, reason: 'accounts no longer approve parcels');
-    expect(c.score, closeTo(3 / 4, 1e-9));
+    expect(c.score, 1.0);
     expect(c.parcels, 1);
     expect(c.selected, 1);
-    expect(c.billAmount, 5000);
+    expect(c.billAmount, 0);
 
     // Four days on, the parcel still sits in tagging: no longer "moving on".
     c = s.compliance(month, now: DateTime.now().add(const Duration(days: 4)));

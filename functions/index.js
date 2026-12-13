@@ -340,3 +340,7 @@ exports.salePhotosToDrive = require('./sale_photos').salePhotosToDrive;
 // Purchase Department parcel photos and unboxing videos to its Drive folder.
 exports.purchasePhotosToDrive = require('./purchase_media').purchasePhotosToDrive;
 exports.purchaseVideoSession = require('./purchase_media').purchaseVideoSession;
+
+// Daily IBJA gold / silver / platinum rates for purchase bills.
+exports.metalRatesDaily = require('./metal_rates').metalRatesDaily;
+exports.refreshMetalRates = require('./metal_rates').refreshMetalRates;
