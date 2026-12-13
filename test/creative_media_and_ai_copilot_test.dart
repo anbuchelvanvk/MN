@@ -116,8 +116,8 @@ void main() {
       expect(find.textContaining('Photoshoots and reels'), findsOneWidget);
 
       // Verify Metrics starting at 0
-      expect(find.text('Total Drafts'), findsOneWidget);
-      expect(find.text('Pending Review'), findsOneWidget);
+      expect(find.text('Total'), findsOneWidget);
+      expect(find.text('Pending'), findsOneWidget);
       expect(find.text('Revisions'), findsOneWidget);
 
       // Verify Empty State when zero mock data is present
@@ -125,6 +125,48 @@ void main() {
 
       // Verify Floating Action Button
       expect(find.text('Submit Media Draft'), findsOneWidget);
+    });
+
+    testWidgets('on a narrow phone the creator and platforms fit the card; no empty Drive box', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3.0; // 360 wide
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      final eco = EcosystemProvider();
+      await tester.runAsync(() => eco.loginWithFirebase(email: 'praveenkumarotm@mnj.com', password: 'x'));
+      await tester.runAsync(() => eco.submitCreativeMediaAsset(
+            title: 'Restock Silver haram',
+            description: 'From the connected to-do',
+            category: 'Reel',
+            collectionTag: 'Daily Wear',
+            driveUrl: '',
+            captionDraft: '',
+            targetChannels: ['Instagram', 'WhatsApp', 'Website', 'Facebook'],
+          ));
+      final id = eco.mediaAssets.first.id;
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.2)),
+            child: child!,
+          ),
+          home: ChangeNotifierProvider<EcosystemProvider>.value(
+            value: eco,
+            child: const CreativeMediaReviewBoardScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'nothing runs off the screen');
+      final card = tester.getRect(find.byKey(Key('media_creator_$id')));
+      final chips = find.descendant(of: find.byKey(Key('media_channels_$id')), matching: find.byType(Text));
+      expect(chips, findsNWidgets(4));
+      for (final e in chips.evaluate()) {
+        expect(tester.getRect(find.byWidget(e.widget)).right, lessThanOrEqualTo(card.right + 0.5));
+      }
+      expect(find.textContaining('Google Drive:'), findsNothing);
     });
   });
 }
