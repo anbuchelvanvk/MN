@@ -146,7 +146,7 @@ void main() {
     expect(s.recordUnboxing(id!, witnessIds: ['6', '90'], videoFileId: 'F', videoUrl: 'u'), 'Save the docket and bill step first.');
     expect(s.saveDocket(id!, docketNo: 'PC 88', billNo: 'V-12'), isNull);
     expect(s.inward(id!)!.stage, 'unboxing');
-    expect(s.addItem(id!, name: 'Ring', metal: 'Gold', grossWeight: 2, netWeight: 2, photos: [px], weightProof: [px]),
+    expect(s.addItem(id!, name: 'Ring', metalGrams: {'Gold': 2}, grossWeight: 2, netWeight: 2, photos: [px], weightProof: [px]),
         'Record the unboxing video first.');
     expect(s.recordUnboxing(id!, witnessIds: ['6'], videoFileId: 'F', videoUrl: 'u'), 'Pick the two staff who were there.');
     expect(s.recordUnboxing(id!, witnessIds: ['17', '6'], videoFileId: 'F', videoUrl: 'u'),
@@ -155,15 +155,15 @@ void main() {
     expect(s.recordUnboxing(id!, witnessIds: ['6', '90'], videoFileId: 'F', videoUrl: 'https://drive.google.com/file/d/F/view'),
         isNull);
     expect(s.inward(id!)!.witnessNames, hasLength(2));
-    expect(s.addItem(id!, name: 'Ring', metal: 'Gold', grossWeight: 2, netWeight: 2, photos: [px], weightProof: const []),
+    expect(s.addItem(id!, name: 'Ring', metalGrams: {'Gold': 2}, grossWeight: 2, netWeight: 2, photos: [px], weightProof: const []),
         'Take a photo of the weight on the scale.');
-    expect(s.addItem(id!, name: 'Ring', metal: 'Gold', grossWeight: 2, netWeight: 2.5, photos: [px], weightProof: [px]),
+    expect(s.addItem(id!, name: 'Ring', metalGrams: {'Gold': 2}, grossWeight: 2, netWeight: 2.5, photos: [px], weightProof: [px]),
         'The net weight cannot be more than the gross weight.');
-    expect(s.addItem(id!, name: 'Ring', metal: 'Gold', grossWeight: 2, netWeight: 1.8, photos: [px], weightProof: [px]), isNull);
+    expect(s.addItem(id!, name: 'Ring', metalGrams: {'Gold': 2}, grossWeight: 2, netWeight: 1.8, photos: [px], weightProof: [px]), isNull);
     expect(s.inward(id!)!.stage, 'products');
     expect(s.finishProducts(id!), isNull);
     expect(s.inward(id!)!.stage, 'qc');
-    expect(s.addItem(id!, name: 'Late', metal: 'Gold', grossWeight: 1, netWeight: 1, photos: [px], weightProof: [px]),
+    expect(s.addItem(id!, name: 'Late', metalGrams: {'Gold': 1}, grossWeight: 1, netWeight: 1, photos: [px], weightProof: [px]),
         'The products are with QC already.');
     final item = s.inward(id!)!.items.single;
     expect(item.id, '${id}_P1');
@@ -174,7 +174,7 @@ void main() {
     final s = eco.purchase;
     final id = unboxed(eco);
     for (final (n, g) in [('Chain', 10.5), ('Ring', 2.0), ('Bangle', 15.0)]) {
-      expect(s.addItem(id, name: n, metal: 'Gold', grossWeight: g, netWeight: g - 0.2, photos: [px], weightProof: [px]), isNull);
+      expect(s.addItem(id, name: n, metalGrams: {'Gold': g}, grossWeight: g, netWeight: g - 0.2, photos: [px], weightProof: [px]), isNull);
     }
     s.finishProducts(id);
     String it(int n) => '${id}_P$n';
@@ -273,7 +273,7 @@ void main() {
     final eco = await setup();
     final s = eco.purchase;
     final id = unboxed(eco);
-    s.addItem(id, name: 'Ring', metal: 'Silver', grossWeight: 3, netWeight: 3, photos: [px], weightProof: [px]);
+    s.addItem(id, name: 'Ring', metalGrams: {'Silver': 3}, grossWeight: 3, netWeight: 3, photos: [px], weightProof: [px]);
     s.finishProducts(id);
     final it = '${id}_P1';
     s.submitQc(id, it, hallmark: 'yes', design: 'no', damage: 'no', remarks: 'Wrong design', proof: [px]);
@@ -290,7 +290,7 @@ void main() {
     final eco = await setup();
     final s = eco.purchase;
     final id = unboxed(eco);
-    s.addItem(id, name: 'Ring', metal: 'Gold', grossWeight: 3, netWeight: 3, photos: [px], weightProof: [px]);
+    s.addItem(id, name: 'Ring', metalGrams: {'Gold': 3}, grossWeight: 3, netWeight: 3, photos: [px], weightProof: [px]);
     s.finishProducts(id);
     final it = '${id}_P1';
     s.submitQc(id, it, hallmark: 'yes', design: 'yes', damage: 'yes', remarks: 'Tiny scratch', proof: [px]);
@@ -308,7 +308,7 @@ void main() {
     final ask = eco.companyNotifications.firstWhere((n) => n.title.contains('has granted permission'));
     expect(NoticeLinks.of(ask, eco)!.target, 'purchase_collect');
     final id = unboxed(eco);
-    s.addItem(id, name: 'Ring', metal: 'Gold', grossWeight: 3, netWeight: 3, photos: [px], weightProof: [px]);
+    s.addItem(id, name: 'Ring', metalGrams: {'Gold': 3}, grossWeight: 3, netWeight: 3, photos: [px], weightProof: [px]);
     s.finishProducts(id);
     s.submitQc(id, '${id}_P1', hallmark: 'yes', design: 'no', damage: 'no', remarks: 'x', proof: [px]);
     final ret = eco.companyNotifications.firstWhere((n) => n.title.startsWith('↩️ Return Shipment'));
@@ -443,7 +443,7 @@ void main() {
     expect(find.byKey(const Key('unboxing_open')), findsOneWidget);
 
     // A product (store), then QC on its screen.
-    s.addItem(id!, name: 'Gold stud', metal: 'Gold', grossWeight: 2, netWeight: 1.9, photos: [px], weightProof: [px]);
+    s.addItem(id!, name: 'Gold stud', metalGrams: {'Gold': 2}, grossWeight: 2, netWeight: 1.9, photos: [px], weightProof: [px]);
     await tester.pumpAndSettle();
     await tap(find.byKey(const Key('products_done')));
     final item = '${id}_P1';

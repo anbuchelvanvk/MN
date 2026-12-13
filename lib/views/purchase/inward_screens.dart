@@ -1110,11 +1110,14 @@ class _AddProductScreenState extends State<AddProductScreen> {
   final _qty = TextEditingController(text: '1');
   List<Uint8List> _photos = [];
   List<Uint8List> _proof = [];
-  String _metal = 'Gold';
+
+  /// Gold, silver or both, each with its own grams.
+  final Set<String> _metals = {};
+  final _grams = {for (final m in InwardItem.splitMetals) m: TextEditingController()};
 
   @override
   void dispose() {
-    for (final c in [_name, _gross, _net, _qty]) {
+    for (final c in [_name, _gross, _net, _qty, ..._grams.values]) {
       c.dispose();
     }
     super.dispose();
@@ -1124,7 +1127,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
     final err = context.read<EcosystemProvider>().purchase.addItem(
           widget.inwardId,
           name: _name.text,
-          metal: _metal,
+          metalGrams: {for (final m in InwardItem.splitMetals) if (_metals.contains(m)) m: pNum(_grams[m]!)},
           grossWeight: pNum(_gross),
           netWeight: pNum(_net),
           qty: pNum(_qty).toInt(),
@@ -1152,7 +1155,6 @@ class _AddProductScreenState extends State<AddProductScreen> {
             ),
             const SizedBox(height: 14),
             pQ('Product name', TextField(key: const Key('item_name'), controller: _name, decoration: pBox('e.g. Gold stud'))),
-            pQ('Metal', PChips('item_metal', InwardItem.metals, _metal, (v) => setState(() => _metal = v))),
             Row(children: [
               Expanded(
                 child: pQ(
@@ -1199,6 +1201,13 @@ class _AddProductScreenState extends State<AddProductScreen> {
               onChanged: (v) => setState(() => _proof = v),
             ),
             const SizedBox(height: 14),
+            _MetalSplit(
+              metals: _metals,
+              grams: _grams,
+              gross: _gross,
+              onChanged: () => setState(() {}),
+            ),
+            const SizedBox(height: 14),
             FilledButton.icon(
               key: const Key('item_save'),
               onPressed: () {
@@ -1219,6 +1228,10 @@ class _AddProductScreenState extends State<AddProductScreen> {
                     _qty.text = '1';
                     _photos = [];
                     _proof = [];
+                    _metals.clear();
+                    for (final c in _grams.values) {
+                      c.clear();
+                    }
                   });
                 }
               },
@@ -1228,6 +1241,85 @@ class _AddProductScreenState extends State<AddProductScreen> {
           ],
         ),
       );
+}
+
+/// Gold, silver or both (pick one or both), the grams of each; together
+/// they must be exactly the weight entered above.
+class _MetalSplit extends StatelessWidget {
+  final Set<String> metals;
+  final Map<String, TextEditingController> grams;
+  final TextEditingController gross;
+  final VoidCallback onChanged;
+  const _MetalSplit({required this.metals, required this.grams, required this.gross, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final weight = pNum(gross);
+    final total = metals.fold<num>(0, (s, m) => s + pNum(grams[m]!));
+    final ok = metals.isNotEmpty && weight > 0 && (total * 1000).round() == (weight * 1000).round();
+    return KitCard(
+      key: const Key('item_metal_split'),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Metal', style: kitTitle(15)),
+          const SizedBox(height: 2),
+          Text('Pick gold, silver or both, and write the grams of each.', style: kitBody(12.5)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, children: [
+            for (final m in InwardItem.splitMetals)
+              FilterChip(
+                key: Key('item_metal_$m'),
+                label: Text(m),
+                selected: metals.contains(m),
+                onSelected: (v) {
+                  if (v) {
+                    metals.add(m);
+                    // Only one metal: its grams are the whole weight.
+                    if (metals.length == 1 && grams[m]!.text.isEmpty && weight > 0) {
+                      grams[m]!.text = weight.toStringAsFixed(3);
+                    }
+                  } else {
+                    metals.remove(m);
+                    grams[m]!.clear();
+                  }
+                  onChanged();
+                },
+              ),
+          ]),
+          for (final m in InwardItem.splitMetals)
+            if (metals.contains(m))
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: TextField(
+                  key: Key('item_grams_$m'),
+                  controller: grams[m],
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: pNums,
+                  onChanged: (_) => onChanged(),
+                  decoration: pBox('$m grams', suffix: 'g'),
+                ),
+              ),
+          if (metals.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              key: const Key('item_metal_total'),
+              weight <= 0
+                  ? 'Write the gross weight above first.'
+                  : ok
+                      ? 'Together ${total.toStringAsFixed(3)} g: matches the weight.'
+                      : 'Together ${total.toStringAsFixed(3)} g of ${weight.toStringAsFixed(3)} g: must match exactly.',
+              style: kitBody(12.5).copyWith(
+                color: ok ? AppColors.ragGreen : AppColors.ragRed,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// QC for one product: hallmark, design, damage.

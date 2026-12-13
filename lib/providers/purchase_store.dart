@@ -36,19 +36,28 @@ class PurchaseStore extends ChangeNotifier {
   static const followUpsCol = 'purchase_followups';
   static const photosCol = 'purchase_photos';
   static const collectCol = 'purchase_collect_requests';
+  static const vendorsCol = 'purchase_vendors';
+  static const ratesCol = 'metal_rates';
+
+  /// Bill photos and payment proofs: kept apart from the parcel photos so
+  /// only the Purchase Department, Accounts and the CEO can open them.
+  static const billPhotosCol = 'purchase_bill_photos';
   static const settingsCol = 'app_settings';
   static const settingsId = 'purchase';
   static const maxPhotos = 6;
 
   List<PurchaseInward> _inwards = [];
   List<PurchaseBill> _bills = [];
+  List<PurchaseVendor> _vendors = [];
+  MetalRates _rates = MetalRates.none;
+  Map<String, dynamic>? _ratesLatest;
+  Map<String, dynamic>? _ratesManual;
   List<StockOrder> _stockOrders = [];
   List<PurchaseFollowUp> _followUps = [];
   List<CollectRequest> _requests = [];
   List<String> _floorInchargeIds = [];
 
   List<PurchaseInward> get inwards => List.unmodifiable(_inwards);
-  List<PurchaseBill> get bills => List.unmodifiable(_bills);
   List<StockOrder> get stockOrders => List.unmodifiable(_stockOrders);
   List<PurchaseFollowUp> get followUps => List.unmodifiable(_followUps);
 
@@ -130,6 +139,26 @@ class PurchaseStore extends ChangeNotifier {
       _bills = [for (final r in rows) PurchaseBill.fromMap(r)]..sort((a, b) => b.billDate.compareTo(a.billDate));
       notifyListeners();
     });
+    listen(vendorsCol, (rows) {
+      _vendors = [for (final r in rows) PurchaseVendor.fromMap(r)]
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      notifyListeners();
+    });
+    // Today's metal rates (the server keeps metal_rates/latest from IBJA).
+    void rates(String id, void Function(Map<String, dynamic>?) set) {
+      try {
+        _subs.add(_svc.streamDoc(ratesCol, id).listen((m) {
+          set(m);
+          _rates = MetalRates.fromMaps(_ratesLatest, _ratesManual);
+          notifyListeners();
+        }, onError: (e) => debugPrint('$ratesCol/$id stream note: $e')));
+      } catch (e) {
+        debugPrint('$ratesCol/$id stream error: $e');
+      }
+    }
+
+    rates('latest', (m) => _ratesLatest = m);
+    rates('manual', (m) => _ratesManual = m);
     listen(stockOrdersCol, (rows) {
       _stockOrders = [for (final r in rows) StockOrder.fromMap(r)]..sort((a, b) => a.expectedDate.compareTo(b.expectedDate));
       notifyListeners();
@@ -184,13 +213,14 @@ class PurchaseStore extends ChangeNotifier {
   /// Saves photos (already made small by the picker) and gives their ids.
   /// With [driveName] each also goes to the purchase Drive folder as
   /// "<driveName>.jpg", "<driveName>_2.jpg" ...
-  List<String> savePhotos(String ownerId, String kind, List<Uint8List> photos, {String? driveName}) {
+  List<String> savePhotos(String ownerId, String kind, List<Uint8List> photos,
+      {String? driveName, String col = photosCol}) {
     final ids = <String>[];
     for (var i = 0; i < photos.length; i++) {
       final pid = '${ownerId}_${kind}_${_now.millisecondsSinceEpoch}_${_seq++}';
       ids.add(pid);
       _svc.saveDoc(
-          photosCol,
+          col,
           pid,
           {
             'id': pid,
@@ -211,7 +241,8 @@ class PurchaseStore extends ChangeNotifier {
   }
 
   /// One saved photo's bytes, as it arrives.
-  Stream<Uint8List?> photo(String id) => _svc.streamDoc(photosCol, id).map((m) {
+  Stream<Uint8List?> photo(String id) =>
+      _svc.streamDoc(id.startsWith('BILL-') ? billPhotosCol : photosCol, id).map((m) {
         final d = '${m?['data'] ?? ''}';
         if (d.isEmpty) return null;
         try {
@@ -466,7 +497,7 @@ class PurchaseStore extends ChangeNotifier {
   String? addItem(
     String inwardId, {
     required String name,
-    required String metal,
+    required Map<String, num> metalGrams,
     required num grossWeight,
     required num netWeight,
     int qty = 1,
@@ -481,17 +512,33 @@ class PurchaseStore extends ChangeNotifier {
     if (photos.isEmpty) return 'Take a photo of the product.';
     if (weightProof.isEmpty) return 'Take a photo of the weight on the scale.';
     if (name.trim().isEmpty) return 'Write the product name.';
-    if (!InwardItem.metals.contains(metal)) return 'Pick the metal.';
     if (grossWeight <= 0) return 'Write the gross weight.';
     if (netWeight <= 0) return 'Write the net weight.';
     if (netWeight > grossWeight) return 'The net weight cannot be more than the gross weight.';
     if (qty <= 0) return 'Write how many.';
+    // Gold, silver or both: each picked metal's grams, together exactly the
+    // weight on the scale.
+    final split = {
+      for (final e in metalGrams.entries)
+        if (e.value > 0) e.key: e.value,
+    };
+    if (metalGrams.isEmpty) return 'Pick gold or silver and write its grams.';
+    if (metalGrams.keys.any((m) => !InwardItem.splitMetals.contains(m))) return 'Pick gold or silver.';
+    final zero = metalGrams.entries.where((e) => e.value <= 0).firstOrNull;
+    if (zero != null) return 'Write the grams of ${zero.key.toLowerCase()}.';
+    int mg(num g) => (g * 1000).round();
+    final total = split.values.fold<int>(0, (s, g) => s + mg(g));
+    if (total != mg(grossWeight)) {
+      return 'Gold and silver together must be exactly ${grossWeight.toStringAsFixed(3)} g '
+          '(the weight entered above); now ${(total / 1000).toStringAsFixed(3)} g.';
+    }
     final n = p.items.fold(0, (m, i) => i.n > m ? i.n : m) + 1;
     final item = InwardItem(
       id: '${inwardId}_P$n',
       n: n,
       name: name.trim(),
-      metal: metal,
+      metal: InwardItem.metalLabel(split),
+      metalGrams: split,
       grossWeight: grossWeight,
       netWeight: netWeight,
       qty: qty,
@@ -838,8 +885,45 @@ class PurchaseStore extends ChangeNotifier {
   List<PurchaseInward> get waitingForFloor => inStage('floor');
 
   // ---------------------------------------------------------- bills ---
+  //
+  // Bill Update: once a parcel is completed, its bill is entered (bill
+  // number from the docket step, bill date, vendor, delivery date, the kind
+  // of order - checked against the handover - the HSN code, then each
+  // product with the price maths). Accounts verify it (green) or send it
+  // back; a verified bill is payable until it is paid with proof.
+  // Bills, vendors and payments are for the Purchase Department, Accounts
+  // and the CEO only: never sales staff.
 
-  PurchaseBill? bill(String id) => _bills.where((b) => b.id == id).firstOrNull;
+  static const orderMismatch =
+      'Entry is not matched with the previous input. Please contact Purchase Department and confirm the input for this section.';
+
+  /// Sees bills, vendors, rates used and payments.
+  bool get canSeeBills => _me.isCeo || isPurchaseTeam(_me) || isAccounts(_me);
+
+  /// Enters bills and adds vendors.
+  bool get canEnterBills => canSeeBills;
+
+  /// Verifies bills (or sends them back) and records payments.
+  bool get canVerifyBills => _me.isCeo || isAccounts(_me);
+
+  List<PurchaseBill> get bills => canSeeBills ? List.unmodifiable(_bills) : const [];
+  List<PurchaseVendor> get vendors => canSeeBills ? List.unmodifiable(_vendors) : const [];
+  MetalRates get rates => _rates;
+
+  PurchaseBill? bill(String id) => canSeeBills ? _bills.where((b) => b.id == id).firstOrNull : null;
+  PurchaseBill? billFor(String inwardId) => bill(PurchaseBill.idFor(inwardId));
+  PurchaseVendor? vendor(String id) => _vendors.where((v) => v.id == id).firstOrNull;
+
+  /// Completed parcels whose bill is not entered yet.
+  List<PurchaseInward> get billableParcels => canSeeBills
+      ? inStage('completed').where((p) => !_bills.any((b) => b.id == PurchaseBill.idFor(p.id))).toList()
+      : const [];
+
+  List<PurchaseBill> billsIn(String status) => bills.where((b) => b.status == status).toList();
+
+  /// Verified bills still to pay, and what is owed in all.
+  List<PurchaseBill> get payables => billsIn('verified');
+  num get payableTotal => payables.fold<num>(0, (s, b) => s + b.balance);
 
   void _saveBill(PurchaseBill b) {
     _bills = [b, ..._bills.where((x) => x.id != b.id)]..sort((a, c) => c.billDate.compareTo(a.billDate));
@@ -847,76 +931,284 @@ class PurchaseStore extends ChangeNotifier {
     _svc.saveDoc(billsCol, b.id, b.toMap(), what: 'bill');
   }
 
-  String? addBill({
-    required String supplier,
-    required String billNo,
+  /// The kinds of order the parcel's products were handed over for.
+  Set<String> parcelOrderTypes(String inwardId) =>
+      {for (final h in inward(inwardId)?.handovers ?? const <InwardHandover>[]) h.orderType};
+
+  /// Whether [orderType] matches the parcel's handover; null when it does,
+  /// else [orderMismatch].
+  String? checkBillOrderType(String inwardId, String orderType) {
+    if (!PurchaseBill.orderTypes.contains(orderType)) return 'Pick what the purchase is for.';
+    return parcelOrderTypes(inwardId).contains(orderType) ? null : orderMismatch;
+  }
+
+  /// The parcel's products kept (not returned) as bill lines to fill in:
+  /// one per metal, with its grams, and today's rate.
+  List<BillLine> suggestedLines(String inwardId) {
+    final p = inward(inwardId);
+    if (p == null) return const [];
+    final out = <BillLine>[];
+    for (final i in p.items.where((i) => i.handedOver)) {
+      for (final m in InwardItem.splitMetals) {
+        final g = i.gramsOf(m);
+        if (g <= 0) continue;
+        out.add(BillLine(
+          id: '${i.id}_$m',
+          itemId: i.id,
+          metal: m,
+          name: i.name,
+          grams: g,
+          rate: _rates.rateFor(m, '22K'),
+        ));
+      }
+    }
+    return out;
+  }
+
+  static final _hsn = RegExp(r'^[0-9]{4}([0-9]{2}){0,2}$');
+
+  /// Saves the bill of a completed parcel (or, when Accounts sent it back,
+  /// saves it again for them to check). Returns null, or why not.
+  String? saveBill({
+    required String inwardId,
+    String billNo = '',
     required DateTime billDate,
-    required List<Uint8List> photos,
-    int qty = 0,
-    num grossWeight = 0,
-    num netWeight = 0,
-    required num amount,
-    String inwardId = '',
+    required String vendorId,
+    required DateTime deliveryDate,
+    required String orderType,
+    required String hsn,
+    required List<BillLine> lines,
+    List<Uint8List> photos = const [],
+    void Function(String id)? onId,
   }) {
-    if (!canWork) return 'Only the purchase team updates bills.';
-    if (supplier.trim().isEmpty) return 'Write the supplier name.';
-    if (billNo.trim().isEmpty) return 'Write the bill number.';
-    if (photos.isEmpty) return 'Add a photo of the bill.';
-    if (amount <= 0) return 'Write the purchase amount.';
-    if (netWeight > grossWeight && grossWeight > 0) return 'The net weight cannot be more than the gross weight.';
-    if (billDate.isAfter(_now.add(const Duration(days: 1)))) return 'The date cannot be in the future.';
+    if (!canEnterBills) return 'Only the Purchase Department and Accounts enter bills.';
+    final p = inward(inwardId);
+    if (p == null) return 'This parcel was not found.';
+    if (p.stage != 'completed') return 'The bill is entered once all the parcel steps are completed.';
+    final id = PurchaseBill.idFor(inwardId);
+    final old = _bills.where((b) => b.id == id).firstOrNull;
+    if (old != null && old.status != 'sentBack') return "This parcel's bill is entered already.";
+    // The bill number comes from the docket step; typed only if it was left
+    // empty there.
+    final no = p.billNo.trim().isNotEmpty ? p.billNo.trim() : billNo.trim();
+    if (no.isEmpty) return 'Write the bill number.';
+    final today = DateTime(_now.year, _now.month, _now.day);
+    final bd = DateTime(billDate.year, billDate.month, billDate.day);
+    final dd = DateTime(deliveryDate.year, deliveryDate.month, deliveryDate.day);
+    if (bd.isAfter(today)) return 'The bill date cannot be in the future.';
+    if (dd.isAfter(today)) return 'The delivery date cannot be in the future.';
+    final v = vendor(vendorId);
+    if (v == null) return 'Pick the vendor (or add a new one).';
+    final typeErr = checkBillOrderType(inwardId, orderType);
+    if (typeErr != null) return typeErr;
+    final code = hsn.replaceAll(' ', '');
+    if (!_hsn.hasMatch(code)) return 'Write the HSN code (4, 6 or 8 digits, e.g. 7113).';
+    if (lines.isEmpty) return 'Add the products on this bill.';
+    for (final l in lines) {
+      final e = l.problem;
+      if (e != null) return e;
+    }
     final dup = _bills.any((b) =>
-        b.billNo.trim().toLowerCase() == billNo.trim().toLowerCase() &&
-        b.supplier.trim().toLowerCase() == supplier.trim().toLowerCase());
-    if (dup) return 'Bill ${billNo.trim()} of ${supplier.trim()} is already added.';
-    final id = _id('PBILL');
-    _saveBill(PurchaseBill(
+        b.id != id && b.vendorId == v.id && b.billNo.trim().toLowerCase() == no.toLowerCase());
+    if (dup) return 'Bill $no of ${v.name} is entered already (another parcel).';
+    final b = PurchaseBill(
       id: id,
-      supplier: supplier.trim(),
-      billNo: billNo.trim(),
-      billDate: DateTime(billDate.year, billDate.month, billDate.day),
-      photoIds: savePhotos(id, 'bill', photos.take(maxPhotos).toList()),
-      qty: qty,
-      grossWeight: grossWeight,
-      netWeight: netWeight,
-      amount: amount,
       inwardId: inwardId,
+      billNo: no,
+      billDate: bd,
+      vendorId: v.id,
+      vendorName: v.name,
+      vendorGst: v.gstNo,
+      deliveryDate: dd,
+      orderType: orderType,
+      hsn: code,
+      lines: [
+        for (var i = 0; i < lines.length; i++)
+          lines[i].id.isEmpty
+              ? BillLine.fromMap({...lines[i].toMap(), 'id': '${id}_L${i + 1}'})
+              : lines[i],
+      ],
+      photoIds: [
+        ...?old?.photoIds,
+        ...savePhotos(id, 'bill', photos.take(maxPhotos).toList(), col: billPhotosCol),
+      ],
+      rateDate: _rates.date,
+      rateSource: _rates.source,
+      status: 'entered',
+      accountsRemarks: old?.accountsRemarks ?? '',
+      createdBy: old?.createdBy ?? _me.id,
+      createdByName: old?.createdByName ?? _me.name,
+      createdAt: old?.createdAt ?? _now,
+      updatedAt: _now,
+    );
+    _saveBill(b);
+    onId?.call(id);
+    _tell(old == null ? '🧾 Bill to verify: $no' : '🧾 Bill corrected: $no',
+        '${v.name} · ${_rupees(b.amount)} · parcel $inwardId. Check it against the bill and verify.',
+        _accountsIds.isEmpty ? _ceoIds : _accountsIds,
+        id: 'NOTIF-PBILL-$id-${_now.millisecondsSinceEpoch}');
+    return null;
+  }
+
+  static String _rupees(num v) => '₹${v.toStringAsFixed(2)}';
+
+  /// Accounts: the bill is right. It turns green and becomes payable.
+  String? verifyBill(String id, {String note = ''}) {
+    if (!canVerifyBills) return 'Only Accounts verify bills.';
+    final b = bill(id);
+    if (b == null) return 'Not found.';
+    if (b.status != 'entered') return 'This bill is not waiting for verification.';
+    if (b.createdBy == _me.id && !_me.isCeo) return 'Someone other than the person who entered it verifies it.';
+    _saveBill(b.copyWith(
+      status: 'verified',
+      accountsRemarks: note.trim(),
+      accountsById: _me.id,
+      accountsByName: _me.name,
+      accountsAt: _now,
+      updatedAt: _now,
+    ));
+    _tell('✅ Bill verified: ${b.billNo}', '${b.vendorName} · ${_rupees(b.amount)} · now payable.',
+        {..._purchaseIds, b.createdBy}, id: 'NOTIF-PBILL-$id-${_now.millisecondsSinceEpoch}');
+    return null;
+  }
+
+  /// Accounts: something on the bill is wrong; it goes back to be corrected.
+  String? sendBackBill(String id, String reason) {
+    if (!canVerifyBills) return 'Only Accounts send bills back.';
+    final b = bill(id);
+    if (b == null) return 'Not found.';
+    if (b.status != 'entered') return 'Only a bill waiting for verification can be sent back.';
+    if (reason.trim().length < 3) return 'Write what is wrong.';
+    _saveBill(b.copyWith(
+      status: 'sentBack',
+      accountsRemarks: reason.trim(),
+      accountsById: _me.id,
+      accountsByName: _me.name,
+      accountsAt: _now,
+      updatedAt: _now,
+    ));
+    _tell('⚠️ Bill sent back: ${b.billNo}', reason.trim(), {..._purchaseIds, b.createdBy},
+        id: 'NOTIF-PBILL-$id-${_now.millisecondsSinceEpoch}');
+    return null;
+  }
+
+  /// Accounts: a payment to the vendor, with its proof. Paid in full closes
+  /// the bill.
+  String? addPayment(
+    String id, {
+    required num amount,
+    required DateTime paidOn,
+    required String mode,
+    String reference = '',
+    required List<Uint8List> proof,
+  }) {
+    if (!canVerifyBills) return 'Only Accounts record payments.';
+    final b = bill(id);
+    if (b == null) return 'Not found.';
+    if (b.status != 'verified') return b.isPaid ? 'This bill is paid already.' : 'Accounts verify the bill first.';
+    if (amount <= 0) return 'Write the amount paid.';
+    if ((amount * 100).round() > (b.balance * 100).round()) return 'More than the balance (${_rupees(b.balance)}).';
+    if (!BillPayment.modes.contains(mode)) return 'Pick how it was paid.';
+    if (mode != 'Cash' && reference.trim().isEmpty) return 'Write the transaction / cheque number.';
+    final day = DateTime(paidOn.year, paidOn.month, paidOn.day);
+    if (day.isAfter(DateTime(_now.year, _now.month, _now.day))) return 'The payment date cannot be in the future.';
+    if (day.isBefore(b.billDate)) return 'The payment date cannot be before the bill date.';
+    if (proof.isEmpty) return 'Add the payment proof (screenshot or receipt).';
+    final pay = BillPayment(
+      id: '${id}_PAY${b.payments.length + 1}',
+      amount: amount,
+      paidOn: day,
+      mode: mode,
+      reference: reference.trim(),
+      proofIds: savePhotos(id, 'payment', proof.take(2).toList(), col: billPhotosCol),
+      byId: _me.id,
+      byName: _me.name,
+      at: _now,
+    );
+    final next = b.copyWith(payments: [...b.payments, pay], updatedAt: _now);
+    final done = next.balance <= 0;
+    _saveBill(done ? next.copyWith(status: 'paid') : next);
+    _tell(done ? '💰 Bill paid: ${b.billNo}' : '💰 Part paid: ${b.billNo}',
+        '${b.vendorName} · paid ${_rupees(amount)} by $mode${done ? ' · closed' : ' · balance ${_rupees(next.balance)}'}.',
+        {..._purchaseIds, b.createdBy, ..._ceoIds}, id: 'NOTIF-PBILL-$id-${_now.millisecondsSinceEpoch}');
+    return null;
+  }
+
+  /// The CEO removes a bill not paid yet (entered by mistake).
+  String? deleteBill(String id) {
+    if (!_me.isCeo) return 'Only the CEO removes a bill.';
+    final b = bill(id);
+    if (b == null) return 'Not found.';
+    if (b.payments.isNotEmpty) return 'A bill with payments cannot be removed.';
+    _bills = _bills.where((x) => x.id != id).toList();
+    notifyListeners();
+    _svc.deleteDoc(billsCol, id, what: 'bill');
+    return null;
+  }
+
+  // ------------------------------------------------------- vendors ---
+
+  String? addVendor({
+    required String name,
+    required String gstNo,
+    required String address,
+    required String mobile,
+    void Function(String id)? onId,
+  }) {
+    if (!canEnterBills) return 'Only the Purchase Department and Accounts add vendors.';
+    final gst = gstNo.replaceAll(' ', '').toUpperCase();
+    final phone = mobile.replaceAll(RegExp(r'[^0-9]'), '');
+    final ten = phone.length == 12 && phone.startsWith('91') ? phone.substring(2) : phone;
+    if (name.trim().length < 2) return "Write the vendor's name.";
+    if (!PurchaseVendor.gstPattern.hasMatch(gst)) return 'Write a valid GST number (15 characters, e.g. 33ABCDE1234F1Z5).';
+    if (address.trim().length < 5) return "Write the vendor's address.";
+    if (ten.length != 10) return 'Write their 10-digit mobile number.';
+    if (_vendors.any((v) => v.gstNo == gst)) {
+      return 'A vendor with GST $gst is saved already: ${_vendors.firstWhere((v) => v.gstNo == gst).name}.';
+    }
+    final v = PurchaseVendor(
+      id: _id('VND'),
+      name: name.trim(),
+      gstNo: gst,
+      address: address.trim(),
+      mobile: ten,
       createdBy: _me.id,
       createdByName: _me.name,
       createdAt: _now,
-    ));
+    );
+    _vendors = [..._vendors, v]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    notifyListeners();
+    _svc.saveDoc(vendorsCol, v.id, v.toMap(), what: 'vendor');
+    onId?.call(v.id);
     return null;
   }
 
-  /// The purchase team checked the bill against the parcel.
-  String? verifyBill(String id, bool verified) {
-    if (!canWork) return 'Only the purchase team verifies bills.';
-    final b = bill(id);
-    if (b == null) return 'Not found.';
-    if (b.accountsStatus == 'approved') return 'Accounts have approved it already.';
-    _saveBill(b.copyWith(verified: verified, accountsStatus: verified ? 'pending' : b.accountsStatus));
-    if (verified) {
-      _tell('🧾 Approve a purchase bill: ${b.billNo}', '${b.supplier} · ₹${b.amount}', _accountsIds);
-    }
+  // ---------------------------------------------------- metal rates ---
+
+  /// The diamond rate per carat (no official daily rate exists for it).
+  String? setDiamondRate(num perCarat) {
+    if (!canEnterBills) return 'Only the Purchase Department, Accounts or the CEO set it.';
+    if (perCarat <= 0) return 'Write the rate per carat.';
+    final m = {'diamondPerCarat': perCarat, 'diamondByName': _me.name, 'diamondAt': _now.toIso8601String()};
+    _rates = MetalRates(
+      perGram: _rates.perGram,
+      date: _rates.date,
+      session: _rates.session,
+      source: _rates.source,
+      fetchedAt: _rates.fetchedAt,
+      diamondPerCarat: perCarat,
+      diamondByName: _me.name,
+      diamondAt: _now,
+    );
+    notifyListeners();
+    _svc.saveDoc(ratesCol, 'manual', m, what: 'diamond rate');
     return null;
   }
 
-  String? billAccounts(String id, {required bool approve, String remarks = ''}) {
-    if (!canApprove) return 'Only accounts approve bills.';
-    final b = bill(id);
-    if (b == null) return 'Not found.';
-    if (!b.verified) return 'The purchase team has not verified it yet.';
-    if (!approve && remarks.trim().isEmpty) return 'Write why it is not approved.';
-    _saveBill(b.copyWith(
-      accountsStatus: approve ? 'approved' : 'rejected',
-      accountsByName: _me.name,
-      accountsAt: _now,
-      accountsRemarks: remarks.trim(),
-      verified: approve ? true : false,
-    ));
-    _tell(approve ? '✅ Bill approved: ${b.billNo}' : '⚠️ Bill not approved: ${b.billNo}',
-        approve ? b.supplier : remarks.trim(), [..._purchaseIds, b.createdBy]);
-    return null;
+  /// Tests: today's rates without the server.
+  void debugSetRates(MetalRates r) {
+    _rates = r;
+    notifyListeners();
   }
 
   // --------------------------------------------------- stock orders ---
@@ -1149,7 +1441,7 @@ class PurchaseStore extends ChangeNotifier {
             qcOnTime, qcMeasured),
         ComplianceLine('received', 'Handovers confirmed', 'Staff said they got the products handed to them',
             receipts.where((r) => r.$3.answer == 'yes').length, receipts.length),
-        ComplianceLine('bills', 'Purchase bills updated', 'Verified and approved by accounts',
+        ComplianceLine('bills', 'Purchase bills verified', 'Bills entered and verified by Accounts',
             bills.where((b) => b.isUpdated).length, bills.length),
         ComplianceLine('returns', 'Returns sent back', 'Every return the CEO approved sent back to the vendor',
             returns.where((i) => i.returnState == 'sent').length, returns.length),
@@ -1185,7 +1477,14 @@ class PurchaseStore extends ChangeNotifier {
         ('handover', 'Products to hand over', _itemsIn('handover')),
         if (!isFloorIncharge) ('floorWait', 'Parcels waiting for the Floor Incharge', inStage('floor').length),
       ],
-      if (canWork || canApprove) ('bills', 'Purchase bills not updated', _bills.where((b) => !b.isUpdated).length),
+      if (canEnterBills) ...[
+        ('billsToEnter', 'Completed parcels waiting for their bill', billableParcels.length),
+        ('billsBack', 'Bills sent back by Accounts', billsIn('sentBack').length),
+      ],
+      if (canVerifyBills) ...[
+        ('billsToVerify', 'Bills waiting for Accounts to verify', billsIn('entered').length),
+        ('billsPayable', 'Verified bills to pay', payables.length),
+      ],
       if (canWork) ...[
         ('stockDue', 'Stock orders due in 2 days', _stockOrders.where((s) => s.dueSoon(today)).length),
         ('stockLate', 'Supplier deliveries overdue', _stockOrders.where((s) => s.overdue(today)).length),

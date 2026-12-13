@@ -27,6 +27,14 @@ String pRupees(num v) {
   return '₹${parts.join(',')},$last3';
 }
 
+/// Rupees with paise, Indian grouping: ₹1,23,478.38 (bills and payments).
+String pPaise(num v) {
+  final neg = v < 0;
+  final cents = (v.abs() * 100).round();
+  final whole = pRupees(cents ~/ 100).substring(1);
+  return '${neg ? '−' : ''}₹$whole.${(cents % 100).toString().padLeft(2, '0')}';
+}
+
 num pNum(TextEditingController c) => num.tryParse(c.text.replaceAll(',', '').trim()) ?? 0;
 final pNums = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
 final pInts = [FilteringTextInputFormatter.digitsOnly];

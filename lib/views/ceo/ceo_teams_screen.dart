@@ -298,8 +298,12 @@ List<Widget> _extraPills(BuildContext context, String dept) {
     ];
   }
   if (DeptSnapshot.isAccounts(dept)) {
-    final n = p.bills.where((b) => b.verified && b.accountsStatus == 'pending').length;
-    if (n > 0) return [KitPill('$n to approve', const Color(0xFF7C3AED), icon: Icons.fact_check_rounded)];
+    final verify = p.billsIn('entered').length;
+    final pay = p.payables.length;
+    return [
+      if (verify > 0) KitPill('$verify to verify', const Color(0xFF7C3AED), icon: Icons.fact_check_rounded),
+      if (pay > 0) KitPill('$pay to pay', AppColors.ragGreen, icon: Icons.payments_rounded),
+    ];
   }
   return const [];
 }

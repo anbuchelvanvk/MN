@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../../models/purchase_models.dart';
 import '../../providers/ecosystem_provider.dart';
+import '../purchase/bill_screens.dart';
 import '../purchase/inward_screens.dart';
 import '../purchase/purchase_hub_screen.dart';
 import '../purchase/purchase_widgets.dart';
@@ -184,32 +185,37 @@ class _ComplianceRow extends StatelessWidget {
   }
 }
 
-/// Accounts Department, for the CEO: purchase bills waiting for them.
+/// Accounts Department, for the CEO: bills to verify and payables.
 class AccountsDeptSection extends StatelessWidget {
   const AccountsDeptSection({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<EcosystemProvider>().purchase;
-    final bills = s.bills.where((b) => b.verified && b.accountsStatus == 'pending').toList();
+    final bills = [...s.billsIn('entered'), ...s.payables];
     final now = DateTime.now();
     return Column(
       key: const Key('dept_accounts_section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const KitSectionHeader('Purchase approvals waiting'),
+        const KitSectionHeader('Bills to verify and to pay'),
         const SizedBox(height: 8),
         if (bills.isEmpty)
-          const KitEmptyState(icon: Icons.task_alt_rounded, title: 'Nothing waiting', message: 'Every bill sent to accounts is done.'),
+          const KitEmptyState(icon: Icons.task_alt_rounded, title: 'Nothing waiting', message: 'Every bill is verified and paid.'),
         for (final b in bills)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: KitCard(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              onTap: () => openHubScreen(context, const PurchaseBillsScreen()),
+              onTap: () => openHubScreen(context, BillDetailScreen(b.id)),
               child: Row(children: [
-                Expanded(child: Text('Bill ${b.billNo} · ${b.supplier} · ${pRupees(b.amount)}', style: kitTitle(13.5))),
-                _waiting(now, b.createdAt),
+                Expanded(
+                  child: Text(
+                    '${b.isPayable ? 'To pay' : 'To verify'}: bill ${b.billNo} · ${b.vendorName} · ${pRupees(b.balance)}',
+                    style: kitTitle(13.5),
+                  ),
+                ),
+                _waiting(now, b.accountsAt ?? b.updatedAt ?? b.createdAt),
               ]),
             ),
           ),

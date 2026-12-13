@@ -93,6 +93,11 @@ service cloud.firestore {
       return hasUserDoc() && (myDept().matches('.*account.*') || myProfileRole().matches('.*account.*'));
     }
 
+    // Bills, vendors and payments.
+    function canSeeBills() {
+      return isCEO() || isPurchaseTeam() || isAccountsTeam();
+    }
+
     function canPurchaseWork() {
       return isCEO() || isPurchaseTeam()
         || ((myRole() == 'team_lead' || myRole() == 'dept_head') && myDept().matches('.*administration.*'));
@@ -370,13 +375,56 @@ service cloud.firestore {
       allow write: if isCEO();
     }
 
+    // Bill Update: bills, vendors, payments and their photos are for the
+    // Purchase Department, Accounts and the CEO only (never sales staff).
+    // A bill is for one completed parcel (id BILL-<parcel>); Accounts (or
+    // the CEO) verify it - not the person who entered it - or send it back;
+    // a verified bill takes payments until it is paid.
     match /purchase_bills/{id} {
+      allow read: if canSeeBills();
+      allow create: if canSeeBills()
+        && request.resource.data.createdBy == myEmpId()
+        && id == 'BILL-' + request.resource.data.inwardId
+        && request.resource.data.status == 'entered'
+        && get(/databases/$(database)/documents/purchase_inwards/$(request.resource.data.inwardId)).data.stage == 'completed';
+      allow update: if canSeeBills()
+        && request.resource.data.inwardId == resource.data.inwardId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && (
+          (resource.data.status == 'sentBack' && request.resource.data.status == 'entered')
+          || ((isAccountsTeam() || isCEO()) && resource.data.status == 'entered'
+              && request.resource.data.status in ['verified', 'sentBack']
+              && (request.resource.data.status == 'sentBack' || resource.data.createdBy != myEmpId() || isCEO())
+              && request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['status', 'accountsRemarks', 'accountsById', 'accountsByName', 'accountsAt', 'updatedAt']))
+          || ((isAccountsTeam() || isCEO()) && resource.data.status == 'verified'
+              && request.resource.data.status in ['verified', 'paid']
+              && request.resource.data.diff(resource.data).affectedKeys()
+                   .hasOnly(['payments', 'paid', 'balance', 'status', 'updatedAt']))
+        );
+      allow delete: if isCEO() && resource.data.get('payments', []).size() == 0;
+    }
+
+    match /purchase_vendors/{id} {
+      allow read: if canSeeBills();
+      allow create: if canSeeBills() && request.resource.data.createdBy == myEmpId();
+      allow update: if canSeeBills();
+      allow delete: if isCEO();
+    }
+
+    match /purchase_bill_photos/{id} {
+      allow read: if canSeeBills();
+      allow create: if canSeeBills() && request.resource.data.createdBy == myEmpId()
+        && id.matches('BILL-.*')
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if isCEO();
+    }
+
+    // Today's metal rates: written by the server from IBJA ("latest" and a
+    // copy per day); the diamond rate ("manual") by Purchase / Accounts.
+    match /metal_rates/{id} {
       allow read: if signedIn();
-      allow create: if canPurchaseWork() && request.resource.data.createdBy == myEmpId();
-      allow update: if canPurchaseWork() || (isAccountsTeam()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'accountsStatus', 'accountsByName', 'accountsAt', 'accountsRemarks', 'verified', 'status']));
-      allow delete: if isCEO() || isPurchaseTeam();
+      allow write: if id == 'manual' && canSeeBills();
     }
 
     match /purchase_stock_orders/{id} {

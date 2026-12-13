@@ -13,6 +13,7 @@ import '../../views/konar_hub/leads_orders.dart';
 import '../../views/orders/online_orders_handler_screen.dart';
 import '../../views/pillars/attendance_pillar_screen.dart';
 import '../../views/pillars/health_pillar_screen.dart';
+import '../../views/purchase/bill_screens.dart';
 import '../../views/purchase/inward_screens.dart';
 import '../../views/purchase/purchase_collect_screen.dart';
 import '../../views/reminders/reminders_screen.dart';
@@ -45,6 +46,7 @@ class NoticeLinks {
   static final _nudgeLate = RegExp(r'^NUDGE-LATE-(.+)-\d+-\d{4}-\d{2}-\d{2}-(am|pm)$');
   static final _nudgeShoot = RegExp(r'^NUDGE-SHOOT-(.+)-\d{4}-\d{2}-\d{2}$');
   static final _overdue = RegExp(r'^NOTIF-OVERDUE-(.+)-stage\d+$');
+  static final _bill = RegExp(r'^NOTIF-PBILL-(BILL-MN-PCL-\d{6}-[A-Z0-9]{4})-');
   static final _parcel = RegExp(r'^NOTIF-PARCEL-(MN-PCL-\d{6}-[A-Z0-9]{4})-');
   static final _orderNo = RegExp(r'#\s?([A-Za-z0-9][A-Za-z0-9_-]*)');
   static const _workflowTitles = [
@@ -86,6 +88,8 @@ class NoticeLinks {
     }
     // Blocker tickets: raised, overdue, answered or resolved.
     if (id.startsWith('NOTIF-BLK')) return const NoticeLink('blockers', 'Open blocker tickets', Icons.report_problem_outlined);
+    final bill = _bill.firstMatch(id);
+    if (bill != null) return NoticeLink('bill:${bill.group(1)}', 'Open bill', Icons.receipt_long_outlined);
     if (id.startsWith('NOTIF-PCOLLECT-')) {
       return const NoticeLink('purchase_collect', 'Open Purchase Collect', Icons.local_shipping_outlined);
     }
@@ -266,6 +270,8 @@ class NoticeLinks {
         return const PurchaseCollectScreen();
       case 'parcel':
         return InwardDetailScreen(arg);
+      case 'bill':
+        return BillDetailScreen(arg);
     }
     return null;
   }
