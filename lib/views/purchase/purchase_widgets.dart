@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/pillar_kit.dart';
+import '../../models/employee_model.dart';
 import '../../providers/ecosystem_provider.dart';
 
 String pDate(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
@@ -208,10 +211,160 @@ Future<String?> pAsk(BuildContext context, String title, {String hint = '', Stri
 
 /// Colour for a stage or status.
 Color pStageColor(String stage) => switch (stage) {
-      'completed' || 'Updated' || 'Received' || 'Completed' || 'approved' => AppColors.ragGreen,
-      'rejected' || 'Rejected by accounts' || 'Cancelled' => const Color(0xFFDC2626),
-      'accounts' || 'Waiting for accounts' => const Color(0xFF7C3AED),
-      'qc' || 'products' => const Color(0xFFD97706),
-      'tagging' => const Color(0xFF0369A1),
+      'completed' || 'Updated' || 'Received' || 'Completed' || 'approved' || 'handedOver' || 'accepted' || 'done' =>
+        AppColors.ragGreen,
+      'rejected' || 'Rejected by accounts' || 'Cancelled' || 'returned' || 'returnAsked' || 'toReturn' || 'declined' ||
+      'weightAsked' => const Color(0xFFDC2626),
+      'accounts' || 'Waiting for accounts' || 'floor' || 'receipts' || 'held' || 'noHallmark' => const Color(0xFF7C3AED),
+      'qc' || 'products' || 'docket' || 'unboxing' || 'pending' => const Color(0xFFD97706),
+      'tagging' || 'handover' => const Color(0xFF0369A1),
       _ => const Color(0xFF2563EB),
     };
+
+/// Opens a link (a Drive video or photo) outside the app.
+Future<void> pOpenLink(BuildContext context, String url) async {
+  final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((_) => false);
+  if (!ok && context.mounted) {
+    await Clipboard.setData(ClipboardData(text: url));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open it; the link is copied.')));
+    }
+  }
+}
+
+/// Picks people from [people] (several, or up to [max]). Keys:
+/// "<keyPrefix>_<id>" for each person, "<keyPrefix>_done".
+Future<List<String>?> pPickPeople(
+  BuildContext context, {
+  required String title,
+  required List<Employee> people,
+  List<String> selected = const [],
+  int? max,
+  String keyPrefix = 'pick',
+}) {
+  final picked = {...selected};
+  var query = '';
+  return showDialog<List<String>>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        final q = query.trim().toLowerCase();
+        final shown = people
+            .where((e) => q.isEmpty || e.name.toLowerCase().contains(q) || e.dept.toLowerCase().contains(q))
+            .toList();
+        return AlertDialog(
+          title: Text(title),
+          contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          content: SizedBox(
+            width: 420,
+            height: 420,
+            child: Column(children: [
+              TextField(
+                key: Key('${keyPrefix}_search'),
+                decoration: const InputDecoration(hintText: 'Search name or department', prefixIcon: Icon(Icons.search_rounded)),
+                onChanged: (v) => set(() => query = v),
+              ),
+              const SizedBox(height: 6),
+              Expanded(
+                child: ListView(children: [
+                  for (final e in shown)
+                    CheckboxListTile(
+                      key: Key('${keyPrefix}_${e.id}'),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: picked.contains(e.id),
+                      title: Text(e.name),
+                      subtitle: Text([e.role, e.dept].where((x) => x.trim().isNotEmpty).join(' · ')),
+                      onChanged: (v) => set(() {
+                        if (v == true) {
+                          if (max != null && picked.length >= max) {
+                            if (max != 1) return;
+                            picked.clear();
+                          }
+                          picked.add(e.id);
+                        } else {
+                          picked.remove(e.id);
+                        }
+                      }),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(
+              key: Key('${keyPrefix}_done'),
+              onPressed: () => Navigator.pop(ctx, [for (final e in people) if (picked.contains(e.id)) e.id]),
+              child: Text('Done (${picked.length})'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// "Saved in Drive" for some photos: how many reached the purchase Drive
+/// folder, with "Try again" for any that did not.
+class PDriveStatus extends StatefulWidget {
+  final List<String> ids;
+  const PDriveStatus(this.ids, {super.key});
+
+  @override
+  State<PDriveStatus> createState() => _PDriveStatusState();
+}
+
+class _PDriveStatusState extends State<PDriveStatus> {
+  final Map<String, (String, String)> _at = {};
+  final List<StreamSubscription> _subs = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final store = context.read<EcosystemProvider>().purchase;
+    for (final id in widget.ids) {
+      _subs.add(store.photoDrive(id).listen((v) {
+        if (mounted) setState(() => _at[id] = v);
+      }));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.ids.isEmpty || _at.isEmpty) return const SizedBox.shrink();
+    final added = _at.values.where((v) => v.$1 == 'added').length;
+    final failed = [for (final e in _at.entries) if (e.value.$1 == 'failed') e.key];
+    final total = widget.ids.length;
+    final color = failed.isNotEmpty ? const Color(0xFFDC2626) : (added == total ? AppColors.ragGreen : AppColors.textMuted);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(children: [
+        Icon(added == total ? Icons.cloud_done_rounded : Icons.cloud_upload_outlined, size: 15, color: color),
+        const SizedBox(width: 4),
+        Text(
+          added == total ? 'Saved in Drive' : (failed.isNotEmpty ? 'Not saved in Drive' : 'Saving to Drive… $added/$total'),
+          style: kitBody(11.5).copyWith(color: color),
+        ),
+        if (failed.isNotEmpty)
+          TextButton(
+            onPressed: () {
+              final store = context.read<EcosystemProvider>().purchase;
+              for (final id in failed) {
+                store.retryPhotoDrive(id);
+              }
+            },
+            child: const Text('Try again'),
+          ),
+      ]),
+    );
+  }
+}

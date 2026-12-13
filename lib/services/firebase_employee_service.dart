@@ -54,6 +54,16 @@ class FirebaseEmployeeService {
     }
   }
 
+  /// Changes only [fields] of a document (dotted names reach into maps).
+  Future<void> updateFields(String col, String id, Map<String, dynamic> fields, {String? what}) async {
+    if (!isFirebaseAvailable) return;
+    try {
+      await _firestore.collection(col).doc(id).update(fields);
+    } catch (e) {
+      reportWriteError(what ?? col, e);
+    }
+  }
+
   Stream<List<Map<String, dynamic>>> streamCollection(String col) {
     if (!isFirebaseAvailable) return const Stream.empty();
     return _firestore

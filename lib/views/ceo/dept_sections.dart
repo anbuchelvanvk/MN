@@ -120,13 +120,13 @@ class _PurchaseDeptSectionState extends State<PurchaseDeptSection> {
         ]),
         row([
           number('${c.products}', 'Products in', const Color(0xFF2563EB)),
-          number('${c.selected}', 'Selected', AppColors.ragGreen),
-          number('${c.rejected}', 'Rejected', const Color(0xFFDC2626)),
+          number('${c.selected}', 'Passed QC', AppColors.ragGreen),
+          number('${c.rejected}', 'Returned', const Color(0xFFDC2626)),
         ]),
         row([
-          number(pGrams(c.netWeight), 'Net weight selected', const Color(0xFFB7791F)),
+          number(pGrams(c.netWeight), 'Net weight passed', const Color(0xFFB7791F)),
           number(pRupees(c.billAmount), 'Bills amount', const Color(0xFF7C3AED)),
-          number(c.avgDaysToComplete == null ? '–' : '${c.avgDaysToComplete!.toStringAsFixed(1)} d', 'Parcel to counter',
+          number(c.avgDaysToComplete == null ? '–' : '${c.avgDaysToComplete!.toStringAsFixed(1)} d', 'Arrival to floor OK',
               const Color(0xFF0F766E)),
         ]),
         const SizedBox(height: 4),
@@ -139,7 +139,7 @@ class _PurchaseDeptSectionState extends State<PurchaseDeptSection> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(children: [
               Expanded(child: Text(a.$2, style: kitBody(13).copyWith(color: AppColors.textDark))),
-              KitPill('${a.$3}', a.$1.contains('Late') || a.$1 == 'accountsRejected' ? const Color(0xFFDC2626) : const Color(0xFFD97706)),
+              KitPill('${a.$3}', a.$1.contains('Late') || a.$1.startsWith('ceo') ? const Color(0xFFDC2626) : const Color(0xFFD97706)),
             ]),
           ),
         const SizedBox(height: 8),
@@ -184,14 +184,13 @@ class _ComplianceRow extends StatelessWidget {
   }
 }
 
-/// Accounts Department, for the CEO: purchase approvals waiting for them.
+/// Accounts Department, for the CEO: purchase bills waiting for them.
 class AccountsDeptSection extends StatelessWidget {
   const AccountsDeptSection({super.key});
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<EcosystemProvider>().purchase;
-    final parcels = s.inStage('accounts').where((p) => p.accountsStatus == 'pending').toList();
     final bills = s.bills.where((b) => b.verified && b.accountsStatus == 'pending').toList();
     final now = DateTime.now();
     return Column(
@@ -200,20 +199,8 @@ class AccountsDeptSection extends StatelessWidget {
       children: [
         const KitSectionHeader('Purchase approvals waiting'),
         const SizedBox(height: 8),
-        if (parcels.isEmpty && bills.isEmpty)
-          const KitEmptyState(icon: Icons.task_alt_rounded, title: 'Nothing waiting', message: 'Every parcel and bill sent to accounts is done.'),
-        for (final p in parcels)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: KitCard(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              onTap: () => openHubScreen(context, InwardDetailScreen(p.id)),
-              child: Row(children: [
-                Expanded(child: Text('Parcel: ${p.title}', style: kitTitle(13.5))),
-                _waiting(now, p.stageAt['accounts'] ?? p.updatedAt),
-              ]),
-            ),
-          ),
+        if (bills.isEmpty)
+          const KitEmptyState(icon: Icons.task_alt_rounded, title: 'Nothing waiting', message: 'Every bill sent to accounts is done.'),
         for (final b in bills)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

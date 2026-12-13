@@ -1,8 +1,11 @@
 // The Purchase Department's work, as in its handbook pages:
-//  1. Product Inward Entry: parcel received -> docket & bill -> each product's
-//     photo & weight -> QC (hallmark, design, damage) -> selected / rejected
-//     -> tagging -> accounts approval -> stock in-charge -> counters ->
-//     counter-wise receiving check -> completed.
+//  1. Product Inward Entry: a parcel arrives (collected by the CEO, the
+//     Administration head, the Accounts head, HR, Balaji, or someone one of
+//     them asked) -> docket & bill -> unboxing video in front of two staff ->
+//     each product's photo, weight and weight proof -> QC (hallmark, design,
+//     damage) -> tagging (weight checked again) -> handed over for an
+//     against / Vadivam / counter order -> the people confirm they got it ->
+//     the Floor Incharge confirms it all reached the departments.
 //  2. Bills Update, 3. Stock Order, 4. Order Assigning & Follow-up.
 
 String _s(Object? v) => '${v ?? ''}';
@@ -11,6 +14,7 @@ bool _b(Object? v) => v == true;
 DateTime? _d(Object? v) => _s(v).isEmpty ? null : DateTime.tryParse(_s(v));
 List<String> _ls(Object? v) => [for (final x in (v as List?) ?? const []) _s(x)];
 String? _iso(DateTime? d) => d?.toIso8601String();
+Map<String, dynamic> _m(Object? v) => {for (final e in ((v as Map?) ?? const {}).entries) _s(e.key): e.value};
 
 /// A remark on a record: who said what, when.
 class PurchaseNote {
@@ -23,63 +27,200 @@ class PurchaseNote {
       PurchaseNote(at: _d(m['at']) ?? DateTime.now(), byName: _s(m['byName']), text: _s(m['text']));
 }
 
-/// One product in a parcel: its photo and weight, the three QC checks,
-/// selected or rejected, then the tagging checklist.
-class InwardItem {
-  static const metals = ['Gold', 'Silver', 'Platinum', 'Diamond'];
-  static const qcChecks = {'hallmark': 'Hallmark QC', 'design': 'Design QC', 'damage': 'Damage QC'};
-  static const tagSteps = {
-    'billVerified': 'Bill details verified',
-    'detailsUpdated': 'Product details updated',
-    'weightVerified': 'Product weight verified',
-    'tagGenerated': 'Product tag generated',
-    'tagged': 'Physical tagging completed',
-  };
+/// One person asked to collect the next parcel, and their answer.
+class CollectRequest {
+  static const statuses = ['pending', 'accepted', 'declined', 'cancelled', 'done'];
 
   final String id;
+  final String fromId;
+  final String fromName;
+  final String toId;
+  final String toName;
+  final String note;
+
+  /// 'pending' (not answered), 'accepted', 'declined', 'cancelled' (the asker
+  /// took it back) or 'done' (the parcel was recorded).
+  final String status;
+  final String reason;
+  final String parcelId;
+  final DateTime createdAt;
+  final DateTime? answeredAt;
+
+  const CollectRequest({
+    required this.id,
+    required this.fromId,
+    required this.fromName,
+    required this.toId,
+    required this.toName,
+    this.note = '',
+    this.status = 'pending',
+    this.reason = '',
+    this.parcelId = '',
+    required this.createdAt,
+    this.answeredAt,
+  });
+
+  bool get isPending => status == 'pending';
+  bool get isAccepted => status == 'accepted';
+
+  CollectRequest copyWith({String? status, String? reason, String? parcelId, DateTime? answeredAt}) => CollectRequest(
+        id: id,
+        fromId: fromId,
+        fromName: fromName,
+        toId: toId,
+        toName: toName,
+        note: note,
+        status: status ?? this.status,
+        reason: reason ?? this.reason,
+        parcelId: parcelId ?? this.parcelId,
+        createdAt: createdAt,
+        answeredAt: answeredAt ?? this.answeredAt,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'fromId': fromId,
+        'fromName': fromName,
+        'toId': toId,
+        'toName': toName,
+        'note': note,
+        'status': status,
+        'reason': reason,
+        'parcelId': parcelId,
+        'createdBy': fromId,
+        'createdAt': createdAt.toIso8601String(),
+        'answeredAt': _iso(answeredAt),
+      };
+
+  factory CollectRequest.fromMap(Map m) => CollectRequest(
+        id: _s(m['id']),
+        fromId: _s(m['fromId']),
+        fromName: _s(m['fromName']),
+        toId: _s(m['toId']),
+        toName: _s(m['toName']),
+        note: _s(m['note']),
+        status: statuses.contains(_s(m['status'])) ? _s(m['status']) : 'pending',
+        reason: _s(m['reason']),
+        parcelId: _s(m['parcelId']),
+        createdAt: _d(m['createdAt']) ?? DateTime.now(),
+        answeredAt: _d(m['answeredAt']),
+      );
+}
+
+/// One product in a parcel: its photo, weight and weight proof, the three QC
+/// answers, a return (if any), the second weighing at tagging, and the
+/// handover it went in.
+class InwardItem {
+  static const metals = ['Gold', 'Silver', 'Platinum', 'Diamond'];
+
+  /// The three QC questions; the answer that is fine for each.
+  static const qcQuestions = {
+    'hallmark': 'Hallmark present?',
+    'design': 'Design as ordered?',
+    'damage': 'Any damage?',
+  };
+  static const qcGood = {'hallmark': 'yes', 'design': 'yes', 'damage': 'no'};
+
+  final String id;
+  final int n;
   final String name;
   final String metal;
   final num grossWeight;
   final num netWeight;
   final int qty;
-  final String purity;
   final List<String> photoIds;
+  final List<String> weightProofIds;
 
-  /// 'pending' / 'pass' / 'fail' for each of [qcChecks].
+  /// 'yes' / 'no' for each of [qcQuestions] (missing until answered).
   final Map<String, String> qc;
   final String qcRemarks;
+  final List<String> qcProofIds;
+  final DateTime? qcAt;
+  final String qcByName;
 
-  /// 'pending' / 'selected' / 'rejected'.
-  final String decision;
+  /// "No Hallmark" at QC, then hallmarked later.
+  final DateTime? hallmarkDoneAt;
 
-  /// Rejected: sent back to the supplier.
-  final bool returned;
-  final Map<String, bool> tagging;
+  /// '' (none), 'asked' (waiting for the CEO), 'approved' (to send back),
+  /// 'kept' (the CEO said keep it), 'sent' (sent back to the vendor).
+  final String returnState;
+  final String returnNote;
+  final DateTime? returnSentAt;
+
+  /// The weight at tagging, and: '' (not weighed), 'match', 'differs' (not
+  /// the same; the CEO not told yet), 'mismatch' (the CEO was asked),
+  /// 'approved' (the CEO let it go on).
+  final num tagWeight;
+  final String weightState;
+  final String weightNote;
+
+  /// The handover it went in ('' until handed over).
+  final String handoverId;
 
   const InwardItem({
     required this.id,
+    this.n = 1,
     required this.name,
     this.metal = 'Gold',
     this.grossWeight = 0,
     this.netWeight = 0,
     this.qty = 1,
-    this.purity = '',
     this.photoIds = const [],
+    this.weightProofIds = const [],
     this.qc = const {},
     this.qcRemarks = '',
-    this.decision = 'pending',
-    this.returned = false,
-    this.tagging = const {},
+    this.qcProofIds = const [],
+    this.qcAt,
+    this.qcByName = '',
+    this.hallmarkDoneAt,
+    this.returnState = '',
+    this.returnNote = '',
+    this.returnSentAt,
+    this.tagWeight = 0,
+    this.weightState = '',
+    this.weightNote = '',
+    this.handoverId = '',
   });
 
-  String qcOf(String k) => qc[k] ?? 'pending';
-  int get qcDone => qcChecks.keys.where((k) => qcOf(k) != 'pending').length;
-  bool get qcComplete => qcDone == qcChecks.length;
-  bool get qcFailed => qcChecks.keys.any((k) => qcOf(k) == 'fail');
-  int get tagDone => tagSteps.keys.where((k) => tagging[k] == true).length;
-  bool get isTagged => tagDone == tagSteps.length;
-  bool get isSelected => decision == 'selected';
-  bool get isRejected => decision == 'rejected';
+  bool get qcSubmitted => qcAt != null;
+
+  /// A QC answer means it goes back (design not as ordered, or damaged).
+  bool get qcWantsReturn => qc['design'] == 'no' || qc['damage'] == 'yes';
+  bool get noHallmark => qcSubmitted && qc['hallmark'] == 'no' && hallmarkDoneAt == null;
+  bool get returning => const {'asked', 'approved', 'sent'}.contains(returnState);
+
+  /// Passed QC (or the CEO kept it): goes on to tagging.
+  bool get accepted => qcSubmitted && !returning;
+
+  /// Weighed again at tagging and the weight is fine (or the CEO approved).
+  bool get weightCleared => weightState == 'match' || weightState == 'approved';
+  bool get readyToHandOver => accepted && !noHallmark && weightCleared && handoverId.isEmpty;
+  bool get handedOver => handoverId.isNotEmpty;
+
+  /// Where this product is now.
+  String get status {
+    if (!qcSubmitted) return 'qc';
+    if (returnState == 'asked') return 'returnAsked';
+    if (returnState == 'approved') return 'toReturn';
+    if (returnState == 'sent') return 'returned';
+    if (noHallmark) return 'noHallmark';
+    if (!weightCleared) return weightState == 'mismatch' ? 'weightAsked' : 'tagging';
+    if (!handedOver) return 'handover';
+    return 'handedOver';
+  }
+
+  static const statusText = {
+    'qc': 'Waiting for QC',
+    'returnAsked': 'Return Shipment · waiting for the CEO',
+    'toReturn': 'Return Shipment · send back',
+    'returned': 'Returned to the vendor',
+    'noHallmark': 'No Hallmark',
+    'weightAsked': 'Weight differs · waiting for the CEO',
+    'tagging': 'Tagging',
+    'handover': 'Ready to hand over',
+    'handedOver': 'Handed over',
+  };
+  String get statusLabel => statusText[status]!;
 
   InwardItem copyWith({
     String? name,
@@ -87,117 +228,247 @@ class InwardItem {
     num? grossWeight,
     num? netWeight,
     int? qty,
-    String? purity,
     List<String>? photoIds,
+    List<String>? weightProofIds,
     Map<String, String>? qc,
     String? qcRemarks,
-    String? decision,
-    bool? returned,
-    Map<String, bool>? tagging,
+    List<String>? qcProofIds,
+    DateTime? qcAt,
+    String? qcByName,
+    DateTime? hallmarkDoneAt,
+    String? returnState,
+    String? returnNote,
+    DateTime? returnSentAt,
+    num? tagWeight,
+    String? weightState,
+    String? weightNote,
+    String? handoverId,
   }) =>
       InwardItem(
         id: id,
+        n: n,
         name: name ?? this.name,
         metal: metal ?? this.metal,
         grossWeight: grossWeight ?? this.grossWeight,
         netWeight: netWeight ?? this.netWeight,
         qty: qty ?? this.qty,
-        purity: purity ?? this.purity,
         photoIds: photoIds ?? this.photoIds,
+        weightProofIds: weightProofIds ?? this.weightProofIds,
         qc: qc ?? this.qc,
         qcRemarks: qcRemarks ?? this.qcRemarks,
-        decision: decision ?? this.decision,
-        returned: returned ?? this.returned,
-        tagging: tagging ?? this.tagging,
+        qcProofIds: qcProofIds ?? this.qcProofIds,
+        qcAt: qcAt ?? this.qcAt,
+        qcByName: qcByName ?? this.qcByName,
+        hallmarkDoneAt: hallmarkDoneAt ?? this.hallmarkDoneAt,
+        returnState: returnState ?? this.returnState,
+        returnNote: returnNote ?? this.returnNote,
+        returnSentAt: returnSentAt ?? this.returnSentAt,
+        tagWeight: tagWeight ?? this.tagWeight,
+        weightState: weightState ?? this.weightState,
+        weightNote: weightNote ?? this.weightNote,
+        handoverId: handoverId ?? this.handoverId,
       );
 
   Map<String, dynamic> toMap() => {
         'id': id,
+        'n': n,
         'name': name,
         'metal': metal,
         'grossWeight': grossWeight,
         'netWeight': netWeight,
         'qty': qty,
-        'purity': purity,
         'photoIds': photoIds,
+        'weightProofIds': weightProofIds,
         'qc': qc,
         'qcRemarks': qcRemarks,
-        'decision': decision,
-        'returned': returned,
-        'tagging': tagging,
+        'qcProofIds': qcProofIds,
+        'qcAt': _iso(qcAt),
+        'qcByName': qcByName,
+        'hallmarkDoneAt': _iso(hallmarkDoneAt),
+        'returnState': returnState,
+        'returnNote': returnNote,
+        'returnSentAt': _iso(returnSentAt),
+        'tagWeight': tagWeight,
+        'weightState': weightState,
+        'weightNote': weightNote,
+        'handoverId': handoverId,
       };
 
   factory InwardItem.fromMap(Map m) => InwardItem(
         id: _s(m['id']),
+        n: _n(m['n']).toInt() <= 0 ? 1 : _n(m['n']).toInt(),
         name: _s(m['name']),
         metal: _s(m['metal']).isEmpty ? 'Gold' : _s(m['metal']),
         grossWeight: _n(m['grossWeight']),
         netWeight: _n(m['netWeight']),
         qty: _n(m['qty']).toInt() <= 0 ? 1 : _n(m['qty']).toInt(),
-        purity: _s(m['purity']),
         photoIds: _ls(m['photoIds']),
-        qc: {for (final e in ((m['qc'] as Map?) ?? const {}).entries) _s(e.key): _s(e.value)},
+        weightProofIds: _ls(m['weightProofIds']),
+        qc: {for (final e in _m(m['qc']).entries) e.key: _s(e.value)},
         qcRemarks: _s(m['qcRemarks']),
-        decision: const {'selected', 'rejected'}.contains(_s(m['decision'])) ? _s(m['decision']) : 'pending',
-        returned: _b(m['returned']),
-        tagging: {for (final e in ((m['tagging'] as Map?) ?? const {}).entries) _s(e.key): e.value == true},
+        qcProofIds: _ls(m['qcProofIds']),
+        qcAt: _d(m['qcAt']),
+        qcByName: _s(m['qcByName']),
+        hallmarkDoneAt: _d(m['hallmarkDoneAt']),
+        returnState: const {'asked', 'approved', 'kept', 'sent'}.contains(_s(m['returnState'])) ? _s(m['returnState']) : '',
+        returnNote: _s(m['returnNote']),
+        returnSentAt: _d(m['returnSentAt']),
+        tagWeight: _n(m['tagWeight']),
+        weightState: const {'match', 'differs', 'mismatch', 'approved'}.contains(_s(m['weightState'])) ? _s(m['weightState']) : '',
+        weightNote: _s(m['weightNote']),
+        handoverId: _s(m['handoverId']),
       );
 }
 
-/// A parcel received by the purchase team and everything that happens to it
-/// until each counter has checked its stock.
+/// Products handed to one or more people, for one kind of order.
+class InwardHandover {
+  static const orderTypes = ['Against order', 'Vadivam order', 'Counter order'];
+
+  final String id;
+  final List<String> itemIds;
+  final String orderType;
+  final List<String> toIds;
+  final List<String> toNames;
+  final String byId;
+  final String byName;
+  final DateTime at;
+
+  const InwardHandover({
+    required this.id,
+    required this.itemIds,
+    required this.orderType,
+    required this.toIds,
+    required this.toNames,
+    required this.byId,
+    required this.byName,
+    required this.at,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'itemIds': itemIds,
+        'orderType': orderType,
+        'toIds': toIds,
+        'toNames': toNames,
+        'byId': byId,
+        'byName': byName,
+        'at': at.toIso8601String(),
+      };
+
+  factory InwardHandover.fromMap(Map m) => InwardHandover(
+        id: _s(m['id']),
+        itemIds: _ls(m['itemIds']),
+        orderType: _s(m['orderType']),
+        toIds: _ls(m['toIds']),
+        toNames: _ls(m['toNames']),
+        byId: _s(m['byId']),
+        byName: _s(m['byName']),
+        at: _d(m['at']) ?? DateTime.now(),
+      );
+}
+
+/// One person's answer to "Did you get your recent parcel?".
+class HandoverReceipt {
+  /// 'pending', 'yes', 'no' (confirmed not received; the CEO is told).
+  final String answer;
+  final String reason;
+  final DateTime? at;
+  final String resolvedByName;
+  final String resolvedNote;
+  final DateTime? resolvedAt;
+
+  const HandoverReceipt({
+    this.answer = 'pending',
+    this.reason = '',
+    this.at,
+    this.resolvedByName = '',
+    this.resolvedNote = '',
+    this.resolvedAt,
+  });
+
+  bool get isPending => answer == 'pending';
+  bool get isDisputed => answer == 'no' && resolvedAt == null;
+  bool get isSettled => answer == 'yes' || (answer == 'no' && resolvedAt != null);
+
+  Map<String, dynamic> toMap() => {
+        'answer': answer,
+        'reason': reason,
+        'at': _iso(at),
+        'resolvedByName': resolvedByName,
+        'resolvedNote': resolvedNote,
+        'resolvedAt': _iso(resolvedAt),
+      };
+
+  factory HandoverReceipt.fromMap(Map m) => HandoverReceipt(
+        answer: const {'yes', 'no'}.contains(_s(m['answer'])) ? _s(m['answer']) : 'pending',
+        reason: _s(m['reason']),
+        at: _d(m['at']),
+        resolvedByName: _s(m['resolvedByName']),
+        resolvedNote: _s(m['resolvedNote']),
+        resolvedAt: _d(m['resolvedAt']),
+      );
+}
+
+/// A parcel, from the moment it arrives until the Floor Incharge confirms
+/// every product reached its department.
 class PurchaseInward {
-  static const methods = ['In-person', 'Courier'];
+  static const deliveredByOptions = {'individual': 'Delivered by an individual', 'company': 'Delivered by a company'};
 
   /// The stages, in order (each one's name as people say it).
   static const stages = <String, String>{
-    'products': 'Add products',
+    'docket': 'Docket & bill',
+    'unboxing': 'Unboxing video',
+    'products': 'Product photos & weight',
     'qc': 'Quality check',
     'tagging': 'Tagging',
-    'accounts': 'Accounts approval',
-    'stock': 'Stock handover',
-    'counters': 'Counter receiving check',
+    'handover': 'Hand over',
+    'receipts': 'Waiting for staff to confirm',
+    'held': 'Return / hallmark pending',
+    'floor': 'Floor Incharge check',
     'completed': 'Completed',
-    'rejected': 'All rejected',
-  };
-  static const stockSteps = {
-    'handedOver': 'Stock handed over to the stock in-charge',
-    'distributed': 'Stock distributed to the counters',
-    'verified': 'Counter-wise stock receiving verified',
-  };
-  static const accountChecks = {
-    'billVerified': 'Purchase bill verified',
-    'productsVerified': 'Product details verified',
+    'returned': 'All returned',
   };
 
   final String id;
-  final DateTime receivedOn;
+  final DateTime arrivedAt;
   final String collectedById;
   final String collectedByName;
-  final String method;
+
+  /// Collected by someone a collector asked (that request's id), or ''.
+  final String collectRequestId;
+  final List<String> parcelPhotoIds;
+
+  /// 'individual' (name and mobile) or 'company' (its name and details).
+  final String deliveredBy;
+  final String deliveryName;
+  final String deliveryMobile;
+  final String companyName;
+  final String companyDetails;
+
+  final bool docketDone;
   final String docketNo;
   final String billNo;
-  final String supplier;
-  final List<String> parcelPhotoIds;
+
+  final String videoFileId;
+  final String videoUrl;
+  final String videoName;
+  final List<String> witnessIds;
+  final List<String> witnessNames;
+  final String unboxedByName;
+  final DateTime? unboxedAt;
+
   final List<InwardItem> items;
+  final DateTime? productsDoneAt;
+  final List<InwardHandover> handovers;
 
-  /// Accounts: 'pending' / 'approved' / 'rejected', with its checks.
-  final String accountsStatus;
-  final Map<String, bool> accountsChecks;
-  final String accountsById;
-  final String accountsByName;
-  final DateTime? accountsAt;
-  final String accountsRemarks;
+  /// receipts[person id][handover id].
+  final Map<String, Map<String, HandoverReceipt>> receipts;
 
-  final String stockInchargeName;
-  final String counter;
-  final String receivedBy;
-  final DateTime? handoverOn;
-  final Map<String, bool> stock;
-  final List<PurchaseNote> notes;
+  final String floorById;
+  final String floorByName;
+  final DateTime? floorAt;
 
-  /// When the parcel first reached each stage (for the CEO's compliance:
-  /// was the QC and the accounts approval done in time).
+  /// When the parcel first reached each stage (for the CEO's compliance).
   final Map<String, DateTime> stageAt;
 
   final String createdBy;
@@ -207,27 +478,33 @@ class PurchaseInward {
 
   const PurchaseInward({
     required this.id,
-    required this.receivedOn,
+    required this.arrivedAt,
     required this.collectedById,
     required this.collectedByName,
-    this.method = 'In-person',
+    this.collectRequestId = '',
+    this.parcelPhotoIds = const [],
+    this.deliveredBy = 'individual',
+    this.deliveryName = '',
+    this.deliveryMobile = '',
+    this.companyName = '',
+    this.companyDetails = '',
+    this.docketDone = false,
     this.docketNo = '',
     this.billNo = '',
-    this.supplier = '',
-    this.parcelPhotoIds = const [],
+    this.videoFileId = '',
+    this.videoUrl = '',
+    this.videoName = '',
+    this.witnessIds = const [],
+    this.witnessNames = const [],
+    this.unboxedByName = '',
+    this.unboxedAt,
     this.items = const [],
-    this.accountsStatus = 'pending',
-    this.accountsChecks = const {},
-    this.accountsById = '',
-    this.accountsByName = '',
-    this.accountsAt,
-    this.accountsRemarks = '',
-    this.stockInchargeName = '',
-    this.counter = '',
-    this.receivedBy = '',
-    this.handoverOn,
-    this.stock = const {},
-    this.notes = const [],
+    this.productsDoneAt,
+    this.handovers = const [],
+    this.receipts = const {},
+    this.floorById = '',
+    this.floorByName = '',
+    this.floorAt,
     this.stageAt = const {},
     required this.createdBy,
     required this.createdByName,
@@ -235,106 +512,122 @@ class PurchaseInward {
     required this.updatedAt,
   });
 
-  /// When QC was over for the whole parcel (it moved past QC), or null.
-  DateTime? get qcDoneAt {
-    final after = [for (final k in const ['tagging', 'accounts', 'stock', 'counters', 'completed', 'rejected']) stageAt[k]]
-        .whereType<DateTime>()
-        .toList()
-      ..sort();
-    return after.isEmpty ? null : after.first;
-  }
+  bool get hasVideo => videoUrl.isNotEmpty;
+  bool get isCompany => deliveredBy == 'company';
+  String get deliveredByText => isCompany
+      ? 'Company: $companyName${companyDetails.isEmpty ? '' : ' · $companyDetails'}'
+      : 'Individual: $deliveryName · $deliveryMobile';
 
-  DateTime? get completedAt => stageAt['completed'];
+  InwardItem? item(String itemId) => items.where((i) => i.id == itemId).firstOrNull;
+  InwardHandover? handover(String hid) => handovers.where((h) => h.id == hid).firstOrNull;
+  HandoverReceipt? receipt(String empId, String hid) => receipts[empId]?[hid];
 
-  bool get isCourier => method == 'Courier';
-  List<InwardItem> get selected => items.where((i) => i.isSelected).toList();
-  List<InwardItem> get rejected => items.where((i) => i.isRejected).toList();
-  List<InwardItem> get qcPending => items.where((i) => i.decision == 'pending').toList();
-  List<InwardItem> get tagPending => selected.where((i) => !i.isTagged).toList();
+  /// Every (person, handover, answer).
+  List<(String, InwardHandover, HandoverReceipt)> get allReceipts => [
+        for (final h in handovers)
+          for (final who in h.toIds) (who, h, receipt(who, h.id) ?? const HandoverReceipt()),
+      ];
+
+  List<InwardItem> get accepted => items.where((i) => i.accepted).toList();
+  List<InwardItem> get returnedItems => items.where((i) => i.returning).toList();
+  List<InwardItem> get qcPending => productsDoneAt == null ? const [] : items.where((i) => !i.qcSubmitted).toList();
   int get pieces => items.fold(0, (s, i) => s + i.qty);
   num get grossWeight => items.fold<num>(0, (s, i) => s + i.grossWeight * i.qty);
   num get netWeight => items.fold<num>(0, (s, i) => s + i.netWeight * i.qty);
 
-  /// Where the parcel is now.
+  /// Where the parcel is now: the first step still to do.
   String get stage {
-    if (items.isEmpty) return 'products';
-    if (qcPending.isNotEmpty) return 'qc';
-    if (selected.isEmpty) return 'rejected';
-    if (tagPending.isNotEmpty) return 'tagging';
-    if (accountsStatus != 'approved') return 'accounts';
-    if (stock['handedOver'] != true || stock['distributed'] != true) return 'stock';
-    if (stock['verified'] != true) return 'counters';
+    if (!docketDone) return 'docket';
+    if (!hasVideo) return 'unboxing';
+    if (productsDoneAt == null || items.isEmpty) return 'products';
+    if (items.any((i) => !i.qcSubmitted)) return 'qc';
+    final s = items.map((i) => i.status).toSet();
+    if (s.contains('tagging') || s.contains('weightAsked')) return 'tagging';
+    if (s.contains('handover')) return 'handover';
+    if (allReceipts.any((r) => !r.$3.isSettled)) return 'receipts';
+    if (s.contains('returnAsked') || s.contains('toReturn') || s.contains('noHallmark')) return 'held';
+    if (accepted.isEmpty) return 'returned';
+    if (floorAt == null) return 'floor';
     return 'completed';
   }
 
-  String get stageText {
-    final s = stage;
-    if (s == 'accounts' && accountsStatus == 'rejected') return 'Accounts rejected';
-    return stages[s]!;
+  String get stageText => stages[stage]!;
+  bool get isOpen => stage != 'completed' && stage != 'returned';
+
+  /// The steps shown as a line of dots, and where the parcel is on it.
+  static const lineSteps = ['Docket', 'Unboxing', 'Products', 'QC', 'Tagging', 'Handover', 'Confirm', 'Floor'];
+  int get stageIndex => switch (stage) {
+        'docket' => 0,
+        'unboxing' => 1,
+        'products' => 2,
+        'qc' => 3,
+        'tagging' => 4,
+        'handover' => 5,
+        'receipts' || 'held' => 6,
+        'floor' => 7,
+        _ => 8,
+      };
+
+  /// When every product had its QC, or null.
+  DateTime? get qcDoneAt {
+    if (items.isEmpty || items.any((i) => i.qcAt == null)) return null;
+    return items.map((i) => i.qcAt!).reduce((a, b) => a.isAfter(b) ? a : b);
   }
 
-  bool get isOpen => stage != 'completed' && stage != 'rejected';
+  DateTime? get completedAt => floorAt ?? (stage == 'returned' ? stageAt['returned'] : null);
 
-  /// The stage index (0..6) for a progress line; rejected counts as done.
-  int get stageIndex {
-    final s = stage;
-    if (s == 'rejected') return 6;
-    return stages.keys.toList().indexOf(s);
-  }
-
-  String get title {
-    final who = supplier.trim().isEmpty ? 'Parcel' : supplier.trim();
-    return billNo.trim().isEmpty ? who : '$who · bill ${billNo.trim()}';
-  }
+  String get title => billNo.trim().isEmpty ? id : '$id · bill ${billNo.trim()}';
 
   PurchaseInward copyWith({
-    DateTime? receivedOn,
-    String? collectedById,
-    String? collectedByName,
-    String? method,
+    bool? docketDone,
     String? docketNo,
     String? billNo,
-    String? supplier,
-    List<String>? parcelPhotoIds,
+    String? videoFileId,
+    String? videoUrl,
+    String? videoName,
+    List<String>? witnessIds,
+    List<String>? witnessNames,
+    String? unboxedByName,
+    DateTime? unboxedAt,
     List<InwardItem>? items,
-    String? accountsStatus,
-    Map<String, bool>? accountsChecks,
-    String? accountsById,
-    String? accountsByName,
-    DateTime? accountsAt,
-    String? accountsRemarks,
-    String? stockInchargeName,
-    String? counter,
-    String? receivedBy,
-    DateTime? handoverOn,
-    Map<String, bool>? stock,
-    List<PurchaseNote>? notes,
+    DateTime? productsDoneAt,
+    List<InwardHandover>? handovers,
+    Map<String, Map<String, HandoverReceipt>>? receipts,
+    String? floorById,
+    String? floorByName,
+    DateTime? floorAt,
     Map<String, DateTime>? stageAt,
     DateTime? updatedAt,
   }) =>
       PurchaseInward(
         id: id,
-        receivedOn: receivedOn ?? this.receivedOn,
-        collectedById: collectedById ?? this.collectedById,
-        collectedByName: collectedByName ?? this.collectedByName,
-        method: method ?? this.method,
+        arrivedAt: arrivedAt,
+        collectedById: collectedById,
+        collectedByName: collectedByName,
+        collectRequestId: collectRequestId,
+        parcelPhotoIds: parcelPhotoIds,
+        deliveredBy: deliveredBy,
+        deliveryName: deliveryName,
+        deliveryMobile: deliveryMobile,
+        companyName: companyName,
+        companyDetails: companyDetails,
+        docketDone: docketDone ?? this.docketDone,
         docketNo: docketNo ?? this.docketNo,
         billNo: billNo ?? this.billNo,
-        supplier: supplier ?? this.supplier,
-        parcelPhotoIds: parcelPhotoIds ?? this.parcelPhotoIds,
+        videoFileId: videoFileId ?? this.videoFileId,
+        videoUrl: videoUrl ?? this.videoUrl,
+        videoName: videoName ?? this.videoName,
+        witnessIds: witnessIds ?? this.witnessIds,
+        witnessNames: witnessNames ?? this.witnessNames,
+        unboxedByName: unboxedByName ?? this.unboxedByName,
+        unboxedAt: unboxedAt ?? this.unboxedAt,
         items: items ?? this.items,
-        accountsStatus: accountsStatus ?? this.accountsStatus,
-        accountsChecks: accountsChecks ?? this.accountsChecks,
-        accountsById: accountsById ?? this.accountsById,
-        accountsByName: accountsByName ?? this.accountsByName,
-        accountsAt: accountsAt ?? this.accountsAt,
-        accountsRemarks: accountsRemarks ?? this.accountsRemarks,
-        stockInchargeName: stockInchargeName ?? this.stockInchargeName,
-        counter: counter ?? this.counter,
-        receivedBy: receivedBy ?? this.receivedBy,
-        handoverOn: handoverOn ?? this.handoverOn,
-        stock: stock ?? this.stock,
-        notes: notes ?? this.notes,
+        productsDoneAt: productsDoneAt ?? this.productsDoneAt,
+        handovers: handovers ?? this.handovers,
+        receipts: receipts ?? this.receipts,
+        floorById: floorById ?? this.floorById,
+        floorByName: floorByName ?? this.floorByName,
+        floorAt: floorAt ?? this.floorAt,
         stageAt: stageAt ?? this.stageAt,
         createdBy: createdBy,
         createdByName: createdByName,
@@ -342,29 +635,39 @@ class PurchaseInward {
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
+  static Map<String, dynamic> receiptsToMap(Map<String, Map<String, HandoverReceipt>> r) => {
+        for (final e in r.entries) e.key: {for (final x in e.value.entries) x.key: x.value.toMap()},
+      };
+
   Map<String, dynamic> toMap() => {
         'id': id,
-        'receivedOn': receivedOn.toIso8601String(),
+        'arrivedAt': arrivedAt.toIso8601String(),
         'collectedById': collectedById,
         'collectedByName': collectedByName,
-        'method': method,
+        'collectRequestId': collectRequestId,
+        'parcelPhotoIds': parcelPhotoIds,
+        'deliveredBy': deliveredBy,
+        'deliveryName': deliveryName,
+        'deliveryMobile': deliveryMobile,
+        'companyName': companyName,
+        'companyDetails': companyDetails,
+        'docketDone': docketDone,
         'docketNo': docketNo,
         'billNo': billNo,
-        'supplier': supplier,
-        'parcelPhotoIds': parcelPhotoIds,
+        'videoFileId': videoFileId,
+        'videoUrl': videoUrl,
+        'videoName': videoName,
+        'witnessIds': witnessIds,
+        'witnessNames': witnessNames,
+        'unboxedByName': unboxedByName,
+        'unboxedAt': _iso(unboxedAt),
         'items': [for (final i in items) i.toMap()],
-        'accountsStatus': accountsStatus,
-        'accountsChecks': accountsChecks,
-        'accountsById': accountsById,
-        'accountsByName': accountsByName,
-        'accountsAt': _iso(accountsAt),
-        'accountsRemarks': accountsRemarks,
-        'stockInchargeName': stockInchargeName,
-        'counter': counter,
-        'receivedBy': receivedBy,
-        'handoverOn': _iso(handoverOn),
-        'stock': stock,
-        'notes': [for (final n in notes) n.toMap()],
+        'productsDoneAt': _iso(productsDoneAt),
+        'handovers': [for (final h in handovers) h.toMap()],
+        'receipts': receiptsToMap(receipts),
+        'floorById': floorById,
+        'floorByName': floorByName,
+        'floorAt': _iso(floorAt),
         'stage': stage,
         'stageAt': {for (final e in stageAt.entries) e.key: e.value.toIso8601String()},
         'createdBy': createdBy,
@@ -375,30 +678,39 @@ class PurchaseInward {
 
   factory PurchaseInward.fromMap(Map m) => PurchaseInward(
         id: _s(m['id']),
-        receivedOn: _d(m['receivedOn']) ?? DateTime.now(),
+        arrivedAt: _d(m['arrivedAt']) ?? _d(m['createdAt']) ?? DateTime.now(),
         collectedById: _s(m['collectedById']),
         collectedByName: _s(m['collectedByName']),
-        method: methods.contains(_s(m['method'])) ? _s(m['method']) : 'In-person',
+        collectRequestId: _s(m['collectRequestId']),
+        parcelPhotoIds: _ls(m['parcelPhotoIds']),
+        deliveredBy: _s(m['deliveredBy']) == 'company' ? 'company' : 'individual',
+        deliveryName: _s(m['deliveryName']),
+        deliveryMobile: _s(m['deliveryMobile']),
+        companyName: _s(m['companyName']),
+        companyDetails: _s(m['companyDetails']),
+        docketDone: _b(m['docketDone']),
         docketNo: _s(m['docketNo']),
         billNo: _s(m['billNo']),
-        supplier: _s(m['supplier']),
-        parcelPhotoIds: _ls(m['parcelPhotoIds']),
+        videoFileId: _s(m['videoFileId']),
+        videoUrl: _s(m['videoUrl']),
+        videoName: _s(m['videoName']),
+        witnessIds: _ls(m['witnessIds']),
+        witnessNames: _ls(m['witnessNames']),
+        unboxedByName: _s(m['unboxedByName']),
+        unboxedAt: _d(m['unboxedAt']),
         items: [for (final i in (m['items'] as List?) ?? const []) if (i is Map) InwardItem.fromMap(i)],
-        accountsStatus: const {'approved', 'rejected'}.contains(_s(m['accountsStatus'])) ? _s(m['accountsStatus']) : 'pending',
-        accountsChecks: {for (final e in ((m['accountsChecks'] as Map?) ?? const {}).entries) _s(e.key): e.value == true},
-        accountsById: _s(m['accountsById']),
-        accountsByName: _s(m['accountsByName']),
-        accountsAt: _d(m['accountsAt']),
-        accountsRemarks: _s(m['accountsRemarks']),
-        stockInchargeName: _s(m['stockInchargeName']),
-        counter: _s(m['counter']),
-        receivedBy: _s(m['receivedBy']),
-        handoverOn: _d(m['handoverOn']),
-        stock: {for (final e in ((m['stock'] as Map?) ?? const {}).entries) _s(e.key): e.value == true},
-        notes: [for (final n in (m['notes'] as List?) ?? const []) if (n is Map) PurchaseNote.fromMap(n)],
+        productsDoneAt: _d(m['productsDoneAt']),
+        handovers: [for (final h in (m['handovers'] as List?) ?? const []) if (h is Map) InwardHandover.fromMap(h)],
+        receipts: {
+          for (final e in _m(m['receipts']).entries)
+            e.key: {for (final x in _m(e.value).entries) if (x.value is Map) x.key: HandoverReceipt.fromMap(x.value as Map)},
+        },
+        floorById: _s(m['floorById']),
+        floorByName: _s(m['floorByName']),
+        floorAt: _d(m['floorAt']),
         stageAt: {
-          for (final e in ((m['stageAt'] as Map?) ?? const {}).entries)
-            if (_d(e.value) != null) _s(e.key): _d(e.value)!,
+          for (final e in _m(m['stageAt']).entries)
+            if (_d(e.value) != null) e.key: _d(e.value)!,
         },
         createdBy: _s(m['createdBy']),
         createdByName: _s(m['createdByName']),

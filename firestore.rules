@@ -98,6 +98,26 @@ service cloud.firestore {
         || ((myRole() == 'team_lead' || myRole() == 'dept_head') && myDept().matches('.*administration.*'));
     }
 
+    // Collect parcels and record their arrival: the CEO, HR, the
+    // Administration head, the Accounts head and Balaji (staff no. 4).
+    function isParcelCollector() {
+      return isCEO() || isHR() || myEmpId() == '4'
+        || ((myRole() == 'team_lead' || myRole() == 'dept_head')
+            && (myDept().matches('.*administration.*') || myDept().matches('.*account.*')));
+    }
+
+    // Someone a collector asked, who said yes.
+    function canCollectFor(reqId) {
+      return reqId != '' && exists(/databases/$(database)/documents/purchase_collect_requests/$(reqId))
+        && get(/databases/$(database)/documents/purchase_collect_requests/$(reqId)).data.toId == myEmpId()
+        && get(/databases/$(database)/documents/purchase_collect_requests/$(reqId)).data.status == 'accepted';
+    }
+
+    function isFloorIncharge() {
+      return exists(/databases/$(database)/documents/app_settings/purchase)
+        && myEmpId() in get(/databases/$(database)/documents/app_settings/purchase).data.get('floorInchargeIds', []);
+    }
+
     function isLead() {
       return signedIn() && (
         myRole() == 'team_lead' ||
@@ -312,14 +332,42 @@ service cloud.firestore {
     // ---------------------------------------------- Purchase Department
     // Parcels (Product Inward Entry): the purchase team moves them along;
     // accounts change only their approval.
+    // A parcel: recorded by a collector (or the person one of them asked,
+    // once they said yes); every later step by the Purchase Department, with
+    // the CEO's approvals. The people given products answer only their own
+    // receipts; the Floor Incharge only gives the final approval.
     match /purchase_inwards/{id} {
       allow read: if signedIn();
-      allow create: if canPurchaseWork() && request.resource.data.createdBy == myEmpId();
-      allow update: if canPurchaseWork() || (isAccountsTeam()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'accountsStatus', 'accountsChecks', 'accountsById', 'accountsByName', 'accountsAt', 'accountsRemarks',
-          'notes', 'updatedAt', 'stage', 'stageAt']));
+      allow create: if request.resource.data.createdBy == myEmpId()
+        && request.resource.data.collectedById == myEmpId()
+        && id.matches('MN-PCL-[0-9]{6}-[A-Z0-9]{4}')
+        && (isParcelCollector() || canCollectFor(request.resource.data.get('collectRequestId', '')));
+      allow update: if isPurchaseTeam() || isCEO()
+        || (isFloorIncharge() && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['floorById', 'floorByName', 'floorAt', 'stage', 'stageAt', 'updatedAt'])
+            && request.resource.data.floorById == myEmpId())
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receipts', 'stage', 'stageAt', 'updatedAt'])
+            && request.resource.data.receipts.diff(resource.data.get('receipts', {})).affectedKeys().hasOnly([myEmpId()]));
       allow delete: if isCEO() || isPurchaseTeam();
+    }
+
+    // "Collect the next parcel": a collector asks anyone; that person says
+    // yes or no (with the reason), and marks it done once they record it.
+    match /purchase_collect_requests/{id} {
+      allow read: if signedIn();
+      allow create: if isParcelCollector() && request.resource.data.fromId == myEmpId()
+        && request.resource.data.status == 'pending';
+      allow update: if isCEO() || resource.data.fromId == myEmpId()
+        || (resource.data.toId == myEmpId() && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'reason', 'answeredAt', 'parcelId'])
+            && request.resource.data.status in ['accepted', 'declined', 'done']);
+      allow delete: if isCEO();
+    }
+
+    // The Floor Incharge(s), picked by the CEO.
+    match /app_settings/purchase {
+      allow read: if signedIn();
+      allow write: if isCEO();
     }
 
     match /purchase_bills/{id} {
@@ -353,6 +401,9 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
         && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      // One that did not reach Drive: sent again.
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driveStatus'])
+        && request.resource.data.driveStatus == 'retry' && resource.data.get('driveStatus', '') == 'failed';
       allow delete: if canPurchaseWork();
     }
 
