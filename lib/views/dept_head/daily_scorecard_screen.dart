@@ -15,6 +15,7 @@ import '../../core/services/daily_scorecard_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
+import '../../core/widgets/online_only_gate.dart';
 import '../../providers/ecosystem_provider.dart';
 import 'monthly_scorecard_screen.dart';
 
@@ -28,6 +29,8 @@ class ScorecardHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gate = onlineOnlyGate(context, 'Scorecard');
+    if (gate != null) return gate;
     final eco = context.read<EcosystemProvider>();
     void open(Widget w) => Navigator.push(
           context,
@@ -555,6 +558,8 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final gate = onlineOnlyGate(context, 'Daily Scorecard');
+    if (gate != null) return gate;
     final eco = context.watch<EcosystemProvider>();
     final m = _m;
     final canEditRole = eco.canEditDailyScorecard;

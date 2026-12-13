@@ -91,7 +91,8 @@ void main() {
   group('Delete a connected to-do', () {
     test('the OTM deletes it for everyone; staff cannot', () async {
       final eco = await as(otm);
-      eco.createWorkflow(templateKey: 'custom', title: 'Old banner job', steps: [step('Design', ['33'])]);
+      eco.createWorkflow(
+          templateKey: 'custom', title: 'Old banner job', steps: [step('Design', ['33']), step('Post', ['65'])]);
       final id = eco.workflows.first.id;
       await as(mithra, eco);
       expect(eco.markWorkflowStep(id, 0, comment: 'Draft', photoDataUrl: pic), isNull);
@@ -101,7 +102,8 @@ void main() {
       expect(eco.deleteWorkflow(id), isNull);
       expect(eco.workflows.any((w) => w.id == id), isFalse);
       expect(eco.companyNotifications.first.title, contains('Removed'));
-      expect(eco.companyNotifications.first.targetEmpIds, contains('33'));
+      expect(eco.companyNotifications.first.targetEmpIds, ['65'],
+          reason: 'only the person working on it now; Mithra had finished her part');
     });
 
     testWidgets('the roadmap has a Delete button for the OTM', (tester) async {

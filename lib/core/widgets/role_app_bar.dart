@@ -413,6 +413,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                 // Creative & Media Review Board (DAM Pipeline)
                 Consumer<EcosystemProvider>(
                   builder: (context, eco, _) {
+                    if (!eco.canSeeOnlineReviews) return const SizedBox.shrink();
                     final pendingMedia = eco.pendingMediaApprovalsCount;
                     return _menuItemTile(
                       icon: Icons.video_collection_outlined,

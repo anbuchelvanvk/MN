@@ -19,6 +19,7 @@ import '../../core/services/scorecard_sync.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_colors.dart';
 import '../../services/firebase_employee_service.dart';
+import '../../core/widgets/online_only_gate.dart';
 import '../../providers/ecosystem_provider.dart';
 
 /// The four member slots stay the same in storage (and on the PDF
@@ -339,6 +340,8 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final gate = onlineOnlyGate(context, 'Monthly Scorecard');
+    if (gate != null) return gate;
     // A sale added (or a to-do finished) while this is open shows at once.
     final konar = context.watch<EcosystemProvider>().konar;
     if (!_isLoading && _model.month == _selectedMonth && _model.year == _selectedYear) {

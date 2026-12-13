@@ -3653,7 +3653,8 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Connected to-dos still open more than [Workflow.overdueGraceDays] days
   /// after their overall due date are overdue (the alert zone). Whoever
-  /// started it, everyone on it and the CEO are told once.
+  /// started it, the people on the step it is held up at and the CEO are
+  /// told once (not those whose part is done or still to come).
   ///
   /// Only on live data: the phone's offline copy can be days old and show a
   /// finished one as still open. A finished one's overdue notice is removed.
@@ -3679,7 +3680,7 @@ class EcosystemProvider extends ChangeNotifier {
             '"${w.activeIndex == -1 ? '' : w.steps[w.activeIndex].title}". It is in the alert zone until it is finished.',
         senderName: 'MN Family',
         senderRole: 'Connected to-dos',
-        targetEmpIds: {w.createdBy, ...w.memberIds, ..._ceoIds()}.toList()..sort(),
+        targetEmpIds: {w.createdBy, ..._workflowNowIds(w), ..._ceoIds()}.toList()..sort(),
         id: id,
         onlyIfNew: true,
       );
@@ -3929,14 +3930,23 @@ class EcosystemProvider extends ChangeNotifier {
     }
   }
 
+  /// Finished: whoever started it is told (the people on it each finished
+  /// their own part and need no notice).
   void _notifyFinished(Workflow w) {
     postBroadcastNotification(
       title: '✅ Completed: ${w.title}',
       content: 'All ${w.steps.length} steps of "${w.title}" are done.',
       senderName: currentEmployee.name,
       senderRole: currentEmployee.role,
-      targetEmpIds: {w.createdBy, ...w.memberIds}.toList(),
+      targetEmpIds: [w.createdBy],
     );
+  }
+
+  /// The people on the step being worked on now (doers and checkers).
+  Set<String> _workflowNowIds(Workflow w) {
+    final a = w.activeIndex;
+    if (a < 0 || a >= w.steps.length) return {};
+    return {...w.steps[a].assignees, ...w.steps[a].checkers};
   }
 
   /// OTM / CEO: delete a connected to-do (and its step photos) for everyone.
@@ -3954,7 +3964,11 @@ class EcosystemProvider extends ChangeNotifier {
         _firebaseEmployeeService.deleteDoc('workflow_photos', '${w.id}_${i}_$emp', what: 'workflow photo');
       }
     }
-    final told = {w.createdBy, ...w.memberIds}..remove(currentEmployee.id);
+    // Whoever started it and the people working on it now; finished parts
+    // and steps not reached yet are not in anyone's list.
+    final told = {w.createdBy, ..._workflowNowIds(w)}
+      ..remove(currentEmployee.id)
+      ..remove(_activeEmpId);
     if (told.isNotEmpty) {
       postBroadcastNotification(
         title: '🗑️ Removed: ${w.title}',
@@ -4621,6 +4635,17 @@ class EcosystemProvider extends ChangeNotifier {
   static bool isNamedOnlineDept(String dept) {
     final d = dept.trim().toLowerCase();
     return d.contains('online') || d.contains('operation');
+  }
+
+  /// Score Card and Media Review: the CEO, the Online Department and the
+  /// outside support staff only.
+  bool get canSeeOnlineReviews {
+    final me = currentEmployee;
+    if (isCeo || me.isCeo || me.isExternalSupport) return true;
+    // The online team's own roles, and anyone who also works in the Online
+    // Department.
+    if (const {'OTM', 'OSH', 'OS1', 'OS2', 'VPE'}.contains(workflowRoleOf(me))) return true;
+    return me.allDepts.any(isNamedOnlineDept);
   }
 
   static bool isOnlineDept(String dept) {
@@ -10847,7 +10872,12 @@ class EcosystemProvider extends ChangeNotifier {
       cleanSender = 'M N Naveenraaj';
       cleanRole = 'Managing Director & CEO';
     }
-    final targets = targetEmpIds?.where((t) => t.isNotEmpty).toSet().toList();
+    final targets = targetEmpIds?.where((t) => t.trim().isNotEmpty).toSet().toList();
+    // A notice meant for particular people that ends up with nobody (no one
+    // holds that role yet, say) is not sent: an empty list would otherwise
+    // reach the whole company. Only a notice sent with no list at all is
+    // company-wide.
+    if (targets != null && targets.isEmpty) return;
     final notif = CompanyNotification(
       id: id ?? 'NOTIF-${DateTime.now().microsecondsSinceEpoch}-${++_notifSequence}',
       title: title.trim(),

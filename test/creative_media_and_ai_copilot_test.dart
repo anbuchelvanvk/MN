@@ -97,6 +97,8 @@ void main() {
       });
 
       final eco = EcosystemProvider();
+      // Media Review is for the CEO, the online team and outside support.
+      await tester.runAsync(() => eco.loginWithFirebase(email: 'praveenkumarotm@mnj.com', password: 'x'));
 
       await tester.pumpWidget(
         MaterialApp(

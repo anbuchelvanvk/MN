@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../core/services/google_drive_upload_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/creative_media_asset_model.dart';
+import '../../core/widgets/online_only_gate.dart';
 import '../../providers/ecosystem_provider.dart';
 
 class CreativeMediaReviewBoardScreen extends StatefulWidget {
@@ -42,6 +43,8 @@ class _CreativeMediaReviewBoardScreenState
 
   @override
   Widget build(BuildContext context) {
+    final gate = onlineOnlyGate(context, 'Media Review');
+    if (gate != null) return gate;
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: MnAppBar(
