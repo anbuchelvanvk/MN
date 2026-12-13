@@ -67,7 +67,8 @@ class _RoleHub extends StatelessWidget {
     final tally = eco.tallyTodayAttendance(staff);
     final outsideCount = staff.where((e) => e.isExternalSupport).length;
     final openTasks = eco.tasks.where((t) => t.isPending).length;
-    final approvals = eco.pendingSocialCauses.length + eco.pendingMediaApprovalsCount;
+    final media = eco.canSeeOnlineReviews ? eco.pendingMediaApprovalsCount : 0;
+    final approvals = eco.pendingSocialCauses.length + media;
 
     void announce() => openHubScreen(
           context,
@@ -115,7 +116,7 @@ class _RoleHub extends StatelessWidget {
                 title: approvals == 1 ? '1 approval waiting' : '$approvals approvals waiting',
                 subtitle: [
                   if (eco.pendingSocialCauses.isNotEmpty) '${eco.pendingSocialCauses.length} social services',
-                  if (eco.pendingMediaApprovalsCount > 0) '${eco.pendingMediaApprovalsCount} media posts',
+                  if (media > 0) '$media media posts',
                 ].join(' • '),
                 actionLabel: 'Review',
                 onAction: () => openHubScreen(

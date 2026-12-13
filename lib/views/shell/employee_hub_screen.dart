@@ -82,7 +82,7 @@ class EmployeeHubScreen extends StatelessWidget {
         HubTool(Icons.shopping_bag_rounded, 'Online Orders', 'Track & dispatch', const Color(0xFFEA580C),
             () => openHubScreen(context, const OnlineOrdersHandlerScreen())),
       // The whole online team (and outside support) can see the scorecards.
-      if (isOnline || me.isExternalSupport)
+      if (eco.canSeeOnlineReviews)
         HubTool(Icons.assessment_rounded, 'Scorecard', 'Daily & monthly', const Color(0xFF2563EB),
             () => openHubScreen(context, const ScorecardHubScreen())),
       HubTool(Icons.lock_rounded, 'Personal Notes', 'Private to you', const Color(0xFF5B5068),

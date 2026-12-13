@@ -549,8 +549,9 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
           () => _open(context, const OnlineOrdersHandlerScreen())),
       (Icons.alarm_rounded, 'Reminder', const Color(0xFFDC2626),
           () => _open(context, const RemindersScreen())),
-      (Icons.video_collection_rounded, 'Media', const Color(0xFF2563EB),
-          () => _open(context, const CreativeMediaReviewBoardScreen())),
+      if (eco.canSeeOnlineReviews)
+        (Icons.video_collection_rounded, 'Media', const Color(0xFF2563EB),
+            () => _open(context, const CreativeMediaReviewBoardScreen())),
     ];
     return SizedBox(
       height: 92,
