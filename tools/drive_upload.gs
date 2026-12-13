@@ -1,7 +1,8 @@
-// MN Family - Instant Sale photo upload (Google Apps Script web app).
+// MN Family - Drive upload (Google Apps Script web app).
 //
-// Saves the photos the app's server sends into the Instant Sale Drive folder,
-// named "<Bill No>_Bill.jpg" / "<Bill No>_ProductImage.jpg".
+// Saves the photos the app's server sends into a Drive folder (Instant Sale
+// bills and products; Purchase Department parcels), and opens Drive uploads
+// for big files (a parcel's unboxing video) that the phone sends itself.
 // Do not paste this file: run `node tools/setup_drive.mjs ...` and paste
 // tools/drive_upload_ready.gs (the same code with the secret filled in).
 // Deploy: Deploy > New deployment > Web app, Execute as: Me,
@@ -14,6 +15,9 @@ function doPost(e) {
     if (!req || req.secret !== SECRET || SECRET.indexOf('__') === 0) return reply({ ok: false, error: 'not allowed' });
     var folder = DriveApp.getFolderById(req.folderId);
     if (req.ping) return reply({ ok: true, folder: folder.getName() });
+    // A big file (a parcel's unboxing video): open a Drive upload for this one
+    // file; the phone sends the video straight to it.
+    if (req.action === 'session') return reply(openUpload(req));
     // Sent before (a retry): the same file.
     var name = String(req.name);
     var key = String(req.key || '');
@@ -40,6 +44,27 @@ function doPost(e) {
   } catch (err) {
     return reply({ ok: false, error: String(err).slice(0, 200) });
   }
+}
+
+function openUpload(req) {
+  var res = UrlFetchApp.fetch(
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name',
+    {
+      method: 'post',
+      contentType: 'application/json; charset=UTF-8',
+      headers: {
+        Authorization: 'Bearer ' + ScriptApp.getOAuthToken(),
+        'X-Upload-Content-Type': String(req.mime || 'video/mp4'),
+        'X-Upload-Content-Length': String(req.size),
+      },
+      payload: JSON.stringify({ name: String(req.name), parents: [String(req.folderId)], description: String(req.key || '') }),
+      muteHttpExceptions: true,
+    }
+  );
+  var h = res.getHeaders();
+  var url = h.Location || h.location;
+  if (!url) return { ok: false, error: 'Drive said ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 150) };
+  return { ok: true, uploadUrl: url };
 }
 
 function reply(o) {

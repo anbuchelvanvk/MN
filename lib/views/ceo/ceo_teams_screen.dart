@@ -284,7 +284,7 @@ class _CompanySummary extends StatelessWidget {
 }
 
 /// A department's own numbers on its card: Purchase's compliance and what
-/// is waiting; Accounts' approvals.
+/// is waiting; Accounts' bill approvals.
 List<Widget> _extraPills(BuildContext context, String dept) {
   final p = context.watch<EcosystemProvider>().purchase;
   if (DeptSnapshot.isPurchase(dept)) {
@@ -298,8 +298,7 @@ List<Widget> _extraPills(BuildContext context, String dept) {
     ];
   }
   if (DeptSnapshot.isAccounts(dept)) {
-    final n = p.inStage('accounts').where((x) => x.accountsStatus == 'pending').length +
-        p.bills.where((b) => b.verified && b.accountsStatus == 'pending').length;
+    final n = p.bills.where((b) => b.verified && b.accountsStatus == 'pending').length;
     if (n > 0) return [KitPill('$n to approve', const Color(0xFF7C3AED), icon: Icons.fact_check_rounded)];
   }
   return const [];

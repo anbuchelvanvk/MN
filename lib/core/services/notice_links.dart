@@ -13,6 +13,8 @@ import '../../views/konar_hub/leads_orders.dart';
 import '../../views/orders/online_orders_handler_screen.dart';
 import '../../views/pillars/attendance_pillar_screen.dart';
 import '../../views/pillars/health_pillar_screen.dart';
+import '../../views/purchase/inward_screens.dart';
+import '../../views/purchase/purchase_collect_screen.dart';
 import '../../views/reminders/reminders_screen.dart';
 import '../../views/shell/my_todo_list_card.dart';
 import '../../views/shell/roles_screen.dart';
@@ -26,7 +28,8 @@ class NoticeLink {
   /// What to open, e.g. `order:L97455487`, `orders`, `lead:LEAD-1`, `leads`,
   /// `workflow:WF-1`, `workflows`, `scorecard_daily`, `scorecard_monthly`,
   /// `wish:birthday:65`, `group`, `todo`, `attendance`, `reminders`, `design`,
-  /// `ac_report`, `assets`, `konar_book:Online Department`, `blockers`, `health` or `roles`.
+  /// `ac_report`, `assets`, `konar_book:Online Department`, `blockers`, `health`, `roles`,
+  /// `purchase_collect` or `parcel:MN-PCL-261213-7KQ2`.
   final String target;
   final String label;
   final IconData icon;
@@ -42,6 +45,7 @@ class NoticeLinks {
   static final _nudgeLate = RegExp(r'^NUDGE-LATE-(.+)-\d+-\d{4}-\d{2}-\d{2}-(am|pm)$');
   static final _nudgeShoot = RegExp(r'^NUDGE-SHOOT-(.+)-\d{4}-\d{2}-\d{2}$');
   static final _overdue = RegExp(r'^NOTIF-OVERDUE-(.+)-stage\d+$');
+  static final _parcel = RegExp(r'^NOTIF-PARCEL-(MN-PCL-\d{6}-[A-Z0-9]{4})-');
   static final _orderNo = RegExp(r'#\s?([A-Za-z0-9][A-Za-z0-9_-]*)');
   static const _workflowTitles = [
     '🧭 New: ',
@@ -82,6 +86,11 @@ class NoticeLinks {
     }
     // Blocker tickets: raised, overdue, answered or resolved.
     if (id.startsWith('NOTIF-BLK')) return const NoticeLink('blockers', 'Open blocker tickets', Icons.report_problem_outlined);
+    if (id.startsWith('NOTIF-PCOLLECT-')) {
+      return const NoticeLink('purchase_collect', 'Open Purchase Collect', Icons.local_shipping_outlined);
+    }
+    final parcel = _parcel.firstMatch(id);
+    if (parcel != null) return NoticeLink('parcel:${parcel.group(1)}', 'Open parcel', Icons.inventory_2_outlined);
     if (tag == 'ROLE_PRIVILEGE') return const NoticeLink('roles', 'Open my roles', Icons.assignment_ind_outlined);
 
     // Online orders.
@@ -253,6 +262,10 @@ class NoticeLinks {
         return const RolesScreen();
       case 'blockers':
         return const BlockerTicketsPage();
+      case 'purchase_collect':
+        return const PurchaseCollectScreen();
+      case 'parcel':
+        return InwardDetailScreen(arg);
     }
     return null;
   }

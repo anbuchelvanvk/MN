@@ -19,10 +19,18 @@ import 'purchase_widgets.dart';
 class PurchaseHubScreen extends StatelessWidget {
   const PurchaseHubScreen({super.key});
 
+  Future<void> _pickFloor(BuildContext context) async {
+    final s = context.read<EcosystemProvider>().purchase;
+    final got = await pPickPeople(context,
+        title: 'Floor Incharge', people: s.staff, selected: s.floorInchargeIds, keyPrefix: 'floor_person');
+    if (got != null && context.mounted) pDone(context, s.setFloorIncharges(got), ok: 'Floor Incharge saved.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final s = eco.purchase;
+    final ceo = eco.currentEmployee.isCeo;
     final today = DateTime.now();
     final open = s.followUps.where((f) => f.isOpen).length;
     void go(Widget w) => openHubScreen(context, w);
@@ -30,10 +38,14 @@ class PurchaseHubScreen extends StatelessWidget {
           'bills' => const PurchaseBillsScreen(),
           'stockDue' || 'stockLate' => const StockOrdersScreen(),
           'followLate' || 'followDue' => const FollowUpsScreen(),
-          'qc' || 'tagging' || 'stock' || 'counters' || 'products' => InwardListScreen(stage: key),
-          'accounts' || 'accountsRejected' => const InwardListScreen(stage: 'accounts'),
-          _ => const InwardListScreen(stage: 'all'),
+          'ceoReturns' || 'ceoWeights' || 'ceoReceipts' => const InwardListScreen(stage: 'ceo'),
+          'floor' || 'floorWait' => const InwardListScreen(stage: 'floor'),
+          'docket' || 'unboxing' || 'products' => InwardListScreen(stage: key),
+          'qc' => const InwardListScreen(stage: 'has:qc'),
+          'noHallmark' || 'toReturn' || 'tagging' || 'handover' => InwardListScreen(stage: 'has:$key'),
+          _ => const InwardListScreen(stage: 'open'),
         };
+    final asked = s.openRequests;
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: const MnAppBar(title: 'Purchase', subtitle: "Today's purchase overview"),
@@ -41,17 +53,46 @@ class PurchaseHubScreen extends StatelessWidget {
         key: const Key('purchase_hub'),
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
+          if (s.canRecordArrival || s.isCollectorMe) ...[
+            KitCard(
+              key: const Key('parcel_arrival_card'),
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Parcel arrival', style: kitTitle(15)),
+                const SizedBox(height: 4),
+                Text('Collected the parcel? Take its photo and record who delivered it.', style: kitBody(12.5)),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  key: const Key('parcel_new'),
+                  onPressed: () => go(const ParcelArrivalScreen()),
+                  icon: const Icon(Icons.add_a_photo_rounded),
+                  label: const Text('New Parcel Arrival Record'),
+                ),
+                if (s.isCollectorMe) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('collect_ask'),
+                    onPressed: () => go(const AskCollectScreen()),
+                    icon: const Icon(Icons.person_add_alt_1_rounded),
+                    label: const Text('Not available? Ask someone else to collect'),
+                  ),
+                  for (final r in asked.take(3)) ...[const SizedBox(height: 8), CollectRequestCard(r)],
+                ],
+              ]),
+            ),
+            const SizedBox(height: 16),
+          ],
           HubStatsRow(stats: [
-            HubStat(Icons.inventory_2_rounded, '${s.productsReceivedToday}', 'Received today', const Color(0xFF2563EB),
+            HubStat(Icons.inventory_2_rounded, '${s.parcelsToday}', 'Parcels today', const Color(0xFF2563EB),
                 onTap: () => go(const InwardListScreen(stage: 'all'))),
             HubStat(Icons.fact_check_rounded, '${s.pendingQc}', 'Pending QC', const Color(0xFFD97706),
-                onTap: () => go(const InwardListScreen(stage: 'qc'))),
+                onTap: () => go(const InwardListScreen(stage: 'has:qc'))),
           ]),
           const SizedBox(height: 10),
           HubStatsRow(stats: [
-            HubStat(Icons.verified_rounded, '${s.selectedThisMonth}', 'Approved this month', AppColors.ragGreen,
+            HubStat(Icons.verified_rounded, '${s.selectedThisMonth}', 'Passed QC this month', AppColors.ragGreen,
                 onTap: () => go(const InwardListScreen(stage: 'all'))),
-            HubStat(Icons.block_rounded, '${s.rejectedThisMonth}', 'Rejected this month', const Color(0xFFDC2626),
+            HubStat(Icons.keyboard_return_rounded, '${s.rejectedThisMonth}', 'Returned this month', const Color(0xFFDC2626),
                 onTap: () => go(const InwardListScreen(stage: 'all'))),
           ]),
           const SizedBox(height: 20),
@@ -65,14 +106,34 @@ class PurchaseHubScreen extends StatelessWidget {
               child: KitCard(
                 key: Key('purchase_alert_${a.$1}'),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                onTap: () => go(target(a.$1)!),
+                onTap: () => a.$1 == 'floorNone' ? _pickFloor(context) : go(target(a.$1)!),
                 child: Row(children: [
                   Expanded(child: Text(a.$2, style: kitBody(13.5).copyWith(color: AppColors.textDark))),
-                  KitPill('${a.$3}', a.$1.contains('Late') || a.$1 == 'accountsRejected' ? const Color(0xFFDC2626) : const Color(0xFFD97706), solid: true),
+                  if (a.$1 != 'floorNone')
+                    KitPill('${a.$3}', a.$1.contains('Late') || a.$1.startsWith('ceo') ? const Color(0xFFDC2626) : const Color(0xFFD97706), solid: true),
                   const Icon(Icons.chevron_right_rounded),
                 ]),
               ),
             ),
+          if (ceo) ...[
+            const SizedBox(height: 8),
+            KitCard(
+              key: const Key('floor_incharge_card'),
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                const Icon(Icons.apartment_rounded, color: Color(0xFF7C3AED)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Floor Incharge', style: kitTitle(14)),
+                    Text(s.floorIncharges.isEmpty ? 'Not picked yet' : s.floorIncharges.map((e) => e.name).join(', '),
+                        style: kitBody(12.5)),
+                  ]),
+                ),
+                TextButton(key: const Key('floor_pick'), onPressed: () => _pickFloor(context), child: const Text('Change')),
+              ]),
+            ),
+          ],
           const SizedBox(height: 14),
           const MnSectionTitle('Purchase modules'),
           const SizedBox(height: 12),
@@ -90,9 +151,10 @@ class PurchaseHubScreen extends StatelessWidget {
                 badge: s.followUps.where((f) => f.overdue(today)).length),
           ]),
           const SizedBox(height: 16),
-          Text('Flow: parcel → docket & bill → product photo & weight → hallmark, design & damage QC → '
-              'selected (rejected go back to the supplier) → tagging → accounts approval → stock in-charge → '
-              'counters → counter-wise receiving check → completed.', style: kitBody(12)),
+          Text('Flow: parcel arrival (photo, who delivered it) → docket & bill → unboxing video in front of two staff → '
+              'product photo, weight & weight proof → QC (hallmark, design, damage; returns approved by the CEO) → '
+              'tagging (weight checked again) → handed over for an against / Vadivam / counter order → staff confirm → '
+              'Floor Incharge confirms it reached the departments.', style: kitBody(12)),
         ],
       ),
     );
@@ -208,9 +270,9 @@ class _AddPurchaseBillScreenState extends State<AddPurchaseBillScreen> {
   /// Fills the bill from a parcel already received.
   void _fromParcel(PurchaseInward p) => setState(() {
         _inward = p.id;
-        _supplier.text = p.supplier;
+        if (p.isCompany && _supplier.text.trim().isEmpty) _supplier.text = p.companyName;
         _bill.text = p.billNo;
-        _date = p.receivedOn;
+        _date = p.arrivedAt;
         _qty.text = '${p.pieces}';
         _gross.text = p.grossWeight.toStringAsFixed(3);
         _net.text = p.netWeight.toStringAsFixed(3);
@@ -236,7 +298,7 @@ class _AddPurchaseBillScreenState extends State<AddPurchaseBillScreen> {
                 value: _inward.isEmpty ? null : _inward,
                 isExpanded: true,
                 decoration: pBox('Pick a parcel'),
-                items: [for (final p in parcels) DropdownMenuItem(value: p.id, child: Text('${p.title} · ${pDate(p.receivedOn)}'))],
+                items: [for (final p in parcels) DropdownMenuItem(value: p.id, child: Text('${p.title} · ${pDate(p.arrivedAt)}'))],
                 onChanged: (v) => _fromParcel(parcels.firstWhere((p) => p.id == v)),
               ),
             ),

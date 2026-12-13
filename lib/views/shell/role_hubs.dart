@@ -30,6 +30,7 @@ import 'todo_history_screen.dart';
 import 'my_todo_list_card.dart';
 import '../../models/attendance_models.dart';
 import '../dept_head/daily_scorecard_screen.dart';
+import '../purchase/purchase_collect_screen.dart';
 import '../purchase/purchase_hub_screen.dart';
 
 /// Shared layout for the CEO Suite and HR Desk tabs.
@@ -213,6 +214,9 @@ class CeoHubScreen extends StatelessWidget {
         HubTool(Icons.shopping_cart_checkout_rounded, 'Purchase', 'Inward, bills, stock, follow-up', const Color(0xFF7C3AED),
             () => openHubScreen(context, const PurchaseHubScreen()),
             badge: eco.purchase.alerts.fold(0, (s, a) => s + a.$3)),
+        HubTool(Icons.local_shipping_rounded, 'Purchase Collect', 'Parcels & products for you', const Color(0xFF0369A1),
+            () => openHubScreen(context, const PurchaseCollectScreen()),
+            badge: purchaseCollectBadge(eco.purchase)),
         HubTool(Icons.badge_rounded, 'Staff Dossiers', '${eco.employees.length} people', AppColors.primary,
             () => openHubScreen(context, const CeoStaffDossiersScreen())),
         HubTool(Icons.fingerprint_rounded, 'Attendance', 'Daily status', const Color(0xFF059669),
@@ -286,6 +290,14 @@ class HrHubScreen extends StatelessWidget {
               () => openHubScreen(context, const HrPasswordRequestsScreen())),
         HubTool(Icons.fact_check_rounded, 'Team To-Dos', 'Your departments · assign', const Color(0xFFD97706),
             () => openHubScreen(context, const TeamTodoBoardScreen())),
+        if (eco.purchase.canSee)
+          HubTool(Icons.shopping_cart_checkout_rounded, 'Purchase', 'Parcel arrival, inward', const Color(0xFF7C3AED),
+              () => openHubScreen(context, const PurchaseHubScreen()),
+              badge: eco.purchase.alerts.fold(0, (s, a) => s + a.$3)),
+        HubTool(Icons.local_shipping_rounded, 'Purchase Collect', 'Parcels & products for you', const Color(0xFF0369A1),
+              () => openHubScreen(context, const PurchaseCollectScreen()),
+              badge: purchaseCollectBadge(eco.purchase)),
+
         if (eco.hasPerk((p) => p.canApproveSocialCauses))
           HubTool(Icons.volunteer_activism_rounded, 'Social Services', 'Approve good deeds', const Color(0xFF0F766E),
               () => openHubScreen(context, const HrSocialCausesScreen()),

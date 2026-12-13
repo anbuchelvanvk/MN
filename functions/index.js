@@ -336,3 +336,7 @@ exports.scorecardOnDay = scorecardSales.scorecardOnDay;
 
 // Instant Sale bill and product photos to the team's Drive folder.
 exports.salePhotosToDrive = require('./sale_photos').salePhotosToDrive;
+
+// Purchase Department parcel photos and unboxing videos to its Drive folder.
+exports.purchasePhotosToDrive = require('./purchase_media').purchasePhotosToDrive;
+exports.purchaseVideoSession = require('./purchase_media').purchaseVideoSession;

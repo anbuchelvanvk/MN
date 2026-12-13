@@ -33,21 +33,17 @@ Future<EcosystemProvider> staff() async {
 
 void as(EcosystemProvider eco, String id) => eco.setActiveEmpId(id, fallbackRole: id == '7' ? 'dept_head' : 'employee');
 
-String parcel(PurchaseStore s) {
+/// A parcel recorded by the Accounts head (a collector), its docket saved
+/// and its unboxing video recorded by the purchase team.
+String parcel(EcosystemProvider eco) {
+  final s = eco.purchase;
   String? id;
-  expect(
-    s.receiveParcel(
-      receivedOn: DateTime.now(),
-      collectedById: '17',
-      method: 'Courier',
-      docketNo: 'DTDC 5521',
-      billNo: '1452',
-      supplier: 'Sri Ganesh Jewellers',
-      parcelPhotos: [px],
-      onId: (x) => id = x,
-    ),
-    isNull,
-  );
+  as(eco, '7');
+  expect(s.recordArrival(photos: [px], deliveredBy: 'company', companyName: 'DTDC', onId: (x) => id = x), isNull);
+  as(eco, '17');
+  expect(s.saveDocket(id!, docketNo: 'DTDC 5521', billNo: '1452'), isNull);
+  expect(s.recordUnboxing(id!, witnessIds: ['6', '7'], videoFileId: 'F1', videoUrl: 'https://drive.google.com/file/d/F1/view'),
+      isNull);
   return id!;
 }
 
@@ -62,121 +58,14 @@ void main() {
     as(eco, '17');
     expect(eco.purchase.canWork, isTrue);
     expect(eco.purchase.canApprove, isFalse);
+    expect(eco.purchase.canProcess, isTrue);
+    expect(eco.purchase.isCollectorMe, isFalse, reason: 'purchase staff do not collect parcels');
     as(eco, '7');
     expect(eco.purchase.canWork, isFalse);
     expect(eco.purchase.canApprove, isTrue);
     expect(eco.purchase.canSee, isTrue);
-  });
-
-  test('Product Inward: parcel -> products -> QC -> tagging -> accounts -> stock -> counters -> completed', () async {
-    final eco = await staff();
-    as(eco, '17');
-    final s = eco.purchase;
-
-    // Step 1: the parcel, with its checks.
-    expect(s.receiveParcel(receivedOn: DateTime.now(), collectedById: '17', method: 'Courier', billNo: '1', parcelPhotos: []),
-        'Take a photo of the parcel.');
-    expect(s.receiveParcel(receivedOn: DateTime.now(), collectedById: '17', method: 'Courier', billNo: '1', parcelPhotos: [px]),
-        'Write the docket number.');
-    expect(s.receiveParcel(receivedOn: DateTime.now(), collectedById: '17', method: 'In-person', billNo: '', parcelPhotos: [px]),
-        'Write the bill number.');
-    final id = parcel(s);
-    expect(s.inward(id)!.stage, 'products');
-    expect(s.inward(id)!.parcelPhotoIds, hasLength(1));
-
-    // Step 2: products.
-    expect(s.addItem(id, name: 'Stud', metal: 'Gold', grossWeight: 2, netWeight: 3, photos: [px]),
-        'The net weight cannot be more than the gross weight.');
-    expect(s.addItem(id, name: 'Stud', metal: 'Gold', grossWeight: 2, netWeight: 1.8, photos: []), 'Take a photo of the product.');
-    expect(s.addItem(id, name: 'Gold stud', metal: 'Gold', grossWeight: 2.2, netWeight: 2.0, qty: 2, purity: '916', photos: [px]), isNull);
-    expect(s.addItem(id, name: 'Chain', metal: 'Gold', grossWeight: 8, netWeight: 7.9, photos: [px]), isNull);
-    var p = s.inward(id)!;
-    expect(p.stage, 'qc');
-    expect(p.pieces, 3);
-    expect(p.netWeight, closeTo(11.9, 1e-9));
-    expect(s.pendingQc, 2);
-    final stud = p.items[0].id, chain = p.items[1].id;
-
-    // Step 3: QC. Selected only when all three pass; rejected needs a reason.
-    expect(s.decide(id, stud, select: true), 'Finish all three QC checks first.');
-    for (final c in InwardItem.qcChecks.keys) {
-      expect(s.setQc(id, stud, c, 'pass'), isNull);
-    }
-    expect(s.decide(id, stud, select: true), isNull);
-    expect(s.setQc(id, chain, 'damage', 'fail'), isNull);
-    expect(s.decide(id, chain, select: true), 'Finish all three QC checks first.');
-    expect(s.decide(id, chain, select: false), 'Write why it is rejected.');
-    s.setQcRemarks(id, chain, 'Clasp broken');
-    expect(s.decide(id, chain, select: false), isNull);
-    expect(s.markReturned(id, chain, true), isNull);
-    p = s.inward(id)!;
-    expect(p.stage, 'tagging');
-    expect(s.rejectedThisMonth, 1);
-
-    // Step 4: tagging (selected only).
-    expect(s.setTag(id, chain, 'tagged', true), 'Only a selected product is tagged.');
-    for (final t in InwardItem.tagSteps.keys) {
-      expect(s.setTag(id, stud, t, true), isNull);
-    }
-    expect(s.inward(id)!.stage, 'accounts');
-
-    // Step 5: only accounts approve, after their two checks.
-    expect(s.accountsDecision(id, approve: true), 'Only accounts approve.');
-    expect(s.setStockStep(id, 'handedOver', true), 'Accounts must approve it first.');
-    as(eco, '7');
-    expect(s.accountsDecision(id, approve: true), 'Tick the bill and the product details first.');
-    expect(s.accountsDecision(id, approve: false), 'Write why it is not approved.');
-    expect(s.accountsDecision(id, approve: false, remarks: 'Bill amount differs'), isNull);
-    expect(s.inward(id)!.stageText, 'Accounts rejected');
-    as(eco, '17');
-    expect(s.askAccountsAgain(id), isNull);
-    as(eco, '7');
-    for (final c in PurchaseInward.accountChecks.keys) {
-      expect(s.setAccountsCheck(id, c, true), isNull);
-    }
-    expect(s.accountsDecision(id, approve: true), isNull);
-    expect(s.inward(id)!.stage, 'stock');
-    expect(s.addItem(id, name: 'Late', metal: 'Gold', grossWeight: 1, netWeight: 1, photos: [px]),
-        'Only the purchase team adds products.');
-
-    // Step 6: stock in-charge, counters, counter check, in order.
-    as(eco, '17');
-    expect(s.setStockStep(id, 'handedOver', true), 'Write the stock in-charge name.');
-    s.setStockDetails(id, inchargeName: 'Ravi');
-    expect(s.setStockStep(id, 'distributed', true), 'Hand it over to the stock in-charge first.');
-    expect(s.setStockStep(id, 'handedOver', true), isNull);
-    expect(s.inward(id)!.handoverOn, isNotNull);
-    expect(s.setStockStep(id, 'distributed', true), 'Write the counter name or number.');
-    s.setStockDetails(id, counter: 'Gold counter 2');
-    expect(s.setStockStep(id, 'distributed', true), isNull);
-    expect(s.inward(id)!.stage, 'counters');
-    expect(s.setStockStep(id, 'verified', true), 'Write who received it at the counter.');
-    s.setStockDetails(id, receivedBy: 'Priya');
-    expect(s.setStockStep(id, 'verified', true), isNull);
-    p = s.inward(id)!;
-    expect(p.stage, 'completed');
-    expect(p.isOpen, isFalse);
-    expect(p.toMap()['stage'], 'completed');
-    expect(s.deleteInward(id), 'Accounts have approved it; it cannot be removed.');
-
-    // Saved and read back the same.
-    final back = PurchaseInward.fromMap(p.toMap());
-    expect(back.stage, 'completed');
-    expect(back.items.map((i) => i.decision), ['selected', 'rejected']);
-    expect(back.items[1].returned, isTrue);
-  });
-
-  test('a parcel with every product rejected stops there', () async {
-    final eco = await staff();
-    as(eco, '17');
-    final s = eco.purchase;
-    final id = parcel(s);
-    s.addItem(id, name: 'Ring', metal: 'Silver', grossWeight: 3, netWeight: 3, photos: [px]);
-    final ring = s.inward(id)!.items.single.id;
-    s.setQcRemarks(id, ring, 'Wrong design');
-    expect(s.decide(id, ring, select: false), isNull);
-    expect(s.inward(id)!.stage, 'rejected');
-    expect(s.alerts.map((a) => a.$1), contains('returns'));
+    expect(eco.purchase.isCollectorMe, isTrue, reason: 'the Accounts head collects parcels');
+    expect(eco.purchase.canProcess, isFalse);
   });
 
   test('Bills Update: add, verify, accounts approve; duplicates refused', () async {
@@ -242,93 +131,18 @@ void main() {
     expect(s.updateFollowUp(f.id, assignedToId: '17'), 'Only the purchase team gives it to someone else.');
   });
 
-  testWidgets('screens: hub, receive a parcel, then QC and tag it on its page', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-    late EcosystemProvider eco;
-    await tester.runAsync(() async => eco = await staff());
-    as(eco, '17');
-    SalePhotoPicker.debugPick = (camera, max) async => [px];
-    addTearDown(() => SalePhotoPicker.debugPick = null);
-
-    await tester.pumpWidget(ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: PurchaseHubScreen())));
-    await tester.pump();
-    expect(find.text('Product Inward'), findsOneWidget);
-    expect(find.text('Bills Update'), findsOneWidget);
-    expect(find.text('Stock Order'), findsOneWidget);
-    expect(find.text('Orders & Follow-up'), findsOneWidget);
-
-    await tester.pumpWidget(ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: ReceiveParcelScreen())));
-    await tester.pump();
-    final form = find.descendant(of: find.byKey(const Key('parcel_form')), matching: find.byType(Scrollable)).first;
-    Future<void> show(Finder f) async {
-      await tester.scrollUntilVisible(f.hitTestable(), 150, scrollable: form, maxScrolls: 60);
-      await tester.pumpAndSettle();
-    }
-
-    await show(find.byKey(const Key('parcel_method_Courier')));
-    await tester.tap(find.byKey(const Key('parcel_method_Courier')));
-    await tester.pumpAndSettle();
-    await show(find.byKey(const Key('parcel_save')));
-    await tester.tap(find.byKey(const Key('parcel_save')));
-    await tester.pump();
-    expect(tester.widget<SnackBar>(find.byKey(const Key('purchase_error'))).content, isA<Text>());
-    expect((tester.widget<SnackBar>(find.byKey(const Key('purchase_error'))).content as Text).data, 'Take a photo of the parcel.');
-
-    // The photo, docket and bill, then save: the parcel page opens.
-    await tester.drag(form, const Offset(0, 2000));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('parcel_photo_gallery')));
-    await tester.pumpAndSettle();
-    await show(find.byKey(const Key('parcel_docket')));
-    await tester.enterText(find.byKey(const Key('parcel_docket')), 'DTDC 1');
-    await tester.enterText(find.byKey(const Key('parcel_bill')), '777');
-    await show(find.byKey(const Key('parcel_save')));
-    await tester.tap(find.byKey(const Key('parcel_save')));
-    await tester.pumpAndSettle();
-    final p = eco.purchase.inwards.single;
-    expect(p.billNo, '777');
-    expect(p.docketNo, 'DTDC 1');
-    expect(find.byKey(const Key('inward_detail')), findsOneWidget);
-
-    // A product added from the store; QC and tagging on the page.
-    eco.purchase.addItem(p.id, name: 'Gold stud', metal: 'Gold', grossWeight: 2, netWeight: 1.9, photos: [px]);
-    await tester.pumpAndSettle();
-    final item = eco.purchase.inward(p.id)!.items.single.id;
-    final page = find.descendant(of: find.byKey(const Key('inward_detail')), matching: find.byType(Scrollable)).first;
-    for (final c in InwardItem.qcChecks.keys) {
-      final chip = find.byKey(Key('qc_${c}_${item}_pass'));
-      await tester.scrollUntilVisible(chip.hitTestable(), 150, scrollable: page, maxScrolls: 60);
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-    }
-    await tester.scrollUntilVisible(find.byKey(Key('qc_select_$item')).hitTestable(), 150, scrollable: page, maxScrolls: 60);
-    await tester.tap(find.byKey(Key('qc_select_$item')));
-    await tester.pumpAndSettle();
-    expect(eco.purchase.inward(p.id)!.items.single.isSelected, isTrue);
-    final tag = find.byKey(Key('tag_tagged_$item'));
-    await tester.scrollUntilVisible(tag.hitTestable(), 150, scrollable: page, maxScrolls: 60);
-    await tester.tap(tag);
-    await tester.pumpAndSettle();
-    expect(eco.purchase.inward(p.id)!.items.single.tagging['tagged'], isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
   test('CEO compliance: each rule counted for the month, late parcels show', () async {
     final eco = await staff();
     as(eco, '17');
     final s = eco.purchase;
     final month = DateTime(DateTime.now().year, DateTime.now().month);
     expect(s.compliance(month).score, isNull, reason: 'nothing yet');
-    final id = parcel(s);
-    s.addItem(id, name: 'Stud', metal: 'Gold', grossWeight: 2, netWeight: 1.9, photos: [px]);
+    final id = parcel(eco);
+    s.addItem(id, name: 'Stud', metal: 'Gold', grossWeight: 2, netWeight: 1.9, photos: [px], weightProof: [px]);
+    s.finishProducts(id);
     final item = s.inward(id)!.items.single.id;
-    for (final c in InwardItem.qcChecks.keys) {
-      s.setQc(id, item, c, 'pass');
-    }
-    s.decide(id, item, select: true);
-    expect(s.inward(id)!.stageAt.keys, containsAll(['products', 'qc', 'tagging']));
+    expect(s.submitQc(id, item, hallmark: 'yes', design: 'yes', damage: 'no'), isNull);
+    expect(s.inward(id)!.stageAt.keys, containsAll(['docket', 'unboxing', 'products', 'qc', 'tagging']));
     expect(PurchaseInward.fromMap(s.inward(id)!.toMap()).qcDoneAt, isNotNull, reason: 'saved and read back');
     s.addBill(supplier: 'SGJ', billNo: '9', billDate: DateTime.now(), photos: [px], amount: 5000);
 
@@ -336,9 +150,10 @@ void main() {
     Map<String, (int, int)> lines() => {for (final l in c.lines) l.key: (l.done, l.total)};
     expect(lines()['moving'], (1, 1));
     expect(lines()['qc'], (1, 1));
+    expect(lines()['unboxing'], (1, 1));
     expect(lines()['bills'], (0, 1));
-    expect(lines()['accounts'], (0, 0));
-    expect(c.score, closeTo(2 / 3, 1e-9));
+    expect(lines().containsKey('accounts'), isFalse, reason: 'accounts no longer approve parcels');
+    expect(c.score, closeTo(3 / 4, 1e-9));
     expect(c.parcels, 1);
     expect(c.selected, 1);
     expect(c.billAmount, 5000);
@@ -355,8 +170,7 @@ void main() {
     addTearDown(tester.view.reset);
     late EcosystemProvider eco;
     await tester.runAsync(() async => eco = await staff());
-    as(eco, '17');
-    parcel(eco.purchase);
+    parcel(eco);
 
     await tester.pumpWidget(
         ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: CeoTeamsScreen(embedded: true))));
