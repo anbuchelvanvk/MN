@@ -8,6 +8,14 @@ import '../../models/ecosystem_models.dart';
 import '../../providers/ecosystem_provider.dart';
 
 class CrossDeptBlockerSection extends StatefulWidget {
+  /// A ticket's title: the first line of what was written (a leading
+  /// "Ticket Title:" is dropped).
+  static String titleOf(String issue) {
+    final first = issue.split('\n').map((l) => l.trim()).firstWhere((l) => l.isNotEmpty, orElse: () => '');
+    final t = first.replaceFirst(RegExp(r'^(ticket\s*)?title\s*[:\-]\s*', caseSensitive: false), '').trim();
+    return t.isEmpty ? 'Blocker ticket' : t;
+  }
+
   final String department;
   final bool isCeoView; // When true (CEO or HR), shows ALL enterprise tickets with complete updates
 
@@ -471,7 +479,11 @@ class CrossDeptBlockerSection extends StatefulWidget {
 }
 
 class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
-  String _activeFilter = 'all'; // 'all', 'active', 'responded', 'late', 'resolved'
+  String _activeFilter = 'all'; // 'all' (open), 'active', 'responded', 'late', 'resolved' (finished)
+
+  /// Cards opened or closed by a tap (a card that needs you now starts open,
+  /// every other one shows only its title).
+  final Set<String> _toggled = {};
 
   @override
   Widget build(BuildContext context) {
@@ -484,10 +496,10 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
         ? eco.blockers
         : eco.blockersForDepartment(widget.department);
 
-    final allCount = baseTickets.length;
+    final allCount = baseTickets.where((b) => b.status != 'resolved').length;
     final activeCount = baseTickets.where((b) => b.status != 'resolved' && (b.responseText == null || b.responseText!.isEmpty)).length;
     final respondedCount = baseTickets.where((b) => b.responseText != null && b.responseText!.isNotEmpty && b.status != 'resolved').length;
-    final lateCount = baseTickets.where((b) => b.isOverdue).length;
+    final lateCount = baseTickets.where((b) => b.isOverdue && b.status != 'resolved').length;
     final resolvedCount = baseTickets.where((b) => b.status == 'resolved').length;
 
     final List<Blocker> filteredTickets = baseTickets.where((b) {
@@ -496,11 +508,12 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
       } else if (_activeFilter == 'responded') {
         return b.responseText != null && b.responseText!.isNotEmpty && b.status != 'resolved';
       } else if (_activeFilter == 'late') {
-        return b.isOverdue;
+        return b.isOverdue && b.status != 'resolved';
       } else if (_activeFilter == 'resolved') {
         return b.status == 'resolved';
       }
-      return true;
+      // Open: a resolved one goes to "Finished".
+      return b.status != 'resolved';
     }).toList();
 
     return Column(
@@ -550,11 +563,11 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              _filterChip('all', 'All ($allCount)'),
+              _filterChip('all', 'Open ($allCount)'),
               _filterChip('active', 'Awaiting Reply ($activeCount)'),
               _filterChip('responded', 'Responded ($respondedCount)'),
               _filterChip('late', 'Late / Overdue ($lateCount)', isAlert: lateCount > 0),
-              _filterChip('resolved', 'Resolved ($resolvedCount)'),
+              _filterChip('resolved', 'Finished ($resolvedCount)'),
             ],
           ),
         ),
@@ -605,9 +618,16 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
             final canClose = eco.canResolveBlocker(blk);
             final isResolved = blk.status == 'resolved';
             final hasResponse = blk.hasResponse;
-            final overdue = blk.isOverdue;
+            final overdue = blk.isOverdue && !isResolved;
+            // Needs you now: answer it, or close it once answered.
+            final actNow = !isResolved && ((canAnswer && !hasResponse) || (canClose && hasResponse));
+            final open = actNow != _toggled.contains(blk.id);
 
-            return Container(
+            return InkWell(
+              key: Key('blocker_card_${blk.id}'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() => _toggled.contains(blk.id) ? _toggled.remove(blk.id) : _toggled.add(blk.id)),
+              child: Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -669,11 +689,32 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                   ),
                   const SizedBox(height: 6),
 
-                  // Deliverable Impact / Issue
-                  Text(
-                    blk.issue,
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textDark, height: 1.3),
+                  // The title; tap the card for everything else.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          CrossDeptBlockerSection.titleOf(blk.issue),
+                          key: Key('blocker_title_${blk.id}'),
+                          maxLines: open ? null : 2,
+                          overflow: open ? null : TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark, height: 1.3),
+                        ),
+                      ),
+                      Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18, color: AppColors.textMuted),
+                    ],
                   ),
+                  if (open) ...[
+                  const SizedBox(height: 6),
+
+                  // Deliverable Impact / Issue (in full, when there is more than the title)
+                  if (blk.issue.trim() != CrossDeptBlockerSection.titleOf(blk.issue))
+                    Text(
+                      blk.issue,
+                      key: Key('blocker_issue_${blk.id}'),
+                      style: const TextStyle(fontSize: 11.5, color: AppColors.textDark, height: 1.3),
+                    ),
                   const SizedBox(height: 6),
 
                   // Who raised it and when it must be solved by
@@ -846,8 +887,10 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                         ),
                     ],
                   ),
+                  ],
                 ],
               ),
+            ),
             );
           }),
         ],

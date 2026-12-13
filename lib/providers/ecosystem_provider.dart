@@ -1282,6 +1282,7 @@ class EcosystemProvider extends ChangeNotifier {
     final now = DateTime.now();
     final list = _companyNotifications.where((n) {
       if (!n.isValid ||
+          _isStaleOverdueNotice(n) ||
           n.isDismissedBy(_activeEmpId) ||
           !n.isTargetedFor(_activeEmpId) ||
           _isBeforeMyJoin(n.timestamp)) {
@@ -3364,7 +3365,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   // ---- Connected to-dos (workflows) ----
   List<Workflow> _workflows = [];
-  StreamSubscription<List<Workflow>>? _workflowsSubscription;
+  StreamSubscription<(List<Workflow>, bool)>? _workflowsSubscription;
   List<Workflow> get workflows => List.unmodifiable(_workflows);
 
   /// Tests: put a workflow in the list as if it came from the server.
@@ -3636,13 +3637,39 @@ class EcosystemProvider extends ChangeNotifier {
 
   final Set<String> _overdueWorkflowsTold = {};
 
+  /// The connected to-dos on this phone came from the server (not only the
+  /// offline copy from the last time the phone was online).
+  bool _workflowsLive = false;
+
+  static String overdueNoticeId(String workflowId) => 'NOTIF-WFOVERDUE-$workflowId';
+
+  /// An overdue notice whose connected to-do is finished (it is no longer
+  /// shown, and is removed).
+  bool _isStaleOverdueNotice(CompanyNotification n) {
+    if (!n.id.startsWith('NOTIF-WFOVERDUE-')) return false;
+    final w = _workflows.firstWhereOrNull((x) => overdueNoticeId(x.id) == n.id);
+    return w != null && w.isComplete;
+  }
+
   /// Connected to-dos still open more than [Workflow.overdueGraceDays] days
   /// after their overall due date are overdue (the alert zone). Whoever
   /// started it, everyone on it and the CEO are told once.
+  ///
+  /// Only on live data: the phone's offline copy can be days old and show a
+  /// finished one as still open. A finished one's overdue notice is removed.
   void checkOverdueWorkflows({DateTime? now}) {
+    if (FirebaseEmployeeService.isFirebaseAvailable && !_workflowsLive) return;
     for (final w in _workflows) {
+      if (w.isComplete) {
+        final id = overdueNoticeId(w.id);
+        if (_companyNotifications.any((n) => n.id == id)) {
+          _companyNotifications.removeWhere((n) => n.id == id);
+          _firebaseEmployeeService.deleteCompanyNotification(id, quiet: true);
+        }
+        continue;
+      }
       if (w.isOrder || !w.isOverdue(now)) continue;
-      final id = 'NOTIF-WFOVERDUE-${w.id}';
+      final id = overdueNoticeId(w.id);
       if (_overdueWorkflowsTold.contains(id) || _companyNotifications.any((n) => n.id == id)) continue;
       _overdueWorkflowsTold.add(id);
       final due = w.dueDate!;
@@ -5387,8 +5414,10 @@ class EcosystemProvider extends ChangeNotifier {
     _subscribeTicks();
     _subscribeSharedRecords();
     try {
-      _workflowsSubscription = _firebaseEmployeeService.streamWorkflows().listen((list) {
+      _workflowsSubscription = _firebaseEmployeeService.streamWorkflows().listen((snap) {
+        final (list, fromCache) = snap;
         _workflows = list..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        _workflowsLive = !fromCache;
         checkOverdueWorkflows();
         syncWorkflowAlarms();
         notifyListeners();

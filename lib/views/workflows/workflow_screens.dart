@@ -18,6 +18,11 @@ String _d(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 String _hm(DateTime d) => '${d.hour % 12 == 0 ? 12 : d.hour % 12}:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
 
 /// "6 Dec, 4:30 PM" (or "6 Dec" for an older date-only due date).
+/// "2 days late" / "5 h late".
+String _lateBy(Duration d) => d.inDays >= 1
+    ? '${d.inDays} day${d.inDays == 1 ? '' : 's'} late'
+    : (d.inHours >= 1 ? '${d.inHours} h late' : '${d.inMinutes} min late');
+
 String _whenDue(Workflow w) => w.hasDueTime ? '${_d(w.dueDate!)}, ${_hm(w.dueDate!)}' : _d(w.dueDate!);
 
 Color _stateColor(WorkflowStepState s) => switch (s) {
@@ -1009,9 +1014,26 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                         style: kitTitle(16),
                       ),
                     ),
-                    if (w.dueDate != null) KitPill('Due ${_whenDue(w)}', const Color(0xFF0369A1), key: const Key('wf_due_pill')),
+                    if (w.isComplete && w.finishedAt != null)
+                      KitPill('Done ${_d(w.finishedAt!)}, ${_hm(w.finishedAt!)}', const Color(0xFF059669),
+                          key: const Key('wf_done_pill'))
+                    else if (w.dueDate != null)
+                      KitPill('Due ${_whenDue(w)}', const Color(0xFF0369A1), key: const Key('wf_due_pill')),
                   ],
                 ),
+                // Finished: when it was due and when it was done.
+                if (w.isComplete && w.finishedAt != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    [
+                      if (w.dueDate != null) 'Due ${_whenDue(w)}',
+                      'Completed ${_d(w.finishedAt!)}, ${_hm(w.finishedAt!)}',
+                      if (w.dueAt != null) w.finishedAt!.isAfter(w.dueAt!) ? _lateBy(w.finishedAt!.difference(w.dueAt!)) : 'on time',
+                    ].join(' · '),
+                    key: const Key('wf_finished_line'),
+                    style: kitBody(12.5).copyWith(color: AppColors.textDark),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 KitBar(progress: w.stepsDone / w.steps.length, color: const Color(0xFF059669), height: 7),
                 if (w.isOverdue())
