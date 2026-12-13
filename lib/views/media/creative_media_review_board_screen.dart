@@ -15,25 +15,17 @@ class CreativeMediaReviewBoardScreen extends StatefulWidget {
   const CreativeMediaReviewBoardScreen({super.key});
 
   @override
-  State<CreativeMediaReviewBoardScreen> createState() =>
-      _CreativeMediaReviewBoardScreenState();
+  State<CreativeMediaReviewBoardScreen> createState() => _CreativeMediaReviewBoardScreenState();
 }
 
-class _CreativeMediaReviewBoardScreenState
-    extends State<CreativeMediaReviewBoardScreen> {
-  String _selectedStatusFilter = 'all'; // 'all', 'pending_review', 'revisions_requested', 'approved_by_ceo', 'published'
+class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoardScreen> {
+  String _selectedStatusFilter =
+      'all'; // 'all', 'pending_review', 'revisions_requested', 'approved_by_ceo', 'published'
   String _selectedCategory = 'All';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  final List<String> _categories = [
-    'All',
-    'Reel',
-    'Photoshoot',
-    'Catalog Banner',
-    'YouTube Short',
-    'Story',
-  ];
+  final List<String> _categories = ['All', 'Reel', 'Photoshoot', 'Catalog Banner', 'YouTube Short', 'Story'];
 
   @override
   void dispose() {
@@ -64,30 +56,21 @@ class _CreativeMediaReviewBoardScreenState
 
           // Stats
           final totalCount = allAssets.length;
-          final pendingCount =
-              allAssets.where((a) => a.isPendingReview).length;
-          final revisionCount =
-              allAssets.where((a) => a.isRevisionsRequested).length;
-          final approvedCount =
-              allAssets.where((a) => a.isApprovedByCeo || a.isPublished).length;
+          final pendingCount = allAssets.where((a) => a.isPendingReview).length;
+          final revisionCount = allAssets.where((a) => a.isRevisionsRequested).length;
+          final approvedCount = allAssets.where((a) => a.isApprovedByCeo || a.isPublished).length;
 
           // Filtering
           final filtered = allAssets.where((asset) {
-            final matchesStatus = _selectedStatusFilter == 'all' ||
-                asset.status == _selectedStatusFilter;
-            final matchesCat = _selectedCategory == 'All' ||
-                asset.category.toLowerCase() == _selectedCategory.toLowerCase();
-            final matchesSearch = _searchQuery.isEmpty ||
+            final matchesStatus = _selectedStatusFilter == 'all' || asset.status == _selectedStatusFilter;
+            final matchesCat =
+                _selectedCategory == 'All' || asset.category.toLowerCase() == _selectedCategory.toLowerCase();
+            final matchesSearch =
+                _searchQuery.isEmpty ||
                 asset.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                asset.description
-                    .toLowerCase()
-                    .contains(_searchQuery.toLowerCase()) ||
-                asset.creatorName
-                    .toLowerCase()
-                    .contains(_searchQuery.toLowerCase()) ||
-                asset.collectionTag
-                    .toLowerCase()
-                    .contains(_searchQuery.toLowerCase());
+                asset.description.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                asset.creatorName.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                asset.collectionTag.toLowerCase().contains(_searchQuery.toLowerCase());
             return matchesStatus && matchesCat && matchesSearch;
           }).toList();
 
@@ -96,21 +79,20 @@ class _CreativeMediaReviewBoardScreenState
               // Header Summary Metrics
               Container(
                 color: AppColors.pureWhite,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Column(
                   children: [
                     Row(
                       children: [
                         _metricTile(
-                          label: 'Total Drafts',
+                          label: 'Total',
                           value: '$totalCount',
                           color: const Color(0xFF334155),
                           bgColor: const Color(0xFFF1F5F9),
                         ),
                         const SizedBox(width: 8),
                         _metricTile(
-                          label: 'Pending Review',
+                          label: 'Pending',
                           value: '$pendingCount',
                           color: const Color(0xFFD97706),
                           bgColor: const Color(0xFFFEF3C7),
@@ -124,7 +106,7 @@ class _CreativeMediaReviewBoardScreenState
                         ),
                         const SizedBox(width: 8),
                         _metricTile(
-                          label: 'Approved / Live',
+                          label: 'Approved',
                           value: '$approvedCount',
                           color: const Color(0xFF059669),
                           bgColor: const Color(0xFFD1FAE5),
@@ -142,13 +124,10 @@ class _CreativeMediaReviewBoardScreenState
                       ),
                       child: TextField(
                         controller: _searchController,
-                        onChanged: (val) =>
-                            setState(() => _searchQuery = val.trim()),
-                        style: GoogleFonts.outfit(
-                            fontSize: 12, color: AppColors.textDark),
+                        onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                        style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
                         decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.search,
-                              size: 18, color: Color(0xFF64748B)),
+                          prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF64748B)),
                           suffixIcon: _searchQuery.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear, size: 16),
@@ -159,11 +138,9 @@ class _CreativeMediaReviewBoardScreenState
                                 )
                               : null,
                           hintText: 'Search by title, creator, or collection...',
-                          hintStyle: GoogleFonts.outfit(
-                              fontSize: 11.5, color: const Color(0xFF94A3B8)),
+                          hintStyle: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF94A3B8)),
                           border: InputBorder.none,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 10),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 10),
                         ),
                       ),
                     ),
@@ -181,14 +158,10 @@ class _CreativeMediaReviewBoardScreenState
                   child: Row(
                     children: [
                       _statusFilterChip('All Statuses', 'all', totalCount),
-                      _statusFilterChip(
-                          'Pending CEO Review', 'pending_review', pendingCount),
-                      _statusFilterChip('Revisions Requested',
-                          'revisions_requested', revisionCount),
-                      _statusFilterChip('Approved for Posting',
-                          'approved_by_ceo', approvedCount),
-                      _statusFilterChip('Live Published', 'published',
-                          allAssets.where((a) => a.isPublished).length),
+                      _statusFilterChip('Pending CEO Review', 'pending_review', pendingCount),
+                      _statusFilterChip('Revisions Requested', 'revisions_requested', revisionCount),
+                      _statusFilterChip('Approved for Posting', 'approved_by_ceo', approvedCount),
+                      _statusFilterChip('Live Published', 'published', allAssets.where((a) => a.isPublished).length),
                     ],
                   ),
                 ),
@@ -197,8 +170,7 @@ class _CreativeMediaReviewBoardScreenState
               // Category Selector
               Container(
                 color: const Color(0xFFF8FAFC),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -211,12 +183,8 @@ class _CreativeMediaReviewBoardScreenState
                             cat,
                             style: GoogleFonts.outfit(
                               fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? Colors.white
-                                  : const Color(0xFF475569),
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              color: isSelected ? Colors.white : const Color(0xFF475569),
                             ),
                           ),
                           selected: isSelected,
@@ -224,14 +192,9 @@ class _CreativeMediaReviewBoardScreenState
                           backgroundColor: Colors.white,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(
-                              color: isSelected
-                                  ? AppColors.magentaPrimary
-                                  : const Color(0xFFE2E8F0),
-                            ),
+                            side: BorderSide(color: isSelected ? AppColors.magentaPrimary : const Color(0xFFE2E8F0)),
                           ),
-                          onSelected: (_) =>
-                              setState(() => _selectedCategory = cat),
+                          onSelected: (_) => setState(() => _selectedCategory = cat),
                         ),
                       );
                     }).toList(),
@@ -247,8 +210,7 @@ class _CreativeMediaReviewBoardScreenState
                         padding: const EdgeInsets.all(16),
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
-                          return _buildMediaCard(
-                              context, filtered[index], eco);
+                          return _buildMediaCard(context, filtered[index], eco);
                         },
                       ),
               ),
@@ -262,20 +224,14 @@ class _CreativeMediaReviewBoardScreenState
         icon: const Icon(Icons.cloud_upload_outlined, color: Colors.white),
         label: Text(
           'Submit Media Draft',
-          style: GoogleFonts.outfit(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
         ),
         onPressed: () => _openSubmitAssetSheet(context),
       ),
     );
   }
 
-  Widget _metricTile({
-    required String label,
-    required String value,
-    required Color color,
-    required Color bgColor,
-  }) {
+  Widget _metricTile({required String label, required String value, required Color color, required Color bgColor}) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
@@ -288,21 +244,14 @@ class _CreativeMediaReviewBoardScreenState
           children: [
             Text(
               value,
-              style: GoogleFonts.outfit(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
+              style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w800, color: color),
             ),
             const SizedBox(height: 2),
             Text(
               label,
-              style: GoogleFonts.outfit(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: color.withOpacity(0.9),
-              ),
-              maxLines: 1,
+              style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w600, color: color.withOpacity(0.9)),
+              maxLines: 2,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -321,16 +270,9 @@ class _CreativeMediaReviewBoardScreenState
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.magentaPrimary.withOpacity(0.1)
-                : const Color(0xFFF1F5F9),
+            color: isSelected ? AppColors.magentaPrimary.withOpacity(0.1) : const Color(0xFFF1F5F9),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isSelected
-                  ? AppColors.magentaPrimary
-                  : const Color(0xFFE2E8F0),
-              width: 1.0,
-            ),
+            border: Border.all(color: isSelected ? AppColors.magentaPrimary : const Color(0xFFE2E8F0), width: 1.0),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -339,20 +281,15 @@ class _CreativeMediaReviewBoardScreenState
                 label,
                 style: GoogleFonts.outfit(
                   fontSize: 11,
-                  fontWeight:
-                      isSelected ? FontWeight.bold : FontWeight.w600,
-                  color: isSelected
-                      ? AppColors.magentaPrimary
-                      : const Color(0xFF475569),
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                  color: isSelected ? AppColors.magentaPrimary : const Color(0xFF475569),
                 ),
               ),
               const SizedBox(width: 5),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColors.magentaPrimary
-                      : const Color(0xFFCBD5E1),
+                  color: isSelected ? AppColors.magentaPrimary : const Color(0xFFCBD5E1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -376,32 +313,23 @@ class _CreativeMediaReviewBoardScreenState
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.video_collection_outlined,
-              size: 56, color: Colors.grey.shade400),
+          Icon(Icons.video_collection_outlined, size: 56, color: Colors.grey.shade400),
           const SizedBox(height: 12),
           Text(
             'No Media Assets Found',
-            style: GoogleFonts.outfit(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF334155),
-            ),
+            style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
           ),
           const SizedBox(height: 4),
           Text(
             'Upload a new photoshoot or reel draft to initiate CEO review.',
-            style: GoogleFonts.outfit(
-              fontSize: 11,
-              color: const Color(0xFF64748B),
-            ),
+            style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF64748B)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildMediaCard(
-      BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
+  Widget _buildMediaCard(BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
     final isCeo = eco.isCeo;
 
     Color statusColor = const Color(0xFFD97706);
@@ -428,13 +356,7 @@ class _CreativeMediaReviewBoardScreenState
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x060F172A),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,49 +364,39 @@ class _CreativeMediaReviewBoardScreenState
           // Top Badges Strip
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-            child: Row(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 // Category Tag
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF660022),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: const Color(0xFF660022), borderRadius: BorderRadius.circular(6)),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        asset.category == 'Reel'
-                            ? Icons.play_circle_fill_rounded
-                            : Icons.camera_alt_rounded,
+                        asset.category == 'Reel' ? Icons.play_circle_fill_rounded : Icons.camera_alt_rounded,
                         size: 11,
                         color: AppColors.sandGold,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         asset.category.toUpperCase(),
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                        style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
-
                 // Collection Tag (if specified)
                 if (asset.collectionTag.trim().isNotEmpty) ...[
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFFBEB),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color: const Color(0xFFFDE68A), width: 0.8),
+                      border: Border.all(color: const Color(0xFFFDE68A), width: 0.8),
                     ),
                     child: Text(
                       asset.collectionTag,
@@ -496,28 +408,23 @@ class _CreativeMediaReviewBoardScreenState
                     ),
                   ),
                 ],
-                const Spacer(),
 
                 // Status Badge
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                   decoration: BoxDecoration(
                     color: statusBg,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: statusColor.withOpacity(0.3)),
                   ),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(statusIcon, size: 11, color: statusColor),
                       const SizedBox(width: 4),
                       Text(
                         asset.displayStatus,
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: statusColor,
-                        ),
+                        style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
                       ),
                     ],
                   ),
@@ -543,11 +450,7 @@ class _CreativeMediaReviewBoardScreenState
                 const SizedBox(height: 3),
                 Text(
                   asset.description,
-                  style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    color: const Color(0xFF475569),
-                    height: 1.35,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF475569), height: 1.35),
                 ),
               ],
             ),
@@ -584,13 +487,9 @@ class _CreativeMediaReviewBoardScreenState
                       icon: const Icon(Icons.copy, size: 13),
                       tooltip: 'Copy Caption',
                       onPressed: () {
-                        Clipboard.setData(
-                            ClipboardData(text: asset.captionDraft));
+                        Clipboard.setData(ClipboardData(text: asset.captionDraft));
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Caption copied to clipboard!'),
-                            duration: Duration(seconds: 1),
-                          ),
+                          const SnackBar(content: Text('Caption copied to clipboard!'), duration: Duration(seconds: 1)),
                         );
                       },
                     ),
@@ -600,120 +499,129 @@ class _CreativeMediaReviewBoardScreenState
             ),
           ],
 
-          // Target Channels & Creator Info
+          // Who made it, then where it goes (chips wrap onto more lines on
+          // a narrow phone instead of running off the card).
           Padding(
+            key: Key('media_creator_${asset.id}'),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: const Color(0xFFE2E8F0),
-                  child: Text(
-                    asset.creatorName.isNotEmpty
-                        ? asset.creatorName.substring(0, 1)
-                        : 'M',
-                    style: GoogleFonts.outfit(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '${asset.creatorName} (${asset.creatorRole})',
-                  style: GoogleFonts.outfit(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF334155),
-                  ),
-                ),
-                const Spacer(),
-
-                // Target channel badges
-                ...asset.targetChannels.map((ch) {
-                  return Container(
-                    margin: const EdgeInsets.only(left: 4),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      ch,
-                      style: GoogleFonts.outfit(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF475569),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 12,
+                      backgroundColor: const Color(0xFFE2E8F0),
+                      child: Text(
+                        asset.creatorName.isNotEmpty ? asset.creatorName.substring(0, 1) : 'M',
+                        style: GoogleFonts.outfit(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF0F172A),
+                        ),
                       ),
                     ),
-                  );
-                }),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        asset.creatorRole.isEmpty ? asset.creatorName : '${asset.creatorName} (${asset.creatorRole})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF334155),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (asset.targetChannels.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    key: Key('media_channels_${asset.id}'),
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final ch in asset.targetChannels)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            ch,
+                            style: GoogleFonts.outfit(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
 
-          // Google Drive Action Link
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: InkWell(
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: asset.driveUrl));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: const Color(0xFF0F172A),
-                    content: Row(
-                      children: [
-                        const Icon(Icons.cloud_done,
-                            color: Colors.greenAccent, size: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Google Drive preview URL copied: ${asset.driveUrl}',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11),
+          // Google Drive Action Link (only when there is one)
+          if (asset.driveUrl.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: asset.driveUrl));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: const Color(0xFF0F172A),
+                      content: Row(
+                        children: [
+                          const Icon(Icons.cloud_done, color: Colors.greenAccent, size: 16),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Google Drive preview URL copied: ${asset.driveUrl}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                      color: const Color(0xFFBFDBFE), width: 0.8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.add_to_drive,
-                        size: 15, color: Color(0xFF2563EB)),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Google Drive: ${asset.driveUrl}',
-                        style: GoogleFonts.outfit(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF1D4ED8),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        ],
                       ),
                     ),
-                    const Icon(Icons.copy_rounded,
-                        size: 13, color: Color(0xFF2563EB)),
-                  ],
+                  );
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFBFDBFE), width: 0.8),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.add_to_drive, size: 15, color: Color(0xFF2563EB)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Google Drive: ${asset.driveUrl}',
+                          style: GoogleFonts.outfit(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF1D4ED8),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const Icon(Icons.copy_rounded, size: 13, color: Color(0xFF2563EB)),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
 
           // Review Comments Thread (Expandable)
           if (asset.comments.isNotEmpty) ...[
@@ -735,30 +643,21 @@ class _CreativeMediaReviewBoardScreenState
                   ...asset.comments.map((comment) {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 4),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                       decoration: BoxDecoration(
-                        color: comment.isExecutiveNote
-                            ? const Color(0xFFFFFBEB)
-                            : const Color(0xFFF8FAFC),
+                        color: comment.isExecutiveNote ? const Color(0xFFFFFBEB) : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: comment.isExecutiveNote
-                              ? const Color(0xFFFDE68A)
-                              : const Color(0xFFE2E8F0),
+                          color: comment.isExecutiveNote ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
                         ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(
-                            comment.isExecutiveNote
-                                ? Icons.verified_rounded
-                                : Icons.chat_bubble_outline_rounded,
+                            comment.isExecutiveNote ? Icons.verified_rounded : Icons.chat_bubble_outline_rounded,
                             size: 13,
-                            color: comment.isExecutiveNote
-                                ? const Color(0xFFD97706)
-                                : const Color(0xFF64748B),
+                            color: comment.isExecutiveNote ? const Color(0xFFD97706) : const Color(0xFF64748B),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -766,8 +665,7 @@ class _CreativeMediaReviewBoardScreenState
                               text: TextSpan(
                                 children: [
                                   TextSpan(
-                                    text:
-                                        '${comment.authorName} (${comment.authorRole}): ',
+                                    text: '${comment.authorName} (${comment.authorRole}): ',
                                     style: GoogleFonts.outfit(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.bold,
@@ -778,10 +676,7 @@ class _CreativeMediaReviewBoardScreenState
                                   ),
                                   TextSpan(
                                     text: comment.comment,
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
-                                      color: const Color(0xFF334155),
-                                    ),
+                                    style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF334155)),
                                   ),
                                 ],
                               ),
@@ -810,10 +705,8 @@ class _CreativeMediaReviewBoardScreenState
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF475569),
                     side: const BorderSide(color: Color(0xFFCBD5E1)),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
-                    textStyle: GoogleFonts.outfit(
-                        fontSize: 11, fontWeight: FontWeight.bold),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                   onPressed: () => _openFeedbackDialog(context, asset, eco),
                 ),
@@ -826,13 +719,10 @@ class _CreativeMediaReviewBoardScreenState
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFFE11D48),
                         side: const BorderSide(color: Color(0xFFFDA4AF)),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        textStyle: GoogleFonts.outfit(
-                            fontSize: 11, fontWeight: FontWeight.bold),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
                       ),
-                      onPressed: () => _openRequestRevisionsDialog(
-                          context, asset, eco),
+                      onPressed: () => _openRequestRevisionsDialog(context, asset, eco),
                       child: const Text('Request Changes'),
                     ),
                     const SizedBox(width: 8),
@@ -842,23 +732,19 @@ class _CreativeMediaReviewBoardScreenState
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF059669),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        textStyle: GoogleFonts.outfit(
-                            fontSize: 11, fontWeight: FontWeight.bold),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                       onPressed: () {
                         eco.reviewCreativeMediaAsset(
                           assetId: asset.id,
                           newStatus: 'approved_by_ceo',
-                          feedbackNote:
-                              'Approved by CEO M N Naveenraaj for social media publishing.',
+                          feedbackNote: 'Approved by CEO M N Naveenraaj for social media publishing.',
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             backgroundColor: const Color(0xFF059669),
-                            content: Text(
-                                'Asset "${asset.title}" cleared for social media!'),
+                            content: Text('Asset "${asset.title}" cleared for social media!'),
                           ),
                         );
                       },
@@ -870,13 +756,10 @@ class _CreativeMediaReviewBoardScreenState
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
-                        textStyle: GoogleFonts.outfit(
-                            fontSize: 11, fontWeight: FontWeight.bold),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
                       ),
-                      onPressed: () =>
-                          _openMarkPublishedDialog(context, asset, eco),
+                      onPressed: () => _openMarkPublishedDialog(context, asset, eco),
                     ),
                   ],
                 ],
@@ -888,17 +771,12 @@ class _CreativeMediaReviewBoardScreenState
     );
   }
 
-  void _openFeedbackDialog(
-      BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
+  void _openFeedbackDialog(BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
     final controller = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          'Add Creative Feedback',
-          style: GoogleFonts.outfit(
-              fontSize: 14, fontWeight: FontWeight.bold),
-        ),
+        title: Text('Add Creative Feedback', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold)),
         content: TextField(
           controller: controller,
           maxLines: 3,
@@ -909,21 +787,12 @@ class _CreativeMediaReviewBoardScreenState
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.magentaPrimary,
-              foregroundColor: Colors.white,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.magentaPrimary, foregroundColor: Colors.white),
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
-                eco.addMediaAssetComment(
-                  assetId: asset.id,
-                  comment: controller.text.trim(),
-                );
+                eco.addMediaAssetComment(assetId: asset.id, comment: controller.text.trim());
               }
               Navigator.pop(ctx);
             },
@@ -934,39 +803,28 @@ class _CreativeMediaReviewBoardScreenState
     );
   }
 
-  void _openRequestRevisionsDialog(
-      BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
+  void _openRequestRevisionsDialog(BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
     final controller = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
           'Request Creative Revisions',
-          style: GoogleFonts.outfit(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFFE11D48)),
+          style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFFE11D48)),
         ),
         content: TextField(
           controller: controller,
           maxLines: 3,
           style: GoogleFonts.outfit(fontSize: 12),
           decoration: const InputDecoration(
-            hintText:
-                'Specify required changes (e.g. angle out of focus, adjust color grading)...',
+            hintText: 'Specify required changes (e.g. angle out of focus, adjust color grading)...',
             border: OutlineInputBorder(),
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE11D48),
-              foregroundColor: Colors.white,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE11D48), foregroundColor: Colors.white),
             onPressed: () {
               if (controller.text.trim().isNotEmpty) {
                 eco.reviewCreativeMediaAsset(
@@ -984,16 +842,14 @@ class _CreativeMediaReviewBoardScreenState
     );
   }
 
-  void _openMarkPublishedDialog(
-      BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
+  void _openMarkPublishedDialog(BuildContext context, CreativeMediaAsset asset, EcosystemProvider eco) {
     final controller = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
           'Mark Post as Live & Published',
-          style: GoogleFonts.outfit(
-              fontSize: 14, fontWeight: FontWeight.bold),
+          style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold),
         ),
         content: TextField(
           controller: controller,
@@ -1004,20 +860,11 @@ class _CreativeMediaReviewBoardScreenState
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
             onPressed: () {
-              eco.markMediaAssetPublished(
-                assetId: asset.id,
-                publishedUrl: controller.text.trim(),
-              );
+              eco.markMediaAssetPublished(assetId: asset.id, publishedUrl: controller.text.trim());
               Navigator.pop(ctx);
             },
             child: const Text('Confirm Live Post'),
@@ -1046,9 +893,7 @@ class _CreativeMediaReviewBoardScreenState
       builder: (sheetCtx) => StatefulBuilder(
         builder: (context, setSheetState) {
           return Container(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.88,
-            ),
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
             padding: EdgeInsets.only(
               left: 20,
               right: 20,
@@ -1072,8 +917,7 @@ class _CreativeMediaReviewBoardScreenState
                           color: const Color(0xFFFFE4E6),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.cloud_upload_outlined,
-                            color: AppColors.magentaPrimary, size: 20),
+                        child: const Icon(Icons.cloud_upload_outlined, color: AppColors.magentaPrimary, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -1090,28 +934,25 @@ class _CreativeMediaReviewBoardScreenState
                             ),
                             Text(
                               'Uploaded to Google Drive for CEO sign-off',
-                              style: GoogleFonts.outfit(
-                                fontSize: 11.5,
-                                color: const Color(0xFF64748B),
-                              ),
+                              style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF64748B)),
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(sheetCtx),
-                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(sheetCtx)),
                     ],
                   ),
                   const Divider(height: 20),
 
                   // Title
-                  Text('ASSET TITLE *',
-                      style: GoogleFonts.outfit(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF475569))),
+                  Text(
+                    'ASSET TITLE *',
+                    style: GoogleFonts.outfit(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: titleController,
@@ -1124,22 +965,28 @@ class _CreativeMediaReviewBoardScreenState
                   const SizedBox(height: 12),
 
                   // Category
-                  Text('CATEGORY',
-                      style: GoogleFonts.outfit(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF475569))),
+                  Text(
+                    'CATEGORY',
+                    style: GoogleFonts.outfit(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   DropdownButtonFormField<String>(
                     value: category,
-                    style: GoogleFonts.outfit(
-                        fontSize: 12, color: AppColors.textDark),
-                    decoration: const InputDecoration(
-                        border: OutlineInputBorder()),
-                    items: ['Content Reel', 'Product Reel', 'Story', 'Carousel Post', 'Reel', 'Photoshoot', 'Catalog Banner']
-                        .map((c) => DropdownMenuItem(
-                            value: c, child: Text(c)))
-                        .toList(),
+                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                    decoration: const InputDecoration(border: OutlineInputBorder()),
+                    items: [
+                      'Content Reel',
+                      'Product Reel',
+                      'Story',
+                      'Carousel Post',
+                      'Reel',
+                      'Photoshoot',
+                      'Catalog Banner',
+                    ].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                     onChanged: (v) {
                       if (v != null) setSheetState(() => category = v);
                     },
@@ -1165,17 +1012,13 @@ class _CreativeMediaReviewBoardScreenState
                             try {
                               final result = await FilePicker.pickFiles(
                                 type: FileType.custom,
-                                allowedExtensions: [
-                                  'mp4', 'mov', 'avi', 'mkv', 'jpg', 'jpeg', 'png', 'pdf'
-                                ],
+                                allowedExtensions: ['mp4', 'mov', 'avi', 'mkv', 'jpg', 'jpeg', 'png', 'pdf'],
                                 withData: true,
                               );
                               if (result == null || result.files.isEmpty) return;
                               final file = result.files.single;
-                              final bytes = file.bytes ??
-                                  (file.path != null
-                                      ? await File(file.path!).readAsBytes()
-                                      : null);
+                              final bytes =
+                                  file.bytes ?? (file.path != null ? await File(file.path!).readAsBytes() : null);
                               if (bytes == null) return;
 
                               setSheetState(() {
@@ -1189,7 +1032,8 @@ class _CreativeMediaReviewBoardScreenState
                                 folderId: GoogleDriveUploadService.mediaFolderId,
                               );
 
-                              final driveUrl = res['driveUrl'] as String? ??
+                              final driveUrl =
+                                  res['driveUrl'] as String? ??
                                   res['previewUrl'] as String? ??
                                   res['downloadUrl'] as String?;
 
@@ -1199,8 +1043,7 @@ class _CreativeMediaReviewBoardScreenState
                                   uploadedDriveFileName = file.name;
                                   isUploadingToDrive = false;
                                   if (titleController.text.trim().isEmpty) {
-                                    titleController.text = file.name.replaceAll(
-                                        RegExp(r'\.[a-zA-Z0-9]+$'), '');
+                                    titleController.text = file.name.replaceAll(RegExp(r'\.[a-zA-Z0-9]+$'), '');
                                   }
                                 });
                               } else {
@@ -1216,8 +1059,7 @@ class _CreativeMediaReviewBoardScreenState
                     borderRadius: BorderRadius.circular(10),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF0FDF4),
                         borderRadius: BorderRadius.circular(10),
@@ -1230,9 +1072,7 @@ class _CreativeMediaReviewBoardScreenState
                                 const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Color(0xFF16A34A)),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF16A34A)),
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
@@ -1248,8 +1088,7 @@ class _CreativeMediaReviewBoardScreenState
                           : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.cloud_upload_outlined,
-                                    size: 18, color: Color(0xFF16A34A)),
+                                const Icon(Icons.cloud_upload_outlined, size: 18, color: Color(0xFF16A34A)),
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
@@ -1270,10 +1109,7 @@ class _CreativeMediaReviewBoardScreenState
                   ),
                   if (uploadErrorMessage != null) ...[
                     const SizedBox(height: 4),
-                    Text(
-                      uploadErrorMessage!,
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626)),
-                    ),
+                    Text(uploadErrorMessage!, style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626))),
                   ],
                   const SizedBox(height: 8),
 
@@ -1299,11 +1135,14 @@ class _CreativeMediaReviewBoardScreenState
                   const SizedBox(height: 12),
 
                   // Description
-                  Text('PRODUCTION NOTES / SCOPE',
-                      style: GoogleFonts.outfit(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF475569))),
+                  Text(
+                    'PRODUCTION NOTES / SCOPE',
+                    style: GoogleFonts.outfit(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: descController,
@@ -1317,11 +1156,14 @@ class _CreativeMediaReviewBoardScreenState
                   const SizedBox(height: 12),
 
                   // Caption Draft
-                  Text('SOCIAL MEDIA CAPTION & HASHTAGS DRAFT',
-                      style: GoogleFonts.outfit(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF475569))),
+                  Text(
+                    'SOCIAL MEDIA CAPTION & HASHTAGS DRAFT',
+                    style: GoogleFonts.outfit(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF475569),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: captionController,
@@ -1344,24 +1186,18 @@ class _CreativeMediaReviewBoardScreenState
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.magentaPrimary,
                         foregroundColor: Colors.white,
-                        textStyle: GoogleFonts.outfit(
-                            fontSize: 12, fontWeight: FontWeight.bold),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                        textStyle: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () {
-                        if (titleController.text.trim().isEmpty ||
-                            driveController.text.trim().isEmpty) {
+                        if (titleController.text.trim().isEmpty || driveController.text.trim().isEmpty) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Please enter Title and select or paste a Media File!'),
-                            ),
+                            const SnackBar(content: Text('Please enter Title and select or paste a Media File!')),
                           );
                           return;
                         }
 
-                        Provider.of<EcosystemProvider>(context, listen: false)
-                            .submitCreativeMediaAsset(
+                        Provider.of<EcosystemProvider>(context, listen: false).submitCreativeMediaAsset(
                           title: titleController.text.trim(),
                           description: descController.text.trim(),
                           category: category,
@@ -1375,8 +1211,7 @@ class _CreativeMediaReviewBoardScreenState
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             backgroundColor: Color(0xFF059669),
-                            content: Text(
-                                'Media asset draft submitted for CEO review!'),
+                            content: Text('Media asset draft submitted for CEO review!'),
                           ),
                         );
                       },
