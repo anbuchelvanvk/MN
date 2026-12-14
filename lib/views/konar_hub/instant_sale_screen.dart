@@ -27,6 +27,68 @@ class InstantSaleScreen extends StatefulWidget {
 }
 
 class _InstantSaleScreenState extends State<InstantSaleScreen> {
+  /// Correct a saved sale's VA (tag and bill %): the incentive and the sheet
+  /// row are worked out again.
+  Future<void> _fixVa(BuildContext context, KonarStore k, InstantSale s) async {
+    final nums = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))];
+    final tag = TextEditingController(text: InstantSale.vaNotPct(s.actualVa) ? '' : s.actualVa.replaceAll('%', ''));
+    final bill = TextEditingController(text: InstantSale.vaNotPct(s.making) ? '' : s.making.replaceAll('%', ''));
+    String? err;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => AlertDialog(
+          title: Text('Bill ${s.billNo}: correct the VA'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${s.productCell} · ${konarNumber(s.saleValue, unit: '₹')}. Type the VA in %, not rupees.',
+                  style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('fix_va_tag'),
+                controller: tag,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: nums,
+                decoration: const InputDecoration(labelText: 'Actual VA on the tag', suffixText: '%', hintText: 'e.g. 18'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('fix_va_bill'),
+                controller: bill,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: nums,
+                decoration: const InputDecoration(labelText: 'VA on the bill', suffixText: '%', hintText: 'e.g. 16'),
+              ),
+              if (err != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(err!, key: const Key('fix_va_error'), style: const TextStyle(color: Color(0xFFB91C1C))),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              key: const Key('fix_va_save'),
+              onPressed: () {
+                final e = k.correctSaleVa(s.id, actualVa: tag.text, billVa: bill.text);
+                if (e != null) return set(() => err = e);
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final now = k.instantSales.firstWhere((x) => x.id == s.id);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Bill ${s.billNo}: ${now.incentiveText} = ₹${now.earn}. The sheet row is being updated.')));
+  }
+
   late int _tab = widget.initialTab;
 
   @override
@@ -141,6 +203,22 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
                 photoCount: s.billPhotoIds.length + s.productPhotoIds.length,
                 onRetryPhotos: () => k.retrySalePhotos(s.id),
               ),
+              if (s.isGold && !s.isScheme && s.saleKind == 'regular' && s.saleType == 'One to one' && k.canFixSaleVa(s))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: OutlinedButton.icon(
+                    key: Key('sale_fix_va_${s.id}'),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: s.vaNeedsFix ? const Color(0xFFFEF2F2) : Colors.white,
+                      foregroundColor: s.vaNeedsFix ? const Color(0xFFB91C1C) : null,
+                    ),
+                    icon: Icon(s.vaNeedsFix ? Icons.error_outline_rounded : Icons.edit_rounded, size: 18),
+                    label: Text(s.vaNeedsFix
+                        ? 'VA typed wrong (${s.actualVa}): correct it'
+                        : 'Correct the VA (tag ${s.actualVa.isEmpty ? '-' : '${s.actualVa}%'}, bill ${s.vaText})'),
+                    onPressed: () => _fixVa(context, k, s),
+                  ),
+                ),
               if (s.awaitsDelivery && k.canAddInstantSale)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -776,6 +854,9 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
       return 'Direct sale, not ready stock: 0.50% after delivery.';
     }
     if (!d.isGold || !askVa) return 'One to one: ${InstantSale.pctText(d.incentivePct ?? 0)}.';
+    if (InstantSale.vaNotPct(d.actualVa) || InstantSale.vaNotPct(d.making)) {
+      return 'The VA is a % (e.g. 18), not the rupee value. Check the VA boxes.';
+    }
     final a = InstantSale.goldLevel(d.actualVa, d.making);
     if (a == null) return 'Write the actual VA and the VA on the bill.';
     final cut = n(d.actualVa) - n(d.making);

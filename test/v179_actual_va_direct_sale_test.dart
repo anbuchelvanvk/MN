@@ -163,6 +163,64 @@ void main() {
     await tester.enterText(find.byKey(const Key('sale_making')), '8');
     await tester.pump();
     expect(level(), contains('marginal'));
+    await tester.enterText(find.byKey(const Key('sale_actual_va')), '17527.28');
+    await tester.pump();
+    expect(level(), contains('not the rupee value'));
     expect(tester.takeException(), isNull);
+  });
+
+  group('A rupee value typed in a VA box (bill 2451)', () {
+    test('it is caught when saving, flagged on a saved sale, and can be corrected', () async {
+      final eco = await as('gokulakrishnanosh@mnj.com');
+      final k = eco.konar;
+      final wrong = sale(bill: '2451', actual: '17527.28', billVa: '18');
+      expect(wrong.incentivePct, 0, reason: 'why it showed 0: a 17527% tag VA cut to 18% reads as marginal');
+      expect(wrong.vaNeedsFix, isTrue);
+      expect(sale().vaNeedsFix, isFalse);
+      expect(k.addInstantSale(wrong, billPhotos: [px], productPhotos: [px]),
+          'The actual VA is the % on the tag (e.g. 18), not the rupee value.');
+      expect(k.addInstantSale(sale(bill: '2451', actual: '18', billVa: '17527.28'), billPhotos: [px], productPhotos: [px]),
+          'The VA on the bill is a % (e.g. 16), not the rupee value.');
+
+      // A sale saved before this check: correct its VA.
+      expect(k.addInstantSale(sale(bill: '2451', actual: '18', billVa: '18'), billPhotos: [px], productPhotos: [px]), isNull);
+      final id = k.instantSales.first.id;
+      expect(k.correctSaleVa(id, actualVa: '17527.28', billVa: '18'),
+          'The actual VA is the % on the tag (e.g. 18), not the rupee value.');
+      expect(k.correctSaleVa(id, actualVa: '20', billVa: '18'), isNull);
+      final s = k.instantSales.firstWhere((x) => x.id == id);
+      expect(s.actualVa, '20');
+      expect(s.incentivePct, 0.35, reason: 'cut by 2 points');
+      expect(s.earn, (144975 * 0.97 * 0.35 / 100).floor());
+      expect(s.sheetCells, contains('0.35%'));
+    });
+
+    testWidgets('the sale card shows the wrong VA and corrects it', (tester) async {
+      phone(tester);
+      late EcosystemProvider eco;
+      await tester.runAsync(() async {
+        eco = await as('gokulakrishnanosh@mnj.com');
+        eco.konar.addInstantSale(sale(bill: '2451', actual: '18', billVa: '18'), billPhotos: [px], productPhotos: [px]);
+      });
+      final id = eco.konar.instantSales.first.id;
+      await tester.pumpWidget(
+          ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: InstantSaleScreen())));
+      await tester.pumpAndSettle();
+      final btn = find.byKey(Key('sale_fix_va_$id'));
+      await tester.ensureVisible(btn);
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('fix_va_tag')), '17527.28');
+      await tester.tap(find.byKey(const Key('fix_va_save')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fix_va_error')), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('fix_va_tag')), '22');
+      await tester.enterText(find.byKey(const Key('fix_va_bill')), '18');
+      await tester.tap(find.byKey(const Key('fix_va_save')));
+      await tester.pumpAndSettle();
+      expect(eco.konar.instantSales.first.incentivePct, 0.15, reason: 'cut by 4 points');
+      expect(find.textContaining('0.15% = ₹'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

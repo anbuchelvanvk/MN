@@ -388,6 +388,22 @@ class InstantSale {
     return 'marginal';
   }
 
+  /// The highest VA % a tag or bill can have; a bigger number is a rupee
+  /// value typed in the VA box by mistake.
+  static const maxVaPct = 60;
+
+  /// A VA box holding a number that cannot be a VA % (e.g. 17527.28, the
+  /// bill value).
+  static bool vaNotPct(String v) {
+    final n = _pctNum(v);
+    return n != null && n > maxVaPct;
+  }
+
+  /// A saved gold one-to-one sale whose VA cannot be right (a rupee value in
+  /// a VA box), so its incentive is wrong until the VA is corrected.
+  bool get vaNeedsFix =>
+      isGold && !isScheme && saleKind == 'regular' && saleType == 'One to one' && (vaNotPct(actualVa) || vaNotPct(making));
+
   /// The level the incentive uses: "Director's reference" when ticked, gold
   /// worked out from the actual and bill VA, otherwise the level tapped
   /// (silver's MC, and older sales).
