@@ -541,7 +541,7 @@ class TaskActionDialogs {
                           if (task.proof?.content != null && task.proof!.content.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Text(
-                              'Remarks: ${task.proof!.content}',
+                              '${emp.name.split(' ').first}\'s note${task.proof!.timestamp.isEmpty ? '' : ' (${task.proof!.timestamp})'}: ${task.proof!.content}',
                               style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textDark),
                             ),
                           ],

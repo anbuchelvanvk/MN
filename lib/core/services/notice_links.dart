@@ -47,6 +47,7 @@ class NoticeLinks {
   static final _nudgeShoot = RegExp(r'^NUDGE-SHOOT-(.+)-\d{4}-\d{2}-\d{2}$');
   static final _overdue = RegExp(r'^NOTIF-OVERDUE-(.+)-stage\d+$');
   static final _bill = RegExp(r'^NOTIF-PBILL-(BILL-MN-PCL-\d{6}-[A-Z0-9]{4})-');
+  static final _listing = RegExp(r'^NOTIF-WFLIST-(WF-\d+-[a-z0-9]+)-\d+-[a-z0-9]+$');
   static final _parcel = RegExp(r'^NOTIF-PARCEL-(MN-PCL-\d{6}-[A-Z0-9]{4})-');
   static final _orderNo = RegExp(r'#\s?([A-Za-z0-9][A-Za-z0-9_-]*)');
   static const _workflowTitles = [
@@ -136,7 +137,9 @@ class NoticeLinks {
     if (title.startsWith('📣 Ad lead')) return const NoticeLink('leads', 'Open leads', Icons.person_search_outlined);
 
     // Workflows.
-    final wfId = _nudgeLate.firstMatch(id)?.group(1) ?? _nudgeShoot.firstMatch(id)?.group(1);
+    final wfId = _nudgeLate.firstMatch(id)?.group(1) ??
+        _nudgeShoot.firstMatch(id)?.group(1) ??
+        _listing.firstMatch(id)?.group(1);
     if (wfId != null) return NoticeLink('workflow:$wfId', 'Open workflow', Icons.account_tree_outlined);
     for (final p in _workflowTitles) {
       if (title.startsWith(p)) {

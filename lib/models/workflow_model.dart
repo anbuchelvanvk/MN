@@ -191,7 +191,8 @@ class WorkflowTemplate {
             needsPhoto: false),
         WorkflowStepTemplate('Details Approval', ['Approve, or send back with a note'], ['CEO', 'OSH'],
             type: WorkflowStepType.approval),
-        WorkflowStepTemplate('Listing', ['Listed on every platform picked'], ['ECE', 'OS1']),
+        WorkflowStepTemplate('Listing', ['Listed on every platform picked', 'Numbers listed today entered for each platform'],
+            ['ECE', 'OS1']),
         WorkflowStepTemplate('Final Check', ['Live product checked'], ['OSH', 'OTM']),
         WorkflowStepTemplate('Broadcast & Ads', ['Organic push: posts, links, channel, stories', 'Ads created and approved'],
             ['OTM', 'AC', 'OSS', 'OSH', 'OS1', 'OS2']),
@@ -511,6 +512,21 @@ class Workflow {
   /// started once this was added; older ones are not asked).
   final bool askTargets;
 
+  /// Listing: how many products to list on each platform (set when it is
+  /// started), e.g. {'Website': 17, 'App': 17}.
+  final Map<String, int> listingTargets;
+
+  /// Listing: how many were listed on each platform, entered at the
+  /// "Listing" step by whoever lists them (they count on the scorecard on
+  /// the day they are entered).
+  final Map<String, int> listingDone;
+
+  /// Why a platform was short of its target (needed when one is short).
+  final String listingReason;
+  final String listingBy;
+  final String listingByName;
+  final DateTime? listingAt;
+
   /// Marked overdue (alert zone) once it is this many days past its overall
   /// due date and still not finished.
   static const overdueGraceDays = 2;
@@ -529,7 +545,42 @@ class Workflow {
     this.brand = '',
     this.askTargets = false,
     this.platforms = const [],
+    this.listingTargets = const {},
+    this.listingDone = const {},
+    this.listingReason = '',
+    this.listingBy = '',
+    this.listingByName = '',
+    this.listingAt,
   });
+
+  bool get isListing => templateKey == 'website_listing';
+
+  /// The platforms a listing goes to (Website when none were picked).
+  List<String> get listingPlatformsUsed => platforms.isEmpty ? const ['Website'] : platforms;
+
+  /// The step where the products are listed (and the day's numbers are
+  /// entered): the first step called "... Listing", or -1.
+  int get listingStepIndex {
+    if (!isListing) return -1;
+    for (var i = 0; i < steps.length; i++) {
+      if (steps[i].title.toLowerCase().contains('listing')) return i;
+    }
+    return -1;
+  }
+
+  bool get hasListingCounts => listingDone.isNotEmpty;
+
+  /// The platforms that fell short of their target.
+  List<String> get listingShort => [
+        for (final p in listingPlatformsUsed)
+          if ((listingTargets[p] ?? 0) > (listingDone[p] ?? 0)) p,
+      ];
+
+  /// "Website 15/17 · App 17/17" (or just the numbers when no targets).
+  String get listingSummary => [
+        for (final p in listingPlatformsUsed)
+          (listingTargets[p] ?? 0) > 0 ? '$p ${listingDone[p] ?? 0}/${listingTargets[p]}' : '$p ${listingDone[p] ?? 0}',
+      ].join(' · ');
 
   /// The overall due date was given with a time.
   bool get hasDueTime => dueDate != null && (dueDate!.hour != 0 || dueDate!.minute != 0);
@@ -645,6 +696,12 @@ class Workflow {
   Workflow copyWith({
     String? title,
     List<WorkflowStep>? steps,
+    Map<String, int>? listingDone,
+    String? listingReason,
+    String? listingBy,
+    String? listingByName,
+    DateTime? listingAt,
+    bool clearListing = false,
   }) =>
       Workflow(
         id: id,
@@ -660,6 +717,12 @@ class Workflow {
         brand: brand,
         askTargets: askTargets,
         platforms: platforms,
+        listingTargets: listingTargets,
+        listingDone: clearListing ? const {} : (listingDone ?? this.listingDone),
+        listingReason: clearListing ? '' : (listingReason ?? this.listingReason),
+        listingBy: clearListing ? '' : (listingBy ?? this.listingBy),
+        listingByName: clearListing ? '' : (listingByName ?? this.listingByName),
+        listingAt: clearListing ? null : (listingAt ?? this.listingAt),
       );
 
   Map<String, dynamic> toMap() => {
@@ -679,7 +742,20 @@ class Workflow {
         if (brand.isNotEmpty) 'brand': brand,
         if (askTargets) 'askTargets': true,
         if (platforms.isNotEmpty) 'platforms': platforms,
+        if (listingTargets.isNotEmpty) 'listingTargets': listingTargets,
+        if (listingDone.isNotEmpty) 'listingDone': listingDone,
+        if (listingReason.isNotEmpty) 'listingReason': listingReason,
+        if (listingBy.isNotEmpty) 'listingBy': listingBy,
+        if (listingByName.isNotEmpty) 'listingByName': listingByName,
+        if (listingAt != null) 'listingAt': listingAt!.toIso8601String(),
       };
+
+  static Map<String, int> _counts(Object? raw) => raw is Map
+      ? {
+          for (final e in raw.entries)
+            if ((e.value as num?) != null) '${e.key}': (e.value as num).toInt(),
+        }
+      : const {};
 
   factory Workflow.fromMap(Map<String, dynamic> m) {
     final raw = m['steps'];
@@ -709,6 +785,12 @@ class Workflow {
       brand: '${m['brand'] ?? ''}',
       askTargets: m['askTargets'] == true,
       platforms: [for (final x in (m['platforms'] as List? ?? const [])) '$x'],
+      listingTargets: _counts(m['listingTargets']),
+      listingDone: _counts(m['listingDone']),
+      listingReason: '${m['listingReason'] ?? ''}',
+      listingBy: '${m['listingBy'] ?? ''}',
+      listingByName: '${m['listingByName'] ?? ''}',
+      listingAt: DateTime.tryParse('${m['listingAt'] ?? ''}'),
     );
   }
 }

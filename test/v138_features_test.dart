@@ -142,7 +142,8 @@ void main() {
     ));
     await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
-    final circle = find.byKey(const Key('item_instagram_stories'));
+    // WhatsApp stories are typed (Instagram ones are counted by the app).
+    final circle = find.byKey(const Key('item_whatsapp_stories'));
     await tester.ensureVisible(circle);
     await tester.tap(circle);
     await tester.pumpAndSettle();

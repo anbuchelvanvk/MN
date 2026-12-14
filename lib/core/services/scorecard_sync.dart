@@ -133,6 +133,11 @@ class ScorecardSync {
       final now = (m[f] as num?)?.toInt() ?? 0;
       if (e.value > now) m[f] = e.value;
     }
+    // Numbers typed for the month (actuals too) stay as typed.
+    final typed = mo.toJson();
+    for (final k in keep) {
+      if (typed.containsKey(k)) m[k] = typed[k];
+    }
     final out = MonthlyScorecardModel.fromJson(m);
     out.targetOverrides
       ..clear()

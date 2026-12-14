@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
@@ -681,6 +682,10 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
   final _templateName = TextEditingController();
   String? _brand;
   final Set<String> _platforms = {'Website'};
+  // Listing target for each platform picked.
+  final Map<String, TextEditingController> _targets = {
+    for (final p in Workflow.listingPlatforms) p: TextEditingController(),
+  };
   bool _saveTemplate = false;
   DateTime? _due;
   List<_Draft> _drafts = [];
@@ -722,7 +727,7 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _note, _templateName]) {
+    for (final c in [_title, _note, _templateName, ..._targets.values]) {
       c.dispose();
     }
     super.dispose();
@@ -738,6 +743,9 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
       steps: steps,
       brand: _brandPick ? (_brand ?? 'MN Jewel Park') : null,
       platforms: _brandPick ? _platforms.toList() : const [],
+      listingTargets: _brandPick
+          ? {for (final p in _platforms) p: int.tryParse(_targets[p]!.text.trim()) ?? 0}
+          : const {},
     );
     if (err != null) {
       setState(() => _error = err);
@@ -824,8 +832,30 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
                   ),
               ],
             ),
+            const SizedBox(height: 10),
+            Text('Listing target for each platform', style: kitTitle(13)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final p in Workflow.listingPlatforms)
+                  if (_platforms.contains(p))
+                    SizedBox(
+                      width: 140,
+                      child: TextField(
+                        key: Key('wf_target_$p'),
+                        controller: _targets[p],
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                        decoration: _dec(p, hint: 'e.g. 17'),
+                      ),
+                    ),
+              ],
+            ),
             const SizedBox(height: 4),
-            Text('Each platform counts on the daily and monthly scorecards when the listing is finished.',
+            Text('At the Listing step, the person listing enters how many went on each platform that day; '
+                'those numbers count on the daily and monthly scorecards. Short of a target needs a reason.',
                 style: kitBody(11.5)),
             const SizedBox(height: 10),
           ],
@@ -1060,6 +1090,10 @@ class WorkflowRoadmapScreen extends StatelessWidget {
                 if (w.note.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(w.note, style: kitBody(13)),
+                ],
+                if (w.isListing && (w.listingTargets.isNotEmpty || w.hasListingCounts)) ...[
+                  const SizedBox(height: 8),
+                  _ListingResult(w),
                 ],
                 if (eco.canStartWorkflows) ...[
                   const SizedBox(height: 8),
@@ -1603,6 +1637,8 @@ class _MarkStepSheet extends StatefulWidget {
 
 class _MarkStepSheetState extends State<_MarkStepSheet> {
   late final TextEditingController _comment;
+  final _reason = TextEditingController();
+  final Map<String, TextEditingController> _listed = {};
   CompressedImageResult? _photo;
   String? _error;
 
@@ -1610,14 +1646,103 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
   void initState() {
     super.initState();
     final eco = context.read<EcosystemProvider>();
-    final step = eco.workflows.where((x) => x.id == widget.workflowId).firstOrNull?.steps[widget.index];
+    final w = eco.workflows.where((x) => x.id == widget.workflowId).firstOrNull;
+    final step = w?.steps[widget.index];
     _comment = TextEditingController(text: step?.notes[eco.currentEmployee.id] ?? '');
+    if (w != null && widget.index == w.listingStepIndex) {
+      for (final p in w.listingPlatformsUsed) {
+        _listed[p] = TextEditingController(text: w.listingDone.containsKey(p) ? '${w.listingDone[p]}' : '');
+      }
+      _reason.text = w.listingReason;
+    }
   }
 
   @override
   void dispose() {
     _comment.dispose();
+    _reason.dispose();
+    for (final c in _listed.values) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  /// The numbers typed (null when this is not the Listing step, or when the
+  /// numbers were entered already and left as they are).
+  Map<String, int>? _counts(Workflow w) {
+    if (_listed.isEmpty) return null;
+    final typed = {
+      for (final e in _listed.entries)
+        if (e.value.text.trim().isNotEmpty) e.key: int.tryParse(e.value.text.trim()) ?? -1,
+    };
+    if (typed.isEmpty && w.hasListingCounts) return null;
+    return typed;
+  }
+
+  Widget _listingSection(Workflow w) {
+    final counts = {for (final e in _listed.entries) e.key: int.tryParse(e.value.text.trim())};
+    final short = [
+      for (final p in w.listingPlatformsUsed)
+        if ((w.listingTargets[p] ?? 0) > 0 && counts[p] != null && counts[p]! < w.listingTargets[p]!) p,
+    ];
+    return Column(
+      key: const Key('wf_listing_counts'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        Text('LISTED TODAY ON EACH PLATFORM (REQUIRED)',
+            style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: AppColors.textMuted)),
+        if (w.hasListingCounts)
+          Text('Entered by ${w.listingByName}. Change a number only to correct it.', style: kitBody(11.5)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final p in w.listingPlatformsUsed)
+              SizedBox(
+                width: 140,
+                child: TextField(
+                  key: Key('wf_listed_$p'),
+                  controller: _listed[p],
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+                  onChanged: (_) => setState(() => _error = null),
+                  decoration: InputDecoration(
+                    labelText: p,
+                    helperText: (w.listingTargets[p] ?? 0) > 0 ? 'Target ${w.listingTargets[p]}' : null,
+                    isDense: true,
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (short.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text('Short of the target on ${short.join(', ')}: why?',
+              style: kitTitle(13).copyWith(color: const Color(0xFFB45309))),
+          const SizedBox(height: 6),
+          TextField(
+            key: const Key('wf_listing_reason'),
+            controller: _reason,
+            minLines: 2,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() => _error = null),
+            decoration: InputDecoration(
+              hintText: 'e.g. Photos for 3 products came late',
+              filled: true,
+              fillColor: const Color(0xFFFFFBEB),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+          Text('The OTM and the CEO see the numbers and the reason.', style: kitBody(11)),
+        ],
+      ],
+    );
   }
 
   Future<void> _pick(ImageSource src) async {
@@ -1675,6 +1800,7 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
               ),
               onChanged: (_) => setState(() => _error = null),
             ),
+            if (_listed.isNotEmpty) _listingSection(w),
             if (!approval) ...[
             const SizedBox(height: 16),
             Text(photoNeeded
@@ -1736,7 +1862,10 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
               key: const Key('wf_save_done'),
               onPressed: () {
                 final err = eco.markWorkflowStep(w.id, widget.index,
-                    comment: _comment.text, photoDataUrl: _photo?.dataUrl);
+                    comment: _comment.text,
+                    photoDataUrl: _photo?.dataUrl,
+                    listingCounts: _counts(w),
+                    listingReason: _reason.text);
                 if (err != null) {
                   setState(() => _error = err);
                   return;
@@ -1748,6 +1877,60 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A listing's targets and the numbers listed (with the reason when a
+/// platform was short), for everyone on it, the OTM and the CEO.
+class _ListingResult extends StatelessWidget {
+  final Workflow w;
+  const _ListingResult(this.w);
+
+  @override
+  Widget build(BuildContext context) {
+    final short = w.hasListingCounts ? w.listingShort : const <String>[];
+    final color = !w.hasListingCounts
+        ? AppColors.textMuted
+        : (short.isEmpty ? const Color(0xFF059669) : const Color(0xFFB45309));
+    return Container(
+      key: const Key('wf_listing_result'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            w.hasListingCounts
+                ? 'Listed${w.listingAt == null ? '' : ' on ${_d(w.listingAt!)}'} by ${w.listingByName}'
+                : 'Listing targets (numbers entered at the Listing step)',
+            style: kitTitle(13).copyWith(color: color),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final p in w.listingPlatformsUsed)
+                KitPill(
+                  w.hasListingCounts
+                      ? '$p ${w.listingDone[p] ?? 0}${(w.listingTargets[p] ?? 0) > 0 ? '/${w.listingTargets[p]}' : ''}'
+                      : '$p · target ${w.listingTargets[p] ?? '–'}',
+                  short.contains(p) ? const Color(0xFFDC2626) : (w.hasListingCounts ? const Color(0xFF059669) : AppColors.primary),
+                ),
+            ],
+          ),
+          if (short.isNotEmpty && w.listingReason.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('Reason: ${w.listingReason}',
+                key: const Key('wf_listing_reason_text'), style: kitBody(12.5).copyWith(color: AppColors.textDark)),
+          ],
+        ],
       ),
     );
   }

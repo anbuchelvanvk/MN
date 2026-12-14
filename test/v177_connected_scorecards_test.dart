@@ -32,6 +32,7 @@ String finish(EcosystemProvider eco, String key, {List<String> platforms = const
     steps: [step('Do it', ['MN-TL1002'])],
     platforms: platforms,
     brand: brand,
+    listingTargets: {for (final p in platforms) p: 5},
   );
   expect(err, isNull);
   final id = eco.workflows.first.id;
@@ -90,6 +91,7 @@ void main() {
   group('Finished connected to-dos fill the scorecards by themselves', () {
     test('each kind counts on its item, only once finished', () async {
       final eco = await as(otm);
+      // WhatsApp, blogs and Google are typed on the daily scorecard now.
       for (final k in ['content_reel', 'product_reel', 'product_reel', 'stories', 'carousel', 'blog', 'whatsapp_assets',
         'google_listing']) {
         finish(eco, k);
@@ -101,25 +103,25 @@ void main() {
       expect(c['instagram.productReel'], 2);
       expect(c['instagram.stories'], 1);
       expect(c['instagram.carousel'], 1);
-      expect(c['google.blog'], 1);
-      expect(c['whatsapp.stories'], 1);
-      expect(c['whatsapp.channels'], 1);
-      expect(c['listing.google'], 1);
+      expect(c['google.blog'], isNull);
+      expect(c['whatsapp.stories'], isNull);
+      expect(c['whatsapp.channels'], isNull);
+      expect(c['listing.google'], isNull);
       expect(eco.konar.monthCounts(today)['instagram.productReel'], 2);
 
       // The monthly scorecard: never less than the app counted.
       final mo = ScorecardSync.applyApp(MonthlyScorecardModel(month: today.month, year: today.year), eco.konar);
       expect(mo.instaProductReelActual, 2);
-      expect(mo.googleBlogsActual, 1);
-      expect(mo.waStoriesActual, 1);
-      expect(mo.googleListingActual, 1);
+      expect(mo.googleBlogsActual, 0);
+      expect(mo.waStoriesActual, 0);
+      expect(mo.googleListingActual, 0);
     });
 
-    test('a daily scorecard counts what was typed or what the app counted, whichever is more', () {
+    test('a daily scorecard (before 15 Dec 2026) counts what was typed or what the app counted, whichever is more', () {
       final day = DailyScorecardModel.fromJson({
-        'year': today.year,
-        'month': today.month,
-        'day': today.day,
+        'year': 2026,
+        'month': 12,
+        'day': 10,
         'auto': {'instagram.productReel': 1, 'listing.pinterest': 2},
       });
       final reel = day.item('instagram', 'productReel')!;
@@ -138,7 +140,8 @@ void main() {
       final fresh = DailyScorecardModel.blank(today);
       expect(fresh.item('listing', 'pinterest'), isNotNull);
       expect(fresh.item('otherSocial', 'pinterest'), isNull);
-      final old = DailyScorecardModel.blank(today).toJson();
+      // A day before 15 Dec 2026 (listings were typed then).
+      final old = DailyScorecardModel.blank(DateTime(2026, 12, 10)).toJson();
       // An older day: Pinterest (done 2) under Other Social Media.
       final channels = (old['channels'] as List).map((c) => Map<String, dynamic>.from(c as Map)).toList();
       final listing = channels.firstWhere((c) => c['key'] == 'listing');

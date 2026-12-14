@@ -1740,58 +1740,9 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     _ashaGold = TextEditingController(text: _m.ashaGold.toString());
     _topPerformer = _m.topPerformer;
     _overrides = {..._m.targetOverrides};
-    // Channel actuals come from the published daily scorecards.
-    if (widget.publishedDays > 0) {
-      _lockedActuals = {
-        _instaContentReelActual,
-        _instaProductReelActual,
-        _instaStoriesActual,
-        _instaCarouselActual,
-        _instaCampaignActual,
-        _webMnListingActual,
-        _metaListingActual,
-        _appMnListingActual,
-        _googleListingActual,
-        _waStoriesActual,
-        _waChannelsActual,
-        _waCampaignActual,
-        _appCampaignActual,
-        _appNotificationActual,
-        _googleBlogsActual,
-        _googleCampaignActual,
-        _osmSnapchatActual,
-        _osmPinterestActual,
-        _osmShortsActual,
-        _osmLinkedinActual,
-        _osmXPostActual,
-      };
-    }
-    if (widget.salesFromApp) {
-      _lockedActuals = {
-        ..._lockedActuals,
-        _totalSalesActual,
-        _salesOrdersActual,
-        _gokulSales,
-        _kaaviyaSales,
-        _nishaSales,
-        _ashaSales,
-      };
-    }
-    if (widget.schemesFromApp) {
-      _lockedActuals = {
-        ..._lockedActuals,
-        _schemeConversionsActual,
-        _monthlySchemeActual,
-        _gokulSchemes,
-        _gokulGold,
-        _kaaviyaSchemes,
-        _kaaviyaGold,
-        _nishaSchemes,
-        _nishaGold,
-        _ashaSchemes,
-        _ashaGold,
-      };
-    }
+    // Every number can be typed; what is changed here is kept for the
+    // month (instead of the daily scorecards, Instant Sale and the app).
+    _lockedActuals = {};
   }
 
   @override
@@ -1976,12 +1927,16 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
       targetOverrides: {..._overrides},
     );
 
-    // A channel target changed here is kept for the month instead of the
-    // sum of daily targets.
+    // A number changed here (actual or target) is kept for the month instead
+    // of the daily scorecards, Instant Sale and the app's counts.
     final before = _m.toJson();
     final after = updated.toJson();
-    for (final k in {...MonthlyScorecardModel.dailySyncedTargetKeys, 'totalSalesTarget', 'salesOrdersTarget'}) {
-      if (before[k] != after[k]) updated.targetOverrides.add(k);
+    for (final e in after.entries) {
+      if (e.key == 'month' || e.key == 'year') continue;
+      if (e.value is! num) continue;
+      final was = before[e.key];
+      if (was is num && was.toDouble() == (e.value as num).toDouble()) continue;
+      updated.targetOverrides.add(e.key);
     }
 
     widget.onSave(updated);
@@ -2019,7 +1974,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                     ),
                   ],
                 ),
-                if (widget.publishedDays > 0)
+                if (widget.publishedDays > 0 || _overrides.isNotEmpty || widget.salesFromApp || widget.schemesFromApp)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 6),
@@ -2032,8 +1987,10 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                       children: [
                         Expanded(
                           child: Text(
-                            'Channel actuals come from ${widget.publishedDays} published daily scorecard${widget.publishedDays == 1 ? '' : 's'} and are locked. '
-                            'Change a channel target to set it for the month.',
+                            'Numbers fill in by themselves (daily scorecards, Instant Sale, the app). Type any number to '
+                            'set it for the month; it stays as typed.'
+                            '${_overrides.isEmpty ? '' : ' ${_overrides.length} typed for this month.'}',
+                            key: const Key('monthly_edit_note'),
                             style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF1E3A8A)),
                           ),
                         ),
@@ -2042,12 +1999,12 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                             key: const Key('monthly_use_daily_targets'),
                             onPressed: () {
                               setState(() => _overrides.clear());
-                              // Show the daily totals again; they are re-applied on save.
+                              // The automatic numbers are put back on save.
                               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text('Channel targets will follow the daily scorecards again after you save.'),
+                                content: Text('The typed numbers go back to the automatic ones after you save.'),
                               ));
                             },
-                            child: const Text('Use daily targets'),
+                            child: const Text('Use automatic numbers'),
                           ),
                       ],
                     ),
@@ -2646,7 +2603,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                       TextField(
                         controller: actualCtrl,
                         readOnly: _lockedActuals.contains(actualCtrl),
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         style: GoogleFonts.outfit(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -2724,7 +2681,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                       const SizedBox(height: 6),
                       TextField(
                         controller: targetCtrl,
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         style: GoogleFonts.outfit(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
@@ -2785,7 +2742,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   TextField(
                     controller: ctrl1,
                     readOnly: _lockedActuals.contains(ctrl1),
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF047857)),
                     decoration: InputDecoration(
                       isDense: true,
@@ -2816,7 +2773,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   TextField(
                     controller: ctrl2,
                     readOnly: _lockedActuals.contains(ctrl2),
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0284C7)),
                     decoration: InputDecoration(
                       isDense: true,
@@ -2847,7 +2804,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   TextField(
                     controller: ctrl3,
                     readOnly: _lockedActuals.contains(ctrl3),
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFD97706)),
                     decoration: InputDecoration(
                       isDense: true,
