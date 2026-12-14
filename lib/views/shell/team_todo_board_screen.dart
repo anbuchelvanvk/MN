@@ -434,6 +434,14 @@ class _PersonTodos extends StatelessWidget {
                 TaskDescription(t, fontSize: 11.5, maxLines: 2),
                       CarryNote(t, fontSize: 10.5),
                       MissNote(t, fontSize: 10.5),
+                      if (isDone && (t.proof?.content.trim() ?? '').isNotEmpty)
+                        Text(
+                          '📝 ${t.proof!.content.trim()}${t.proof!.timestamp.isEmpty ? '' : ' · ${t.proof!.timestamp}'}',
+                          key: ValueKey('team_todo_note_${t.id}'),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: kitBody(11.5).copyWith(color: const Color(0xFF047857)),
+                        ),
                       if (t.isPostponed && t.postponeInfo != null)
                         Text(
                           'Later: ${t.postponeInfo!.reason}',

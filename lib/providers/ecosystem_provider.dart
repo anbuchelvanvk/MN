@@ -3023,6 +3023,9 @@ class EcosystemProvider extends ChangeNotifier {
 
   static String _today() => TaskItem.dayKey(DateTime.now());
 
+  /// Shown for a to-do marked done without a note.
+  static const noNoteText = 'Marked done (no note written)';
+
   /// The person a task belongs to, as the tick ledger names them.
   String _tickOwner(TaskItem t) {
     final e = _employees.firstWhereOrNull((x) => x.id == t.empId || (x.empNo.isNotEmpty && x.empNo == t.empId));
@@ -3042,15 +3045,19 @@ class EcosystemProvider extends ChangeNotifier {
       final rec = byEmp[owner]?[t.id];
       if (rec != null) {
         final st = rec['s']?.toString();
+        final note = rec['note']?.toString() ?? '';
         if (st == 'done' && !t.isCompleted) {
           t.status = 'completed';
           t.lastCompletedDate = day;
           t.proof ??= TaskProof(
             type: 'text',
-            content: 'Verified deliverable completed',
+            content: note.isEmpty ? noNoteText : note,
             photoUrl: '',
             timestamp: rec['at']?.toString() ?? '',
           );
+        } else if (st == 'done' && note.isNotEmpty && t.proof?.content != note && owner != currentEmployee.id) {
+          // Their note arrived after the tick: show what they wrote.
+          t.proof = TaskProof(type: 'text', content: note, photoUrl: t.proof?.photoUrl ?? '', timestamp: rec['at']?.toString() ?? '');
         } else if (st == 'later' && t.isPending) {
           t.status = 'postponed';
           t.postponeInfo ??= PostponeInfo(
@@ -3082,10 +3089,14 @@ class EcosystemProvider extends ChangeNotifier {
     if (state == null) {
       forEmp.remove(t.id);
     } else {
+      final note = t.proof?.content.trim() ?? '';
       rec = {
         's': state,
         'at': at,
         'title': t.title,
+        // What they wrote when finishing it (their team lead and the CEO see it).
+        if (state == 'done' && note.isNotEmpty && note != noNoteText) 'note': note,
+        if (state == 'done' && (t.proof?.photoUrl ?? '').isNotEmpty) 'photo': true,
         if (state == 'later' && t.postponeInfo != null) 'reason': t.postponeInfo!.reason,
         if (state == 'later' && t.postponeInfo != null) 'to': t.postponeInfo!.postponedTo,
       };
@@ -3178,6 +3189,10 @@ class EcosystemProvider extends ChangeNotifier {
   /// Test hook: what the to-do stream would deliver (e.g. on reopening).
   @visibleForTesting
   void debugReceivePersonalTodos(List<TaskItem> todos) => _onRemoteTodos(todos);
+
+  /// Test hook: today's saved tick of [taskId] for [empId].
+  @visibleForTesting
+  Map<String, dynamic>? debugTick(String empId, String taskId) => _ticks[_today()]?[empId]?[taskId];
 
   /// Test hook: what the live tick stream would deliver for today.
   @visibleForTesting
@@ -3461,12 +3476,18 @@ class EcosystemProvider extends ChangeNotifier {
     List<WorkflowStep>? steps,
     String? brand,
     List<String> platforms = const [],
+    Map<String, int> listingTargets = const {},
   }) {
     final t = WorkflowTemplate.byKey(templateKey);
     if (t == null) return 'Unknown workflow type.';
     if (!canStartWorkflows) return 'Only the OTM or the CEO can start a workflow.';
     if (title.trim().isEmpty) return 'Give it a name, e.g. "Diwali necklace reel".';
     if (t.key == 'website_listing' && platforms.isEmpty) return 'Pick where it will be listed (Website, App, Meta ...).';
+    if (t.key == 'website_listing') {
+      for (final p in Workflow.listingPlatforms) {
+        if (platforms.contains(p) && (listingTargets[p] ?? 0) <= 0) return 'Write the listing target for $p.';
+      }
+    }
     // Steps as edited by the OTM (renamed, added, removed), or the template's.
     final planned = steps ?? stepsFromTemplate(t, assignees: assignees);
     final problem = _workflowStepsProblem(planned);
@@ -3484,6 +3505,12 @@ class EcosystemProvider extends ChangeNotifier {
       kind: t.kind,
       brand: brand ?? t.brand,
       platforms: [for (final p in Workflow.listingPlatforms) if (platforms.contains(p)) p],
+      listingTargets: t.key == 'website_listing'
+          ? {
+              for (final p in Workflow.listingPlatforms)
+                if (platforms.contains(p) && (listingTargets[p] ?? 0) > 0) p: listingTargets[p]!,
+            }
+          : const {},
       // Everyone on a connected to-do sets their own target date.
       askTargets: t.kind != 'order',
       steps: [
@@ -3793,6 +3820,8 @@ class EcosystemProvider extends ChangeNotifier {
     bool done = true,
     String comment = '',
     String? photoDataUrl,
+    Map<String, int>? listingCounts,
+    String listingReason = '',
   }) {
     final idx = _workflows.indexWhere((w) => w.id == workflowId);
     if (idx == -1) return 'Workflow not found.';
@@ -3807,6 +3836,14 @@ class EcosystemProvider extends ChangeNotifier {
     if (!step.assignees.contains(me)) return 'You are not part of this step.';
     final note = comment.trim();
     final hasNewPhoto = photoDataUrl != null && photoDataUrl.isNotEmpty;
+    // Listing: the numbers listed on each platform today (once per to-do;
+    // whoever lists them enters them, the others may correct them).
+    final isListingStep = stepIndex == w.listingStepIndex;
+    final why = listingReason.trim();
+    if (done && isListingStep) {
+      final problem = listingProblem(w, listingCounts, why);
+      if (problem != null) return problem;
+    }
     if (done) {
       // Everyone writes what they did.
       if (note.length < 2) return 'Write a short comment about your part.';
@@ -3828,10 +3865,23 @@ class EcosystemProvider extends ChangeNotifier {
       notes.remove(me);
       photos.remove(me);
     }
-    final updated = w.copyWithStep(
+    var updated = w.copyWithStep(
       stepIndex,
       step.copyWith(doneBy: map, notes: notes, photoBy: photos, returnNote: done ? '' : null),
     );
+    final listed = done && isListingStep && listingCounts != null;
+    final unlisted = !done && isListingStep && map.isEmpty && w.hasListingCounts;
+    if (listed) {
+      updated = updated.copyWith(
+        listingDone: {for (final p in w.listingPlatformsUsed) p: listingCounts[p] ?? 0},
+        listingReason: why,
+        listingBy: me,
+        listingByName: currentEmployee.name,
+        listingAt: DateTime.now(),
+      );
+    } else if (unlisted) {
+      updated = updated.copyWith(clearListing: true);
+    }
     _workflows[idx] = updated;
     if (done && hasNewPhoto) {
       _workflowPhotos['$workflowId/$stepIndex/$me'] = photoDataUrl;
@@ -3844,10 +3894,62 @@ class EcosystemProvider extends ChangeNotifier {
     if (done && step.returnNote.isNotEmpty) {
       _firebaseEmployeeService.updateWorkflowFields(workflowId, {'steps.$stepIndex.returnNote': ''});
     }
+    if (listed || unlisted) {
+      _firebaseEmployeeService.updateWorkflowFields(workflowId, {
+        'listingDone': updated.listingDone,
+        'listingReason': updated.listingReason,
+        'listingBy': updated.listingBy,
+        'listingByName': updated.listingByName,
+        'listingAt': updated.listingAt?.toIso8601String() ?? '',
+      });
+    }
+    if (listed) _tellListing(updated);
     if (done) _afterStepTick(w, updated, stepIndex);
     // Done: its alarm is cancelled (and set again if it was undone).
     syncWorkflowAlarms();
     return null;
+  }
+
+  /// Why the day's listing numbers can't be saved, or null. Each platform
+  /// needs a number (0 or more); a platform short of its target needs the
+  /// reason. Someone marking the step after the numbers were entered may
+  /// leave them out.
+  String? listingProblem(Workflow w, Map<String, int>? counts, String reason) {
+    if (counts == null) {
+      return w.hasListingCounts ? null : 'Enter how many products were listed on each platform today.';
+    }
+    for (final p in w.listingPlatformsUsed) {
+      final n = counts[p];
+      if (n == null) return 'Enter how many were listed on $p today.';
+      if (n < 0 || n > 9999) return 'Check the number for $p.';
+    }
+    final short = [
+      for (final p in w.listingPlatformsUsed)
+        if ((w.listingTargets[p] ?? 0) > (counts[p] ?? 0)) p,
+    ];
+    if (short.isNotEmpty && reason.trim().length < 3) {
+      return 'Short of the target on ${short.join(', ')}: write the reason.';
+    }
+    return null;
+  }
+
+  /// The OTM and the CEO see each day's listing numbers (and the reason
+  /// when a target was missed).
+  void _tellListing(Workflow w) {
+    final to = {...peopleWithRoles(const ['OTM']), ..._ceoIds()}
+      ..remove(currentEmployee.id)
+      ..remove(_activeEmpId);
+    if (to.isEmpty) return;
+    final short = w.listingShort;
+    postBroadcastNotification(
+      title: '${short.isEmpty ? '🛍️' : '⚠️'} Listing ${short.isEmpty ? 'done' : 'short of target'}: ${w.title}',
+      content: '${currentEmployee.name}: ${w.listingSummary}.'
+          '${short.isEmpty ? '' : ' Reason: ${w.listingReason}'}',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: to.toList()..sort(),
+      id: 'NOTIF-WFLIST-${w.id}-${_uniqueSuffix()}',
+    );
   }
 
   /// The checker's second tick ("(Check)" stages): only once the people on
@@ -11336,7 +11438,7 @@ class EcosystemProvider extends ChangeNotifier {
         _tasks[idx].lastCompletedDate = dateStr;
         _tasks[idx].proof = TaskProof(
           type: 'text',
-          content: 'Verified deliverable completed',
+          content: noNoteText,
           photoUrl: '',
           timestamp: timeStr,
         );

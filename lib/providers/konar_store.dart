@@ -1205,9 +1205,11 @@ class KonarStore extends ChangeNotifier {
         ? 0
         : (delivered.fold<double>(0, (s, d) => s + (d.hoursTaken ?? 0)) / delivered.length * 10).round() / 10;
     final acWeeks = _acReports.where((r) => sameMonth(DateTime.tryParse(r.id), month)).length;
-    int listings(String brand) =>
-        _finished('website_listing', month, brand: brand) +
-        (brand == 'MN Jewel Park' ? _finished('website_listing', month, brand: '') : 0);
+    // Website listings: the numbers entered at each listing's Listing step.
+    final listed = monthCounts(month);
+    int listings(String brand) => brand == 'Vadivam'
+        ? listed['listing.websiteVadivam'] ?? 0
+        : (listed['listing.website'] ?? 0) - (listed['listing.websiteVadivam'] ?? 0);
     return [
       KonarMetric(
           key: 'sales_value',
@@ -1273,9 +1275,12 @@ class KonarStore extends ChangeNotifier {
     ];
   }
 
-  /// The scorecard items ("channel.item") a finished connected to-do counts
-  /// for, once each. The server (functions/scorecard_sales.js) uses the same
-  /// list. 'listing.websiteVadivam' is only for the monthly Vadivam listing.
+  /// The scorecard items ("channel.item") a connected to-do counts for. The
+  /// server (functions/scorecard_sales.js) uses the same rules. Reels,
+  /// stories and carousels count once when finished; a listing counts the
+  /// numbers entered at its Listing step (an older one without numbers: one
+  /// per platform when finished). WhatsApp, blogs and Google are typed.
+  /// 'listing.websiteVadivam' is only for the monthly Vadivam listing.
   static List<String> scoreKeysOf(Workflow w) {
     switch (w.templateKey) {
       case 'content_reel':
@@ -1286,14 +1291,8 @@ class KonarStore extends ChangeNotifier {
         return ['instagram.stories'];
       case 'carousel':
         return ['instagram.carousel'];
-      case 'blog':
-        return ['google.blog'];
-      case 'whatsapp_assets':
-        return ['whatsapp.stories', 'whatsapp.channels'];
-      case 'google_listing':
-        return ['listing.google'];
       case 'website_listing':
-        final platforms = w.platforms.isEmpty ? const ['Website'] : w.platforms;
+        final platforms = w.listingPlatformsUsed;
         return [
           for (final p in platforms) 'listing.${p.toLowerCase()}',
           if (w.brand == 'Vadivam' && platforms.contains('Website')) 'listing.websiteVadivam',
@@ -1302,13 +1301,28 @@ class KonarStore extends ChangeNotifier {
     return const [];
   }
 
-  Map<String, int> _counts(bool Function(DateTime finished) when) {
+  /// What [w] adds to the scorecards: (item, how many, on which day).
+  static List<(String, int, DateTime)> scoreEntriesOf(Workflow w) {
+    if (w.isOrder) return const [];
+    if (w.isListing && w.hasListingCounts && w.listingAt != null) {
+      final at = w.listingAt!;
+      return [
+        for (final p in w.listingPlatformsUsed) ('listing.${p.toLowerCase()}', w.listingDone[p] ?? 0, at),
+        if (w.brand == 'Vadivam' && w.listingPlatformsUsed.contains('Website'))
+          ('listing.websiteVadivam', w.listingDone['Website'] ?? 0, at),
+      ];
+    }
+    final f = w.finishedAt;
+    if (f == null) return const [];
+    return [for (final k in scoreKeysOf(w)) (k, 1, f)];
+  }
+
+  Map<String, int> _counts(bool Function(DateTime at) when) {
     final out = <String, int>{};
     for (final w in eco.workflows) {
-      final f = w.finishedAt;
-      if (w.isOrder || f == null || !when(f)) continue;
-      for (final k in scoreKeysOf(w)) {
-        out[k] = (out[k] ?? 0) + 1;
+      for (final (k, n, at) in scoreEntriesOf(w)) {
+        if (n <= 0 || !when(at)) continue;
+        out[k] = (out[k] ?? 0) + n;
       }
     }
     return out;

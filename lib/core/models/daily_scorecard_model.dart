@@ -10,11 +10,22 @@ class ScoreItem {
   /// What the app counted (finished connected to-dos), recorded by the
   /// server on the day. Not stored with the item.
   int auto;
-  ScoreItem({required this.key, required this.label, this.done = 0, required this.target, this.auto = 0});
 
-  /// The number that counts: what was typed or what the app counted,
-  /// whichever is more.
-  int get count => done > auto ? done : auto;
+  /// Counted only by the app (finished connected to-dos, listing numbers);
+  /// nothing is typed for it. Set by [DailyScorecardModel] from the day.
+  bool appOnly;
+  ScoreItem({
+    required this.key,
+    required this.label,
+    this.done = 0,
+    required this.target,
+    this.auto = 0,
+    this.appOnly = false,
+  });
+
+  /// The number that counts: the app's count for an app-only item;
+  /// otherwise what was typed or what the app counted, whichever is more.
+  int get count => appOnly ? auto : (done > auto ? done : auto);
 
   double get ratio => target <= 0 ? 1.0 : (count / target).clamp(0.0, 1.0);
   bool get met => count >= target;
@@ -115,7 +126,30 @@ class DailyScorecardModel {
     this.updatedAt,
     this.publishedBy,
     this.publishedAt,
-  });
+  }) {
+    final appCounted = !date.isBefore(appCountedFrom);
+    for (final c in channels) {
+      for (final i in c.items) {
+        i.appOnly = appCounted && appCountedKeys.contains('${c.key}.${i.key}');
+      }
+    }
+  }
+
+  /// From this day, reels, stories, carousels and listings are counted only
+  /// from the app (finished connected to-dos and the Listing step's
+  /// numbers); earlier days keep what was typed.
+  static final appCountedFrom = DateTime(2026, 12, 15);
+  static const appCountedKeys = {
+    'instagram.contentReel',
+    'instagram.productReel',
+    'instagram.stories',
+    'instagram.carousel',
+    'listing.website',
+    'listing.app',
+    'listing.meta',
+    'listing.google',
+    'listing.pinterest',
+  };
 
   bool get isPublished => status == 'published';
 

@@ -164,15 +164,21 @@ const AUTO_KEYS = [
   'google.blog', 'whatsapp.stories', 'whatsapp.channels',
 ];
 
+// From this day reels, stories, carousels and listings count only from the
+// app (DailyScorecardModel.appCountedFrom / appCountedKeys in the app).
+const APP_ONLY_FROM = '2026-12-15';
+const APP_ONLY = new Set([
+  'instagram.contentReel', 'instagram.productReel', 'instagram.stories', 'instagram.carousel',
+  'listing.website', 'listing.app', 'listing.meta', 'listing.google', 'listing.pinterest',
+]);
+
+// WhatsApp, blogs and Google are typed on the daily scorecard.
 function scoreKeysOf(w) {
   switch (w.templateKey) {
     case 'content_reel': return ['instagram.contentReel'];
     case 'product_reel': return ['instagram.productReel'];
     case 'stories': return ['instagram.stories'];
     case 'carousel': return ['instagram.carousel'];
-    case 'blog': return ['google.blog'];
-    case 'whatsapp_assets': return ['whatsapp.stories', 'whatsapp.channels'];
-    case 'google_listing': return ['listing.google'];
     case 'website_listing': {
       const platforms = Array.isArray(w.platforms) && w.platforms.length ? w.platforms.map(String) : ['Website'];
       return [
@@ -222,13 +228,36 @@ function workflowFinishedAt(w) {
   return best ? best.v : (w.createdAt || null);
 }
 
-/** Counts by item of the connected to-dos finished when [when](at) says. */
+function listingPlatforms(w) {
+  return Array.isArray(w.platforms) && w.platforms.length ? w.platforms.map(String) : ['Website'];
+}
+
+/** What a connected to-do adds to the scorecards: [{ key, n, at }]. A
+ * listing counts the numbers entered at its Listing step, on that day; an
+ * older one without numbers, and everything else, once when finished. */
+function scoreEntries(w) {
+  if (!w || w.kind === 'order') return [];
+  const done = w.listingDone && typeof w.listingDone === 'object' ? w.listingDone : null;
+  if (w.templateKey === 'website_listing' && done && Object.keys(done).length && w.listingAt) {
+    const platforms = listingPlatforms(w);
+    return [
+      ...platforms.map((p) => ({ key: `listing.${p.toLowerCase()}`, n: num(done[p]), at: String(w.listingAt) })),
+      ...(w.brand === 'Vadivam' && platforms.includes('Website')
+        ? [{ key: 'listing.websiteVadivam', n: num(done.Website), at: String(w.listingAt) }]
+        : []),
+    ];
+  }
+  const at = workflowFinishedAt(w);
+  return at ? scoreKeysOf(w).map((key) => ({ key, n: 1, at })) : [];
+}
+
+/** Counts by item of what the connected to-dos added when [when](at) says. */
 function workflowCounts(workflows, when) {
   const out = Object.fromEntries(AUTO_KEYS.map((k) => [k, 0]));
   for (const w of workflows) {
-    const at = workflowFinishedAt(w);
-    if (!at || !when(at)) continue;
-    for (const k of scoreKeysOf(w)) out[k] = (out[k] || 0) + 1;
+    for (const e of scoreEntries(w)) {
+      if (e.n > 0 && when(e.at)) out[e.key] = (out[e.key] || 0) + e.n;
+    }
   }
   return out;
 }
@@ -278,7 +307,11 @@ function channelFields(workflows, days, stored, y, m) {
     dayApp[key] = workflowCounts(workflows, (at) => onDay(at, key));
     d._key = key;
   }
-  const dailySum = (item) => published.reduce((s, d) => s + Math.max(typed(d, item), dayApp[d._key][item] || 0), 0);
+  const dayCount = (d, item) => {
+    const app = dayApp[d._key][item] || 0;
+    return APP_ONLY.has(item) && d._key >= APP_ONLY_FROM ? app : Math.max(typed(d, item), app);
+  };
+  const dailySum = (item) => published.reduce((s, d) => s + dayCount(d, item), 0);
   const out = {};
   const put = (field, daily, app) => {
     const base = published.length ? daily : num(stored[`${field}Actual`]);
@@ -297,7 +330,10 @@ function touched(before, after, kind) {
     if (!r) continue;
     if (kind === 'sale') ats.push(r.billDate);
     else if (kind === 'scheme') ats.push(r.date);
-    else if (kind === 'workflow') ats.push(workflowFinishedAt(r));
+    else if (kind === 'workflow') {
+      ats.push(workflowFinishedAt(r));
+      if (r.listingAt) ats.push(String(r.listingAt));
+    }
     else ats.push(convertedAt(r));
   }
   const months = new Map();
@@ -348,6 +384,8 @@ async function recompute(db, months, days) {
     // The Targets page's numbers (the app's defaults until changed).
     if (!keep.has('totalSalesTarget')) fields.totalSalesTarget = num(targets.sales_value ?? 5000000);
     if (!keep.has('salesOrdersTarget')) fields.salesOrdersTarget = num(targets.sales_orders ?? 100);
+    // Numbers the team lead or the CEO typed for the month stay as typed.
+    for (const k of keep) delete fields[k];
     await ref.set({ month: m, year: y, ...fields, salesRecordedAt: new Date().toISOString() }, { merge: true });
   }
   for (const key of days) {
@@ -378,11 +416,7 @@ function trigger(collection, kind) {
     if (kind === 'lead' && convertedAt(before || {}) === convertedAt(after || {}) &&
       num(before?.value) === num(after?.value) && before?.ownerId === after?.ownerId) return;
     // A connected to-do counts only when it is finished (or stops being).
-    if (kind === 'workflow') {
-      const a = workflowFinishedAt(before);
-      const b = workflowFinishedAt(after);
-      if (a === b && (!a || (JSON.stringify(scoreKeysOf(before)) === JSON.stringify(scoreKeysOf(after))))) return;
-    }
+    if (kind === 'workflow' && JSON.stringify(scoreEntries(before)) === JSON.stringify(scoreEntries(after))) return;
     const { months, days } = touched(before, after, kind);
     await recompute(getFirestore(), months, days);
   });
@@ -413,5 +447,6 @@ exports.scorecardOnDay = onDocumentWritten(
 exports.recompute = recompute;
 exports._test = {
   records, monthFields, dayFields, touched, convertedAt, localParts, scoreKeysOf, workflowFinishedAt, workflowCounts,
+  scoreEntries, channelFields,
   channelFields, typed,
 };

@@ -17,6 +17,8 @@ import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../../core/widgets/online_only_gate.dart';
 import '../../providers/ecosystem_provider.dart';
+import '../../models/konar_models.dart';
+import '../../providers/konar_store.dart';
 import 'monthly_scorecard_screen.dart';
 
 const _red = Color(0xFFE8232F);
@@ -359,7 +361,56 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
     }
   }
 
+  /// An app-counted circle: what counted it (no typing).
+  Future<void> _showAppCounted(ScoreChannel c, ScoreItem i) async {
+    final eco = context.read<EcosystemProvider>();
+    final key = '${c.key}.${i.key}';
+    final rows = <(String, int)>[];
+    for (final w in eco.workflows) {
+      for (final (k, n, at) in KonarStore.scoreEntriesOf(w)) {
+        if (k == key && n > 0 && konarDayKey(at) == konarDayKey(_date)) rows.add((w.title, n));
+      }
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          key: const Key('item_app_counted'),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${c.name} · ${i.label}: ${i.count} of ${i.target}', style: kitTitle(18)),
+              const SizedBox(height: 6),
+              Text(
+                c.key == 'listing'
+                    ? 'Counted from the numbers entered at the Listing step of each listing to-do that day.'
+                    : 'Counted from the connected to-dos finished that day. Start one for each ${i.label.toLowerCase()} '
+                        'so it counts.',
+                style: kitBody(12.5),
+              ),
+              const SizedBox(height: 10),
+              if (rows.isEmpty) Text('Nothing counted yet this day.', style: kitBody(13)),
+              for (final (title, n) in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(children: [
+                    Expanded(child: Text(title, style: kitBody(13).copyWith(color: AppColors.textDark))),
+                    Text('$n', style: kitTitle(14)),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _editItem(ScoreChannel c, ScoreItem i) async {
+    if (i.appOnly) return _showAppCounted(c, i);
     if (!_canEdit) return;
     var done = i.done;
     var target = i.target;
@@ -640,8 +691,12 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text(
-                        'Reels, stories, carousels, listings, blogs and WhatsApp sharing count by themselves when '
-                        'their connected to-do is finished. Sales are added below.',
+                        _date.isBefore(DailyScorecardModel.appCountedFrom)
+                            ? 'Reels, stories, carousels and listings count by themselves from their connected to-dos. '
+                                'Sales are added below.'
+                            : 'Reels, stories and carousels count when their connected to-do is finished; listings '
+                                'from the numbers entered at the Listing step (tap a circle to see them). Campaigns, '
+                                'WhatsApp, mobile app, Google and other social media are typed. Sales are added below.',
                         key: const Key('scorecard_auto_note'),
                         textAlign: TextAlign.center,
                         style: kitBody(11.5),

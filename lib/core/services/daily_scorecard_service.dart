@@ -101,7 +101,8 @@ class DailyScorecardService {
     final keep = mo.targetOverrides;
 
     void sync(String field, String c, String i, void Function(int) setActual, void Function(int) setTarget) {
-      setActual(done(c, i));
+      // A number typed for the month stays as typed.
+      if (!keep.contains('${field}Actual')) setActual(done(c, i));
       if (!keep.contains('${field}Target')) setTarget(target(c, i));
     }
 
@@ -132,7 +133,9 @@ class DailyScorecardService {
     sync('osmLinkedin', 'otherSocial', 'linkedin', (v) => mo.osmLinkedinActual = v, (v) => mo.osmLinkedinTarget = v);
     sync('osmXPost', 'otherSocial', 'xpost', (v) => mo.osmXPostActual = v, (v) => mo.osmXPostTarget = v);
 
-    mo.designResponse = days.fold(0, (s, d) => s + d.feedbackResponses);
-    mo.designFeedbackRating = (days.fold(0, (s, d) => s + d.feedbackRating) / days.length).round();
+    if (!keep.contains('designResponse')) mo.designResponse = days.fold(0, (s, d) => s + d.feedbackResponses);
+    if (!keep.contains('designFeedbackRating')) {
+      mo.designFeedbackRating = (days.fold(0, (s, d) => s + d.feedbackRating) / days.length).round();
+    }
   }
 }
