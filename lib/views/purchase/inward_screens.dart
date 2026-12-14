@@ -436,8 +436,7 @@ class InwardDetailScreen extends StatelessWidget {
         ),
       );
     }
-    final early = const {'docket', 'unboxing', 'products'}.contains(p.stage);
-    final canDelete = eco.currentEmployee.isCeo || (store.canProcess && early);
+    final canDelete = store.canDeleteInward(p);
     final ready = p.items.where((i) => i.readyToHandOver).toList();
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -451,18 +450,14 @@ class InwardDetailScreen extends StatelessWidget {
               tooltip: 'Remove this parcel',
               icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
               onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Remove this parcel?'),
-                    content: const Text('Its record and products go too. Photos and the video stay in Drive.'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
-                    ],
-                  ),
-                );
-                if (ok == true && context.mounted && pDone(context, store.deleteInward(id))) Navigator.pop(context);
+                final billed = store.bills.any((b) => b.inwardId == id);
+                final ok = await pConfirmDelete(
+                    context,
+                    'parcel',
+                    '${p.id} (${p.stageText}): its record and products go too.'
+                        '${billed ? ' Its bill stays; remove it from Bill Update if needed.' : ''}'
+                        ' Photos and the video stay in Drive.');
+                if (ok && context.mounted && pDone(context, store.deleteInward(id))) Navigator.pop(context);
               },
             ),
         ],

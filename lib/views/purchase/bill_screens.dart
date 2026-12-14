@@ -955,23 +955,17 @@ class BillDetailScreen extends StatelessWidget {
               icon: const Icon(Icons.payments_rounded),
               label: Text('Record payment (${pPaise(b.balance)} due)'),
             ),
-          if (me.isCeo && b.payments.isEmpty) ...[
+          if (s.canDeleteAny) ...[
             const SizedBox(height: 8),
             TextButton.icon(
               key: const Key('bill_delete'),
               onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Remove this bill?'),
-                    content: const Text('The parcel goes back to "To enter".'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
-                    ],
-                  ),
-                );
-                if (ok == true && context.mounted && pDone(context, s.deleteBill(b.id), ok: 'Bill removed.')) {
+                final ok = await pConfirmDelete(
+                    context,
+                    'bill',
+                    'Bill ${b.billNo} (${b.vendorName}): the parcel goes back to "To enter".'
+                        '${b.payments.isEmpty ? '' : ' Its ${b.payments.length} payment record(s) go too.'}');
+                if (ok && context.mounted && pDone(context, s.deleteBill(b.id), ok: 'Bill removed.')) {
                   Navigator.pop(context);
                 }
               },

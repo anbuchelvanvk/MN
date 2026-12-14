@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mn_family_app/models/instant_sale_model.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
+import 'package:mn_family_app/views/konar_hub/instant_sale_detail_screen.dart';
 import 'package:mn_family_app/views/konar_hub/instant_sale_screen.dart';
 
 Future<EcosystemProvider> as(String email) async {
@@ -220,6 +221,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(eco.konar.instantSales.first.incentivePct, 0.15, reason: 'cut by 4 points');
       expect(find.textContaining('0.15% = ₹'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('A saved sale: everything entered, and removing it', () {
+    testWidgets('tapping a sale opens all its inputs in sections', (tester) async {
+      phone(tester);
+      late EcosystemProvider eco;
+      await tester.runAsync(() async {
+        eco = await as('praveenkumarotm@mnj.com');
+        eco.konar.addInstantSale(sale(bill: '2451', actual: '20', billVa: '18'), billPhotos: [px], productPhotos: [px]);
+      });
+      final id = eco.konar.instantSales.first.id;
+      await tester.pumpWidget(ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: InstantSaleScreen())));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('sale_$id')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('sale_detail')), findsOneWidget);
+      final list = find.descendant(of: find.byKey(const Key('sale_detail')), matching: find.byType(Scrollable)).first;
+      for (final (sec, text) in [
+        ('bill', '2451'),
+        ('product', 'Gold Stud'),
+        ('price_and_va', '20%'),
+        ('sale', 'Gokulakrishnan K'),
+        ('incentive', 'VA cut up to 3%'),
+        ('record', 'Entered on'),
+      ]) {
+        final f = find.byKey(Key('sale_section_$sec'));
+        await tester.scrollUntilVisible(f, 200, scrollable: list);
+        expect(find.descendant(of: f, matching: find.textContaining(text)), findsWidgets, reason: sec);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the OTM removes a sale; others cannot', (tester) async {
+      phone(tester);
+      late EcosystemProvider eco;
+      await tester.runAsync(() async {
+        final staff = await as('gokulakrishnanosh@mnj.com');
+        staff.konar.addInstantSale(sale(bill: '777'), billPhotos: [px], productPhotos: [px]);
+        expect(staff.konar.deleteInstantSale(staff.konar.instantSales.first.id), 'Only the OTM or the CEO removes a sale.');
+        eco = await as('praveenkumarotm@mnj.com');
+        eco.konar.addInstantSale(sale(bill: '778'), billPhotos: [px], productPhotos: [px]);
+      });
+      final id = eco.konar.instantSales.first.id;
+      await tester.pumpWidget(
+          ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: InstantSaleDetailScreen('x'))));
+      await tester.pumpWidget(
+          ChangeNotifierProvider.value(value: eco, child: MaterialApp(home: InstantSaleDetailScreen(id))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sale_delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sale_delete_go')));
+      await tester.pumpAndSettle();
+      expect(eco.konar.instantSales.where((s) => s.id == id), isEmpty);
       expect(tester.takeException(), isNull);
     });
   });

@@ -937,6 +937,17 @@ class KonarStore extends ChangeNotifier {
     return null;
   }
 
+  /// The OTM or the CEO removes a sale (entered by mistake). Its row on
+  /// the sheet is not touched.
+  String? deleteInstantSale(String id) {
+    if (!canManage) return 'Only the OTM or the CEO removes a sale.';
+    if (!_sales.any((s) => s.id == id)) return 'Sale not found.';
+    _sales = _sales.where((s) => s.id != id).toList();
+    notifyListeners();
+    _svc.deleteDoc('instant_sales', id, what: 'sale');
+    return null;
+  }
+
   /// Whether I can correct [s]'s VA: the OTM or CEO, or whoever added or
   /// handled it.
   bool canFixSaleVa(InstantSale s) =>
