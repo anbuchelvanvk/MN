@@ -94,6 +94,11 @@ service cloud.firestore {
     }
 
     // Bills, vendors and payments.
+    // The Purchase head (team lead or department head of Purchase).
+    function isPurchaseHead() {
+      return isPurchaseTeam() && (myRole() == 'team_lead' || myRole() == 'dept_head');
+    }
+
     function canSeeBills() {
       return isCEO() || isPurchaseTeam() || isAccountsTeam();
     }
@@ -321,8 +326,15 @@ service cloud.firestore {
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photosStatus', 'photosError'])
           && request.resource.data.photosStatus == 'retry'
           && resource.data.photosStatus in ['failed', 'waiting'])
+        // "Correct the VA" and "Customer received it": the incentive and
+        // the sheet row are worked out again.
+        || ((isOTM() || isCEO() || isLead() || resource.data.createdBy == myEmpId()
+              || resource.data.get('handledById', '') == myEmpId())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actualVa', 'making', 'delivered',
+               'deliveredAt', 'incentivePct', 'earn', 'sheetCells', 'extraCells', 'sheetStatus', 'sheetError'])
+          && request.resource.data.sheetStatus in ['update', 'retry', 'pending'])
       );
-      allow delete: if isAdmin() || isLead();
+      allow delete: if isAdmin() || isLead() || isOTM() || isCEO();
     }
 
     // Instant Sale photos on their way to Drive (the server moves them and
@@ -402,7 +414,7 @@ service cloud.firestore {
               && request.resource.data.diff(resource.data).affectedKeys()
                    .hasOnly(['payments', 'paid', 'balance', 'status', 'updatedAt']))
         );
-      allow delete: if isCEO() && resource.data.get('payments', []).size() == 0;
+      allow delete: if isCEO() || isPurchaseHead();
     }
 
     match /purchase_vendors/{id} {

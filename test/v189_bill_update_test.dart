@@ -480,4 +480,119 @@ void main() {
     expect(find.byKey(const Key('bills_locked')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  group('The CEO and the Purchase head remove anything, current or completed', () {
+    test('a paid bill, a completed parcel, a stock order and a follow-up', () async {
+      final eco = await setup();
+      final s = eco.purchase;
+      eco.employees.add(person('18', 'Divya', 'Purchase Executive', 'employee', 'Purchase Department'));
+      final id = completed(eco);
+      as(eco, '17');
+      final v = vendor(eco);
+      expect(
+          s.saveBill(
+            inwardId: id,
+            billDate: DateTime.now(),
+            vendorId: v,
+            deliveryDate: DateTime.now(),
+            orderType: 'Against order',
+            hsn: '711319',
+            lines: [chainLine('a')],
+          ),
+          isNull);
+      final bid = PurchaseBill.idFor(id);
+      as(eco, '7');
+      expect(s.verifyBill(bid), isNull);
+      expect(s.addPayment(bid, amount: s.bill(bid)!.balance, paidOn: DateTime.now(), mode: 'UPI', reference: 'U1', proof: [px]),
+          isNull);
+      expect(s.bill(bid)!.status, 'paid');
+
+      // Others cannot.
+      for (final who in ['18', '7', '6']) {
+        as(eco, who);
+        expect(s.canDeleteAny, isFalse, reason: who);
+        expect(s.deleteBill(bid), 'Only the CEO or the Purchase head removes a bill.');
+      }
+      as(eco, '18');
+      expect(s.deleteInward(id), 'Only the CEO or the Purchase head removes a parcel once its products are with QC.');
+
+      // The Purchase head removes the paid bill and the completed parcel.
+      as(eco, '17');
+      expect(PurchaseStore.isPurchaseHead(eco.currentEmployee), isTrue);
+      expect(s.deleteBill(bid), isNull);
+      expect(s.bill(bid), isNull);
+      expect(s.deleteInward(id), isNull);
+      expect(s.inward(id), isNull);
+
+      // Stock orders and follow-ups.
+      expect(
+          s.addStockOrder(
+              requirement: 'Gold studs',
+              category: InwardItem.metals.first,
+              qty: 10,
+              supplier: 'SGJ',
+              orderDate: DateTime.now(),
+              expectedDate: DateTime.now()),
+          isNull);
+      final so = s.stockOrders.first.id;
+      expect(
+          s.assignFollowUp(
+              type: PurchaseFollowUp.types.first,
+              title: 'Call SGJ',
+              assignedToId: '18',
+              deadline: DateTime.now(),
+              nextFollowUp: DateTime.now()),
+          isNull);
+      final fu = s.followUps.first.id;
+      as(eco, '18');
+      expect(s.deleteStockOrder(so), 'Only the CEO or the Purchase head removes a stock order.');
+      expect(s.deleteFollowUp(fu), 'Only the CEO or the Purchase head removes a follow-up.');
+      as(eco, 'MN-CEO01');
+      expect(s.deleteStockOrder(so), isNull);
+      expect(s.deleteFollowUp(fu), isNull);
+      expect(s.stockOrders, isEmpty);
+      expect(s.followUps, isEmpty);
+    });
+
+    testWidgets('the Purchase head sees "Remove bill" on a paid bill and removes it', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      late EcosystemProvider eco;
+      late String bid;
+      await tester.runAsync(() async {
+        eco = await setup();
+        final s = eco.purchase;
+        final id = completed(eco);
+        as(eco, '17');
+        final v = vendor(eco);
+        s.saveBill(
+            inwardId: id,
+            billDate: DateTime.now(),
+            vendorId: v,
+            deliveryDate: DateTime.now(),
+            orderType: 'Against order',
+            hsn: '711319',
+            lines: [chainLine('a')]);
+        bid = PurchaseBill.idFor(id);
+        as(eco, '7');
+        s.verifyBill(bid);
+        s.addPayment(bid, amount: s.bill(bid)!.balance, paidOn: DateTime.now(), mode: 'UPI', reference: 'U1', proof: [px]);
+        as(eco, '17');
+      });
+      await tester.pumpWidget(
+          ChangeNotifierProvider.value(value: eco, child: MaterialApp(home: BillDetailScreen(bid))));
+      await tester.pumpAndSettle();
+      final del = find.byKey(const Key('bill_delete'));
+      await tester.scrollUntilVisible(del, 200,
+          scrollable: find.descendant(of: find.byKey(const Key('bill_detail')), matching: find.byType(Scrollable)).first);
+      await tester.tap(del);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('payment record'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('p_delete_go')));
+      await tester.pumpAndSettle();
+      expect(eco.purchase.bill(bid), isNull);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

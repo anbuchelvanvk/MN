@@ -376,3 +376,25 @@ class _PDriveStatusState extends State<PDriveStatus> {
     );
   }
 }
+
+
+/// "Remove this ...?" with what goes with it; true when confirmed.
+Future<bool> pConfirmDelete(BuildContext context, String what, String detail) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Remove this $what?'),
+      content: Text('$detail This cannot be undone.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+        FilledButton(
+          key: const Key('p_delete_go'),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Remove'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}

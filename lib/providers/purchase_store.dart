@@ -89,6 +89,13 @@ class PurchaseStore extends ChangeNotifier {
   /// Purchase Department only.
   bool get canProcess => isPurchaseTeam(_me);
 
+  /// The Purchase head: a team lead or department head of Purchase.
+  static bool isPurchaseHead(Employee e) => isPurchaseTeam(e) && _isLead(e);
+
+  /// Removes any parcel, bill (even paid), stock order, follow-up or vendor
+  /// at any stage: the CEO and the Purchase head.
+  bool get canDeleteAny => _me.isCeo || isPurchaseHead(_me);
+
   /// Approves bills.
   bool get canApprove => _me.isCeo || isAccounts(_me);
 
@@ -113,7 +120,6 @@ class PurchaseStore extends ChangeNotifier {
   List<Employee> get assignable =>
       (eco.allEmployees.where((e) => !e.isCeo).toList()..sort((a, b) => a.name.compareTo(b.name)));
 
-  Employee? _emp(String id) => eco.allEmployees.where((e) => e.id == id).firstOrNull;
 
   // ---------------------------------------------------------- sync ---
 
@@ -860,15 +866,19 @@ class PurchaseStore extends ChangeNotifier {
   String? deleteInward(String inwardId) {
     final p = inward(inwardId);
     if (p == null) return 'Not found.';
-    final early = const {'docket', 'unboxing', 'products'}.contains(p.stage);
-    if (!(_me.isCeo || (canProcess && early))) {
-      return 'Only the CEO removes a parcel once its products are with QC.';
+    if (!canDeleteInward(p)) {
+      return 'Only the CEO or the Purchase head removes a parcel once its products are with QC.';
     }
     _inwards = _inwards.where((x) => x.id != inwardId).toList();
     notifyListeners();
     _svc.deleteDoc(inwardsCol, inwardId, what: 'parcel');
     return null;
   }
+
+  /// The CEO and the Purchase head remove a parcel at any stage (completed
+  /// too); the rest of the Purchase Department only before QC.
+  bool canDeleteInward(PurchaseInward p) =>
+      canDeleteAny || (canProcess && const {'docket', 'unboxing', 'products'}.contains(p.stage));
 
   // ------------------------------------------------- what waits ---
 
@@ -1134,12 +1144,12 @@ class PurchaseStore extends ChangeNotifier {
     return null;
   }
 
-  /// The CEO removes a bill not paid yet (entered by mistake).
+  /// The CEO or the Purchase head removes a bill at any stage (entered,
+  /// verified or paid); the parcel goes back to "To enter".
   String? deleteBill(String id) {
-    if (!_me.isCeo) return 'Only the CEO removes a bill.';
+    if (!canDeleteAny) return 'Only the CEO or the Purchase head removes a bill.';
     final b = bill(id);
     if (b == null) return 'Not found.';
-    if (b.payments.isNotEmpty) return 'A bill with payments cannot be removed.';
     _bills = _bills.where((x) => x.id != id).toList();
     notifyListeners();
     _svc.deleteDoc(billsCol, id, what: 'bill');
@@ -1268,6 +1278,27 @@ class PurchaseStore extends ChangeNotifier {
       receivedOn: status == 'Received' ? (s.receivedOn ?? _now) : null,
       expectedDate: expectedDate,
     ));
+    return null;
+  }
+
+  /// The CEO or the Purchase head removes a stock order (and nothing else
+  /// changes: follow-ups made from it stay).
+  String? deleteStockOrder(String id) {
+    if (!canDeleteAny) return 'Only the CEO or the Purchase head removes a stock order.';
+    if (stockOrder(id) == null) return 'Not found.';
+    _stockOrders = _stockOrders.where((x) => x.id != id).toList();
+    notifyListeners();
+    _svc.deleteDoc(stockOrdersCol, id, what: 'stock order');
+    return null;
+  }
+
+  /// The CEO or the Purchase head removes a follow-up.
+  String? deleteFollowUp(String id) {
+    if (!canDeleteAny) return 'Only the CEO or the Purchase head removes a follow-up.';
+    if (followUp(id) == null) return 'Not found.';
+    _followUps = _followUps.where((x) => x.id != id).toList();
+    notifyListeners();
+    _svc.deleteDoc(followUpsCol, id, what: 'follow-up');
     return null;
   }
 

@@ -243,6 +243,21 @@ class StockOrdersScreen extends StatelessWidget {
                       ),
                     ]),
                 ],
+                if (s.canDeleteAny)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      key: Key('stock_delete_${o.id}'),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                      label: const Text('Remove', style: TextStyle(color: Color(0xFFDC2626))),
+                      onPressed: () async {
+                        if (await pConfirmDelete(context, 'stock order', '${o.requirement} from ${o.supplier}.') &&
+                            context.mounted) {
+                          pDone(context, s.deleteStockOrder(o.id), ok: 'Stock order removed.');
+                        }
+                      },
+                    ),
+                  ),
               ]),
             ),
             const SizedBox(height: 10),
@@ -611,6 +626,21 @@ class FollowUpSheet extends StatelessWidget {
                   PChips('follow_set_priority', PurchaseFollowUp.priorities, f.priority,
                       (v) => pDone(context, s.updateFollowUp(f.id, priority: v))),
                 ],
+              ],
+              if (s.canDeleteAny) ...[
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  key: const Key('follow_delete'),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                  label: const Text('Remove this follow-up', style: TextStyle(color: Color(0xFFDC2626))),
+                  onPressed: () async {
+                    if (await pConfirmDelete(context, 'follow-up', '${f.title} (${f.assignedToName}).') &&
+                        context.mounted &&
+                        pDone(context, s.deleteFollowUp(f.id), ok: 'Follow-up removed.')) {
+                      Navigator.pop(context);
+                    }
+                  },
+                ),
               ],
             ],
           ),
