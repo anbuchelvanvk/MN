@@ -164,8 +164,9 @@ const AUTO_KEYS = [
   'google.blog', 'whatsapp.stories', 'whatsapp.channels',
 ];
 
-// From this day reels, stories, carousels and listings count only from the
-// app (DailyScorecardModel.appCountedFrom / appCountedKeys in the app).
+// From this day reels, stories, carousels and listings are the app's count
+// plus whatever was typed for work outside the app
+// (DailyScorecardModel.appCountedFrom / appCountedKeys in the app).
 const APP_ONLY_FROM = '2026-12-15';
 const APP_ONLY = new Set([
   'instagram.contentReel', 'instagram.productReel', 'instagram.stories', 'instagram.carousel',
@@ -309,7 +310,7 @@ function channelFields(workflows, days, stored, y, m) {
   }
   const dayCount = (d, item) => {
     const app = dayApp[d._key][item] || 0;
-    return APP_ONLY.has(item) && d._key >= APP_ONLY_FROM ? app : Math.max(typed(d, item), app);
+    return APP_ONLY.has(item) && d._key >= APP_ONLY_FROM ? app + typed(d, item) : Math.max(typed(d, item), app);
   };
   const dailySum = (item) => published.reduce((s, d) => s + dayCount(d, item), 0);
   const out = {};

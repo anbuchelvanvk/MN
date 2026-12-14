@@ -11,6 +11,7 @@ import 'package:mn_family_app/models/instant_sale_model.dart';
 import 'package:mn_family_app/models/workflow_model.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
 import 'package:mn_family_app/providers/konar_store.dart';
+import 'package:mn_family_app/views/dept_head/daily_scorecard_screen.dart';
 import 'package:mn_family_app/views/workflows/workflow_screens.dart';
 
 const otm = 'praveenkumarotm@mnj.com';
@@ -61,7 +62,7 @@ void main() {
       expect(c['instagram.carousel'], 1);
     });
 
-    test('from 15 Dec 2026 those circles take only the app count; campaigns and the rest stay typed', () {
+    test('from 15 Dec 2026 those circles are the app count plus anything typed; the rest stay typed', () {
       final day = DailyScorecardModel.fromJson({
         'year': 2026,
         'month': 12,
@@ -70,9 +71,11 @@ void main() {
       });
       final reel = day.item('instagram', 'contentReel')!;
       expect(reel.appOnly, isTrue);
-      reel.done = 5;
-      expect(reel.count, 1, reason: 'typing does not count');
+      reel.done = 2;
+      expect(reel.count, 3, reason: 'the app counted 1, 2 typed for work outside the app');
       expect(day.item('listing', 'website')!.count, 15);
+      day.item('listing', 'website')!.done = 2;
+      expect(day.item('listing', 'website')!.count, 17);
       for (final (c, i) in [
         ('instagram', 'campaign'),
         ('whatsapp', 'stories'),
@@ -88,6 +91,39 @@ void main() {
       final before = DailyScorecardModel.blank(DateTime(2026, 12, 14));
       expect(before.item('instagram', 'contentReel')!.appOnly, isFalse, reason: 'earlier days keep what was typed');
     });
+  });
+
+  testWidgets('the OTM can type an extra on an app-counted circle (added to the app count)', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 3000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    late EcosystemProvider eco;
+    await tester.runAsync(() async {
+      eco = await as(otm);
+      eco.createWorkflow(templateKey: 'content_reel', title: 'Diwali reel', steps: [step('Do it', ['MN-TL1002'])]);
+      eco.markWorkflowStep(eco.workflows.first.id, 0, comment: 'done');
+    });
+    // Today counts as an app-counted day for this test.
+    DailyScorecardModel.appCountedFrom = DateTime(today.year, today.month, today.day);
+    addTearDown(() => DailyScorecardModel.appCountedFrom = DailyScorecardModel.appCountedStart);
+    final day = today;
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: eco,
+      child: MaterialApp(home: DailyScorecardScreen(date: day)),
+    ));
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    final circle = find.byKey(const Key('item_instagram_contentReel'));
+    await tester.ensureVisible(circle);
+    await tester.tap(circle);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('item_app_counted')), findsOneWidget);
+    expect(find.textContaining('Diwali reel'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('item_done')), '2');
+    await tester.pump();
+    expect(find.text('Total: 3'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('item_ok')));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: circle, matching: find.text('03')), findsOneWidget);
   });
 
   group('Listing: targets, the day\'s numbers, the reason', () {
