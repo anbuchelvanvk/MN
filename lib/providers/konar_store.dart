@@ -800,6 +800,10 @@ class KonarStore extends ChangeNotifier {
       }
       if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'regular' &&
           d.saleType == 'One to one') {
+        if (InstantSale.vaNotPct(d.actualVa)) {
+          return '${which}The actual VA is the % on the tag (e.g. 18), not the rupee value.';
+        }
+        if (InstantSale.vaNotPct(d.making)) return '${which}The VA on the bill is a % (e.g. 16), not the rupee value.';
         if (InstantSale.goldLevel(d.actualVa, '0') == null) return '${which}Write the actual VA on the tag of the product.';
         if (InstantSale.goldLevel(d.actualVa, d.making) == null) return '${which}Write the VA on the bill.';
       }
@@ -921,6 +925,49 @@ class KonarStore extends ChangeNotifier {
         {
           'delivered': true,
           'deliveredAt': saved.deliveredAt,
+          'incentivePct': saved.incentivePct,
+          'earn': saved.earn,
+          'sheetCells': saved.sheetCells,
+          'extraCells': saved.extraCells,
+          'sheetStatus': status,
+          'sheetError': '',
+        },
+        merge: true,
+        what: 'sale');
+    return null;
+  }
+
+  /// Whether I can correct [s]'s VA: the OTM or CEO, or whoever added or
+  /// handled it.
+  bool canFixSaleVa(InstantSale s) =>
+      canManage || s.createdBy == _me.id || s.handledById == _me.id;
+
+  /// Corrects a saved gold one-to-one sale's VA (tag and bill, in %): the
+  /// incentive is worked out again and the sheet row is updated.
+  String? correctSaleVa(String id, {required String actualVa, required String billVa}) {
+    final i = _sales.indexWhere((s) => s.id == id);
+    if (i == -1) return 'Sale not found.';
+    final s = _sales[i];
+    if (!canFixSaleVa(s)) return 'Only the OTM, the CEO or who added the sale can correct it.';
+    if (!s.isGold || s.isScheme || s.saleKind != 'regular' || s.saleType != 'One to one') {
+      return 'Only a gold one to one sale is worked out from the VA.';
+    }
+    final a = actualVa.replaceAll('%', '').trim();
+    final b = billVa.replaceAll('%', '').trim();
+    if (InstantSale.vaNotPct(a)) return 'The actual VA is the % on the tag (e.g. 18), not the rupee value.';
+    if (InstantSale.vaNotPct(b)) return 'The VA on the bill is a % (e.g. 16), not the rupee value.';
+    if (InstantSale.goldLevel(a, '0') == null) return 'Write the actual VA on the tag of the product.';
+    if (InstantSale.goldLevel(a, b) == null) return 'Write the VA on the bill.';
+    final status = s.onSheet ? 'update' : (s.sheetStatus == 'failed' ? 'retry' : s.sheetStatus);
+    final saved = InstantSale.fromMap({...s.toMap(), 'actualVa': a, 'making': b, 'sheetStatus': status, 'sheetError': ''});
+    _sales[i] = saved;
+    notifyListeners();
+    _svc.saveDoc(
+        'instant_sales',
+        id,
+        {
+          'actualVa': a,
+          'making': b,
           'incentivePct': saved.incentivePct,
           'earn': saved.earn,
           'sheetCells': saved.sheetCells,
