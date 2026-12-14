@@ -361,16 +361,46 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
     }
   }
 
-  /// An app-counted circle: what counted it (no typing).
-  Future<void> _showAppCounted(ScoreChannel c, ScoreItem i) async {
+  /// The connected to-dos that counted [c].[i] on this day (title, number).
+  List<(String, int)> _appRows(ScoreChannel c, ScoreItem i) {
     final eco = context.read<EcosystemProvider>();
     final key = '${c.key}.${i.key}';
-    final rows = <(String, int)>[];
-    for (final w in eco.workflows) {
-      for (final (k, n, at) in KonarStore.scoreEntriesOf(w)) {
-        if (k == key && n > 0 && konarDayKey(at) == konarDayKey(_date)) rows.add((w.title, n));
-      }
-    }
+    return [
+      for (final w in eco.workflows)
+        for (final (k, n, at) in KonarStore.scoreEntriesOf(w))
+          if (k == key && n > 0 && konarDayKey(at) == konarDayKey(_date)) (w.title, n),
+    ];
+  }
+
+  /// The app's part of a circle: where it comes from and what counted.
+  Widget _appCountedInfo(ScoreChannel c, ScoreItem i) {
+    final rows = _appRows(c, i);
+    return Column(
+      key: const Key('item_app_counted'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          c.key == 'listing'
+              ? 'The app counted ${i.auto} from the numbers entered at the Listing step that day.'
+              : 'The app counted ${i.auto} from the connected to-dos finished that day.',
+          style: kitBody(12.5),
+        ),
+        const SizedBox(height: 6),
+        if (rows.isEmpty) Text('Nothing counted by the app yet this day.', style: kitBody(12.5)),
+        for (final (title, n) in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(children: [
+              Expanded(child: Text('• $title', style: kitBody(12.5).copyWith(color: AppColors.textDark))),
+              Text('$n', style: kitTitle(13.5)),
+            ]),
+          ),
+      ],
+    );
+  }
+
+  /// A circle opened by someone who cannot change it: what counted.
+  Future<void> _showAppCounted(ScoreChannel c, ScoreItem i) async {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -385,23 +415,8 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
             children: [
               Text('${c.name} · ${i.label}: ${i.count} of ${i.target}', style: kitTitle(18)),
               const SizedBox(height: 6),
-              Text(
-                c.key == 'listing'
-                    ? 'Counted from the numbers entered at the Listing step of each listing to-do that day.'
-                    : 'Counted from the connected to-dos finished that day. Start one for each ${i.label.toLowerCase()} '
-                        'so it counts.',
-                style: kitBody(12.5),
-              ),
-              const SizedBox(height: 10),
-              if (rows.isEmpty) Text('Nothing counted yet this day.', style: kitBody(13)),
-              for (final (title, n) in rows)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(children: [
-                    Expanded(child: Text(title, style: kitBody(13).copyWith(color: AppColors.textDark))),
-                    Text('$n', style: kitTitle(14)),
-                  ]),
-                ),
+              _appCountedInfo(c, i),
+              if (i.done > 0) Text('Typed (outside the app): ${i.done}', style: kitBody(12.5)),
             ],
           ),
         ),
@@ -410,8 +425,10 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
   }
 
   Future<void> _editItem(ScoreChannel c, ScoreItem i) async {
-    if (i.appOnly) return _showAppCounted(c, i);
-    if (!_canEdit) return;
+    if (!_canEdit) {
+      if (i.appOnly) await _showAppCounted(c, i);
+      return;
+    }
     var done = i.done;
     var target = i.target;
     final doneCtrl = TextEditingController(text: '$done');
@@ -468,7 +485,15 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
               children: [
                 Text('${c.name} · ${i.label}', style: kitTitle(18)),
                 const SizedBox(height: 16),
-                if (i.auto > 0)
+                if (i.appOnly) ...[
+                  _appCountedInfo(c, i),
+                  const SizedBox(height: 6),
+                  Text('Add here what was done outside the app; it is added to the app\'s count.',
+                      key: const Key('item_extra_note'), style: kitBody(12.5)),
+                  const SizedBox(height: 4),
+                  Text('Total: ${i.auto + done}', key: const Key('item_total'), style: kitTitle(14)),
+                  const SizedBox(height: 10),
+                ] else if (i.auto > 0)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
@@ -477,7 +502,8 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                       style: kitBody(12.5),
                     ),
                   ),
-                stepper(i.auto > 0 ? 'Typed (outside the app)' : 'Done today', done, (v) => done = v, doneCtrl,
+                stepper(i.appOnly ? 'Extra (outside the app)' : (i.auto > 0 ? 'Typed (outside the app)' : 'Done today'),
+                    done, (v) => done = v, doneCtrl,
                     const Key('item_done')),
                 const SizedBox(height: 10),
                 stepper('Target', target, (v) => target = v, targetCtrl, const Key('item_target')),
@@ -695,8 +721,9 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                             ? 'Reels, stories, carousels and listings count by themselves from their connected to-dos. '
                                 'Sales are added below.'
                             : 'Reels, stories and carousels count when their connected to-do is finished; listings '
-                                'from the numbers entered at the Listing step (tap a circle to see them). Campaigns, '
-                                'WhatsApp, mobile app, Google and other social media are typed. Sales are added below.',
+                                'from the numbers entered at the Listing step. Tap a circle to see them or to add work '
+                                'done outside the app. Campaigns, WhatsApp, mobile app, Google and other social media '
+                                'are typed. Sales are added below.',
                         key: const Key('scorecard_auto_note'),
                         textAlign: TextAlign.center,
                         style: kitBody(11.5),
