@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/pillar_kit.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
@@ -49,8 +50,9 @@ class MonthlyScorecardScreen extends StatefulWidget {
 }
 
 class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
-  Map<String, String> get _slotNames =>
-      {for (final k in scorecardSlotRoles.keys) k: scorecardSlotName(context, k).split(' · ').first};
+  Map<String, String> get _slotNames => {
+    for (final k in scorecardSlotRoles.keys) k: scorecardSlotName(context, k).split(' · ').first,
+  };
 
   int _selectedMonth = DateTime.now().month;
   int _selectedYear = DateTime.now().year;
@@ -60,7 +62,6 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   bool _isLoading = true;
 
   final NumberFormat _currFmt = NumberFormat.currency(locale: 'en_IN', symbol: 'Rs. ', decimalDigits: 0);
-  final NumberFormat _numFmt = NumberFormat('#,##,###');
 
   @override
   void initState() {
@@ -154,10 +155,12 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
       }
     } catch (_) {}
     if (mounted && !saved && FirebaseEmployeeService.isFirebaseAvailable) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        backgroundColor: Color(0xFFDC2626),
-        content: Text('Not saved to the server. It is kept on this phone; try again.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFFDC2626),
+          content: Text('Not saved to the server. It is kept on this phone; try again.'),
+        ),
+      );
     }
 
     if (mounted) {
@@ -166,7 +169,6 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   }
 
   String _formatCurrency(double val) => _currFmt.format(val).replaceAll('Rs.', 'Rs. ');
-  String _formatNum(num val) => _numFmt.format(val);
 
   void _changeMonth(int delta) {
     int newMonth = _selectedMonth + delta;
@@ -190,10 +192,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: MnAppBar(
-            title: 'Scorecard PDF',
-            subtitle: '${_model.monthName} ${_model.year}',
-          ),
+          appBar: MnAppBar(title: 'Scorecard PDF', subtitle: '${_model.monthName} ${_model.year}'),
           body: PdfPreview(
             build: (format) => MonthlyScorecardPdfService.generatePdf(_model, names: _slotNames),
             allowPrinting: true,
@@ -282,12 +281,9 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFFDC2626),
-            content: Text('Failed to download PDF: $e'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(backgroundColor: const Color(0xFFDC2626), content: Text('Failed to download PDF: $e')));
       }
     }
   }
@@ -370,11 +366,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             ),
             const SizedBox(width: 8),
           ],
-          MnGlassIconButton(
-            icon: Icons.image_outlined,
-            tooltip: 'Share as image',
-            onTap: _shareImage,
-          ),
+          MnGlassIconButton(icon: Icons.image_outlined, tooltip: 'Share as image', onTap: _shareImage),
         ],
       ),
       body: SingleChildScrollView(
@@ -386,6 +378,17 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             _buildMonthPickerBanner(),
             const SizedBox(height: 10),
             _buildSyncBanner(),
+            const SizedBox(height: 8),
+            const KitHowItWorks(
+              title: 'Where the numbers come from',
+              steps: [
+                'Channel numbers are the totals of the published daily scorecards.',
+                'Sales and sales orders come from Instant Sale and converted leads, the same as on Targets.',
+                'Schemes come from Instant Sale > Schemes: deposits in grams, monthly schemes in rupees.',
+                'Reels, stories, carousels and listings are never less than the app counted.',
+                'Tap Edit to type any number for the month; a typed number stays until "Use automatic numbers".',
+              ],
+            ),
             const SizedBox(height: 14),
 
             // Top 4 Summary Cards (2x2 Grid)
@@ -643,11 +646,8 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '${_publishedDays == 0 ? 'No daily scorecard published yet this month. Channel numbers fill in as each day is published' : 'Channel numbers are the total of $_publishedDays published daily scorecard${_publishedDays == 1 ? '' : 's'}'}'
-              '${typed > 0 ? ' • $typed target${typed == 1 ? '' : 's'} set for the month' : ''}. '
-              'Sales come from Instant Sales and converted leads, the same as on Targets; schemes and gold '
-              'from Instant Sale > Schemes; reels, stories, '
-              'carousels, listings and blogs are never less than the app counted.',
+              '${_publishedDays == 0 ? 'No day published yet this month' : 'Totals of $_publishedDays published day${_publishedDays == 1 ? '' : 's'}'}'
+              '${typed > 0 ? ' · $typed number${typed == 1 ? '' : 's'} typed for the month' : ''}',
               key: const Key('monthly_sync_note'),
               style: GoogleFonts.outfit(fontSize: 12, height: 1.35, color: const Color(0xFF1E3A8A)),
             ),
@@ -671,13 +671,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         color: AppColors.pureWhite,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x060F172A),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Row(
         children: [
@@ -693,19 +687,9 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               children: [
                 Text(
                   '${_model.monthName} ${_model.year}',
-                  style: GoogleFonts.outfit(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                 ),
-                Text(
-                  _model.dateRangeTitle,
-                  style: GoogleFonts.outfit(
-                    fontSize: 11.5,
-                    color: const Color(0xFF64748B),
-                  ),
-                ),
+                Text(_model.dateRangeTitle, style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF64748B))),
               ],
             ),
           ),
@@ -724,48 +708,58 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   Widget _buildTopSummaryCards() {
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildTopMetricCard(
-                title: 'Total Sales and Order',
-                value: _formatNum(_model.totalSalesActual),
-                target: '${_formatCurrency(_model.totalSalesTarget)}\n(${_formatCurrency(_model.totalSalesTarget / _model.daysInMonth)} Per Day)',
-                isAchieved: _model.totalSalesActual >= _model.totalSalesTarget,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildTopMetricCard(
+                  title: 'Total Sales and Order',
+                  value: _formatCurrency(_model.totalSalesActual),
+                  target:
+                      '${_formatCurrency(_model.totalSalesTarget)}\n(${_formatCurrency(_model.totalSalesTarget / _model.daysInMonth)} Per Day)',
+                  isAchieved: _model.totalSalesActual >= _model.totalSalesTarget,
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildTopMetricCard(
-                title: 'Sales Order',
-                value: '${_model.salesOrdersActual}',
-                target: '${_model.salesOrdersTarget} Conversion\n(${(_model.salesOrdersTarget / _model.daysInMonth).toStringAsFixed(0)} Per Day)',
-                isAchieved: _model.salesOrdersActual >= _model.salesOrdersTarget,
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildTopMetricCard(
+                  title: 'Sales Order',
+                  value: '${_model.salesOrdersActual}',
+                  target:
+                      '${_model.salesOrdersTarget} Conversion\n(${(_model.salesOrdersTarget / _model.daysInMonth).toStringAsFixed(0)} Per Day)',
+                  isAchieved: _model.salesOrdersActual >= _model.salesOrdersTarget,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _buildTopMetricCard(
-                title: 'Scheme Conversions',
-                value: '${_model.schemeConversionsActual.toStringAsFixed(3)}G',
-                target: '${_model.schemeConversionsTarget.toStringAsFixed(3)}G Target\n(${(_model.schemeConversionsTarget / _model.daysInMonth).toStringAsFixed(3)}G Per Day)',
-                isAchieved: _model.schemeConversionsActual >= _model.schemeConversionsTarget,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildTopMetricCard(
+                  title: 'Scheme Conversions',
+                  value: '${_model.schemeConversionsActual.toStringAsFixed(3)}G',
+                  target:
+                      '${_model.schemeConversionsTarget.toStringAsFixed(3)}G Target\n(${(_model.schemeConversionsTarget / _model.daysInMonth).toStringAsFixed(3)}G Per Day)',
+                  isAchieved: _model.schemeConversionsActual >= _model.schemeConversionsTarget,
+                ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _buildTopMetricCard(
-                title: 'Monthly Scheme',
-                value: _formatCurrency(_model.monthlySchemeActual),
-                target: '${_formatCurrency(_model.monthlySchemeTarget)} Target\n(${_formatCurrency(_model.monthlySchemeTarget / _model.daysInMonth)} Per Day)',
-                isAchieved: _model.monthlySchemeActual >= _model.monthlySchemeTarget,
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildTopMetricCard(
+                  title: 'Monthly Scheme',
+                  value: _formatCurrency(_model.monthlySchemeActual),
+                  target:
+                      '${_formatCurrency(_model.monthlySchemeTarget)} Target\n(${_formatCurrency(_model.monthlySchemeTarget / _model.daysInMonth)} Per Day)',
+                  isAchieved: _model.monthlySchemeActual >= _model.monthlySchemeTarget,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -786,45 +780,32 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         color: statusBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: statusColor, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: statusColor.withOpacity(0.08),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: statusColor.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // The title in full, the status under it.
+          Text(
+            title,
+            style: GoogleFonts.outfit(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF1E293B),
+              height: 1.2,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF1E293B),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  borderRadius: BorderRadius.circular(4),
-                ),
+                decoration: BoxDecoration(color: statusColor, borderRadius: BorderRadius.circular(4)),
                 child: Text(
                   isAchieved ? 'ACHIEVED' : 'PENDING',
-                  style: GoogleFonts.outfit(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ),
             ],
@@ -832,11 +813,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
           const SizedBox(height: 6),
           Text(
             value,
-            style: GoogleFonts.outfit(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: statusColor,
-            ),
+            style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.w800, color: statusColor),
           ),
           const SizedBox(height: 4),
           Text(
@@ -875,13 +852,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         color: AppColors.pureWhite,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x060F172A),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -913,10 +884,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                     ),
                     Text(
                       subtitle,
-                      style: GoogleFonts.outfit(
-                        fontSize: 11,
-                        color: const Color(0xFF64748B),
-                      ),
+                      style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF64748B)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -933,21 +901,13 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 ),
                 child: Text(
                   percentage,
-                  style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: badgeColor,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, color: badgeColor),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: metrics,
-          ),
+          Wrap(spacing: 12, runSpacing: 12, children: metrics),
         ],
       ),
     );
@@ -990,11 +950,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               color: circleBg,
               border: Border.all(color: circleBorderColor, width: 2.4),
               boxShadow: [
-                BoxShadow(
-                  color: circleBorderColor.withOpacity(0.14),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
+                BoxShadow(color: circleBorderColor.withOpacity(0.14), blurRadius: 6, offset: const Offset(0, 2)),
               ],
             ),
             child: Column(
@@ -1002,11 +958,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               children: [
                 Text(
                   _formatCompact(actual, padZero: true),
-                  style: GoogleFonts.outfit(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: circleBorderColor,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 14.5, fontWeight: FontWeight.w800, color: circleBorderColor),
                 ),
                 Container(
                   width: 28,
@@ -1016,11 +968,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 ),
                 Text(
                   _formatCompact(target, padZero: true),
-                  style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF334155),
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF334155)),
                 ),
               ],
             ),
@@ -1049,11 +997,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               ),
               child: Text(
                 roleTag,
-                style: GoogleFonts.outfit(
-                  fontSize: 7.5,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF64748B),
-                ),
+                style: GoogleFonts.outfit(fontSize: 7.5, fontWeight: FontWeight.w600, color: const Color(0xFF64748B)),
               ),
             ),
           ],
@@ -1089,9 +1033,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         color: AppColors.pureWhite,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2)),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1123,10 +1065,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                     ),
                     Text(
                       'Get 100% Feedback Rating',
-                      style: GoogleFonts.outfit(
-                        fontSize: 11,
-                        color: const Color(0xFF64748B),
-                      ),
+                      style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF64748B)),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1143,11 +1082,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 ),
                 child: Text(
                   '$dPct%',
-                  style: GoogleFonts.outfit(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: dBadgeColor,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, color: dBadgeColor),
                 ),
               ),
             ],
@@ -1158,31 +1093,27 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               Container(
                 width: 60,
                 height: 60,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: const Color(0xFF047857),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: const Color(0xFF047857)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '${_model.designResponse}',
+                        style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      Text(
+                        'Response',
+                        style: GoogleFonts.outfit(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white.withOpacity(0.9),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: FittedBox(fit: BoxFit.scaleDown, child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${_model.designResponse}',
-                      style: GoogleFonts.outfit(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    Text(
-                      'Response',
-                      style: GoogleFonts.outfit(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white.withOpacity(0.9),
-                      ),
-                    ),
-                  ],
-                )),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1191,10 +1122,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   children: [
                     Text(
                       'In Design we need to get the customer or Concern team',
-                      style: GoogleFonts.outfit(
-                        fontSize: 11,
-                        color: const Color(0xFF475569),
-                      ),
+                      style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF475569)),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -1220,17 +1148,10 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   Widget _buildPill(String text, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(6),
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
       child: Text(
         text,
-        style: GoogleFonts.outfit(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
-        ),
+        style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
       ),
     );
   }
@@ -1242,20 +1163,14 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         color: AppColors.pureWhite,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
-        boxShadow: const [
-          BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2)),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x060F172A), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Other Targets',
-            style: GoogleFonts.outfit(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
-            ),
+            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -1315,24 +1230,40 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               children: [
                 Text(
                   'Performance',
-                  style: GoogleFonts.outfit(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _buildMemberStat(scorecardSlotName(context, 'Gokul'), _model.gokulSales, _model.gokulSchemes, _model.gokulGold),
+                      _buildMemberStat(
+                        scorecardSlotName(context, 'Gokul'),
+                        _model.gokulSales,
+                        _model.gokulSchemes,
+                        _model.gokulGold,
+                      ),
                       const SizedBox(width: 14),
-                      _buildMemberStat(scorecardSlotName(context, 'Kaaviya'), _model.kaaviyaSales, _model.kaaviyaSchemes, _model.kaaviyaGold),
+                      _buildMemberStat(
+                        scorecardSlotName(context, 'Kaaviya'),
+                        _model.kaaviyaSales,
+                        _model.kaaviyaSchemes,
+                        _model.kaaviyaGold,
+                      ),
                       const SizedBox(width: 14),
-                      _buildMemberStat(scorecardSlotName(context, 'Nisha'), _model.nishaSales, _model.nishaSchemes, _model.nishaGold),
+                      _buildMemberStat(
+                        scorecardSlotName(context, 'Nisha'),
+                        _model.nishaSales,
+                        _model.nishaSchemes,
+                        _model.nishaGold,
+                      ),
                       const SizedBox(width: 14),
-                      _buildMemberStat(scorecardSlotName(context, 'Asha'), _model.ashaSales, _model.ashaSchemes, _model.ashaGold),
+                      _buildMemberStat(
+                        scorecardSlotName(context, 'Asha'),
+                        _model.ashaSales,
+                        _model.ashaSchemes,
+                        _model.ashaGold,
+                      ),
                     ],
                   ),
                 ),
@@ -1347,13 +1278,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
               color: Color(0xFF047857),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x33047857),
-                  blurRadius: 8,
-                  offset: Offset(0, 3),
-                ),
-              ],
+              boxShadow: [BoxShadow(color: Color(0x33047857), blurRadius: 8, offset: Offset(0, 3))],
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1366,21 +1291,13 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 const SizedBox(height: 3),
                 Text(
                   _capitalizeFirst(_model.topPerformer),
-                  style: GoogleFonts.outfit(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Performance is\nhigh',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.outfit(
-                    fontSize: 10,
-                    color: Colors.white.withOpacity(0.95),
-                    height: 1.15,
-                  ),
+                  style: GoogleFonts.outfit(fontSize: 10, color: Colors.white.withOpacity(0.95), height: 1.15),
                 ),
               ],
             ),
@@ -1396,11 +1313,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
       children: [
         Text(
           name,
-          style: GoogleFonts.outfit(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF0F172A),
-          ),
+          style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
         ),
         const SizedBox(height: 4),
         Row(
@@ -1417,25 +1330,12 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         const SizedBox(height: 4),
         Text(
           _formatCurrency(sales),
-          style: GoogleFonts.outfit(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF047857),
-          ),
+          style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF047857)),
         ),
-        Text(
-          _formatCurrency(schemes),
-          style: GoogleFonts.outfit(
-            fontSize: 10,
-            color: const Color(0xFF64748B),
-          ),
-        ),
+        Text(_formatCurrency(schemes), style: GoogleFonts.outfit(fontSize: 10, color: const Color(0xFF64748B))),
         Text(
           gold > 0 ? '${gold.toStringAsFixed(3)}g' : '0g',
-          style: GoogleFonts.outfit(
-            fontSize: 10,
-            color: const Color(0xFF475569),
-          ),
+          style: GoogleFonts.outfit(fontSize: 10, color: const Color(0xFF475569)),
         ),
       ],
     );
@@ -1446,16 +1346,8 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.pureWhite,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x100F172A),
-            blurRadius: 10,
-            offset: Offset(0, -3),
-          ),
-        ],
-        border: const Border(
-          top: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
+        boxShadow: const [BoxShadow(color: Color(0x100F172A), blurRadius: 10, offset: Offset(0, -3))],
+        border: const Border(top: BorderSide(color: Color(0xFFE2E8F0))),
       ),
       child: SafeArea(
         child: Row(
@@ -1463,10 +1355,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             Expanded(
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: Text(
-                  'Preview PDF',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
+                label: Text('Preview PDF', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1E293B),
                   foregroundColor: Colors.white,
@@ -1480,10 +1369,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             Expanded(
               child: ElevatedButton.icon(
                 icon: const Icon(Icons.download_rounded, size: 18),
-                label: Text(
-                  'Download PDF',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
-                ),
+                label: Text('Download PDF', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFDC2626),
                   foregroundColor: Colors.white,
@@ -1968,10 +1854,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         color: const Color(0xFF0F172A),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(context),
-                    ),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                   ],
                 ),
                 if (widget.publishedDays > 0 || _overrides.isNotEmpty || widget.salesFromApp || widget.schemesFromApp)
@@ -1979,10 +1862,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 6),
                     padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEFF6FF),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
                     child: Row(
                       children: [
                         Expanded(
@@ -2000,9 +1880,11 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                             onPressed: () {
                               setState(() => _overrides.clear());
                               // The automatic numbers are put back on save.
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text('The typed numbers go back to the automatic ones after you save.'),
-                              ));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('The typed numbers go back to the automatic ones after you save.'),
+                                ),
+                              );
                             },
                             child: const Text('Use automatic numbers'),
                           ),
@@ -2041,10 +1923,20 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                           color: const Color(0xFF1D4ED8),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('ACTUAL', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'ACTUAL',
+                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
                       ),
                       const SizedBox(width: 5),
-                      Text('Blue = Achieved', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: const Color(0xFF1E40AF))),
+                      Text(
+                        'Blue = Achieved',
+                        style: GoogleFonts.outfit(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF1E40AF),
+                        ),
+                      ),
                       const SizedBox(width: 14),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -2052,10 +1944,20 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                           color: const Color(0xFFB45309),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('TARGET', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'TARGET',
+                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
                       ),
                       const SizedBox(width: 5),
-                      Text('Amber = Goal', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: const Color(0xFF92400E))),
+                      Text(
+                        'Amber = Goal',
+                        style: GoogleFonts.outfit(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF92400E),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -2109,7 +2011,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Instagram', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'Instagram',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'Content Reel',
@@ -2160,7 +2069,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         roleTag: 'OTM / VPE',
                       ),
                       const Divider(height: 28),
-                      Text('Other Social Media', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'Other Social Media',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'Snapchat',
@@ -2204,7 +2120,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Listing', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'Listing',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'MN Listing',
@@ -2247,7 +2170,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         roleTag: 'OTM / AC',
                       ),
                       const Divider(height: 28),
-                      Text('WhatsApp', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'WhatsApp',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'Stories / Status',
@@ -2282,7 +2212,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         roleTag: 'OTM',
                       ),
                       const Divider(height: 28),
-                      Text('Mobile App', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'Mobile App',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'MN Listing',
@@ -2317,7 +2254,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         roleTag: 'OTM / ECE',
                       ),
                       const Divider(height: 28),
-                      Text('Google', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'Google',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'Blogs',
@@ -2353,7 +2297,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Designing', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'Designing',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'Design Responses & Feedback',
@@ -2363,7 +2314,14 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         targetCtrl: _designFeedbackRating,
                       ),
                       const Divider(height: 28),
-                      Text('Other Targets', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13, color: const Color(0xFF0F172A))),
+                      Text(
+                        'Other Targets',
+                        style: GoogleFonts.outfit(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       _buildDualInput(
                         title: 'MN App Downloads',
@@ -2423,7 +2381,11 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                           children: [
                             Text(
                               'Best Performer (Placed inside Green Circle)',
-                              style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF047857)),
+                              style: GoogleFonts.outfit(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF047857),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             DropdownButtonFormField<String>(
@@ -2448,19 +2410,52 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Text(scorecardSlotName(context, 'Gokul'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(
+                        scorecardSlotName(context, 'Gokul'),
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
                       const SizedBox(height: 4),
-                      _buildTripleInput('Sales (Rs)', _gokulSales, 'Schemes (Rs)', _gokulSchemes, 'Gold (g)', _gokulGold),
+                      _buildTripleInput(
+                        'Sales (Rs)',
+                        _gokulSales,
+                        'Schemes (Rs)',
+                        _gokulSchemes,
+                        'Gold (g)',
+                        _gokulGold,
+                      ),
                       const SizedBox(height: 12),
-                      Text(scorecardSlotName(context, 'Kaaviya'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(
+                        scorecardSlotName(context, 'Kaaviya'),
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
                       const SizedBox(height: 4),
-                      _buildTripleInput('Sales (Rs)', _kaaviyaSales, 'Schemes (Rs)', _kaaviyaSchemes, 'Gold (g)', _kaaviyaGold),
+                      _buildTripleInput(
+                        'Sales (Rs)',
+                        _kaaviyaSales,
+                        'Schemes (Rs)',
+                        _kaaviyaSchemes,
+                        'Gold (g)',
+                        _kaaviyaGold,
+                      ),
                       const SizedBox(height: 12),
-                      Text(scorecardSlotName(context, 'Nisha'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(
+                        scorecardSlotName(context, 'Nisha'),
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
                       const SizedBox(height: 4),
-                      _buildTripleInput('Sales (Rs)', _nishaSales, 'Schemes (Rs)', _nishaSchemes, 'Gold (g)', _nishaGold),
+                      _buildTripleInput(
+                        'Sales (Rs)',
+                        _nishaSales,
+                        'Schemes (Rs)',
+                        _nishaSchemes,
+                        'Gold (g)',
+                        _nishaGold,
+                      ),
                       const SizedBox(height: 12),
-                      Text(scorecardSlotName(context, 'Asha'), style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text(
+                        scorecardSlotName(context, 'Asha'),
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
+                      ),
                       const SizedBox(height: 4),
                       _buildTripleInput('Sales (Rs)', _ashaSales, 'Schemes (Rs)', _ashaSchemes, 'Gold (g)', _ashaGold),
                     ],
@@ -2484,7 +2479,10 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: _submit,
-                child: Text('Save & Update Scorecard', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'Save & Update Scorecard',
+                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ),
@@ -2508,13 +2506,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0), width: 1.1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x040F172A),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x040F172A), blurRadius: 6, offset: Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2578,11 +2570,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                             ),
                             child: Text(
                               'ACTUAL',
-                              style: GoogleFonts.outfit(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
+                              style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -2657,11 +2645,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                             ),
                             child: Text(
                               'TARGET',
-                              style: GoogleFonts.outfit(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
+                              style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -2718,9 +2702,12 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
   }
 
   Widget _buildTripleInput(
-    String label1, TextEditingController ctrl1,
-    String label2, TextEditingController ctrl2,
-    String label3, TextEditingController ctrl3,
+    String label1,
+    TextEditingController ctrl1,
+    String label2,
+    TextEditingController ctrl2,
+    String label3,
+    TextEditingController ctrl3,
   ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -2737,19 +2724,33 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label1, style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF047857))),
+                  Text(
+                    label1,
+                    style: GoogleFonts.outfit(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF047857),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: ctrl1,
                     readOnly: _lockedActuals.contains(ctrl1),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF047857)),
+                    style: GoogleFonts.outfit(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF047857),
+                    ),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
                       fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: Color(0xFFA7F3D0))),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: const BorderSide(color: Color(0xFFA7F3D0)),
+                      ),
                     ),
                   ),
                 ],
@@ -2768,19 +2769,33 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label2, style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF0284C7))),
+                  Text(
+                    label2,
+                    style: GoogleFonts.outfit(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0284C7),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: ctrl2,
                     readOnly: _lockedActuals.contains(ctrl2),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0284C7)),
+                    style: GoogleFonts.outfit(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0284C7),
+                    ),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
                       fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: Color(0xFFBAE6FD))),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: const BorderSide(color: Color(0xFFBAE6FD)),
+                      ),
                     ),
                   ),
                 ],
@@ -2799,19 +2814,33 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label3, style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFFD97706))),
+                  Text(
+                    label3,
+                    style: GoogleFonts.outfit(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFD97706),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: ctrl3,
                     readOnly: _lockedActuals.contains(ctrl3),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFD97706)),
+                    style: GoogleFonts.outfit(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFD97706),
+                    ),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
                       fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: Color(0xFFFDE68A))),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: const BorderSide(color: Color(0xFFFDE68A)),
+                      ),
                     ),
                   ),
                 ],
@@ -2823,4 +2852,3 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     );
   }
 }
-

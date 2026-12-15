@@ -156,7 +156,7 @@ class HubAlertBanner extends StatelessWidget {
                     Text(title,
                         style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.textDark)),
                     Text(subtitle,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textSecondary)),
                   ],
@@ -180,11 +180,25 @@ class HubToolGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
+        // Two per row, both as tall as the taller one.
         final w = (c.maxWidth - 10) / 2;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [for (final t in tools) SizedBox(width: w, child: _ToolTile(tool: t))],
+        return Column(
+          children: [
+            for (var i = 0; i < tools.length; i += 2)
+              Padding(
+                padding: EdgeInsets.only(bottom: i + 2 < tools.length ? 10 : 0),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(width: w, child: _ToolTile(tool: tools[i])),
+                      const SizedBox(width: 10),
+                      SizedBox(width: w, child: i + 1 < tools.length ? _ToolTile(tool: tools[i + 1]) : null),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         );
       },
     );
@@ -204,12 +218,13 @@ class _ToolTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: tool.onTap,
         child: Ink(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: AppColors.line),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Stack(
                 clipBehavior: Clip.none,
@@ -244,26 +259,23 @@ class _ToolTile extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tool.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
-                    ),
-                    Text(
-                      tool.hint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
-                    ),
-                  ],
-                ),
+              const SizedBox(height: 10),
+              Text(
+                tool.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.outfit(
+                    fontSize: 14, height: 1.2, fontWeight: FontWeight.w700, color: AppColors.textDark),
               ),
+              if (tool.hint.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  tool.hint,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(fontSize: 12, height: 1.25, color: AppColors.textMuted),
+                ),
+              ],
             ],
           ),
         ),

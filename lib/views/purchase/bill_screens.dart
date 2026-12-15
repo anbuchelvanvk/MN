@@ -155,17 +155,24 @@ class BillCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         onTap: () => openHubScreen(context, BillDetailScreen(b.id)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(child: Text('${b.vendorName} · bill ${b.billNo}', style: kitTitle(14.5))),
-            KitPill(b.statusLabel, billColor(b.status), solid: b.isVerified),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(b.vendorName, style: kitTitle(14.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text('Bill ${b.billNo} · ${pDate(b.billDate)}', style: kitBody(12.5).copyWith(color: AppColors.textDark)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Text(pPaise(b.amount), style: kitTitle(14.5)),
           ]),
           const SizedBox(height: 4),
           Text(
-            '${pDate(b.billDate)} · ${b.orderType} · ${pPaise(b.amount)}'
+            '${b.orderType} · parcel ${b.inwardId}'
             '${b.payments.isNotEmpty && !b.isPaid ? ' · balance ${pPaise(b.balance)}' : ''}',
-            style: kitBody(12.5),
+            style: kitBody(12),
           ),
-          Text('Parcel ${b.inwardId}', style: kitBody(12)),
+          const SizedBox(height: 8),
+          KitPill(b.statusLabel, billColor(b.status), solid: b.isVerified),
           if (b.status == 'sentBack' && b.accountsRemarks.isNotEmpty)
             Text('Accounts: ${b.accountsRemarks}', style: kitBody(12.5).copyWith(color: const Color(0xFFDC2626))),
         ]),
@@ -813,13 +820,29 @@ class BillDetailScreen extends StatelessWidget {
           body: KitEmptyState(icon: Icons.search_off_rounded, title: 'Bill not found', message: 'It may have been removed.'));
     }
     final me = context.read<EcosystemProvider>().currentEmployee;
-    Widget kv(String k, String v) => Padding(
-          padding: const EdgeInsets.only(top: 3),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 120, child: Text(k, style: kitBody(12.5))),
-            Expanded(child: Text(v, style: kitBody(13).copyWith(color: AppColors.textDark))),
-          ]),
-        );
+    // Label on the left, value on the right; a thin line between rows.
+    var first = true;
+    Widget kv(String k, String v) {
+      final top = first;
+      first = false;
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          border: top ? null : const Border(top: BorderSide(color: Color(0xFFF1E7EA))),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 5, child: Text(k, style: kitBody(13))),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 7,
+            child: Text(v,
+                textAlign: TextAlign.right,
+                style: kitBody(13.5).copyWith(color: AppColors.textDark, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: MnAppBar(title: 'Bill ${b.billNo}', subtitle: b.vendorName),
@@ -848,13 +871,17 @@ class BillDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           KitCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               kv('Parcel', b.inwardId),
               kv('Bill no.', b.billNo),
               kv('Bill date', pDate(b.billDate)),
-              kv('Vendor', '${b.vendorName}${b.vendorGst.isEmpty ? '' : ' · GST ${b.vendorGst}'}'),
-              if (s.vendor(b.vendorId) case final v?) kv('Address', '${v.address} · ${v.mobile}'),
+              kv('Vendor', b.vendorName),
+              if (b.vendorGst.isNotEmpty) kv('GST', b.vendorGst),
+              if (s.vendor(b.vendorId) case final v?) ...[
+                kv('Address', v.address),
+                kv('Mobile', v.mobile),
+              ],
               kv('Delivery date', pDate(b.deliveryDate)),
               kv('Purchase for', b.orderType),
               kv('HSN code', b.hsn),
