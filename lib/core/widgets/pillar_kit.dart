@@ -846,3 +846,52 @@ class KitListRow extends StatelessWidget {
     );
   }
 }
+
+/// "How it works": closed, it is one line; opened, numbered steps. Keeps
+/// long instructions off the top of a page.
+class KitHowItWorks extends StatelessWidget {
+  final String title;
+  final List<String> steps;
+  final bool initiallyOpen;
+  const KitHowItWorks({super.key, this.title = 'How it works', required this.steps, this.initiallyOpen = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: key == null ? const Key('how_it_works') : null,
+          initiallyExpanded: initiallyOpen,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          leading: const Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 20),
+          title: Text(title, style: kitTitle(14)),
+          children: [
+            for (final (i, s) in steps.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: AppColors.primarySoft, shape: BoxShape.circle),
+                    child: Text('${i + 1}', style: kitTitle(11.5).copyWith(color: AppColors.primary)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(s, style: kitBody(13).copyWith(color: AppColors.textDark, height: 1.35))),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -220,8 +220,9 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
                 value: konarNumber(s.saleValue, unit: '₹'),
                 line:
                     'Bill ${s.billNo}${s.lineNo > 1 ? ' (product ${s.lineNo})' : ''} · ${s.billDate.day} ${konarMonths[s.billDate.month - 1]} · ${s.handledByName}'
-                    ' · ${s.platform} · '
-                    '${s.isScheme ? 'scheme' : '${s.incentiveText} = ₹${s.earn}'}',
+                    ' · ${s.platform}',
+                earn: s.isScheme ? 'Scheme member' : '${s.incentiveText} = ₹${s.earn}',
+                earnBad: s.vaNeedsFix,
                 status: s.sheetStatus,
                 tab: s.sheetTab,
                 row: s.sheetRow,
@@ -232,7 +233,9 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
                 photoCount: s.billPhotoIds.length + s.productPhotoIds.length,
                 onRetryPhotos: () => k.retrySalePhotos(s.id),
               ),
-              if (s.isGold && !s.isScheme && s.saleKind == 'regular' && s.saleType == 'One to one' && k.canFixSaleVa(s))
+              // Only a VA that cannot be right is flagged here; any sale's VA
+              // can be corrected from its details.
+              if (s.vaNeedsFix && k.canFixSaleVa(s))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: OutlinedButton.icon(
@@ -325,7 +328,11 @@ class _RecordCard extends StatelessWidget {
   final String? Function()? onRetryPhotos;
   final VoidCallback? onTap;
   final String tags;
+  final String earn;
+  final bool earnBad;
   const _RecordCard({
+    this.earn = '',
+    this.earnBad = false,
     this.onTap,
     this.tags = '',
     this.photos = '',
@@ -381,12 +388,14 @@ class _RecordCard extends StatelessWidget {
                   const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
                 ]),
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Wrap(
-              spacing: 8,
+              spacing: 6,
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                if (earn.isNotEmpty)
+                  KitPill(earn, earnBad ? const Color(0xFFDC2626) : const Color(0xFF7C3AED), key: Key('${kind}_earn_$id')),
                 KitPill(label, color, key: Key('${kind}_status_$id')),
                 if (status == 'failed' && error.isNotEmpty)
                   Text(error, style: kitBody(11.5).copyWith(color: const Color(0xFFDC2626))),
@@ -402,18 +411,10 @@ class _RecordCard extends StatelessWidget {
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: const Text('Try again'),
                   ),
-              ],
-            ),
-            if (photos.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
+                if (photos.isNotEmpty) ...[
                   KitPill(
                     switch (photos) {
-                      'added' => '$photoCount photo${photoCount == 1 ? '' : 's'} in Drive',
+                      'added' => '$photoCount photo${photoCount == 1 ? '' : 's'}',
                       'failed' => 'Photos not in Drive',
                       'waiting' => 'Photos waiting for Drive',
                       _ => 'Sending $photoCount photo${photoCount == 1 ? '' : 's'} to Drive…',
@@ -440,8 +441,8 @@ class _RecordCard extends StatelessWidget {
                       label: const Text('Try again'),
                     ),
                 ],
-              ),
-            ],
+              ],
+            ),
           ],
         ),
       ),

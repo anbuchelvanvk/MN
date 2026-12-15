@@ -196,7 +196,7 @@ void main() {
       expect(s.sheetCells, contains('0.35%'));
     });
 
-    testWidgets('the sale card shows the wrong VA and corrects it', (tester) async {
+    testWidgets('a sale\'s VA is corrected from its details', (tester) async {
       phone(tester);
       late EcosystemProvider eco;
       await tester.runAsync(() async {
@@ -207,9 +207,10 @@ void main() {
       await tester.pumpWidget(
           ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: InstantSaleScreen())));
       await tester.pumpAndSettle();
-      final btn = find.byKey(Key('sale_fix_va_$id'));
-      await tester.ensureVisible(btn);
-      await tester.tap(btn);
+      expect(find.byKey(Key('sale_fix_va_$id')), findsNothing, reason: 'a VA that looks right is not flagged on the list');
+      await tester.tap(find.byKey(Key('sale_$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('sale_detail_fix_va')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('fix_va_tag')), '17527.28');
       await tester.tap(find.byKey(const Key('fix_va_save')));

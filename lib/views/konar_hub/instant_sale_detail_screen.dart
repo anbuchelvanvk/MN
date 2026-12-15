@@ -99,6 +99,15 @@ class InstantSaleDetailScreen extends StatelessWidget {
               label: Text('VA typed wrong (${s.actualVa}): correct it'),
               onPressed: () => fixSaleVa(context, k, s),
             ),
+          ] else if (s.isGold && !s.isScheme && s.saleKind == 'regular' && s.saleType == 'One to one' && k.canFixSaleVa(s)) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('sale_detail_fix_va'),
+              style: OutlinedButton.styleFrom(backgroundColor: Colors.white),
+              icon: const Icon(Icons.edit_rounded, size: 18),
+              label: const Text('Correct the VA'),
+              onPressed: () => fixSaleVa(context, k, s),
+            ),
           ],
           _Section('Bill', [
             ('Bill number', s.billNo),

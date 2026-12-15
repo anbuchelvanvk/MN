@@ -709,24 +709,22 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                   const SizedBox(height: 10),
                   if (_canEdit)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text('Tap a circle to change its numbers, a score pill to set the channel score.',
-                          textAlign: TextAlign.center, style: kitBody(12)),
-                    ),
-                  if (_canEdit)
-                    Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(
-                        _date.isBefore(DailyScorecardModel.appCountedFrom)
-                            ? 'Reels, stories, carousels and listings count by themselves from their connected to-dos. '
-                                'Sales are added below.'
-                            : 'Reels, stories and carousels count when their connected to-do is finished; listings '
-                                'from the numbers entered at the Listing step. Tap a circle to see them or to add work '
-                                'done outside the app. Campaigns, WhatsApp, mobile app, Google and other social media '
-                                'are typed. Sales are added below.',
+                      child: KitHowItWorks(
                         key: const Key('scorecard_auto_note'),
-                        textAlign: TextAlign.center,
-                        style: kitBody(11.5),
+                        steps: [
+                          'Tap a circle to change its numbers; tap a score pill to set the channel score.',
+                          if (_date.isBefore(DailyScorecardModel.appCountedFrom))
+                            'Reels, stories, carousels and listings count by themselves from their connected to-dos.'
+                          else ...[
+                            'Reels, stories and carousels count when their connected to-do is finished.',
+                            'Listings count from the numbers entered at the Listing step.',
+                            'Tap one of those circles to see what counted, or to add work done outside the app.',
+                            'Campaigns, WhatsApp, mobile app, Google and other social media are typed.',
+                          ],
+                          'Sales come from Instant Sale and converted leads (below). Save as often as needed; '
+                              'publish to share.',
+                        ],
                       ),
                     ),
                   if (!canEditRole && !m.isPublished)
@@ -1022,7 +1020,7 @@ class _ChannelBlock extends StatelessWidget {
               for (final i in c.items)
                 InkWell(
                   key: Key('item_${c.key}_${i.key}'),
-                  customBorder: const CircleBorder(),
+                  borderRadius: BorderRadius.circular(14),
                   onTap: () => onItem(i),
                   child: _Circle(item: i),
                 ),
@@ -1043,17 +1041,35 @@ class _Circle extends StatelessWidget {
     final i = item;
     final col = i.count > i.target ? _blue : (i.met ? _green : _red);
     String two(int v) => v < 10 ? '0$v' : '$v';
-    return Container(
-      width: 60,
-      height: 60,
-      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: col, width: 4.5)),
+    // The circle (done over the target), the item's name under it.
+    return SizedBox(
+      width: 66,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(two(i.count), style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: col, height: 1)),
-          Container(width: 30, height: 1.2, color: col, margin: const EdgeInsets.symmetric(vertical: 1)),
-          Text(two(i.target), style: GoogleFonts.outfit(fontSize: 8.5, fontWeight: FontWeight.w800, color: col, height: 1)),
-          Text(i.label, maxLines: 1, overflow: TextOverflow.clip, style: GoogleFonts.outfit(fontSize: 5.5, color: AppColors.textMuted)),
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: col, width: 4.5)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(two(i.count),
+                    style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: col, height: 1)),
+                Container(width: 30, height: 1.2, color: col, margin: const EdgeInsets.symmetric(vertical: 2)),
+                Text(two(i.target),
+                    style: GoogleFonts.outfit(fontSize: 10.5, fontWeight: FontWeight.w800, color: col, height: 1)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            i.label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.outfit(
+                fontSize: 11, height: 1.15, fontWeight: FontWeight.w600, color: AppColors.textDark),
+          ),
         ],
       ),
     );

@@ -67,6 +67,7 @@ class PurchaseHubScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   key: const Key('parcel_new'),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                   onPressed: () => go(const ParcelArrivalScreen()),
                   icon: const Icon(Icons.add_a_photo_rounded),
                   label: const Text('New Parcel Arrival Record'),
@@ -75,9 +76,10 @@ class PurchaseHubScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     key: const Key('collect_ask'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
                     onPressed: () => go(const AskCollectScreen()),
                     icon: const Icon(Icons.person_add_alt_1_rounded),
-                    label: const Text('Not available? Ask someone else to collect'),
+                    label: const Text('Ask someone else to collect'),
                   ),
                   for (final r in asked.take(3)) ...[const SizedBox(height: 8), CollectRequestCard(r)],
                 ],
@@ -156,11 +158,18 @@ class PurchaseHubScreen extends StatelessWidget {
                 badge: s.followUps.where((f) => f.overdue(today)).length),
           ]),
           const SizedBox(height: 16),
-          Text('Flow: parcel arrival (photo, who delivered it) → docket & bill → unboxing video in front of two staff → '
-              'product photo, weight & weight proof → QC (hallmark, design, damage; returns approved by the CEO) → '
-              'tagging (weight checked again) → handed over for an against / Vadivam / counter order → staff confirm → '
-              'Floor Incharge confirms it reached the departments → Bill Update (vendor, HSN, each product priced on '
-              "today's IBJA rate) → Accounts verify (green) → payable → paid with proof.", style: kitBody(12)),
+          const KitHowItWorks(title: 'How a parcel moves', steps: [
+            'Parcel arrival: its photo and who delivered it.',
+            'Docket and bill number.',
+            'Unboxing video in front of two staff.',
+            'Each product: photo, weight and the weight proof.',
+            'QC: hallmark, design, damage. Returns are approved by the CEO.',
+            'Tagging: the weight is checked again.',
+            'Handed over for an against order, a Vadivam order or the counter; the staff confirm.',
+            'The Floor Incharge confirms it reached the departments.',
+            "Bill Update: vendor, HSN and each product priced on today's IBJA rate.",
+            'Accounts verify it (green); it is payable until paid with proof.',
+          ]),
         ],
       ),
     );
