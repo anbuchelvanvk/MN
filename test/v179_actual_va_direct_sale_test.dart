@@ -279,4 +279,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  testWidgets('a bill with two products: the other one is listed and opens; nothing overflows on a small phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(720, 1520);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    late EcosystemProvider eco;
+    await tester.runAsync(() async {
+      eco = await as('praveenkumarotm@mnj.com');
+      final pendant = sale(bill: '407', actual: '21', billVa: '21');
+      final chain = InstantSale.fromMap({...sale(bill: '407').toMap(), 'product': 'Gold pearl chain', 'saleValue': 39538});
+      expect(eco.konar.addInstantBill([(pendant, [px]), (chain, [px])], billPhotos: [px]), isNull);
+    });
+    final pendant = eco.konar.instantSales.firstWhere((x) => x.product == 'Gold Stud');
+    final chain = eco.konar.instantSales.firstWhere((x) => x.product == 'Gold pearl chain');
+    await tester.pumpWidget(
+        ChangeNotifierProvider.value(value: eco, child: MaterialApp(home: InstantSaleDetailScreen(pendant.id))));
+    await tester.pumpAndSettle();
+    final list = find.descendant(of: find.byKey(const Key('sale_detail')), matching: find.byType(Scrollable)).first;
+    final other = find.byKey(Key('sale_other_${chain.id}'));
+    await tester.scrollUntilVisible(other, 200, scrollable: list);
+    expect(find.descendant(of: other, matching: find.text('Gold pearl chain')), findsOneWidget);
+    expect(find.textContaining('Bill total (2 products)'), findsOneWidget);
+    await tester.tap(other);
+    await tester.pumpAndSettle();
+    expect(find.text('Gold pearl chain'), findsWidgets);
+    expect(find.byKey(Key('sale_other_${pendant.id}')), findsOneWidget, reason: 'the chain lists the pendant');
+    expect(tester.takeException(), isNull);
+  });
 }
