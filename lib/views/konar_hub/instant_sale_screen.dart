@@ -215,8 +215,8 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
                 id: s.id,
                 kind: 'sale',
                 onTap: () => openHubScreen(context, InstantSaleDetailScreen(s.id)),
-                title:
-                    '${s.productCell} · ${s.brand}${s.totalGrams > 0 ? ' · ${InstantSale.gramsText(s.totalGrams)}' : ''}',
+                title: s.productCell,
+                tags: [s.brand, if (s.totalGrams > 0) InstantSale.gramsText(s.totalGrams)].join(' · '),
                 value: konarNumber(s.saleValue, unit: '₹'),
                 line:
                     'Bill ${s.billNo}${s.lineNo > 1 ? ' (product ${s.lineNo})' : ''} · ${s.billDate.day} ${konarMonths[s.billDate.month - 1]} · ${s.handledByName}'
@@ -324,8 +324,10 @@ class _RecordCard extends StatelessWidget {
   final int photoCount;
   final String? Function()? onRetryPhotos;
   final VoidCallback? onTap;
+  final String tags;
   const _RecordCard({
     this.onTap,
+    this.tags = '',
     this.photos = '',
     this.photosError = '',
     this.photoCount = 0,
@@ -363,14 +365,22 @@ class _RecordCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text(title, style: kitTitle(14))),
-                Text(value, style: kitTitle(14)),
+                Expanded(child: Text(title, style: kitTitle(14.5), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: 10),
+                Text(value, style: kitTitle(14.5)),
               ],
             ),
+            if (tags.isNotEmpty) Text(tags, style: kitBody(12.5).copyWith(color: AppColors.textDark)),
             const SizedBox(height: 2),
             Text(line, style: kitBody(12)),
             if (onTap != null)
-              Text('Tap to see everything entered', style: kitBody(11).copyWith(color: AppColors.primary)),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(children: [
+                  Text('View details', style: kitBody(12).copyWith(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                  const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
+                ]),
+              ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 8,

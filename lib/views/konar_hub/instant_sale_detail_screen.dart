@@ -105,9 +105,10 @@ class InstantSaleDetailScreen extends StatelessWidget {
             ('Bill date', _d(s.billDate)),
             ('Brand', s.brand),
             if (others.isNotEmpty)
-              ('Other products on this bill',
-                  [for (final o in others) '${o.productCell} (${konarNumber(o.saleValue, unit: '₹')})'].join('\n')),
+              ('Bill total (${others.length + 1} products)',
+                  konarNumber(others.fold<num>(s.saleValue, (t, o) => t + o.saleValue), unit: '₹')),
           ]),
+          if (others.isNotEmpty) _OtherProducts(others),
           _Section('Product', [
             ('Metal', s.metal),
             ('Kind of sale', kind),
@@ -228,6 +229,62 @@ class InstantSaleDetailScreen extends StatelessWidget {
   }
 }
 
+/// The other products on the same bill, each opening its own details.
+class _OtherProducts extends StatelessWidget {
+  final List<InstantSale> others;
+  const _OtherProducts(this.others);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: KitCard(
+        key: const Key('sale_section_other_products'),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Also on this bill', style: kitTitle(14.5)),
+          const SizedBox(height: 4),
+          for (final o in others)
+            InkWell(
+              key: Key('sale_other_${o.id}'),
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.of(context)
+                  .pushReplacement(MaterialPageRoute(builder: (_) => InstantSaleDetailScreen(o.id))),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(10)),
+                    child: const Icon(Icons.diamond_outlined, size: 18, color: AppColors.primary),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(o.productCell, style: kitTitle(13.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(
+                        [
+                          o.metal,
+                          if (o.totalGrams > 0) InstantSale.gramsText(o.totalGrams),
+                          if (!o.isScheme) '${o.incentiveText} = ₹${o.earn}',
+                        ].join(' · '),
+                        style: kitBody(12),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(konarNumber(o.saleValue, unit: '₹'), style: kitTitle(13.5)),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// A titled card of label: value rows (rows with an empty value are left
 /// out).
 class _Section extends StatelessWidget {
@@ -247,14 +304,22 @@ class _Section extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: kitTitle(14.5)),
           const SizedBox(height: 4),
-          for (final (k, v) in shown)
+          for (final (i, (k, v)) in shown.indexed) ...[
+            if (i > 0) const Divider(height: 1, color: Color(0xFFF1E7EA)),
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.symmetric(vertical: 9),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 130, child: Text(k, style: kitBody(12.5))),
-                Expanded(child: Text(v, style: kitBody(13.5).copyWith(color: AppColors.textDark))),
+                Expanded(flex: 5, child: Text(k, style: kitBody(13))),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 6,
+                  child: Text(v,
+                      textAlign: TextAlign.right,
+                      style: kitBody(13.5).copyWith(color: AppColors.textDark, fontWeight: FontWeight.w600)),
+                ),
               ]),
             ),
+          ],
         ]),
       ),
     );
