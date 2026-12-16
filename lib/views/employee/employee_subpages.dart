@@ -159,7 +159,7 @@ class EmployeeDigitalIdScreen extends StatelessWidget {
                         ),
                         child: Text(
                           'OFFICIAL ID',
-                          style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                       ),
                     ],
@@ -191,11 +191,11 @@ class EmployeeDigitalIdScreen extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               emp.role,
-                              style: GoogleFonts.outfit(fontSize: 11.5, color: Colors.white.withOpacity(0.85)),
+                              style: GoogleFonts.outfit(fontSize: 12.5, color: Colors.white.withOpacity(0.85)),
                             ),
                             Text(
                               'ID: ${emp.id} • ${emp.dept}',
-                              style: GoogleFonts.outfit(fontSize: 11.5, color: Colors.white.withOpacity(0.75)),
+                              style: GoogleFonts.outfit(fontSize: 12.5, color: Colors.white.withOpacity(0.75)),
                             ),
                           ],
                         ),
@@ -212,8 +212,8 @@ class EmployeeDigitalIdScreen extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Flexible(child: Text('Vault Security Status', style: GoogleFonts.outfit(fontSize: 11.5, color: Colors.white.withOpacity(0.85)))),
-                        Text('VERIFIED ACTIVE', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                        Flexible(child: Text('Vault Security Status', style: GoogleFonts.outfit(fontSize: 12.5, color: Colors.white.withOpacity(0.85)))),
+                        Text('VERIFIED ACTIVE', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white)),
                       ],
                     ),
                   ),
@@ -245,7 +245,7 @@ class EmployeeDigitalIdScreen extends StatelessWidget {
                         },
                         child: Text(
                           'Edit Profile',
-                          style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
+                          style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
                         ),
                       ),
                     ],
@@ -299,7 +299,7 @@ class EmployeeDigitalIdScreen extends StatelessWidget {
                           side: const BorderSide(color: AppColors.magentaPrimary),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         ),
-                        child: const Text('Change', style: TextStyle(fontSize: 11, color: AppColors.magentaPrimary, fontWeight: FontWeight.bold)),
+                        child: const Text('Change', style: TextStyle(fontSize: 12, color: AppColors.magentaPrimary, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -318,11 +318,11 @@ class EmployeeDigitalIdScreen extends StatelessWidget {
       children: [
         Icon(icon, size: 15, color: AppColors.magentaPrimary),
         const SizedBox(width: 8),
-        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 130), child: Text('$label: ', overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted))),
+        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 130), child: Text('$label: ', overflow: TextOverflow.ellipsis, style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted))),
         Expanded(
           child: Text(
             value,
-            style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
+            style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
             overflow: TextOverflow.ellipsis,
           ),
         ),

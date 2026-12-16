@@ -214,7 +214,7 @@ class _HomeHighlightsCardState extends State<HomeHighlightsCard> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 450),
         curve: Curves.easeOutCubic,
-        height: 132,
+        height: MediaQuery.textScalerOf(context).scale(132), // grows with large text
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: item.colors,
@@ -368,7 +368,7 @@ class _HomeHighlightsCardState extends State<HomeHighlightsCard> {
                 item.meta,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xCCFFFFFF)),
+                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xCCFFFFFF)),
               ),
             ],
           ),
@@ -390,7 +390,7 @@ class _HomeHighlightsCardState extends State<HomeHighlightsCard> {
             const SizedBox(width: 5),
             Text(
               count == 1 ? 'Live • 1 update' : 'Live • $count updates',
-              style: GoogleFonts.outfit(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white),
+              style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white),
             ),
           ],
         ),

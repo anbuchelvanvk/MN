@@ -119,11 +119,11 @@ class TaskActionDialogs {
                     const SizedBox(height: 8),
                     const Text(
                         'This is an every-day to-do: it still comes on your list every day. Today\'s one goes to the day you pick as a pending to-do.',
-                        style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                        style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
                   ],
                   const SizedBox(height: 8),
                   const Text('Your team lead and the CEO can see the reason. Until that day it is locked; you can bring it back to today any time.',
-                      style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                      style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
                   if (error != null) ...[
                     const SizedBox(height: 10),
                     Text(error!, key: const Key('not_completed_error'),
@@ -172,7 +172,8 @@ class TaskActionDialogs {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => Padding(
+      // Scrolls when large phone text makes it taller than the sheet allows.
+      builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -266,7 +267,7 @@ class TaskActionDialogs {
           children: [
             const Text(
               'Are you sure you want to revert this completed to-do back to unfinished work?',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.35),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.35),
             ),
             const SizedBox(height: 10),
             Container(
@@ -279,7 +280,7 @@ class TaskActionDialogs {
               child: Text(
                 task.title,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textDark,
                   decoration: TextDecoration.lineThrough,
@@ -291,7 +292,7 @@ class TaskActionDialogs {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+            child: const Text('Cancel', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -310,7 +311,7 @@ class TaskActionDialogs {
                 ),
               );
             },
-            child: const Text('Mark Unfinished', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            child: const Text('Mark Unfinished', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
           ),
         ],
       ),
@@ -419,6 +420,7 @@ class TaskActionDialogs {
                           ],
                         )),
                         IconButton(
+                          tooltip: 'Close',
                           icon: const Icon(Icons.close, color: AppColors.textMuted),
                           onPressed: () => Navigator.pop(bottomSheetCtx),
                         ),
@@ -452,7 +454,7 @@ class TaskActionDialogs {
                                 child: Text(
                                   task.category,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.magentaPrimary,
                                   ),
@@ -470,7 +472,7 @@ class TaskActionDialogs {
                                 child: Text(
                                   task.priority,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
                                     color: task.priority == 'Critical SLA'
                                         ? const Color(0xFFDC2626)
@@ -529,7 +531,7 @@ class TaskActionDialogs {
                                     ? 'STATUS: COMPLETED'
                                     : (task.isPostponed ? 'STATUS: POSTPONED' : 'STATUS: PENDING'),
                                 style: GoogleFonts.outfit(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                   color: task.isCompleted
                                       ? const Color(0xFF059669)
@@ -542,7 +544,7 @@ class TaskActionDialogs {
                             const SizedBox(height: 6),
                             Text(
                               '${emp.name.split(' ').first}\'s note${task.proof!.timestamp.isEmpty ? '' : ' (${task.proof!.timestamp})'}: ${task.proof!.content}',
-                              style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textDark),
+                              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
                             ),
                           ],
                         ],
@@ -564,7 +566,7 @@ class TaskActionDialogs {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Due Time & SLA:', style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted)),
+                                Text('Due Time & SLA:', style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted)),
                                 const SizedBox(height: 2),
                                 Text(task.due, style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                               ],
@@ -574,9 +576,9 @@ class TaskActionDialogs {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Assigned By:', style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted)),
+                                Text('Assigned By:', style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted)),
                                 const SizedBox(height: 2),
-                                Text(task.assignedByName, style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                                Text(task.assignedByName, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                               ],
                             ),
                           ),
@@ -605,7 +607,7 @@ class TaskActionDialogs {
                               CircleAvatar(
                                 radius: 14,
                                 backgroundColor: isAbsent ? const Color(0xFFEF4444) : AppColors.magentaPrimary,
-                                child: Text(emp.initials, style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
+                                child: Text(emp.initials, style: const TextStyle(fontSize: 12.5, color: Colors.white, fontWeight: FontWeight.bold)),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -613,7 +615,7 @@ class TaskActionDialogs {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(emp.name, style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-                                    Text('${emp.role} • ${emp.dept}', style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted)),
+                                    Text('${emp.role} • ${emp.dept}', style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted)),
                                   ],
                                 ),
                               ),
@@ -625,7 +627,7 @@ class TaskActionDialogs {
                                 ),
                                 child: Text(
                                   isAbsent ? 'ABSENT TODAY' : 'ON DUTY',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                                 ),
                               ),
                             ],
@@ -635,7 +637,7 @@ class TaskActionDialogs {
                             Text(
                               '⚠️ Warning: Assignee is marked absent today. Task should be reassigned to prevent operational bottleneck.',
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 color: const Color(0xFFB91C1C),
                                 fontWeight: FontWeight.w600,
                               ),
@@ -700,7 +702,7 @@ class TaskActionDialogs {
                           },
                           child: Text(
                             task.isCompleted ? 'Mark Pending' : 'Supervisor Sign-off',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                         ),
                         ),
@@ -850,9 +852,10 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                   ],
                 )),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close, color: AppColors.textMuted, size: 20),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -893,7 +896,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                         child: Text(
                           widget.task.category,
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppColors.sandGold,
                           ),
@@ -902,7 +905,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                       Text(
                         'Due: ${widget.task.due} • ${widget.task.priority}',
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           color: Color(0xFF94A3B8),
                         ),
                       ),
@@ -957,7 +960,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                         child: const Text(
                           'Required',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: AppColors.ragRed,
                           ),
@@ -969,7 +972,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                   const Text(
                     'Enter remarks or explanation in words describing the work completed.',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       color: AppColors.textMuted,
                     ),
                   ),
@@ -986,11 +989,11 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                     },
                     decoration: InputDecoration(
                       hintText: 'Enter completion details, work notes or deliverables (required)...',
-                      hintStyle: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                      hintStyle: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                       filled: true,
                       fillColor: AppColors.cardSurface,
                       errorText: _commentError,
-                      errorStyle: const TextStyle(fontSize: 11.5, color: AppColors.ragRed),
+                      errorStyle: const TextStyle(fontSize: 12.5, color: AppColors.ragRed),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -1055,7 +1058,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                   const Text(
                     'Attach photo or camera capture proof of work completion.',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       color: AppColors.textMuted,
                     ),
                   ),
@@ -1069,7 +1072,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                           icon: const Icon(Icons.camera_alt_outlined, size: 15, color: AppColors.sandGold),
                           label: const Text(
                             'Take Photo',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                           ),
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: AppColors.sandBorder),
@@ -1091,7 +1094,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                           icon: const Icon(Icons.photo_library_outlined, size: 15, color: AppColors.sandGold),
                           label: const Text(
                             'Choose Image',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                           ),
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: AppColors.sandBorder),
@@ -1143,7 +1146,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                                     Text(
                                       'Image Attached',
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: AppColors.ragGreen,
                                       ),
@@ -1153,7 +1156,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                                 const SizedBox(height: 2),
                                 Text(
                                   'Size: ${_attachedImage!.sizeInKb.toStringAsFixed(1)} KB (Safe <= 150 KB)',
-                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
@@ -1192,7 +1195,7 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                 onPressed: _isSubmitting ? null : () => _submit(withProofImage: false),
                 child: const Text(
                   'Mark Without Proof',
-                  style: TextStyle(fontSize: 11, color: AppColors.sandLight),
+                  style: TextStyle(fontSize: 12, color: AppColors.sandLight),
                 ),
               ),
             ] else ...[

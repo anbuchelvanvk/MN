@@ -19,12 +19,19 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------------------------------------------------------------- helpers
-    function signedIn() {
+    // A Firebase sign-in on its own is not enough: the account must also be
+    // a staff member (users/{email} exists). An account made outside the app
+    // (for example through the public sign-up API) can reach nothing.
+    function authed() {
       return request.auth != null;
     }
 
+    function signedIn() {
+      return hasUserDoc();
+    }
+
     function myEmail() {
-      return request.auth.token.email != null
+      return authed() && request.auth.token.email != null
           ? request.auth.token.email.lower()
           : '';
     }
@@ -34,63 +41,79 @@ service cloud.firestore {
     }
 
     function hasUserDoc() {
-      return signedIn() && myEmail() != '' && exists(userDocPath());
+      return authed() && myEmail() != '' && exists(userDocPath());
+    }
+
+    // The caller's users/{email} doc. Helpers below read it directly: for a
+    // caller who is not staff the read fails, and a failed check never
+    // grants access. (Keeping these short matters: Firestore stops a rule
+    // after 1,000 evaluated expressions and refuses the request.)
+    function me() {
+      return get(userDocPath()).data;
     }
 
     function myRole() {
-      return hasUserDoc() ? get(userDocPath()).data.get('roleType', 'employee') : 'employee';
+      return me().get('roleType', 'employee');
     }
 
     function myEmpId() {
-      return hasUserDoc() ? get(userDocPath()).data.get('empId', '') : '';
-    }
-
-    function isCEO() {
-      return signedIn() && (myEmail() == 'ceoofmn@mnjpark.com' || myRole() == 'ceo');
-    }
-
-    function isHR() {
-      return signedIn() && (myEmail() == 'hr@mnj.com' || myRole() == 'hr');
-    }
-
-    function isAdmin() {
-      return isCEO() || isHR();
+      return me().get('empId', '');
     }
 
     function myRoleCode() {
-      return hasUserDoc() ? get(userDocPath()).data.get('roleCode', '').upper() : '';
+      return me().get('roleCode', '').upper();
+    }
+
+    function myDept() {
+      return me().get('dept', '').lower();
+    }
+
+    // Roles come only from the caller's users/{email} doc, which only HR or
+    // the CEO can change. (No hard-wired emails: if one of those accounts
+    // were ever deleted, whoever registered the address again would have
+    // become CEO or HR.)
+    function isCEO() {
+      return myRole() == 'ceo';
+    }
+
+    function isHR() {
+      return myRole() == 'hr';
+    }
+
+    function isAdmin() {
+      return myRole() in ['ceo', 'hr'];
     }
 
     // Online Sale Head: runs the order board, assigns ad leads, ticks the
     // Konar "(Check)" stages until the checkers have their own logins.
     function isOSH() {
-      return signedIn() && myRoleCode() == 'OSH';
+      return myRoleCode() == 'OSH';
     }
 
     function isOTM() {
-      return signedIn() && (myEmail() == 'praveenkumarotm@mnj.com' || myRoleCode() == 'OTM');
+      return myRoleCode() == 'OTM';
     }
 
-    // The job title on the caller's own staff profile (lower case), from the
-    // collection and id their users/{email} doc names.
-    function myProfileRole() {
-      let u = get(userDocPath()).data;
+    // The caller's own staff profile ({} when missing).
+    function myProfile() {
+      let u = me();
       let path = /databases/$(database)/documents/$(u.get('collection', 'none'))/$(u.get('empId', 'none'));
-      return exists(path) ? get(path).data.get('role', '').lower() : '';
+      return exists(path) ? get(path).data : {};
     }
 
-    function myDept() {
-      return hasUserDoc() ? get(userDocPath()).data.get('dept', '').lower() : '';
+    // The job title on the caller's own staff profile (lower case).
+    function myProfileRole() {
+      return myProfile().get('role', '').lower();
     }
 
     // Purchase Department: the purchase team enters the work, the CEO and
     // the Administration lead too; accounts approve.
     function isPurchaseTeam() {
-      return hasUserDoc() && (myDept().matches('.*purchase.*') || myProfileRole().matches('.*purchase.*'));
+      return (myDept().matches('.*purchase.*') || myProfileRole().matches('.*purchase.*'));
     }
 
     function isAccountsTeam() {
-      return hasUserDoc() && (myDept().matches('.*account.*') || myProfileRole().matches('.*account.*'));
+      return (myDept().matches('.*account.*') || myProfileRole().matches('.*account.*'));
     }
 
     // Bills, vendors and payments.
@@ -129,10 +152,15 @@ service cloud.firestore {
     }
 
     function isLead() {
-      return signedIn() && (
-        myRole() == 'team_lead' ||
-        myRole() == 'dept_head' ||
-        myEmail() == 'praveenkumarotm@mnj.com'
+      return myRole() in ['team_lead', 'dept_head'] || myRoleCode() == 'OTM';
+    }
+
+    // A lead's own team: staff whose department (or a second department) is
+    // the lead's.
+    function isMyTeam(emp) {
+      return myDept() != '' && (
+        emp.get('dept', '').lower() == myDept()
+        || me().get('dept', '') in emp.get('secondaryDepts', [])
       );
     }
 
@@ -164,8 +192,9 @@ service cloud.firestore {
       allow create, delete: if collectionName.matches('.*_employees') && isAdmin();
       allow update: if collectionName.matches('.*_employees') && (
         isAdmin()
-        // Team leads update pillar data (grooming, tasks, approvals) but not roles
-        || (isLead() && !changesProtectedFields())
+        // Team leads update their own team's pillar data (grooming, tasks,
+        // approvals) but not roles
+        || (isLead() && isMyTeam(resource.data) && !changesProtectedFields())
         // Everyone else may update only their own document, minus role fields
         || (signedIn() && empId == myEmpId() && !changesProtectedFields())
       );
@@ -268,7 +297,9 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if isCEO() || isLead();
       allow update: if isAdmin() || isLead()
-        || (signedIn() && resource.data.memberIds.hasAny([myEmpId()]));
+        || (signedIn() && resource.data.memberIds.hasAny([myEmpId()])
+            && !request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['memberIds', 'createdBy', 'templateKey']));
       allow delete: if isAdmin() || isLead();
     }
 
@@ -355,16 +386,27 @@ service cloud.firestore {
     // receipts; the Floor Incharge only gives the final approval.
     match /purchase_inwards/{id} {
       allow read: if signedIn();
-      allow create: if request.resource.data.createdBy == myEmpId()
+      allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
         && request.resource.data.collectedById == myEmpId()
         && id.matches('MN-PCL-[0-9]{6}-[A-Z0-9]{4}')
         && (isParcelCollector() || canCollectFor(request.resource.data.get('collectRequestId', '')));
       allow update: if isPurchaseTeam() || isCEO()
-        || (isFloorIncharge() && request.resource.data.diff(resource.data).affectedKeys()
+        || (signedIn() && myEmpId() != '' && isFloorIncharge()
+            && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['floorById', 'floorByName', 'floorAt', 'stage', 'stageAt', 'updatedAt'])
-            && request.resource.data.floorById == myEmpId())
-        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receipts', 'stage', 'stageAt', 'updatedAt'])
-            && request.resource.data.receipts.diff(resource.data.get('receipts', {})).affectedKeys().hasOnly([myEmpId()]));
+            && request.resource.data.floorById == myEmpId()
+            && resource.data.get('stage', '') == 'floor'
+            && request.resource.data.stage == 'completed')
+        // Someone given products answers their own receipt. It must really
+        // change their receipt, and the parcel can only move on from the
+        // receipts step (never straight to completed).
+        || (signedIn() && myEmpId() != ''
+            && request.resource.data.diff(resource.data).affectedKeys().hasAll(['receipts'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receipts', 'stage', 'stageAt', 'updatedAt'])
+            && request.resource.data.receipts.diff(resource.data.get('receipts', {})).affectedKeys().hasOnly([myEmpId()])
+            && request.resource.data.receipts.diff(resource.data.get('receipts', {})).affectedKeys().size() == 1
+            && resource.data.get('stage', '') in ['tagging', 'handover', 'receipts']
+            && request.resource.data.stage in ['tagging', 'handover', 'receipts', 'held', 'returned', 'floor']);
       allow delete: if isCEO() || isPurchaseTeam();
     }
 
@@ -484,8 +526,14 @@ service cloud.firestore {
       allow read: if signedIn() && (
         myEmpId() in resource.data.ownerIds || isOSH() || isLead() || isAdmin()
       );
-      allow create, update: if signedIn() && (
+      allow create: if signedIn() && (
         myEmpId() in request.resource.data.ownerIds || isOSH() || isLead() || isAdmin()
+      );
+      // Only someone already on the contact (or the OSH / leads / admins)
+      // changes it; nobody adds themselves to read the number.
+      allow update: if signedIn() && (
+        isOSH() || isLead() || isAdmin()
+        || (myEmpId() in resource.data.ownerIds && myEmpId() in request.resource.data.ownerIds)
       );
       allow delete: if isAdmin() || isOTM();
     }
@@ -530,11 +578,16 @@ service cloud.firestore {
 
     // Opening-screen quote: everyone reads it (the opening screen shows
     // before sign-in finishes); only the CEO or the OTM can change it.
+    // The newest released version (tools/publish_release.mjs): every signed-in
+    // phone reads it to offer the update; only the CEO changes it.
+    match /app_settings/release {
+      allow read: if signedIn();
+      allow write: if isCEO();
+    }
+
     match /app_settings/opening_quote {
       allow read: if true;
-      allow write: if isCEO()
-        || myEmail() == 'praveenkumarotm@mnj.com'
-        || (hasUserDoc() && get(userDocPath()).data.get('roleCode', '') == 'OTM');
+      allow write: if isCEO() || isOTM();
     }
 
     // Push tokens: each phone saves its own token under its own empId.
@@ -556,7 +609,11 @@ service cloud.firestore {
     // the day can be shared by any signed-in phone that has HR's sheet.
     match /daily_reports/{day} {
       allow read: if signedIn();
-      allow create, update: if signedIn();
+      // Phones only share the day's attendance (from HR's sheet); the
+      // server writes the rest (postedAt, posted).
+      allow create, update: if isAdmin()
+        || (signedIn() && request.resource.data.diff(resource == null ? {} : resource.data).affectedKeys()
+              .hasOnly(['attendance', 'attendanceUpdatedAt']));
       allow delete: if isAdmin();
       match /people/{empId} {
         allow read: if signedIn();
@@ -584,7 +641,9 @@ service cloud.firestore {
 
     match /company_notifications/{notifId} {
       allow read: if signedIn();
-      allow create: if signedIn();
+      // Every notice carries the staff ID of the phone that sent it, so a
+      // notice can always be traced to a real person.
+      allow create: if signedIn() && request.resource.data.get('senderEmpId', '') == myEmpId();
       // Everyone can read, like, dismiss and comment; only the sender,
       // leads and admins can change a notice itself.
       allow update: if isAdmin() || isLead()
@@ -609,9 +668,14 @@ service cloud.firestore {
       // Others may heart it or (approvers) decide on it; nobody approves
       // their own good deed.
       allow update: if isAdmin() || isLead()
+        // Staff given the "approve social services" perk decide on others'.
         || (signedIn() && resource.data.empId != myEmpId()
+            && myProfile().get('permissions', {}).get('canApproveSocialCauses', false) == true
             && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['heartsCount', 'likedEmpIds', 'status', 'approvedByName', 'approvedAt']))
+        || (signedIn() && resource.data.empId != myEmpId()
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['heartsCount', 'likedEmpIds']))
         || (signedIn() && resource.data.empId == myEmpId()
             && !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['status', 'approvedByName', 'approvedAt', 'empId']));

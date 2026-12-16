@@ -346,7 +346,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         const SizedBox(height: 8),
         Text(
           'You can close the app; this request stays open on this phone.',
-          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+          style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
         ),
         const SizedBox(height: 14),
         Row(
@@ -463,7 +463,7 @@ class _StepsBar extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: i == current ? FontWeight.w800 : FontWeight.w600,
                     color: i <= current ? AppColors.textDark : AppColors.textMuted,
                   ),

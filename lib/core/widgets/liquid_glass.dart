@@ -139,7 +139,7 @@ class LiquidGlassPill extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: color,
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
                 ),
@@ -227,7 +227,7 @@ class LiquidGlassButton extends StatelessWidget {
                     style: TextStyle(
                       color: textColor,
                       fontWeight: FontWeight.w700,
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       letterSpacing: 0.1,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -279,7 +279,7 @@ class LiquidMetricCard extends StatelessWidget {
                   child: Text(
                     label,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       color: AppColors.textMuted,
                       fontWeight: FontWeight.w600,
                     ),
@@ -304,7 +304,7 @@ class LiquidMetricCard extends StatelessWidget {
               Text(
                 subtitle!,
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: AppColors.textMuted,
                 ),
                 overflow: TextOverflow.ellipsis,

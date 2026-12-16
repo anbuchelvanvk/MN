@@ -211,7 +211,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                                 book.version,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -226,7 +226,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                                 book.departmentCode,
                                 style: const TextStyle(
                                   color: Color(0xFFFDE68A),
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -240,7 +240,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                                   'Live in Cloud',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -262,7 +262,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                         Text(
                           book.description,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: Colors.white.withOpacity(0.9),
                             height: 1.35,
                           ),
@@ -277,14 +277,14 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                             Expanded(
                               child: Text(
                                 'Authorized: ${book.updatedByName} (${book.updatedByRole})',
-                                style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                                style: const TextStyle(fontSize: 12.5, color: Colors.white70),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             Text(
                               DateFormat('dd MMM yyyy').format(book.lastUpdated),
-                              style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                              style: const TextStyle(fontSize: 12.5, color: Colors.white70),
                             ),
                           ],
                         ),
@@ -338,7 +338,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                               Text(
                                 '5 Operational Pillar Commitments: Purpose, Goals, Process, Structure, System',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   color: const Color(0xFF64748B),
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -366,7 +366,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                                 Text(
                                   '${book.sections.length} Architectures',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     color: const Color(0xFF881337),
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -419,7 +419,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                               child: Text(
                                 'Official ${book.department} Manual (${book.version})',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                   color: const Color(0xFF0F172A),
                                 ),
@@ -559,7 +559,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
           subtitle: section.subtitle.isNotEmpty
               ? Text(
                   section.subtitle,
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF0F766E), fontWeight: FontWeight.w500),
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF0F766E), fontWeight: FontWeight.w500),
                 )
               : null,
           children: [
@@ -573,7 +573,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                   Text(
                     section.content,
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: Color(0xFF334155),
                       height: 1.45,
                     ),
@@ -599,7 +599,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                                   'MANDATORY PROCEDURES & SLAS',
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF881337),
                                     letterSpacing: 0.3,
@@ -619,7 +619,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                                   Expanded(
                                     child: Text(
                                       rule,
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF1E293B), height: 1.3),
+                                      style: const TextStyle(fontSize: 12, color: Color(0xFF1E293B), height: 1.3),
                                     ),
                                   ),
                                 ],
@@ -782,6 +782,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                       ),
                       const Spacer(),
                       IconButton(
+                        tooltip: 'Close',
                         icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
                         onPressed: () => Navigator.pop(ctx),
                       ),
@@ -790,12 +791,12 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                   const SizedBox(height: 6),
                   const Text(
                     'Changes will be saved to Cloud Firestore and notify Online Department team members.',
-                    style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                    style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                   ),
                   const SizedBox(height: 16),
 
                   // Version
-                  const Text('Version Number', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const Text('Version Number', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: versionController,
@@ -810,7 +811,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                   const SizedBox(height: 12),
 
                   // Title
-                  const Text('Manual Title', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const Text('Manual Title', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: titleController,
@@ -824,7 +825,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                   const SizedBox(height: 12),
 
                   // Description
-                  const Text('Overview & Purpose', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const Text('Overview & Purpose', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: descController,
@@ -839,13 +840,13 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                   const SizedBox(height: 14),
 
                   // Google Drive PDF Link
-                  const Text('Google Drive PDF Link', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const Text('Google Drive PDF Link', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: driveUrlController,
                     decoration: InputDecoration(
                       hintText: 'https://drive.google.com/file/d/.../view',
-                      hintStyle: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                      hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
                       prefixIcon: const Icon(Icons.add_link_rounded, size: 20, color: Color(0xFF0F766E)),
@@ -856,7 +857,7 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                   const SizedBox(height: 14),
 
                   // Attach New PDF Document
-                  const Text('Or Select Local PDF Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  const Text('Or Select Local PDF Document', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
                   InkWell(
                     onTap: () async {
@@ -895,13 +896,13 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                               children: [
                                 Text(
                                   pickedFileName ?? 'Tap to select new PDF document',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const Text(
                                   'Uploaded directly to Google Drive & synced',
-                                  style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                  style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                                 ),
                               ],
                             ),
@@ -946,7 +947,20 @@ class _KonarBookDetailScreenState extends State<KonarBookDetailScreen> {
                                 finalDriveUrl = uploadedUrl;
                               }
                             } catch (uploadErr) {
+                              // Tell them: saving the book with the old PDF
+                              // while they think the new one is in would be
+                              // worse than stopping here.
                               debugPrint('Google Drive upload error: $uploadErr');
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'The PDF did not upload: ${uploadErr.toString().replaceFirst('Exception: ', '')}. Nothing was saved; try again.',
+                                  ),
+                                  backgroundColor: const Color(0xFFDC2626),
+                                ),
+                              );
+                              if (mounted) setState(() => _isProcessing = false);
+                              return;
                             }
                           }
 

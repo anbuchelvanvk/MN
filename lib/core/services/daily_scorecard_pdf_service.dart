@@ -276,8 +276,11 @@ class DailyScorecardPdfService {
         children: [
           pw.Text(two(i.count), style: pw.TextStyle(font: bold, fontSize: 24, color: color, height: 1)),
           pw.Container(width: 40, height: 1.5, color: color, margin: const pw.EdgeInsets.symmetric(vertical: 1)),
-          pw.Text(two(i.target), style: pw.TextStyle(font: bold, fontSize: 10, color: color)),
-          pw.Text(i.label, style: const pw.TextStyle(fontSize: 5.5, color: _muted)),
+          pw.Text(
+            two(i.target),
+            style: pw.TextStyle(font: bold, fontSize: 10, color: color),
+          ),
+          pw.Text(i.label, style: const pw.TextStyle(fontSize: 9, color: _muted)),
         ],
       ),
     );
@@ -291,7 +294,7 @@ class DailyScorecardPdfService {
             color: on ? const PdfColor.fromInt(0xFFDDEFE2) : const PdfColor.fromInt(0xFF4D7F63),
             borderRadius: pw.BorderRadius.circular(3),
           ),
-          child: pw.Text(t, style: pw.TextStyle(fontSize: 8, color: on ? _green : PdfColors.white)),
+          child: pw.Text(t, style: pw.TextStyle(fontSize: 9, color: on ? _green : PdfColors.white)),
         );
     return pw.Container(
       padding: const pw.EdgeInsets.fromLTRB(14, 8, 8, 8),
@@ -304,9 +307,14 @@ class DailyScorecardPdfService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('Feed Back Rating', style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.white)),
-                pw.Text('In Design we need to get the customer or Concern team',
-                    style: const pw.TextStyle(fontSize: 7, color: PdfColors.white)),
+                pw.Text(
+                  'Feed Back Rating',
+                  style: pw.TextStyle(font: bold, fontSize: 12, color: PdfColors.white),
+                ),
+                pw.Text(
+                  'In Design we need to get the customer or Concern team',
+                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.white),
+                ),
                 pw.SizedBox(height: 5),
                 pw.Row(children: [
                   chip('On Time', m.onTime),
@@ -323,10 +331,15 @@ class DailyScorecardPdfService {
               color: const PdfColor.fromInt(0xFFFFF7DD),
               borderRadius: pw.BorderRadius.circular(6),
             ),
-            child: pw.Column(children: [
-              pw.Text(two(m.feedbackResponses), style: pw.TextStyle(font: black, fontSize: 40, color: _green, height: 1)),
-              pw.Text('Response', style: const pw.TextStyle(fontSize: 7, color: _green)),
-            ]),
+            child: pw.Column(
+              children: [
+                pw.Text(
+                  two(m.feedbackResponses),
+                  style: pw.TextStyle(font: black, fontSize: 40, color: _green, height: 1),
+                ),
+                pw.Text('Response', style: const pw.TextStyle(fontSize: 9, color: _green)),
+              ],
+            ),
           ),
         ],
       ),

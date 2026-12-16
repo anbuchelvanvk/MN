@@ -481,7 +481,7 @@ class _StatCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textMuted,
                   ),
@@ -541,7 +541,7 @@ class _AbsentBanner extends StatelessWidget {
                       '$names • reassign their tasks',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textSecondary),
+                      style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -603,7 +603,7 @@ class _ToolTile extends StatelessWidget {
                       tool.hint,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                      style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -688,7 +688,7 @@ class _MemberCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: AppColors.primary,
                       ),
@@ -722,7 +722,7 @@ class _MemberCard extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+          style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: color),
         ),
       );
 }
@@ -750,7 +750,7 @@ class _EmptyTeam extends StatelessWidget {
           Text(
             'Members of your department will appear here.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+            style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
           ),
         ],
       ),
@@ -779,7 +779,7 @@ class OutsideSupportNote extends StatelessWidget {
           Expanded(
             child: Text(
               'They support the online team from outside. They are not MN Jewel Park staff, so they have no attendance or grooming, only tasks.',
-              style: GoogleFonts.outfit(fontSize: 12, height: 1.35, color: const Color(0xFF4C1D95)),
+              style: GoogleFonts.outfit(fontSize: 13, height: 1.35, color: const Color(0xFF4C1D95)),
             ),
           ),
         ],

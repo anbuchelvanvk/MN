@@ -98,7 +98,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                         decoration: const BoxDecoration(color: Color(0xFFE11D48), shape: BoxShape.circle),
                         child: Text(
                           '${eco.pendingSocialCauses.length}',
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                       ),
                     ),
@@ -402,7 +402,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected ? Colors.white : const Color(0xFF475569),
               ),
@@ -492,7 +492,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                           Text(
                             cause.employeeRole,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: Color(0xFF64748B),
                             ),
@@ -507,7 +507,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                               Text(
                                 _formatDateTime(cause.date),
                                 style: const TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
                                   color: Color(0xFF94A3B8),
                                 ),
@@ -533,7 +533,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                                 builder: (c) => AlertDialog(
                                   backgroundColor: AppColors.burgundyCard,
                                   title: const Text('Delete Social Service?', style: TextStyle(color: AppColors.sandLight, fontSize: 14, fontWeight: FontWeight.bold)),
-                                  content: const Text('Are you sure you want to delete this social service? It will be removed permanently.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                                  content: const Text('Are you sure you want to delete this social service? It will be removed permanently.', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
                                   actions: [
                                     TextButton(
                                       onPressed: () => Navigator.pop(c, false),
@@ -563,7 +563,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                                 children: const [
                                   Icon(Icons.delete_outline_rounded, size: 14, color: Color(0xFFEF4444)),
                                   SizedBox(width: 2),
-                                  Text('Delete', style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444), fontWeight: FontWeight.w600)),
+                                  Text('Delete', style: TextStyle(fontSize: 12.5, color: Color(0xFFEF4444), fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
@@ -598,7 +598,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                         child: Text(
                           cause.causeType,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: typeColor,
                             letterSpacing: 0.2,
@@ -621,7 +621,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                         Text(
                           cause.description,
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: Color(0xFF475569),
                             height: 1.4,
                           ),
@@ -681,7 +681,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                                   Text(
                                     '${cause.amountSpent.toStringAsFixed(0)} Sponsored',
                                     style: const TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                       color: Color(0xFFE11D48),
                                     ),
@@ -705,7 +705,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                                   Text(
                                     'Voluntary Service',
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                       color: Color(0xFF059669),
                                     ),
@@ -729,7 +729,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                                   Text(
                                     'CEO Reacted!',
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF92400E),
                                     ),
@@ -768,7 +768,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                             Text(
                               '${cause.totalLikesCount}',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                                 color: isLiked ? const Color(0xFFE11D48) : const Color(0xFF64748B),
                               ),
@@ -807,7 +807,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
             SizedBox(width: 4),
             Text(
               'Approved',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF059669)),
             ),
           ],
         ),
@@ -828,7 +828,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
             SizedBox(width: 4),
             Text(
               'Pending Approval',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFD97706)),
             ),
           ],
         ),
@@ -848,7 +848,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
           SizedBox(width: 4),
           Text(
             'Rejected',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
           ),
         ],
       ),
@@ -871,7 +871,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
           Text(
             'Be the first to record a good deed and inspire the MN Jewel Park family!',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ],
       ),
@@ -924,7 +924,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
               children: [
                 const Text(
                   'Cause Category',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                 ),
                 const SizedBox(height: 6),
                 Container(
@@ -940,7 +940,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                       value: selectedType,
                       dropdownColor: AppColors.burgundyCard,
                       icon: const Icon(Icons.arrow_drop_down, color: AppColors.sandGold),
-                      style: const TextStyle(fontSize: 12, color: AppColors.sandLight),
+                      style: const TextStyle(fontSize: 13, color: AppColors.sandLight),
                       items: SocialCauseType.all.map((t) {
                         return DropdownMenuItem(
                           value: t,
@@ -961,11 +961,11 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                const Text('What good deed did you do?', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
+                const Text('What good deed did you do?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: titleCtrl,
-                  style: const TextStyle(fontSize: 12, color: AppColors.sandLight),
+                  style: const TextStyle(fontSize: 13, color: AppColors.sandLight),
                   onChanged: (_) {
                     if (inlineErrorMessage != null) {
                       setDialogState(() => inlineErrorMessage = null);
@@ -973,7 +973,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                   },
                   decoration: InputDecoration(
                     hintText: 'e.g. Bought food for elderly person, blood donation...',
-                    hintStyle: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                     filled: true,
                     fillColor: AppColors.burgundySurface,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
@@ -987,7 +987,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                     Flexible(
                       child: Text(
                         'Amount Spent (₹)',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1030,7 +1030,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                             Text(
                               isVolunteering ? 'Volunteering (₹0)' : 'Volunteering',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: isVolunteering ? Colors.white : AppColors.sandGold,
                               ),
@@ -1047,7 +1047,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                   readOnly: isVolunteering,
                   keyboardType: TextInputType.number,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: isVolunteering ? const Color(0xFF34D399) : AppColors.sandLight,
                     fontWeight: isVolunteering ? FontWeight.bold : FontWeight.normal,
                   ),
@@ -1063,9 +1063,9 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                     suffixText: isVolunteering ? 'Voluntary Service' : null,
-                    suffixStyle: const TextStyle(fontSize: 11.5, color: Color(0xFF34D399), fontWeight: FontWeight.bold),
+                    suffixStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF34D399), fontWeight: FontWeight.bold),
                     hintText: isVolunteering ? '0 (Voluntary Service)' : 'e.g. 500, 1500 (or tap Volunteering)',
-                    hintStyle: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                     filled: true,
                     fillColor: isVolunteering ? const Color(0xFF10B981).withOpacity(0.12) : AppColors.burgundySurface,
                     border: OutlineInputBorder(
@@ -1084,15 +1084,15 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                const Text('Story / Description (Optional)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
+                const Text('Story / Description (Optional)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: descCtrl,
                   maxLines: 2,
-                  style: const TextStyle(fontSize: 12, color: AppColors.sandLight),
+                  style: const TextStyle(fontSize: 13, color: AppColors.sandLight),
                   decoration: InputDecoration(
                     hintText: 'Share a few words on what you did and where...',
-                    hintStyle: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                     filled: true,
                     fillColor: AppColors.burgundySurface,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
@@ -1100,14 +1100,14 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                const Text('Attach Photo / Receipt Proof (Max 150 KB)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
+                const Text('Attach Photo / Receipt Proof (Max 150 KB)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
                 const SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.camera_alt, size: 14, color: AppColors.sandGold),
-                        label: const Text('Camera', style: TextStyle(fontSize: 11, color: AppColors.sandGold)),
+                        label: const Text('Camera', style: TextStyle(fontSize: 12, color: AppColors.sandGold)),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.sandBorder),
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1127,7 +1127,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.photo_library, size: 14, color: AppColors.sandGold),
-                        label: const Text('Gallery', style: TextStyle(fontSize: 11, color: AppColors.sandGold)),
+                        label: const Text('Gallery', style: TextStyle(fontSize: 12, color: AppColors.sandGold)),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.sandBorder),
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1161,7 +1161,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                         Expanded(
                           child: Text(
                             'Optimized: ${compressedPhotoSizeKb?.toStringAsFixed(1)} KB (Safe <= 150 KB)',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF10B981), fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF10B981), fontWeight: FontWeight.bold),
                           ),
                         ),
                         InkWell(
@@ -1178,10 +1178,10 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: imageCtrl,
-                  style: const TextStyle(fontSize: 12, color: AppColors.sandLight),
+                  style: const TextStyle(fontSize: 13, color: AppColors.sandLight),
                   decoration: InputDecoration(
                     hintText: 'Or paste external image URL...',
-                    hintStyle: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    hintStyle: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                     filled: true,
                     fillColor: AppColors.burgundySurface,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
@@ -1206,7 +1206,7 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
                           child: Text(
                             inlineErrorMessage!,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: Color(0xFFFEE2E2),
                               fontWeight: FontWeight.w600,
                             ),

@@ -115,7 +115,7 @@ class DailyPendingActionsDialog extends StatelessWidget {
                             Text(
                               '$totalPending pending item${totalPending > 1 ? 's' : ''} need your action today',
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: Color(0xFF64748B),
                                 fontWeight: FontWeight.w500,
                               ),
@@ -124,9 +124,10 @@ class DailyPendingActionsDialog extends StatelessWidget {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Close',
                         icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF94A3B8)),
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
+                        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -304,7 +305,7 @@ class DailyPendingActionsDialog extends StatelessWidget {
                 child: Text(
                   badgeText,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: primaryColor,
                   ),
@@ -316,7 +317,7 @@ class DailyPendingActionsDialog extends StatelessWidget {
           Text(
             subtitle,
             style: const TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               color: Color(0xFF475569),
               height: 1.35,
             ),
@@ -339,7 +340,7 @@ class DailyPendingActionsDialog extends StatelessWidget {
                     Text(
                       actionLabel,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),

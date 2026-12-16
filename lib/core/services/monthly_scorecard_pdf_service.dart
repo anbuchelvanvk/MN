@@ -329,17 +329,14 @@ class MonthlyScorecardPdfService {
         children: [
           pw.Text(
             _formatCurrency(sales),
-            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: statusColor),
+            style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: statusColor),
           ),
           pw.SizedBox(height: 1),
-          pw.Text(
-            _formatCurrency(schemes),
-            style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
-          ),
+          pw.Text(_formatCurrency(schemes), style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
           pw.SizedBox(height: 1),
           pw.Text(
             gold > 0 ? '${gold.toStringAsFixed(3)}g' : '0g',
-            style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey800),
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey800),
           ),
         ],
       ),

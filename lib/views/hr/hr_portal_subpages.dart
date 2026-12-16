@@ -132,7 +132,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
               shape: const StadiumBorder(),
             ),
             icon: const Icon(Icons.person_add_alt_1, size: 16),
-            label: Text('New Hire', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold)),
+            label: Text('New Hire', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold)),
             onPressed: () => openAddHireDialog(context, eco),
           ),
         ),
@@ -157,10 +157,11 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
+                    textInputAction: TextInputAction.next,
                     style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12.5),
                     decoration: InputDecoration(
                       hintText: 'Search staff by name, role, email, phone, ID...',
-                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11.5),
+                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12.5),
                       border: InputBorder.none,
                     ),
                     onChanged: (val) => setState(() => _searchQuery = val),
@@ -168,6 +169,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                 ),
                 if (_searchQuery.isNotEmpty)
                   IconButton(
+                    tooltip: 'Clear',
                     icon: const Icon(Icons.clear, size: 16, color: AppColors.textMuted),
                     onPressed: () => setState(() => _searchQuery = ''),
                   ),
@@ -187,7 +189,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
               alignment: Alignment.center,
               child: Text(
                 'No staff members found matching filter.',
-                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+                style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
               ),
             )
           else ...[
@@ -286,7 +288,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
             child: Text(
               '$count Staff',
               style: GoogleFonts.outfit(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.bold,
                 color: accent,
               ),
@@ -355,7 +357,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                         Text(
                           emp.role,
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             color: AppColors.textSecondary,
                           ),
                           maxLines: 1,
@@ -388,7 +390,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                         Text(
                           badgeText,
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: badgeColor,
                           ),
@@ -421,7 +423,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                       Expanded(
                         child: Text(
                           'Mobile: ${emp.phone.isNotEmpty ? emp.phone : 'Not provided'}',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textDark),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -430,7 +432,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                       Expanded(
                         child: Text(
                           'Email: ${emp.email}',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textDark),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -444,7 +446,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                       Expanded(
                         child: Text(
                           'DOB: ${emp.dob.isNotEmpty ? emp.dob : 'Not provided'}',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textDark),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -453,7 +455,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                       Expanded(
                         child: Text(
                           'Gender: ${emp.gender.isNotEmpty ? emp.gender : 'Male'}',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textDark),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -498,7 +500,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                               Text(
                                 'Reset',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.magentaPrimary,
                                 ),
@@ -526,7 +528,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                 Text(
                                   'Relieve Staff',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: const Color(0xFFDC2626),
                                   ),
@@ -615,12 +617,12 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Reset password for ${emp.name} (#${emp.id}):', style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted)),
+            Text('Reset password for ${emp.name} (#${emp.id}):', style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted)),
             const SizedBox(height: 10),
             Text(
               'A secure reset link will be emailed to ${emp.email.isNotEmpty ? emp.email : 'their login email'}. '
               'They set the new password themselves, so it is never shared or visible to HR/CEO.',
-              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+              style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
             ),
           ],
         ),
@@ -807,7 +809,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                     Text(
                                       isSyncingSheets ? 'Syncing...' : 'Sync Sheets',
                                       style: GoogleFonts.outfit(
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.bold,
                                         color: AppColors.magentaPrimary,
                                       ),
@@ -818,9 +820,10 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                             ),
                             const SizedBox(width: 4),
                             IconButton(
+                              tooltip: 'Close',
                               icon: const Icon(Icons.close, color: AppColors.textMuted, size: 20),
                               padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
+                              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                               onPressed: () => Navigator.pop(ctx),
                             ),
                           ],
@@ -838,7 +841,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                         child: Text(
                           syncStatusMessage!,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: syncStatusMessage!.startsWith('✓') ? const Color(0xFF047857) : const Color(0xFFB91C1C),
                           ),
@@ -848,7 +851,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                     const SizedBox(height: 10),
 
                     // Role Type Toggle
-                    Text('Assign Role Type:', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                    Text('Assign Role Type:', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                     const SizedBox(height: 6),
                     Builder(builder: (_) {
                       final ceoHiring = eco.isCeo || eco.activeRole.toLowerCase() == 'ceo';
@@ -872,7 +875,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                               selectedColor: AppColors.magentaPrimary,
                               labelStyle: TextStyle(
                                 fontWeight: FontWeight.bold,
-                                fontSize: 12,
+                                fontSize: 13,
                                 color: roleHierarchy == o.$1 ? Colors.white : AppColors.textDark,
                               ),
                               onSelected: (_) => setModalState(() {
@@ -902,7 +905,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                   'You can adjust their perks and departments later in Roles & Access.'
                               : 'Joins the Administration Department as Asst. HR: attendance, grooming and password help. '
                                   'Hiring, relieving, approvals and announcements stay with HR unless you grant them in Roles & Access.',
-                          style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFF075985)),
+                          style: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFF075985)),
                         ),
                       ),
                     if (roleHierarchy == 'Team Lead')
@@ -932,7 +935,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                               Expanded(
                                 child: Text(text,
                                     style: GoogleFonts.outfit(
-                                        fontSize: 12, color: bad ? const Color(0xFF7F1D1D) : const Color(0xFF14532D))),
+                                        fontSize: 13, color: bad ? const Color(0xFF7F1D1D) : const Color(0xFF14532D))),
                               ),
                             ],
                           ),
@@ -965,7 +968,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                   Text(
                                     'Employee ID (Manual Entry):',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.textDark,
                                     ),
@@ -982,7 +985,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                   child: Text(
                                     'Sheet Match',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: const Color(0xFF15803D),
                                     ),
@@ -993,23 +996,25 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Type the Employee ID manually. It will instantly search database and Google Sheets.',
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                           const SizedBox(height: 8),
                           TextField(
+                            textInputAction: TextInputAction.next,
                             controller: empIdController,
                             keyboardType: TextInputType.text,
                             style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
                             decoration: InputDecoration(
                               labelText: 'Enter Employee ID / Number',
                               hintText: 'e.g. 75, 10, MN-1011...',
-                              hintStyle: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                              hintStyle: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                               fillColor: Colors.white,
                               filled: true,
                               suffixIcon: empIdController.text.isNotEmpty
                                   ? IconButton(
+                                      tooltip: 'Clear',
                                       icon: const Icon(Icons.clear, size: 16),
                                       onPressed: () {
                                         empIdController.clear();
@@ -1045,7 +1050,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                         Text(
                                           'ALREADY HIRED IN DATABASE',
                                           style: GoogleFonts.outfit(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.bold,
                                             color: const Color(0xFF991B1B),
                                           ),
@@ -1054,12 +1059,12 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                         Text(
                                           'Already filled up in the name ${alreadyHiredStaff!.name} under the employee number '
                                           '${alreadyHiredStaff!.empNo.trim().isNotEmpty ? alreadyHiredStaff!.empNo.trim() : alreadyHiredStaff!.id}.',
-                                          style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF7F1D1D)),
+                                          style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF7F1D1D)),
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
                                           'Cannot add duplicate Employee ID.',
-                                          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: const Color(0xFFDC2626)),
+                                          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: const Color(0xFFDC2626)),
                                         ),
                                       ],
                                     ),
@@ -1089,7 +1094,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                       Text(
                                         'FOUND IN GOOGLE SHEETS (${matchedSheetStaff.length} match)',
                                         style: GoogleFonts.outfit(
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           fontWeight: FontWeight.bold,
                                           color: const Color(0xFF15803D),
                                         ),
@@ -1125,7 +1130,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                               child: Text(
                                                 'EMP #${sheetEmp.empNo} — ${sheetEmp.name}',
                                                 style: GoogleFonts.outfit(
-                                                  fontSize: 11.5,
+                                                  fontSize: 12.5,
                                                   fontWeight: FontWeight.w600,
                                                   color: const Color(0xFF14532D),
                                                 ),
@@ -1139,7 +1144,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                               ),
                                               child: Text(
                                                 isSelected ? 'Selected' : 'Auto-fill',
-                                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
+                                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white),
                                               ),
                                             ),
                                           ],
@@ -1160,7 +1165,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                 .contains('external support'))
                               Text(
                                 'Outside support has no thumb impression, so the attendance sheet is not checked.',
-                                style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF64748B)),
+                                style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF64748B)),
                               )
                             else
                               Container(
@@ -1181,7 +1186,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                         eco.allGoogleSheetEmployees.isEmpty
                                             ? 'Attendance sheet not loaded yet. Tap "Sync Sheets" to check this number.'
                                             : EcosystemProvider.newHireNotInSheetMessage,
-                                        style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF7F1D1D)),
+                                        style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF7F1D1D)),
                                       ),
                                     ),
                                   ],
@@ -1194,9 +1199,10 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                     const SizedBox(height: 12),
 
                     // Full Name
-                    Text('Staff Full Name:', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                    Text('Staff Full Name:', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                     const SizedBox(height: 4),
                     TextField(
+                      textInputAction: TextInputAction.next,
                       controller: nameController,
                       style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                       decoration: InputDecoration(
@@ -1214,7 +1220,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Gender:', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                              Text('Gender:', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                               const SizedBox(height: 4),
                               DropdownButtonFormField<String>(
                                 value: selectedGender,
@@ -1236,7 +1242,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Date of Birth:', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                              Text('Date of Birth:', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                               const SizedBox(height: 4),
                               TextField(
                                 controller: dobController,
@@ -1285,7 +1291,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           ),
                           child: Text(
                             'No departments are given to you yet. Ask the CEO to tick departments for you in Roles & Access.',
-                            style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFF7F1D1D)),
+                            style: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFF7F1D1D)),
                           ),
                         );
                       }
@@ -1304,7 +1310,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                   children: [
                                     Text(
                                       'Main department:',
-                                      style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                                      style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -1321,7 +1327,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                               value: d,
                                               child: Text(
                                                 d,
-                                                style: const TextStyle(fontSize: 12),
+                                                style: const TextStyle(fontSize: 13),
                                                 overflow: TextOverflow.ellipsis,
                                                 maxLines: 1,
                                               ),
@@ -1335,7 +1341,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                               Flexible(
                                                 child: Text(
                                                   '+ Create New Department...',
-                                                  style: TextStyle(color: AppColors.magentaPrimary, fontWeight: FontWeight.bold, fontSize: 11),
+                                                  style: TextStyle(color: AppColors.magentaPrimary, fontWeight: FontWeight.bold, fontSize: 12),
                                                   overflow: TextOverflow.ellipsis,
                                                 ),
                                               ),
@@ -1363,11 +1369,12 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Role Title:', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                                    Text('Role Title:', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                                     const SizedBox(height: 4),
                                     TextField(
+                                      textInputAction: TextInputAction.next,
                                       controller: roleController,
-                                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                                      style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                                       decoration: InputDecoration(
                                         hintText: 'e.g. Sales Executive',
                                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -1392,12 +1399,13 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           if (isCustomDept) ...[
                             const SizedBox(height: 8),
                             TextField(
+                              textInputAction: TextInputAction.next,
                               controller: customDeptController,
-                              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                              style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                               decoration: InputDecoration(
                                 labelText: 'New Department Name',
                                 hintText: 'e.g. Logistics, Retail Store, Manufacturing...',
-                                hintStyle: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                                hintStyle: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                               ),
@@ -1416,9 +1424,9 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('Also works in (optional):',
-                                      style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                                      style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                                   Text('Secondary departments. They also appear in these teams.',
-                                      style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted)),
+                                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted)),
                                   const SizedBox(height: 6),
                                   Wrap(
                                     spacing: 6,
@@ -1427,7 +1435,7 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                                       for (final d in others)
                                         FilterChip(
                                           key: ValueKey('hire_secondary_$d'),
-                                          label: Text(d, style: GoogleFonts.outfit(fontSize: 11.5)),
+                                          label: Text(d, style: GoogleFonts.outfit(fontSize: 12.5)),
                                           selected: secondaryDepts.contains(d),
                                           visualDensity: VisualDensity.compact,
                                           selectedColor: AppColors.magentaPrimary.withOpacity(0.14),
@@ -1458,11 +1466,12 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Official Email (Login ID):', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                              Text('Official Email (Login ID):', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                               const SizedBox(height: 4),
                               TextField(
+                                textInputAction: TextInputAction.next,
                                 controller: emailController,
-                                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                                style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                                 decoration: InputDecoration(
                                   hintText: 'user@mnj.com',
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -1477,12 +1486,13 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Phone Number:', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                              Text('Phone Number:', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                               const SizedBox(height: 4),
                               TextField(
+                                textInputAction: TextInputAction.next,
                                 controller: phoneController,
                                 keyboardType: TextInputType.phone,
-                                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                                style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                                 decoration: InputDecoration(
                                   hintText: '+91 98450 XXXXX',
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -1497,11 +1507,12 @@ class _HrStaffDirectoryScreenState extends State<HrStaffDirectoryScreen> {
                     const SizedBox(height: 12),
 
                     // Password
-                    Text('App Login Password:', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                    Text('App Login Password:', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                     const SizedBox(height: 4),
                     TextField(
+                      textInputAction: TextInputAction.next,
                       controller: passwordController,
-                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                      style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                       decoration: InputDecoration(
                         hintText: 'Enter password (min 6 characters)',
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -1822,15 +1833,16 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
           children: [
             const Text(
               'Notify all employees that their attendance for a specific date has been officially recorded or corrected by HR in Google Sheets.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
             ),
             const SizedBox(height: 14),
             const Text(
               'DATE / DATES UPDATED',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
             ),
             const SizedBox(height: 6),
             TextField(
+              textInputAction: TextInputAction.next,
               controller: controller,
               decoration: InputDecoration(
                 hintText: 'e.g. 14 Nov or 12 Nov, 13 Nov',
@@ -1906,7 +1918,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          Text(body, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+          Text(body, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
           if (trailing != null) ...[const SizedBox(height: 8), trailing],
         ],
       ),
@@ -1934,12 +1946,12 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                     child: Text(
                       '${emp.name} (EMP #${emp.empNo}) - ${emp.dept}',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textDark),
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.textDark),
                     ),
                   ),
                   TextButton(
                     onPressed: () => _confirmRelieve(context, eco, emp),
-                    child: const Text('Relieve', style: TextStyle(color: AppColors.ragRed, fontSize: 11.5)),
+                    child: const Text('Relieve', style: TextStyle(color: AppColors.ragRed, fontSize: 12.5)),
                   ),
                 ],
               ),
@@ -2095,7 +2107,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                             child: Text(
                               'Master Sheet',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: _activeViewTab == 0 ? AppColors.textDark : AppColors.textMuted,
                               ),
@@ -2133,7 +2145,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                             child: Text(
                               'Today\'s Shifts',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: _activeViewTab == 1 ? AppColors.textDark : AppColors.textMuted,
                               ),
@@ -2189,7 +2201,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                             Text(
                               '${allSheetRows.length} Workforce Rows • Live Synced',
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 color: AppColors.textMuted,
                               ),
                             ),
@@ -2206,7 +2218,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                         ),
                         onPressed: () => _showBroadcastUpdateDialog(context, eco),
                         icon: const Icon(Icons.send_rounded, size: 12, color: Colors.white),
-                        label: const Text('Broadcast', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        label: const Text('Broadcast', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -2235,10 +2247,11 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
+                      textInputAction: TextInputAction.next,
                       style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textDark),
                       decoration: InputDecoration(
                         hintText: 'Search staff by name or EMP NO...',
-                        hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11.5),
+                        hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12.5),
                         border: InputBorder.none,
                       ),
                       onChanged: (v) => setState(() => _searchQuery = v),
@@ -2259,7 +2272,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 alignment: Alignment.center,
-                child: Text('No employee sheet records match query.', style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted)),
+                child: Text('No employee sheet records match query.', style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted)),
               )
             else
               ...filteredSheetRows.map((r) {
@@ -2290,7 +2303,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                                     ),
                                     child: Text(
                                       'EMP #${r.empNo}',
-                                      style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                                      style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -2307,7 +2320,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                           ),
                           Text(
                             'S.No ${r.sNo}',
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -2352,7 +2365,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                                 alignment: Alignment.center,
                                 child: Text(
                                   '$day',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: tc),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: tc),
                                 ),
                               );
                             }),
@@ -2398,7 +2411,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                   child: Text(
                     isTuesday ? '$weekOffCount WEEK OFF' : '$activeDutyCount ON DUTY',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       color: isTuesday ? const Color(0xFF64748B) : const Color(0xFF10B981),
                     ),
@@ -2442,10 +2455,11 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
+                    textInputAction: TextInputAction.next,
                     style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textDark),
                     decoration: InputDecoration(
                       hintText: 'Search by staff name, ID or role...',
-                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11.5),
+                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12.5),
                       border: InputBorder.none,
                     ),
                     onChanged: (v) => setState(() => _searchQuery = v),
@@ -2466,7 +2480,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               alignment: Alignment.center,
-              child: Text('No attendance records found matching query.', style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted)),
+              child: Text('No attendance records found matching query.', style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted)),
             )
           else
             ...filteredSummaries.map((s) {
@@ -2510,7 +2524,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                               ),
                               Text(
                                 '${s.employeeId} • ${s.department}',
-                                style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -2526,7 +2540,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                           child: Text(
                             s.statusBadgeText,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: s.statusBadgeColor,
                             ),
@@ -2557,7 +2571,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                             children: [
                               Text(
                                 'View Biometric Punch Audit',
-                                style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
+                                style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
                               ),
                               const SizedBox(width: 3),
                               const Icon(Icons.arrow_forward_ios_rounded, size: 9, color: AppColors.magentaPrimary),
@@ -2586,7 +2600,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
       ),
       child: Text(
         '$label: $value',
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: text),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
       ),
     );
   }
@@ -2630,7 +2644,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                       child: Text(
                         'SELECT ATTENDANCE MONTH',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: AppColors.sandGold,
                           letterSpacing: 0.5,
@@ -2652,7 +2666,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                 child: Text(
                   eco.hrAttendanceSheet?.monthTitle ?? 'November 2026',
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: AppColors.magentaPrimary,
                   ),
@@ -2673,7 +2687,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                     label: Text(
                       m.$2,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
                         color: isSel ? Colors.white : AppColors.textDark,
                       ),
@@ -2726,7 +2740,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
               Text(
                 'FILTER BY EMPLOYEE',
                 style: GoogleFonts.outfit(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w800,
                   color: AppColors.sandGold,
                   letterSpacing: 0.5,
@@ -2747,7 +2761,7 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
                     label: Text(
                       opt.$2,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
                         color: isSel ? Colors.white : AppColors.textDark,
                       ),
@@ -2793,14 +2807,14 @@ class _HrAttendanceScreenState extends State<HrAttendanceScreen> {
               Expanded(
                 child: Text(
                   label,
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w600),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 2),
-          Text(value, style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+          Text(value, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: color)),
         ],
       ),
     );
@@ -2890,7 +2904,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
               children: [
                 Text(
                   'Select Staff Member to Audit:',
-                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                  style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                 ),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
@@ -2964,7 +2978,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                                 child: Text(
                                   isFemale ? 'FEMALE (SAREE/UNIFORM)' : 'MALE (FORMAL SUIT)',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color: isFemale ? const Color(0xFFBE185D) : const Color(0xFF1D4ED8),
                                   ),
@@ -2974,7 +2988,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text('Daily 50 Pts Scale • Score: $percentage% ($earnedPoints/50 Pts)',
-                              style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w600, color: isScoreGood ? const Color(0xFF059669) : const Color(0xFFD97706))),
+                              style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600, color: isScoreGood ? const Color(0xFF059669) : const Color(0xFFD97706))),
                         ],
                       ),
                     ),
@@ -2996,7 +3010,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       icon: const Icon(Icons.select_all, size: 14),
-                      label: const Text('Select All (50 Pts)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      label: const Text('Select All (50 Pts)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                       onPressed: () {
                         setState(() {
                           _employeeFollowedGrooming[selectedEmp.id] = checklist.toSet();
@@ -3016,7 +3030,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                           _employeeFollowedGrooming[selectedEmp.id] = {};
                         });
                       },
-                      child: const Text('Deselect All', style: TextStyle(fontSize: 11)),
+                      child: const Text('Deselect All', style: TextStyle(fontSize: 12)),
                     ),
                   ],
                 ),
@@ -3058,7 +3072,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                             child: Text(
                               item,
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: isChecked ? FontWeight.w600 : FontWeight.normal,
                                 color: isChecked ? const Color(0xFF065F46) : AppColors.textDark,
                               ),
@@ -3073,7 +3087,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                             child: Text(
                               '+10 Pts',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: isChecked ? const Color(0xFF059669) : const Color(0xFF64748B),
                               ),
@@ -3088,11 +3102,12 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
 
                 // Remarks Field
                 TextField(
+                  textInputAction: TextInputAction.next,
                   controller: _groomingRemarksCtrl,
-                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                  style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                   decoration: InputDecoration(
                     hintText: 'Optional audit remarks (e.g. Ironing neat, hair trimmed)',
-                    hintStyle: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                    hintStyle: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
@@ -3159,7 +3174,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(color: AppColors.magentaSubtle, borderRadius: BorderRadius.circular(6)),
-                      child: Text('${auditHistory.length} Audits', style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
+                      child: Text('${auditHistory.length} Audits', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
                     ),
                   ],
                 ),
@@ -3167,7 +3182,7 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                 if (auditHistory.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('No grooming audits recorded yet today.', style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted)),
+                    child: Text('No grooming audits recorded yet today.', style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted)),
                   )
                 else
                   ...auditHistory.map((audit) {
@@ -3191,8 +3206,8 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                             ),
                             child: Column(
                               children: [
-                                Text('${audit.percentage}%', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: isPass ? const Color(0xFF059669) : const Color(0xFFE11D48))),
-                                Text('${audit.pointsEarned}/${audit.maxPoints}', style: GoogleFonts.outfit(fontSize: 10, color: AppColors.textMuted)),
+                                Text('${audit.percentage}%', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: isPass ? const Color(0xFF059669) : const Color(0xFFE11D48))),
+                                Text('${audit.pointsEarned}/${audit.maxPoints}', style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted)),
                               ],
                             ),
                           ),
@@ -3201,13 +3216,13 @@ class _HrGroomingAuditScreenState extends State<HrGroomingAuditScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('${emp.name} • ${emp.dept}', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                                Text('${emp.name} • ${emp.dept}', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                                 const SizedBox(height: 2),
-                                Text(audit.reason, style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted)),
+                                Text(audit.reason, style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted)),
                               ],
                             ),
                           ),
-                          Text('Followed: ${audit.followedItems.length}/5', style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF059669), fontWeight: FontWeight.bold)),
+                          Text('Followed: ${audit.followedItems.length}/5', style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFF059669), fontWeight: FontWeight.bold)),
                         ],
                       ),
                     );

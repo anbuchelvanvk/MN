@@ -32,7 +32,7 @@ class AppThemes {
       bodyMedium: GoogleFonts.outfit(
         color: AppColors.textSecondary, fontSize: 13.5, height: 1.45),
       bodySmall: GoogleFonts.outfit(
-        color: AppColors.textMuted, fontSize: 12, height: 1.4),
+        color: AppColors.textMuted, fontSize: 13, height: 1.4),
       labelLarge: GoogleFonts.outfit(
         fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.2),
     );
@@ -241,7 +241,7 @@ class AppThemes {
         indicatorColor: AppColors.primarySoft,
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStatePropertyAll(
-          GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: ink),
+          GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: ink),
         ),
       ),
       badgeTheme: const BadgeThemeData(backgroundColor: AppColors.ragRed),

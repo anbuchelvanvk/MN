@@ -18,6 +18,10 @@ function doPost(e) {
     // A big file (a parcel's unboxing video): open a Drive upload for this one
     // file; the phone sends the video straight to it.
     if (req.action === 'session') return reply(openUpload(req));
+    // A file the phone uploaded (KONAR Book PDF, media draft): anyone with
+    // the link can view it, so the app can open it. Only files in the
+    // folder named in the request.
+    if (req.action === 'share') return reply(shareFile(req, folder));
     // Sent before (a retry): the same file.
     var name = String(req.name);
     var key = String(req.key || '');
@@ -65,6 +69,22 @@ function openUpload(req) {
   var url = h.Location || h.location;
   if (!url) return { ok: false, error: 'Drive said ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 150) };
   return { ok: true, uploadUrl: url };
+}
+
+function shareFile(req, folder) {
+  var file = DriveApp.getFileById(String(req.fileId));
+  // Only the uploader's own file: the server sends their tag ("media/65/"),
+  // which it also wrote into the file's description when the upload opened.
+  var owner = String(req.owner || '');
+  if (!owner || file.getDescription().indexOf(owner) !== 0) return { ok: false, error: 'not your upload' };
+  var parents = file.getParents();
+  while (parents.hasNext()) {
+    if (parents.next().getId() === folder.getId()) {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return { ok: true, id: file.getId(), url: file.getUrl() };
+    }
+  }
+  return { ok: false, error: 'not in this folder' };
 }
 
 function reply(o) {

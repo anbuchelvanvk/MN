@@ -105,7 +105,7 @@ class PillarHeroCard extends StatelessWidget {
                             Text(
                               eyebrow.toUpperCase(),
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 1.1,
                                 color: AppColors.heroAccent,
@@ -163,7 +163,7 @@ class PillarHeroCard extends StatelessWidget {
                                     stats[i].label,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFFFFE4EF)),
+                                    style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFFFFE4EF)),
                                   ),
                                 ],
                               ),

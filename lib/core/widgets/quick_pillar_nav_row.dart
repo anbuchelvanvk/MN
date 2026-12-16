@@ -166,7 +166,7 @@ class _PillarItem extends StatelessWidget {
                       child: Text(
                         title,
                         style: GoogleFonts.outfit(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: primaryColor,
                           letterSpacing: -0.2,
@@ -214,7 +214,7 @@ class _PillarItem extends StatelessWidget {
                       badgeCount > 99 ? '99+' : '$badgeCount',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         height: 1.1,
                       ),

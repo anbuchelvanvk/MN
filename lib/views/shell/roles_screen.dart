@@ -310,7 +310,7 @@ class _RoleCardState extends State<_RoleCard> {
                       child: Text('Daily tasks (${daily.length})',
                           style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textDark)),
                     ),
-                    Text('Open', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                    Text('Open', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.primary)),
                     const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
                   ],
                 ),
@@ -389,7 +389,7 @@ class _ActionChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label, style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+              Text(label, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
               if (enabled && icon != null) ...[
                 const SizedBox(width: 4),
                 Icon(icon, size: 14, color: color),

@@ -128,7 +128,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                           ),
                           child: Text(
                             '${eco.unreadTotalChatCount}',
-                            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -178,6 +178,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                   prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF94A3B8)),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
+                          tooltip: 'Clear',
                           icon: const Icon(Icons.clear, size: 18, color: Color(0xFF94A3B8)),
                           onPressed: () {
                             _searchController.clear();
@@ -212,7 +213,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                       child: Text(
                         'DIRECT CONVERSATIONS',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF94A3B8),
                           letterSpacing: 0.8,
@@ -323,7 +324,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                       if (last != null) ...[
                         const SizedBox(width: 6),
                         Text(_formatSnippetTime(last.timestamp),
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8))),
                       ],
                     ],
                   ),
@@ -336,7 +337,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                               ? last.text.split(String.fromCharCode(10)).first
                               : "Everyone's to-do report arrives here at 9:00 PM",
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: unread > 0 ? AppColors.textDark : const Color(0xFF64748B),
                             fontWeight: unread > 0 ? FontWeight.w600 : FontWeight.normal,
                           ),
@@ -353,7 +354,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text('$unread',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white)),
                         ),
                       ],
                     ],
@@ -440,7 +441,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                       if (lastMsg != null)
                         Text(
                           _formatSnippetTime(lastMsg.timestamp),
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                          style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
                         ),
                     ],
                   ),
@@ -453,7 +454,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                               ? '${lastMsg.senderName.split(" ").first}: ${lastMsg.text}'
                               : 'Universal team collaboration channel for all roles',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: unreadCount > 0 ? AppColors.textDark : const Color(0xFF64748B),
                             fontWeight: unreadCount > 0 ? FontWeight.w600 : FontWeight.normal,
                           ),
@@ -473,7 +474,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                           child: const Text(
                             '@',
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w900,
                               color: Color(0xFF059669),
                             ),
@@ -491,7 +492,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                           child: Text(
                             '$unreadCount',
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                             ),
@@ -563,7 +564,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
           child: Text(
             lastMsg != null ? lastMsg.text : 'Tap to start a direct chat',
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: 12.5,
               color: unreadCount > 0 ? AppColors.textDark : const Color(0xFF64748B),
               fontWeight: unreadCount > 0 ? FontWeight.w600 : FontWeight.normal,
             ),
@@ -579,7 +580,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
               Text(
                 _formatSnippetTime(lastMsg.timestamp),
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   color: unreadCount > 0 ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
                   fontWeight: unreadCount > 0 ? FontWeight.bold : FontWeight.normal,
                 ),
@@ -605,7 +606,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                     child: const Text(
                       '@',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFF059669),
                       ),
@@ -621,7 +622,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                     child: Text(
                       '$unreadCount',
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
@@ -675,7 +676,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                 const SizedBox(height: 2),
                 Text(
                   '${emp.straightCutRole} • ${emp.dept}',
-                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -695,7 +696,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
               );
             },
             icon: const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Colors.white),
-            label: const Text('Chat', style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold)),
+            label: const Text('Chat', style: TextStyle(fontSize: 12.5, color: Colors.white, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.magentaPrimary,
               elevation: 0,

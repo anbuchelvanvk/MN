@@ -344,7 +344,7 @@ class _PersonTodos extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Text(
         text.toUpperCase(),
-        style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: c),
+        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: c),
       ),
     ),
   );
@@ -398,7 +398,7 @@ class _PersonTodos extends StatelessWidget {
                       t.due.isEmpty ? '—' : t.due,
                     ].join(String.fromCharCode(10)),
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textSecondary,
                     ),
@@ -430,10 +430,10 @@ class _PersonTodos extends StatelessWidget {
                       if (employee.allDepts.length > 1)
                   Text(EcosystemProvider.deptOfTask(t, employee),
                       key: ValueKey('team_todo_dept_${t.id}'),
-                      style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF6D28D9))),
-                TaskDescription(t, fontSize: 11.5, maxLines: 2),
-                      CarryNote(t, fontSize: 10.5),
-                      MissNote(t, fontSize: 10.5),
+                      style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF6D28D9))),
+                TaskDescription(t, fontSize: 12.5, maxLines: 2),
+                      CarryNote(t, fontSize: 11.5),
+                      MissNote(t, fontSize: 11.5),
                       if (isDone && (t.proof?.content.trim() ?? '').isNotEmpty)
                         Text(
                           '📝 ${t.proof!.content.trim()}${t.proof!.timestamp.isEmpty ? '' : ' · ${t.proof!.timestamp}'}',

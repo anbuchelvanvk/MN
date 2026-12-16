@@ -168,7 +168,7 @@ class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
                         children: [
                           Text(i == 0 ? 'Today' : _w[d.weekday - 1],
                               style: GoogleFonts.outfit(
-                                  fontSize: 11, fontWeight: FontWeight.w600, color: on ? Colors.white70 : AppColors.textMuted)),
+                                  fontSize: 12, fontWeight: FontWeight.w600, color: on ? Colors.white70 : AppColors.textMuted)),
                           Text('${d.day}',
                               style: GoogleFonts.outfit(
                                   fontSize: 18, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.textDark)),
@@ -247,7 +247,7 @@ class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('${title.toUpperCase()} (${items.length})',
-                style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: c)),
+                style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: c)),
             const SizedBox(height: 6),
             if (items.isEmpty)
               Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('None', style: kitBody(12.5))),

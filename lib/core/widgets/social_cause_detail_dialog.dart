@@ -158,7 +158,7 @@ class SocialCauseDetailDialog extends StatelessWidget {
                                 Text(
                                   'Act of kindness',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
@@ -166,10 +166,11 @@ class SocialCauseDetailDialog extends StatelessWidget {
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Close',
                             icon: const Icon(Icons.close, color: AppColors.textDark, size: 20),
                             onPressed: () => Navigator.pop(context),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                           ),
                         ],
                       ),
@@ -217,7 +218,7 @@ class SocialCauseDetailDialog extends StatelessWidget {
                                     Text(
                                       employeeRole,
                                       style: GoogleFonts.outfit(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         color: AppColors.textSecondary,
                                       ),
                                     ),
@@ -235,7 +236,7 @@ class SocialCauseDetailDialog extends StatelessWidget {
                                   child: Text(
                                     '₹${amountSpent.toStringAsFixed(0)}',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 12,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.w800,
                                       color: const Color(0xFF047857),
                                     ),
@@ -350,7 +351,7 @@ class SocialCauseDetailDialog extends StatelessWidget {
                                                 ? '$totalLikes ${totalLikes == 1 ? 'Reaction' : 'Reactions'}'
                                                 : 'Like',
                                             style: GoogleFonts.outfit(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               fontWeight: FontWeight.w700,
                                               color: isLikedByMe ? const Color(0xFFDC2626) : const Color(0xFF475569),
                                             ),
@@ -394,7 +395,7 @@ class SocialCauseDetailDialog extends StatelessWidget {
                                                 ? 'Comments (${notif.commentsCount})'
                                                 : 'Comments',
                                             style: GoogleFonts.outfit(
-                                              fontSize: 12,
+                                              fontSize: 13,
                                               fontWeight: FontWeight.w700,
                                               color: const Color(0xFFBE185D),
                                             ),
@@ -466,7 +467,7 @@ class SocialCauseDetailDialog extends StatelessWidget {
                                         Text(
                                           'M N Naveenraaj (Managing Director & CEO) acknowledged this deed.',
                                           style: GoogleFonts.outfit(
-                                            fontSize: 11.5,
+                                            fontSize: 12.5,
                                             fontWeight: FontWeight.w600,
                                             color: const Color(0xFFB45309),
                                           ),

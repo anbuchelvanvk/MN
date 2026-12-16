@@ -1,3 +1,4 @@
+import 'undo_snack.dart';
 import '../../views/workflows/workflow_screens.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'carry_note.dart';
@@ -360,7 +361,7 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+              style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600, color: color),
             ),
           ),
         ],
@@ -379,8 +380,8 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
         ),
         title: const Text('Delete Personal To-Do?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark)),
         content: Text(
-          'Are you sure you want to remove "${task.title}" from your checklist?',
-          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+          'Remove "${task.title}" from your checklist? You can undo this for a few seconds.',
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
         ),
         actions: [
           TextButton(
@@ -394,14 +395,11 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () {
-              eco.deletePersonalTodo(task.id);
+              final removed = eco.deletePersonalTodo(task.id);
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Personal to-do deleted successfully.'),
-                  backgroundColor: AppColors.ragRed,
-                ),
-              );
+              if (removed) {
+                showUndoSnack(context, 'To-do removed', eco.restoreLastDeletedTodo);
+              }
             },
             child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.bold)),
           ),

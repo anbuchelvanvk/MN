@@ -212,7 +212,7 @@ class _MetricRow extends StatelessWidget {
                 m.lowerIsBetter
                     ? '${m.hasData ? konarNumber(m.actual, unit: m.unit) : '—'} (max ${konarNumber(m.target, unit: m.unit)})'
                     : '${konarNumber(m.actual, unit: m.unit)} / ${konarNumber(m.target, unit: m.unit)}',
-                style: GoogleFonts.outfit(fontSize: compact ? 12.5 : 13.5, fontWeight: FontWeight.w700, color: color),
+                style: GoogleFonts.outfit(fontSize: compact ? 13 : 14, fontWeight: FontWeight.w700, color: color),
               ),
             ],
           ),
@@ -286,6 +286,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
           Row(
             children: [
               IconButton(
+                tooltip: 'Previous',
                 key: const Key('targets_prev'),
                 onPressed: () => _go(-1),
                 icon: const Icon(Icons.chevron_left_rounded),
@@ -295,6 +296,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
                     textAlign: TextAlign.center, style: kitTitle(17)),
               ),
               IconButton(
+                tooltip: 'Next',
                 key: const Key('targets_next'),
                 onPressed: isThisMonth ? null : () => _go(1),
                 icon: const Icon(Icons.chevron_right_rounded),
@@ -316,7 +318,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
                 children: [
                   Text(e.key.toUpperCase(),
                       style: GoogleFonts.outfit(
-                          fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.primary)),
+                          fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.primary)),
                   const SizedBox(height: 8),
                   for (final m in e.value) _MetricRow(metric: m),
                 ],

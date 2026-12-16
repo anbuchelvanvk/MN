@@ -82,7 +82,7 @@ class _HrBroadcastSectionState extends State<HrBroadcastSection> {
                           SizedBox(height: 1),
                           Text(
                             'Pushes an instant alert to every employee account & mobile notification bar',
-                            style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
@@ -131,7 +131,7 @@ class _HrBroadcastSectionState extends State<HrBroadcastSection> {
                             "Nudge Pending Tasks",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                         ),
                       ],
@@ -164,12 +164,12 @@ class _HrBroadcastSectionState extends State<HrBroadcastSection> {
 
           TextField(
             controller: _titleCtrl,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF0F172A)),
+            style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
             decoration: InputDecoration(
               labelText: 'Broadcast Title (Required)',
-              labelStyle: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              labelStyle: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               hintText: 'e.g. Townhall Announcement, Counter Meeting, Purity Audit...',
-              hintStyle: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+              hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
               filled: true,
               fillColor: const Color(0xFFF8FAFC),
               border: OutlineInputBorder(
@@ -191,12 +191,12 @@ class _HrBroadcastSectionState extends State<HrBroadcastSection> {
           TextField(
             controller: _contentCtrl,
             maxLines: 2,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF0F172A)),
+            style: const TextStyle(fontSize: 13, color: Color(0xFF0F172A)),
             decoration: InputDecoration(
               labelText: 'Message Content (Optional)',
-              labelStyle: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              labelStyle: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               hintText: 'Enter details to display in notification...',
-              hintStyle: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+              hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
               filled: true,
               fillColor: const Color(0xFFF8FAFC),
               border: OutlineInputBorder(
@@ -221,7 +221,7 @@ class _HrBroadcastSectionState extends State<HrBroadcastSection> {
               icon: const Icon(Icons.send, size: 15, color: Colors.white),
               label: const Text(
                 'Send Notification to All Mobiles',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.magentaPrimary,
@@ -310,7 +310,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                     const SizedBox(height: 2),
                     const Text(
                       'Review staff good deeds. Approved causes automatically notify all employees with deed & amount!',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -340,7 +340,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
               ),
               child: Text(
                 '${pendingCauses.length}',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFD97706)),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFFD97706)),
               ),
             ),
           ],
@@ -358,7 +358,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
             alignment: Alignment.center,
             child: const Text(
               'No pending social service submissions awaiting review.',
-              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
           )
         else
@@ -413,7 +413,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 '${c.employeeName} (${c.employeeRole})',
-                                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                                style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -426,7 +426,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                               ),
                               child: Text(
                                 '₹${c.amountSpent.toStringAsFixed(0)}',
-                                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF059669)),
+                                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF059669)),
                               ),
                             ),
                           ],
@@ -434,7 +434,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           '${c.causeType}: ${c.title}',
-                          style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
+                          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textSecondary),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -444,7 +444,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 'Approved & broadcasted by ${c.approvedByName ?? "Management"}',
-                                style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF059669), fontWeight: FontWeight.w500),
+                                style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF059669), fontWeight: FontWeight.w500),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -488,7 +488,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                     const SizedBox(height: 1),
                     Text(
                       cause.employeeRole,
-                      style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                      style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -504,7 +504,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                 ),
                 child: Text(
                   '₹${cause.amountSpent.toStringAsFixed(0)} Spent',
-                  style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
+                  style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
                 ),
               ),
             ],
@@ -519,19 +519,19 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
             ),
             child: Text(
               cause.causeType,
-              style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFFD97706)),
+              style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFFD97706)),
             ),
           ),
           const SizedBox(height: 4),
           Text(
             cause.title,
-            style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
           ),
           if (cause.description.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
               cause.description,
-              style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
             ),
           ],
           if (cause.imageUrl != null && cause.imageUrl!.isNotEmpty) ...[
@@ -566,7 +566,7 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                         children: [
                           Icon(Icons.fullscreen, size: 14, color: Colors.white),
                           SizedBox(width: 4),
-                          Text('Preview Proof Photo', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          Text('Preview Proof Photo', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -594,13 +594,13 @@ class HrSocialCauseApprovalSection extends StatelessWidget {
                     const SnackBar(content: Text('Cause rejected.')),
                   );
                 },
-                child: const Text('Reject', style: TextStyle(fontSize: 11, color: Color(0xFFEF4444))),
+                child: const Text('Reject', style: TextStyle(fontSize: 12, color: Color(0xFFEF4444))),
               ),
               ElevatedButton.icon(
                 icon: const Icon(Icons.check_circle_outline, size: 14, color: Colors.white),
                 label: const Text(
                   'Approve & Broadcast to All',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF10B981),

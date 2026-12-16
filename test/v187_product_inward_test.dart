@@ -44,7 +44,7 @@ Future<EcosystemProvider> setup() async {
 void as(EcosystemProvider eco, String id) => eco.setActiveEmpId(id);
 
 List<String> titlesFor(EcosystemProvider eco, String empId) =>
-    [for (final n in eco.companyNotifications) if (n.targetEmpIds?.contains(empId) ?? false) n.title];
+    [for (final n in eco.companyNotifications) if (n.targetEmpIds.contains(empId)) n.title];
 
 /// Arrived (recorded by the CEO), docket saved, unboxed on video.
 String unboxed(EcosystemProvider eco) {

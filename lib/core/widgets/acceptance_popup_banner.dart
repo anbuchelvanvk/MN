@@ -162,7 +162,7 @@ class _AcceptancePopupBannerState extends State<AcceptancePopupBanner>
                                     Text(
                                       categoryTitle,
                                       style: GoogleFonts.outfit(
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.w800,
                                         color: const Color(0xFF34D399),
                                         letterSpacing: 0.6,
@@ -175,7 +175,7 @@ class _AcceptancePopupBannerState extends State<AcceptancePopupBanner>
                               Text(
                                 '• Just now',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   color: const Color(0xFF94A3B8),
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -256,7 +256,7 @@ class _AcceptancePopupBannerState extends State<AcceptancePopupBanner>
                                     Text(
                                       '${popup.durationOrDays} • ${popup.reason}',
                                       style: GoogleFonts.outfit(
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.w500,
                                         color: const Color(0xFFCBD5E1),
                                         height: 1.3,
@@ -279,7 +279,7 @@ class _AcceptancePopupBannerState extends State<AcceptancePopupBanner>
                                           child: Text(
                                             popup.approvedBy,
                                             style: GoogleFonts.outfit(
-                                              fontSize: 11.5,
+                                              fontSize: 12.5,
                                               fontWeight: FontWeight.bold,
                                               color: const Color(0xFF34D399),
                                             ),
@@ -310,7 +310,7 @@ class _AcceptancePopupBannerState extends State<AcceptancePopupBanner>
                                 child: Text(
                                   'Notified to: HR • CEO • Team Lead',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: const Color(0xFFFBBF24),
                                     letterSpacing: 0.2,
@@ -405,14 +405,14 @@ class AcceptanceNotificationDetailModal extends StatelessWidget {
                       Text(
                         'Official Executive Endorsement',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppColors.textMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: 'Close', 
                   icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -450,7 +450,7 @@ class AcceptanceNotificationDetailModal extends StatelessWidget {
                   Text(
                     'OFFICIAL POP-UP NOTIFICATION RECIPIENTS',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                       color: AppColors.sandGold,
                       letterSpacing: 0.5,
@@ -495,7 +495,7 @@ class AcceptanceNotificationDetailModal extends StatelessWidget {
           child: Text(
             label,
             style: GoogleFonts.outfit(
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: const Color(0xFF64748B),
             ),
@@ -506,7 +506,7 @@ class AcceptanceNotificationDetailModal extends StatelessWidget {
           child: Text(
             value,
             style: GoogleFonts.outfit(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
               color: textColor ?? AppColors.textDark,
             ),
@@ -527,7 +527,7 @@ class AcceptanceNotificationDetailModal extends StatelessWidget {
             child: Text(
               label,
               style: GoogleFonts.outfit(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFF334155),
               ),
@@ -542,7 +542,7 @@ class AcceptanceNotificationDetailModal extends StatelessWidget {
             child: const Text(
               'NOTIFIED',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF059669),
               ),

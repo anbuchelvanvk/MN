@@ -235,7 +235,7 @@ class BirthdayCelebrationDialog extends StatelessWidget {
                                 : 'May your shared journey be blessed with everlasting love, happiness, peace, and mutual prosperity throughout the years ahead! 💐',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.outfit(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: const Color(0xFF78350F),
                               height: 1.45,
                               fontWeight: FontWeight.w500,
@@ -247,7 +247,7 @@ class BirthdayCelebrationDialog extends StatelessWidget {
                           'Warmest wishes from the entire MN Jewel Park Executive Board & Workforce.',
                           textAlign: TextAlign.center,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: const Color(0xFF64748B),
                             fontStyle: FontStyle.italic,
                           ),

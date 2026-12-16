@@ -94,16 +94,17 @@ class PrescriptionViewerDialog extends StatelessWidget {
                       ),
                       Text(
                         '${leave.empName} • ${leave.empRole} (${leave.days} Days)',
-                        style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                        style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close, color: AppColors.sandLight, size: 20),
                   onPressed: () => Navigator.of(context).pop(),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 ),
               ],
             ),
@@ -129,7 +130,7 @@ class PrescriptionViewerDialog extends StatelessWidget {
                       Text(
                         'Reason for Leave:',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                           color: AppColors.sandLight,
                         ),
@@ -143,7 +144,7 @@ class PrescriptionViewerDialog extends StatelessWidget {
                         ),
                         child: Text(
                           '${leave.days} Days • ${leave.dateFormatted}',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.ragRed),
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.ragRed),
                         ),
                       ),
                     ],
@@ -151,13 +152,13 @@ class PrescriptionViewerDialog extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     leave.reason,
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textDark),
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.textDark),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Status: ${leave.status}',
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: leave.status == 'Approved'
                           ? AppColors.ragGreen
@@ -175,7 +176,7 @@ class PrescriptionViewerDialog extends StatelessWidget {
             Text(
               'Doctor Prescription (Pinch to Zoom):',
               style: GoogleFonts.outfit(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textMuted,
               ),
@@ -202,7 +203,7 @@ class PrescriptionViewerDialog extends StatelessWidget {
                             errorBuilder: (_, __, ___) => const Center(
                               child: Text(
                                 'Unable to display prescription image.',
-                                style: TextStyle(color: AppColors.ragRed, fontSize: 11),
+                                style: TextStyle(color: AppColors.ragRed, fontSize: 12),
                               ),
                             ),
                           ),
@@ -211,7 +212,7 @@ class PrescriptionViewerDialog extends StatelessWidget {
                     : const Center(
                         child: Text(
                           'No prescription attached.',
-                          style: TextStyle(color: AppColors.ragRed, fontSize: 11),
+                          style: TextStyle(color: AppColors.ragRed, fontSize: 12),
                         ),
                       ),
               ),
@@ -242,7 +243,7 @@ class PrescriptionViewerDialog extends StatelessWidget {
                         );
                       },
                       icon: const Icon(Icons.close, size: 14),
-                      label: const Text('Reject', style: TextStyle(fontSize: 12)),
+                      label: const Text('Reject', style: TextStyle(fontSize: 13)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -276,7 +277,7 @@ class PrescriptionViewerDialog extends StatelessWidget {
                       icon: Icon(isCeo ? Icons.check_circle : Icons.verified_user, size: 14),
                       label: Text(
                         isCeo ? 'Accept Medical Leave' : 'Grant / Forward to CEO',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                     ),
                   ),

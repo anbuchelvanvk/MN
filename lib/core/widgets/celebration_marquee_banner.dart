@@ -158,7 +158,7 @@ class _ActiveCelebrationMarqueeState extends State<_ActiveCelebrationMarquee> {
                       isSelf ? 'Celebrate' : 'Wish',
                       style: const TextStyle(
                         color: Color(0xFFFEF08A),
-                        fontSize: 11.0,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
                     ),

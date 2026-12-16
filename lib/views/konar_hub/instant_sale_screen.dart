@@ -37,6 +37,7 @@ Future<void> fixSaleVa(BuildContext context, KonarStore k, InstantSale s) async 
             ),
             const SizedBox(height: 12),
             TextField(
+              textInputAction: TextInputAction.next,
               key: const Key('fix_va_tag'),
               controller: tag,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -49,6 +50,7 @@ Future<void> fixSaleVa(BuildContext context, KonarStore k, InstantSale s) async 
             ),
             const SizedBox(height: 8),
             TextField(
+              textInputAction: TextInputAction.next,
               key: const Key('fix_va_bill'),
               controller: bill,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -537,6 +539,7 @@ class _BillPickerState extends State<_BillPicker> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
             child: TextField(
+              textInputAction: TextInputAction.next,
               key: const Key('sale_bill_search'),
               decoration: const InputDecoration(
                 hintText: 'Search bill no, product or name',
@@ -1013,6 +1016,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
             ),
             const SizedBox(height: 6),
             TextField(
+              textInputAction: TextInputAction.next,
               key: Key(_k(i, 'sale_product')),
               controller: l.product,
               decoration: _box('Or type it, e.g. Gold Stud (2)'),
@@ -1040,6 +1044,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
               const SizedBox(height: 8),
               if (l.weightMode == 'grams')
                 TextField(
+                  textInputAction: TextInputAction.next,
                   key: Key(_k(i, 'sale_grams')),
                   controller: l.grams,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1051,6 +1056,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                   children: [
                     Expanded(
                       child: TextField(
+                        textInputAction: TextInputAction.next,
                         key: Key(_k(i, 'sale_grams_each')),
                         controller: l.gramsEach,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1061,6 +1067,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
+                        textInputAction: TextInputAction.next,
                         key: Key(_k(i, 'sale_qty')),
                         controller: l.qty,
                         keyboardType: TextInputType.number,
@@ -1093,6 +1100,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
       _q(
         'Sale value of this product (with GST)',
         TextField(
+          textInputAction: TextInputAction.next,
           key: Key(_k(i, 'sale_value')),
           controller: l.value,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1104,6 +1112,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         _q(
           'Actual VA for the product (on the tag, %)',
           TextField(
+            textInputAction: TextInputAction.next,
             key: Key(_k(i, 'sale_actual_va')),
             controller: l.actualVa,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1115,6 +1124,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         _q(
           'Full price before any discount (₹, with GST)',
           TextField(
+            textInputAction: TextInputAction.next,
             key: Key(_k(i, 'sale_full_price')),
             controller: l.fixedPrice,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1126,6 +1136,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         _q(
           'Fixed price of the product (₹, with GST)',
           TextField(
+            textInputAction: TextInputAction.next,
             key: Key(_k(i, 'sale_fixed_price')),
             controller: l.fixedPrice,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1147,6 +1158,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         _q(
           l.metal == 'Gold' ? 'VA on the bill (%)' : 'MC on the bill (Rs per gram)',
           TextField(
+            textInputAction: TextInputAction.next,
             key: Key(_k(i, 'sale_making')),
             controller: l.making,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1305,7 +1317,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                 Expanded(
                   child: _q(
                     'Bill No',
-                    TextField(key: const Key('sale_bill'), controller: _bill, decoration: _box('e.g. 1935')),
+                    TextField(textInputAction: TextInputAction.next, key: const Key('sale_bill'), controller: _bill, decoration: _box('e.g. 1935')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1348,6 +1360,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                         children: [
                           Expanded(
                             child: TextField(
+                              textInputAction: TextInputAction.next,
                               key: const Key('sale_scheme_name'),
                               controller: _schemeName,
                               decoration: _box('Scheme, e.g. 11 Scheme'),
@@ -1356,6 +1369,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
+                              textInputAction: TextInputAction.next,
                               key: const Key('sale_scheme_value'),
                               controller: _schemeValue,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1665,7 +1679,7 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
               Expanded(
                 child: _q(
                   'Bill / receipt No',
-                  TextField(key: const Key('scheme_bill'), controller: _bill, decoration: _box('e.g. OGE - 179')),
+                  TextField(textInputAction: TextInputAction.next, key: const Key('scheme_bill'), controller: _bill, decoration: _box('e.g. OGE - 179')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1698,6 +1712,7 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
           _q(
             _deposit ? 'Gold deposited (grams)' : 'Scheme amount',
             TextField(
+              textInputAction: TextInputAction.next,
               key: const Key('scheme_value'),
               controller: _value,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1709,6 +1724,7 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
             _q(
               'Value of the deposit (₹)',
               TextField(
+                textInputAction: TextInputAction.next,
                 key: const Key('scheme_deposit_value'),
                 controller: _depositValue,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),

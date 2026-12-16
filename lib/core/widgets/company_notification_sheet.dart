@@ -137,7 +137,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                                   child: Text(
                                     '$unreadCount New',
                                     style: const TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: Colors.white,
                                     ),
@@ -149,16 +149,17 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           const SizedBox(height: 2),
                           const Text(
                             'Birthdays, Special Days & Management Notices',
-                            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close_rounded, size: 22, color: Color(0xFF64748B)),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -183,7 +184,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                         icon: const Icon(Icons.done_all_rounded, size: 15, color: AppColors.magentaPrimary),
                         label: const Text(
                           'Mark as Read',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary),
                         ),
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -209,7 +210,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                         icon: const Icon(Icons.delete_sweep_outlined, size: 16, color: Color(0xFF64748B)),
                         label: const Text(
                           'Clear all read alerts',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF475569)),
                           overflow: TextOverflow.ellipsis,
                         ),
                         style: OutlinedButton.styleFrom(
@@ -274,7 +275,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                         child: Text(
                           '${eco.overdueOnlineOrders.length} Online Order(s) overdue SLA. Tap to resolve.',
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: AppColors.textDark,
                           ),
@@ -305,7 +306,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                         SizedBox(height: 4),
                         Text(
                           'You are all caught up on MN Jewel Park announcements!',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -346,7 +347,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
             Text(
               label,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected ? Colors.white : AppColors.sandLight,
               ),
@@ -424,14 +425,14 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                             notif.categoryLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: notif.color),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: notif.color),
                           ),
                         ),
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(timeStr, style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8))),
+                          Text(timeStr, style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8))),
                           const SizedBox(width: 8),
                           if (!isRead)
                             Container(
@@ -465,7 +466,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           .replaceAll('Senthil Nathan', 'M N Naveenraaj')
                           .replaceAll('Senthil', 'M N Naveenraaj')
                           .replaceAll('CEO & Founder', 'Managing Director & CEO'),
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569), height: 1.35),
+                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569), height: 1.35),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -478,7 +479,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                       Expanded(
                         child: Text(
                           'From: ${notif.senderName.toLowerCase().contains("senthil") || notif.senderName.toLowerCase().contains("executive ceo") ? "M N Naveenraaj" : notif.senderName} (${notif.senderRole.toLowerCase().contains("founder") || notif.senderName.toLowerCase().contains("senthil") ? "Managing Director & CEO" : notif.senderRole})',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -527,7 +528,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                               Text(
                                 '${notif.likesCount}',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.bold,
                                   color: notif.isLikedBy(eco.activeEmpId)
                                       ? const Color(0xFFEF4444)
@@ -571,7 +572,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                               Text(
                                 notif.commentsCount > 0 ? '${notif.commentsCount}' : 'Comment',
                                 style: TextStyle(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.bold,
                                   color: notif.commentsCount > 0 ? const Color(0xFFBE185D) : const Color(0xFF64748B),
                                 ),
@@ -595,7 +596,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                               SizedBox(width: 3),
                               Text(
                                 'CEO Reacted!',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF92400E)),
                               ),
                             ],
                           ),
@@ -604,7 +605,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           notif.actionTag?.startsWith('CAUSE-') == true)
                         const Text(
                           'Tap to view deed',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.sandGold, fontWeight: FontWeight.w600),
+                          style: TextStyle(fontSize: 12.5, color: AppColors.sandGold, fontWeight: FontWeight.w600),
                         ),
                     ],
                   ),
@@ -640,7 +641,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.magentaPrimary,
                                   ),
@@ -714,15 +715,16 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                           const SizedBox(width: 5),
                           Text(
                             notif.categoryLabel,
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: notif.color),
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: notif.color),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -743,7 +745,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                     const SizedBox(width: 4),
                     Text(
                       formattedDate,
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+                      style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -780,7 +782,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                     Expanded(
                       child: Text(
                         'From: ${notif.senderName.toLowerCase().contains("senthil") || notif.senderName.toLowerCase().contains("executive ceo") ? "M N Naveenraaj" : notif.senderName} (${notif.senderRole.toLowerCase().contains("founder") || notif.senderName.toLowerCase().contains("senthil") ? "Managing Director & CEO" : notif.senderRole})',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B), fontWeight: FontWeight.w500),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -811,7 +813,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                         icon: Icon(link.icon, size: 15, color: Colors.white),
                         label: Text(
                           link.label,
-                          style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.magentaPrimary,
@@ -828,7 +830,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                       icon: const Icon(Icons.mode_comment_outlined, size: 14, color: Color(0xFFBE185D)),
                       label: Text(
                         notif.commentsCount > 0 ? 'Comments (${notif.commentsCount})' : 'Comments',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFFBE185D), fontWeight: FontWeight.bold),
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFFBE185D), fontWeight: FontWeight.bold),
                       ),
                       style: OutlinedButton.styleFrom(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -846,7 +848,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                       ),
                       child: const Text(
                         'Close',
-                        style: TextStyle(color: Color(0xFF475569), fontSize: 12, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: Color(0xFF475569), fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],

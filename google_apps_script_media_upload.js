@@ -27,7 +27,11 @@
  * ==============================================================================
  */
 
-const SECRET_TOKEN = "MN_JEWEL_PARK_INTERNAL_KEY_2026";
+// RETIRED (v1.5.41): the app no longer calls this web app. Its old secret
+// was public (it shipped inside the app), so this script must be
+// undeployed in Apps Script. KONAR Books and media drafts now go through
+// driveUploadSession (functions/drive_uploads.js + tools/drive_upload.gs).
+const SECRET_TOKEN = "__RETIRED__";
 const DEFAULT_MEDIA_FOLDER_ID = "1zfY6b6xuI8GOT1cfUOw3DpXa2u81-BX2";
 
 /**

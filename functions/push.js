@@ -100,6 +100,19 @@ async function send(tokenMap, { title, body, channel, data, collapseKey }) {
   return { sent, removed: dead.length };
 }
 
+const LEADER_ROLES = new Set(['ceo', 'hr', 'team_lead', 'dept_head']);
+const GREETING_TYPES = new Set(['birthday', 'anniversary']);
+
+async function mayRingEveryone(n) {
+  if (GREETING_TYPES.has(String(n.type || '').toLowerCase())) return true;
+  const empId = String(n.senderEmpId || '').trim();
+  if (!empId) return false;
+  const snap = await db.collection('users').where('empId', '==', empId).limit(1).get();
+  if (snap.empty) return false;
+  const u = snap.docs[0].data();
+  return LEADER_ROLES.has(String(u.roleType || '').toLowerCase()) || String(u.roleCode || '').toUpperCase() === 'OTM';
+}
+
 exports.pushOnNotice = onDocumentCreated({ document: 'company_notifications/{id}', region: 'asia-south1' }, async (event) => {
   const n = event.data && event.data.data();
   if (!n) return;
@@ -109,6 +122,14 @@ exports.pushOnNotice = onDocumentCreated({ document: 'company_notifications/{id}
   const targets = Array.isArray(n.targetEmpIds) && n.targetEmpIds.length
     ? n.targetEmpIds
     : (n.targetEmpId ? [n.targetEmpId] : null);
+  // A notice for everyone rings every phone only when a lead, HR, the CEO
+  // or the OTM sent it, or it is a birthday / anniversary greeting (which
+  // any phone posts automatically). Anyone else's stays in the app's
+  // notice list without a push, so nobody can ring the whole company.
+  if (targets === null && !(await mayRingEveryone(n))) {
+    console.log('Notice', event.params.id, 'for everyone from', n.senderEmpId || '?', 'saved without a push');
+    return;
+  }
   const tokens = await tokensFor(targets, n.senderEmpId);
   return send(tokens, {
     title,

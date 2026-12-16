@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_update_notice.dart';
 import '../../core/widgets/birthday_celebration_dialog.dart';
 import '../../core/widgets/daily_pending_actions_dialog.dart';
 import '../../providers/ecosystem_provider.dart';
@@ -83,6 +84,8 @@ class _MainShellState extends State<MainShell> {
       await BirthdayCelebrationDialog.showIfNeeded(context);
       if (!mounted) return;
       await DailyPendingActionsDialog.showIfNeeded(context);
+      if (!mounted) return;
+      await WhatsNewSheet.showIfNeeded(context);
     });
   }
 
@@ -105,14 +108,18 @@ class _MainShellState extends State<MainShell> {
       },
       child: Scaffold(
         backgroundColor: AppColors.canvas,
-        body: IndexedStack(
-          index: _index,
-          children: [
-            for (int i = 0; i < tabs.length; i++)
-              _visited.contains(i)
-                  ? KeyedSubtree(key: ValueKey('shell_tab_$i'), child: tabs[i].builder(context))
-                  : const SizedBox.shrink(),
-          ],
+        // The update bar (only when a newer version is out) sits above the
+        // screens and takes the status-bar space from them.
+        body: AppUpdateBanner(
+          child: IndexedStack(
+            index: _index,
+            children: [
+              for (int i = 0; i < tabs.length; i++)
+                _visited.contains(i)
+                    ? KeyedSubtree(key: ValueKey('shell_tab_$i'), child: tabs[i].builder(context))
+                    : const SizedBox.shrink(),
+            ],
+          ),
         ),
         bottomNavigationBar: _ShellNavBar(
           tabs: tabs,
@@ -234,7 +241,7 @@ class _NavItem extends StatelessWidget {
                         child: Text(
                           badge > 99 ? '99+' : '$badge',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 9.5, color: Colors.white, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontSize: 10.5, color: Colors.white, fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -247,7 +254,7 @@ class _NavItem extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: selected ? Colors.white : const Color(0xFFFFD6E5),
               ),

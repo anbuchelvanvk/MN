@@ -7,11 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mn_family_app/models/employee_model.dart';
 import 'package:mn_family_app/models/purchase_models.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
-import 'package:mn_family_app/providers/purchase_store.dart';
 import 'package:mn_family_app/views/ceo/ceo_teams_screen.dart';
-import 'package:mn_family_app/views/konar_hub/instant_sale_widgets.dart';
-import 'package:mn_family_app/views/purchase/inward_screens.dart';
-import 'package:mn_family_app/views/purchase/purchase_hub_screen.dart';
 
 final px = Uint8List.fromList(List.filled(64, 7));
 

@@ -396,7 +396,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               const SizedBox(height: 6),
               const Text(
                 'Send photos, capture a picture, or attach PDF documents.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
               ),
               const SizedBox(height: 20),
               Row(
@@ -474,7 +474,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           Text(
             label,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: Color(0xFF334155),
             ),
@@ -638,7 +638,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: isMe ? Colors.white : const Color(0xFF1E293B),
                       ),
@@ -647,7 +647,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     Text(
                       'PDF Document • Tap to view/save',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: isMe ? Colors.white70 : const Color(0xFF64748B),
                       ),
                     ),
@@ -696,7 +696,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       SizedBox(width: 3),
                       Text(
                         'View & Save',
-                        style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -949,7 +949,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     child: const Icon(Icons.visibility_rounded, color: Color(0xFF2563EB)),
                   ),
                   title: const Text('View / Print Document', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                  subtitle: const Text('Preview and print with device PDF viewer', style: TextStyle(fontSize: 11)),
+                  subtitle: const Text('Preview and print with device PDF viewer', style: TextStyle(fontSize: 12)),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await Printing.layoutPdf(onLayout: (_) async => nonNullBytes, name: fileName);
@@ -965,7 +965,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     child: const Icon(Icons.file_download_rounded, color: Color(0xFF16A34A)),
                   ),
                   title: const Text('Save to Downloads', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                  subtitle: const Text('Save document directly to phone storage', style: TextStyle(fontSize: 11)),
+                  subtitle: const Text('Save document directly to phone storage', style: TextStyle(fontSize: 12)),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await _savePdfLocally(context, nonNullBytes, fileName);
@@ -981,7 +981,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     child: const Icon(Icons.share_rounded, color: AppColors.magentaPrimary),
                   ),
                   title: const Text('Share Document', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-                  subtitle: const Text('Send document via WhatsApp, Mail, etc.', style: TextStyle(fontSize: 11)),
+                  subtitle: const Text('Send document via WhatsApp, Mail, etc.', style: TextStyle(fontSize: 12)),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final tempDir = await getTemporaryDirectory();
@@ -1090,12 +1090,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           ),
                           Text(
                             '${employees.length} Group Recipients & Collaborators',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
                     ),
-                    IconButton(
+                    IconButton(tooltip: 'Close', 
                       icon: const Icon(Icons.close, size: 20, color: Color(0xFF94A3B8)),
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -1149,7 +1149,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                       const SizedBox(width: 4),
                                       const Text(
                                         '(You)',
-                                        style: TextStyle(fontSize: 11.5, color: AppColors.magentaPrimary, fontWeight: FontWeight.bold),
+                                        style: TextStyle(fontSize: 12.5, color: AppColors.magentaPrimary, fontWeight: FontWeight.bold),
                                       ),
                                     ],
                                   ],
@@ -1157,7 +1157,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   '${emp.straightCutRole} • ${emp.dept}',
-                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -1193,7 +1193,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                   children: const [
                                     Icon(Icons.chat_bubble_outline_rounded, size: 12, color: Color(0xFF475569)),
                                     SizedBox(width: 4),
-                                    Text('Direct', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                                    Text('Direct', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
                                   ],
                                 ),
                               ),
@@ -1295,12 +1295,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Department: ${emp.dept}', style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                    Text('Department: ${emp.dept}', style: const TextStyle(fontSize: 13, color: Color(0xFF475569))),
                     const SizedBox(height: 4),
-                    Text('Staff ID: ${emp.id}', style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                    Text('Staff ID: ${emp.id}', style: const TextStyle(fontSize: 13, color: Color(0xFF475569))),
                     if (emp.email.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text('Email: ${emp.email}', style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                      Text('Email: ${emp.email}', style: const TextStyle(fontSize: 13, color: Color(0xFF475569))),
                     ],
                   ],
                 ),
@@ -1356,7 +1356,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   Text(
                     'Mention Colleague',
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.magentaPrimary,
                     ),
@@ -1544,7 +1544,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         child: Text(
                           'Pinned • ${pinnedMsg.senderName}',
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF0F172A),
                           ),
@@ -1563,7 +1563,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           child: Text(
                             remainingText,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: Color(0xFF64748B),
                               fontWeight: FontWeight.w600,
                             ),
@@ -1575,7 +1575,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   const SizedBox(height: 2),
                   Text(
                     pinnedMsg.text,
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1618,7 +1618,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               child: Text(
                 '${e.key} ${e.value}',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: isMe ? Colors.white : AppColors.textDark,
                 ),
@@ -1716,7 +1716,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       Text(
                         msg.senderName,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: AppColors.magentaPrimary,
                         ),
@@ -1726,7 +1726,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         msg.text,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF334155)),
                       ),
                     ],
                   ),
@@ -1777,7 +1777,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     isPinned
                         ? 'Remove this message from the pinned banner'
                         : 'Keep this message easily accessible at the top',
-                    style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
@@ -1899,7 +1899,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 const SizedBox(height: 6),
                 const Text(
                   'Choose how long this pinned message will stay at the top of the chat:',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 14),
                 _buildPinOptionTile(
@@ -1994,7 +1994,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         ),
         subtitle: Text(
           subtitle,
-          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
         ),
         trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: Color(0xFF94A3B8)),
       )),
@@ -2056,7 +2056,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         systemOverlayStyle: SystemUiOverlayStyle.light,
         iconTheme: const IconThemeData(color: Colors.white),
         flexibleSpace: const DecoratedBox(decoration: BoxDecoration(gradient: AppColors.heroGradient)),
-        leading: IconButton(
+        leading: IconButton(tooltip: 'Back', 
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () {
             if (Navigator.of(context).canPop()) {
@@ -2139,7 +2139,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           child: Text(
                             roleAcronym,
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               color: Color(0xFFFFD6E5),
                               fontWeight: FontWeight.w600,
                             ),
@@ -2214,7 +2214,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         _isReportGroup
                             ? 'Automatic • every day at 9:00 PM each person\'s to-do report drops here'
                             : 'MN Workforce All-Hands • Tap to view all group recipients & roles',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                        style: const TextStyle(fontSize: 12, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
                       ),
                     ),
                     const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFFB45309)),
@@ -2474,7 +2474,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                               Text(
                                                 msg.replyToSenderName ?? 'Reply',
                                                 style: TextStyle(
-                                                  fontSize: 11.5,
+                                                  fontSize: 12.5,
                                                   fontWeight: FontWeight.bold,
                                                   color: isMe ? const Color(0xFFFDE68A) : AppColors.magentaPrimary,
                                                 ),
@@ -2484,7 +2484,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                  fontSize: 11.5,
+                                                  fontSize: 12.5,
                                                   color: isMe ? Colors.white70 : const Color(0xFF64748B),
                                                 ),
                                               ),
@@ -2501,7 +2501,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                               child: Text(
                                                 msg.senderName,
                                                 style: TextStyle(
-                                                  fontSize: 11,
+                                                  fontSize: 12,
                                                   fontWeight: FontWeight.bold,
                                                   color: widget.isGroup
                                                       ? AppColors.magentaPrimary
@@ -2521,7 +2521,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                               child: Text(
                                                 msg.senderRole,
                                                 style: const TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: 11,
                                                   color: Color(0xFF64748B),
                                                   fontWeight: FontWeight.w600,
                                                 ),
@@ -2553,7 +2553,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                           Text(
                                             _formatMsgTime(msg.timestamp),
                                             style: TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 12,
                                               color: isMe
                                                 ? Colors.white.withOpacity(0.7)
                                                 : const Color(0xFF94A3B8),
@@ -2600,7 +2600,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                                   Text(
                                                     '${msg.likesCount}',
                                                     style: TextStyle(
-                                                      fontSize: 11,
+                                                      fontSize: 12,
                                                       fontWeight: FontWeight.bold,
                                                       color: isMe
                                                           ? Colors.white
@@ -2738,7 +2738,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         Text(
                           'Replying to ${_replyingTo!.senderName}',
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: AppColors.magentaPrimary,
                           ),
@@ -2748,16 +2748,16 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           _replyingTo!.text,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
+                  IconButton(tooltip: 'Close', 
                     icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
                     onPressed: () => setState(() => _replyingTo = null),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                   ),
                 ],
               ),
@@ -2802,7 +2802,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             Text(
                               'Mention',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: AppColors.magentaPrimary,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -2828,7 +2828,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           child: Text(
                             r,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: Color(0xFF475569),
                               fontWeight: FontWeight.w600,
                             ),

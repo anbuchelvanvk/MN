@@ -1,5 +1,9 @@
 import 'views/reminders/reminders_screen.dart';
 import 'package:flutter/material.dart';
+import 'dart:ui' show PlatformDispatcher;
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +16,7 @@ import 'core/services/push_notification_service.dart';
 import 'core/services/session_store.dart';
 import 'core/widgets/internet_connection_banner.dart';
 import 'core/widgets/app_notification_host.dart';
+import 'core/widgets/app_update_notice.dart';
 import 'providers/ecosystem_provider.dart';
 import 'views/auth/login_screen.dart';
 import 'views/shell/main_shell.dart';
@@ -23,11 +28,28 @@ void main() async {
   // The app font (Outfit) is bundled in assets/google_fonts, so text looks
   // right from the first launch, even offline.
   GoogleFonts.config.allowRuntimeFetching = false;
+  // Web: build the accessibility tree from the start. Flutter web leaves it
+  // off until someone finds a hidden "Enable accessibility" button, so screen
+  // readers and browser zoom tools saw an empty page.
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    // Crash reports from staff phones: before this, a crash on someone's
+    // phone was never seen by anyone. Phones only (no Crashlytics on web),
+    // and not in debug runs.
+    if (!kIsWeb && !kDebugMode) {
+      // A screen error (a picture that failed to load, a layout problem) is
+      // reported but is not a crash: the app keeps running. Only errors that
+      // nothing caught count as crashes.
+      FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterError;
+      PlatformDispatcher.instance.onError = (error, stack) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+        return true;
+      };
+    }
   } catch (e) {
     debugPrint('Firebase initialization status: $e');
   }
@@ -43,6 +65,7 @@ void main() async {
   String? initialEmpId;
   String? initialRole;
   final saved = await SessionStore.peek();
+  await WhatsNewSheet.noteStartup(hadSavedLogin: saved != null);
   if (saved != null) {
     initialEmpId = saved.empId;
     initialRole = saved.role;

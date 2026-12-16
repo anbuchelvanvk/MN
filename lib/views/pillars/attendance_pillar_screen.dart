@@ -130,7 +130,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
           Text(
             desc,
             style: GoogleFonts.outfit(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.sandPrimary,
             ),
@@ -201,7 +201,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                       child: Text(
                         'HOW ATTENDANCE WORKS',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: AppColors.sandGold,
                           letterSpacing: 0.5,
@@ -223,7 +223,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                       child: const Text(
                         'HR MANAGED',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: Color(0xFF059669),
                         ),
@@ -245,7 +245,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                 Text(
                   'HR Department • hr@mnj.com',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     color: AppColors.textMuted,
                   ),
                 ),
@@ -290,7 +290,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
             child: Text(
               'Google Sheet Synced ($timeStr)',
               style: GoogleFonts.outfit(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textSecondary,
               ),
@@ -353,7 +353,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                     Text(
                       isSyncing ? 'Syncing...' : 'Sync from Sheet',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: AppColors.magentaPrimary,
                       ),
@@ -485,7 +485,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                 child: Text(
                   title,
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: textColor,
                     letterSpacing: 0.4,
@@ -511,7 +511,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
           Text(
             subtext,
             style: GoogleFonts.outfit(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: textColor.withOpacity(0.85),
             ),
@@ -570,7 +570,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                           Text(
                             'LAST 7 DAYS',
                             style: GoogleFonts.outfit(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.w800,
                               color: AppColors.sandGold,
                               letterSpacing: 0.5,
@@ -582,7 +582,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                           Text(
                             'Official Past 7 Days Record from HR Ledger',
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               color: AppColors.textMuted,
                             ),
                           ),
@@ -601,7 +601,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                 child: const Text(
                   'PAST 7 DAYS',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF059669),
                   ),
@@ -616,7 +616,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
               child: Center(
                 child: Text(
                   'No recent attendance entries recorded yet.',
-                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+                  style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
                 ),
               ),
             )
@@ -652,7 +652,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                                 child: Text(
                                   rec.dateLabel,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.sandLight,
                                   ),
@@ -673,7 +673,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                           child: Text(
                             rec.status,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: rec.statusColor,
                             ),
@@ -740,7 +740,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                     Text(
                       'Tap any day tile to inspect official remarks & HR notes',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: AppColors.textMuted,
                       ),
                     ),
@@ -761,7 +761,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                       : 'Not updated yet',
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: AppColors.magentaPrimary,
                   ),
@@ -856,7 +856,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                     child: Text(
                       'Executive View: You are not assigned to the showroom shift roster. View full workforce sheet in HR Portal.',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: AppColors.textMuted,
                       ),
                     ),
@@ -928,7 +928,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                       Text(
                         '$day',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: record.textColor,
                         ),
@@ -957,7 +957,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
       child: Text(
         label,
         style: GoogleFonts.outfit(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: text,
         ),
@@ -971,7 +971,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
         return Text(
           record.rawValue.trim().toUpperCase(),
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
             color: record.textColor,
           ),
@@ -982,7 +982,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
         return const Text(
           'CL',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
             color: Color(0xFF991B1B),
           ),
@@ -991,7 +991,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
         return const Text(
           'LOP',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
             color: Color(0xFF991B1B),
           ),
@@ -1000,7 +1000,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
         return const Text(
           '1/2D',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
             color: Color(0xFF991B1B),
           ),
@@ -1008,28 +1008,20 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
       case HrAttendanceDayType.permission:
         return Text(
           record.rawValue.trim(),
-          style: TextStyle(
-            fontSize: 7.5,
-            fontWeight: FontWeight.bold,
-            color: record.textColor,
-          ),
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: record.textColor),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         );
       case HrAttendanceDayType.lateAndHalfDay:
         return const Text(
           'L+1/2',
-          style: TextStyle(
-            fontSize: 7.5,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF9A3412),
-          ),
+          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF9A3412)),
         );
       case HrAttendanceDayType.mnw:
         return const Text(
           'MNW',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
             color: Color(0xFF1E40AF),
           ),
@@ -1040,7 +1032,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
               ? record.rawValue.trim().toUpperCase()
               : 'H',
           style: const TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
             color: Color(0xFF64748B),
           ),
@@ -1048,13 +1040,13 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
       case HrAttendanceDayType.notApplicable:
         return const Text(
           '-',
-          style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+          style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
         );
       case HrAttendanceDayType.pendingUpdate:
         return const Text(
           '—',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.bold,
             color: Color(0xFF94A3B8),
           ),
@@ -1063,7 +1055,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
         return const Text(
           'P',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 11,
             fontWeight: FontWeight.bold,
             color: Color(0xFF10B981),
           ),
@@ -1125,7 +1117,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                       Text(
                         'HR Attendance Classification',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppColors.textMuted,
                         ),
                       ),
@@ -1133,10 +1125,8 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: Color(0xFF64748B),
-                  ),
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFF64748B)),
                   onPressed: () => Navigator.pop(ctx),
                 ),
               ],
@@ -1191,7 +1181,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                     ? '📌 Note: Attendance records in the HR master sheet are currently updated up to the 14th. When HR uploads data for this date, it will automatically reflect here.'
                     : '📌 Note: If you have any discrepancy regarding this date, please reach out to HR for verification and spreadsheet adjustment.',
                 style: const TextStyle(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: AppColors.textSecondary,
                   height: 1.35,
                 ),
@@ -1209,7 +1199,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+          style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
         ),
         Text(
           value,
@@ -1293,7 +1283,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                             child: Text(
                               'Status',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: pillTextColor,
                               ),
@@ -1318,7 +1308,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                           color: statusPillTextColor,
                         ),
@@ -1359,7 +1349,7 @@ class _AttendancePillarScreenState extends State<AttendancePillarScreen> {
                         Text(
                           'Attendance and leaves count towards your monthly score',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: AppColors.textMuted,
                           ),
                         ),

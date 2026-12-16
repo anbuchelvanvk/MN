@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'konar_store.dart';
 import 'reminder_store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import '../core/utils/attendance_date_label.dart';
 import 'package:http/http.dart' as http;
 import '../models/employee_model.dart';
@@ -3857,6 +3858,7 @@ class EcosystemProvider extends ChangeNotifier {
     final notes = Map<String, String>.from(step.notes);
     final photos = List<String>.from(step.photoBy);
     if (done) {
+      HapticFeedback.lightImpact(); // my part of the step is done
       map[me] = DateTime.now().toIso8601String();
       notes[me] = note;
       if (hasNewPhoto && !photos.contains(me)) photos.add(me);
@@ -7897,14 +7899,24 @@ class EcosystemProvider extends ChangeNotifier {
     final roleType = (userProfile['roleType'] ?? userProfile['role'] ?? 'employee').toString().toLowerCase();
     final empId = (userProfile['empId'] ?? reg?.empId ?? '').toString();
 
+    // Never fall back to someone else's ID: a lead or HR whose record has
+    // no staff ID would otherwise have been signed in as the OTM or as HR.
+    if (empId.isEmpty && roleType != 'ceo') {
+      await _firebaseEmployeeService.signOut();
+      throw Exception('Your staff record has no staff ID yet. Please ask HR to fix it.');
+    }
     final String newRole;
     final String newEmpId;
     if (roleType == 'hr') {
+      if (empId == 'MN-CEO01') {
+        await _firebaseEmployeeService.signOut();
+        throw Exception('Your staff record has the wrong staff ID. Please ask HR to fix it.');
+      }
       newRole = 'hr';
-      newEmpId = (empId.isNotEmpty && empId != 'MN-CEO01') ? empId : '50';
+      newEmpId = empId;
     } else if (roleType == 'team_lead' || roleType == 'dept_head') {
       newRole = 'dept_head';
-      newEmpId = empId.isNotEmpty ? empId : 'MN-TL1002';
+      newEmpId = empId;
     } else if (roleType == 'ceo' || empId == 'MN-CEO01') {
       newRole = 'ceo';
       newEmpId = 'MN-CEO01';
@@ -9144,6 +9156,7 @@ class EcosystemProvider extends ChangeNotifier {
       _tasks[idx].lastCompletedDate = dateStr;
       _tasks[idx].proof = TaskProof(type: 'photo', content: proofText, photoUrl: photoUrl ?? '', timestamp: timeStr);
       OfflineSyncService.enqueueTaskCompletion(taskId: taskId, proofText: proofText, photoUrl: photoUrl);
+      HapticFeedback.lightImpact(); // done: a light tap
       if (!_tasks[idx].isDefaultSop) {
         _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((err) {
           debugPrint('Firestore complete personal todo note: $err');
@@ -10842,12 +10855,25 @@ class EcosystemProvider extends ChangeNotifier {
     }
   }
 
-  void deletePersonalNote(String noteId) {
-    final owned = _personalNotes.any((n) => n.id == noteId && n.ownerEmpId == _activeEmpId);
-    _personalNotes.removeWhere((n) => n.id == noteId && n.ownerEmpId == _activeEmpId);
+  /// Removes the note; returns it so "Undo" can put it back (null: not found).
+  PersonalNote? deletePersonalNote(String noteId) {
+    final idx = _personalNotes.indexWhere((n) => n.id == noteId && n.ownerEmpId == _activeEmpId);
+    if (idx == -1) return null;
+    final removed = _personalNotes.removeAt(idx);
     notifyListeners();
     _savePersonalNotesToLocal();
-    if (owned) _firebaseEmployeeService.deletePersonalNote(noteId);
+    _firebaseEmployeeService.deletePersonalNote(noteId);
+    return removed;
+  }
+
+  /// "Undo" after deleting a note: the same note again, same ID, saved on the
+  /// phone and on the server.
+  void restorePersonalNote(PersonalNote note) {
+    if (note.ownerEmpId != _activeEmpId || _personalNotes.any((n) => n.id == note.id)) return;
+    _personalNotes.insert(0, note);
+    notifyListeners();
+    _savePersonalNotesToLocal();
+    _firebaseEmployeeService.savePersonalNote(note.toJson());
   }
 
   /// Merge this user's notes from Firestore with the on-device copy (newest
@@ -11230,6 +11256,14 @@ class EcosystemProvider extends ChangeNotifier {
         approvedAt: approvedAt,
       );
 
+      if (success == null) {
+        // Not saved (offline / refused / removed): say so instead of
+        // showing an approval that the server does not have.
+        _approvingCauseIds.remove(causeId);
+        _notificationMessage = 'Could not approve this good deed. Check your connection and try again.';
+        notifyListeners();
+        return;
+      }
       if (!success) {
         debugPrint('Another administrator already approved cause $causeId. Aborting duplicate broadcast.');
         _approvingCauseIds.remove(causeId);
@@ -11443,6 +11477,7 @@ class EcosystemProvider extends ChangeNotifier {
           timestamp: timeStr,
         );
       }
+      if (_tasks[idx].isCompleted) HapticFeedback.lightImpact(); // ticked: a light tap
       if (!_tasks[idx].isDefaultSop) {
         _firebaseEmployeeService.savePersonalTodo(_tasks[idx]).catchError((err) {
           debugPrint('Firestore toggle personal todo note: $err');
@@ -11595,10 +11630,31 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   /// Delete personal to-do for active user (synced with Firestore)
+  /// The last to-do removed with [deletePersonalTodo] (for "Undo").
+  TaskItem? _lastDeletedTodo;
+  int _lastDeletedTodoIndex = 0;
+
+  /// "Undo" after deleting a personal to-do: the same to-do back in its place,
+  /// saved again on the server.
+  bool restoreLastDeletedTodo() {
+    final task = _lastDeletedTodo;
+    if (task == null || _tasks.any((t) => t.id == task.id)) return false;
+    _tasks.insert(_lastDeletedTodoIndex.clamp(0, _tasks.length), task);
+    _lastDeletedTodo = null;
+    notifyListeners();
+    saveDaySummaryNow();
+    _firebaseEmployeeService.savePersonalTodo(task).catchError((err) {
+      debugPrint('Firestore restore personal todo note: $err');
+    });
+    return true;
+  }
+
   bool deletePersonalTodo(String taskId) {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx != -1) {
       final task = _tasks.removeAt(idx);
+      _lastDeletedTodo = task;
+      _lastDeletedTodoIndex = idx;
       _notificationMessage = 'Personal to-do "${task.title}" deleted';
       notifyListeners();
       saveDaySummaryNow();

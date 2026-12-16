@@ -1,3 +1,4 @@
+import '../../core/widgets/skeleton.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -179,7 +180,7 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
               children: [
                 Row(
                   children: [
-                    IconButton(
+                    IconButton(tooltip: 'Previous', 
                       key: const Key('cal_prev_month'),
                       onPressed: () => set(() => month = DateTime(month.year, month.month - 1)),
                       icon: const Icon(Icons.chevron_left_rounded),
@@ -188,7 +189,7 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                       child: Text('${_monthsLong[month.month - 1]} ${month.year}',
                           textAlign: TextAlign.center, style: kitTitle(17)),
                     ),
-                    IconButton(
+                    IconButton(tooltip: 'Next', 
                       key: const Key('cal_next_month'),
                       onPressed: canNext ? () => set(() => month = DateTime(month.year, month.month + 1)) : null,
                       icon: const Icon(Icons.chevron_right_rounded),
@@ -655,7 +656,7 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
           subtitle: m == null ? _label(_date) : '${_label(_date)} · ${m.isPublished ? 'Published' : 'Draft'}',
         ),
         body: m == null
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonList()
             : ListView(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
                 children: [
@@ -901,7 +902,7 @@ class _Gauge extends StatelessWidget {
                 top: 40,
                 child: Column(
                   children: [
-                    const Text('★ ★ ★', style: TextStyle(color: _red, fontSize: 12)),
+                    const Text('★ ★ ★', style: TextStyle(color: _red, fontSize: 13)),
                     Text('$score', key: const Key('daily_total'),
                         style: GoogleFonts.outfit(fontSize: 64, fontWeight: FontWeight.w900, color: _red, height: 1)),
                     Text('/100 $grade', style: kitBody(12).copyWith(color: AppColors.textDark)),
@@ -969,7 +970,7 @@ class _ChannelBlock extends StatelessWidget {
     Widget pill(String t, Color col) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(4)),
-          child: Text(t, style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+          child: Text(t, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
         );
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -1000,7 +1001,7 @@ class _ChannelBlock extends StatelessWidget {
                             onTap: onScore,
                             child: pill('${c.score.toString().padLeft(2, '0')}%', full ? _green : _red),
                           ),
-                          Text('Out of', style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w700)),
+                          Text('Out of', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700)),
                           pill('${c.weight}%', _green),
                         ],
                       ),
@@ -1057,7 +1058,7 @@ class _Circle extends StatelessWidget {
                     style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: col, height: 1)),
                 Container(width: 30, height: 1.2, color: col, margin: const EdgeInsets.symmetric(vertical: 2)),
                 Text(two(i.target),
-                    style: GoogleFonts.outfit(fontSize: 10.5, fontWeight: FontWeight.w800, color: col, height: 1)),
+                    style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w800, color: col, height: 1)),
               ],
             ),
           ),
@@ -1068,7 +1069,7 @@ class _Circle extends StatelessWidget {
             textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: GoogleFonts.outfit(
-                fontSize: 11, height: 1.15, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                fontSize: 12, height: 1.15, fontWeight: FontWeight.w600, color: AppColors.textDark),
           ),
         ],
       ),
@@ -1091,7 +1092,7 @@ class _FeedbackBanner extends StatelessWidget {
             color: on ? const Color(0xFFDDEFE2) : const Color(0xFF4D7F63),
             borderRadius: BorderRadius.circular(3),
           ),
-          child: Text(t, style: GoogleFonts.outfit(fontSize: 9, color: on ? _green : Colors.white)),
+          child: Text(t, style: GoogleFonts.outfit(fontSize: 10, color: on ? _green : Colors.white)),
         );
     return InkWell(
       key: const Key('edit_feedback'),
@@ -1108,7 +1109,7 @@ class _FeedbackBanner extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Feed Back Rating', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+                  Text('Feed Back Rating', style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
                   Wrap(children: [
                     chip('On Time', m.onTime),
                     chip('Quality Design', m.qualityDesign),
@@ -1124,7 +1125,7 @@ class _FeedbackBanner extends StatelessWidget {
               child: Column(children: [
                 Text(m.feedbackResponses.toString().padLeft(2, '0'),
                     style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.w900, color: _green, height: 1)),
-                Text('Response', style: GoogleFonts.outfit(fontSize: 8, color: _green)),
+                Text('Response', style: GoogleFonts.outfit(fontSize: 10, color: _green)),
               ]),
             ),
           ],

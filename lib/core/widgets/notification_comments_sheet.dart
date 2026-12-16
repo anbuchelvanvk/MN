@@ -169,7 +169,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                             child: Text(
                               '${comments.length}',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: notif.color,
                               ),
@@ -181,7 +181,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                       Text(
                         notif.title,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           color: Color(0xFF64748B),
                           fontWeight: FontWeight.w500,
                         ),
@@ -192,9 +192,10 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF94A3B8)),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -237,7 +238,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                           const Text(
                             'Be the first to share your warm wishes or encouragement with the team!',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                            style: TextStyle(fontSize: 13, color: Color(0xFF64748B), height: 1.4),
                           ),
                         ],
                       ),
@@ -277,7 +278,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                                         child: Text(
                                           comment.authorName,
                                           style: GoogleFonts.outfit(
-                                            fontSize: 12,
+                                            fontSize: 13,
                                             fontWeight: FontWeight.bold,
                                             color: AppColors.textDark,
                                           ),
@@ -294,7 +295,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                                         child: Text(
                                           comment.authorRole,
                                           style: const TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             color: Color(0xFF475569),
                                             fontWeight: FontWeight.w600,
                                           ),
@@ -305,7 +306,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                                 ),
                                 Text(
                                   _formatTimeAgo(comment.timestamp),
-                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
                                 ),
                               ],
                             ),
@@ -358,7 +359,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                                             Text(
                                               '${comment.likesCount}',
                                               style: TextStyle(
-                                                fontSize: 11.5,
+                                                fontSize: 12.5,
                                                 fontWeight: FontWeight.bold,
                                                 color: isLiked ? const Color(0xFFEF4444) : const Color(0xFF64748B),
                                               ),
@@ -386,7 +387,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
               children: [
                 const Text(
                   'Quick:',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -450,7 +451,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                       style: const TextStyle(fontSize: 13, color: AppColors.textDark),
                       decoration: InputDecoration(
                         hintText: 'Comment as ${currentEmp.name.split(" ").first}...',
-                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       ),

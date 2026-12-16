@@ -201,7 +201,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                 child: SelectableText(
                   previewLines.join('\n'),
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     color: const Color(0xFFF8FAFC),
                     height: 1.4,
                   ),
@@ -287,12 +287,13 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                       ),
                       Text(
                         widget.isTeamLead ? 'Team Tasks & Attendance' : 'Corporate CSV Reports',
-                        style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                        style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close, size: 20, color: AppColors.sandPrimary),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -395,10 +396,10 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                             const SizedBox(width: 8),
                             Text(
                               'Selected: ${df.format(_customRange!.start)} - ${df.format(_customRange!.end)}',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                             ),
                             const SizedBox(width: 8),
-                            const Text('(Tap to change)', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+                            const Text('(Tap to change)', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
                           ],
                         ),
                       ),
@@ -433,7 +434,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                                 value: 'all',
                                 child: Text(
                                   widget.isTeamLead ? 'All Team Members (${staffList.length})' : 'All Staff Members',
-                                  style: const TextStyle(color: AppColors.textDark, fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(color: AppColors.textDark, fontSize: 13, fontWeight: FontWeight.bold),
                                 ),
                               ),
                               ...staffList.map(
@@ -441,7 +442,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                                   value: e.id,
                                   child: Text(
                                     '[${e.id}] ${e.name} • ${e.straightCutRole}',
-                                    style: const TextStyle(color: AppColors.sandLight, fontSize: 11.5),
+                                    style: const TextStyle(color: AppColors.sandLight, fontSize: 12.5),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -477,7 +478,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                               value: d,
                               child: Text(
                                 d == 'all' ? 'All Departments' : 'Department: $d',
-                                style: const TextStyle(color: AppColors.sandLight, fontSize: 11.5),
+                                style: const TextStyle(color: AppColors.sandLight, fontSize: 12.5),
                               ),
                             ),
                           ).toList(),
@@ -502,7 +503,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: const Icon(Icons.visibility_outlined, size: 14, color: AppColors.sandGold),
-                          label: const Text('Preview CSV', style: TextStyle(color: AppColors.sandGold, fontSize: 11.5)),
+                          label: const Text('Preview CSV', style: TextStyle(color: AppColors.sandGold, fontSize: 12.5)),
                           onPressed: () => _showPreviewDialog(context, eco),
                         ),
                       ),
@@ -515,7 +516,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: const Icon(Icons.content_copy_rounded, size: 14, color: AppColors.sandPrimary),
-                          label: const Text('Copy CSV', style: TextStyle(color: AppColors.sandPrimary, fontSize: 11.5)),
+                          label: const Text('Copy CSV', style: TextStyle(color: AppColors.sandPrimary, fontSize: 12.5)),
                           onPressed: () => _handleExport(eco, copyOnly: true),
                         ),
                       ),
@@ -568,7 +569,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
           child: Text(
             title,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandLight),
+            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.sandLight),
           ),
         ),
       ],
@@ -608,7 +609,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                   Text(
                     title,
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                       color: isSelected ? color : AppColors.textDark,
                     ),
@@ -616,7 +617,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
                   Text(
                     subtitle,
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: isSelected ? AppColors.textDark : AppColors.textMuted,
                     ),
                     maxLines: 1,
@@ -643,7 +644,7 @@ class _ExportAuditModalState extends State<ExportAuditModal> {
       selectedColor: AppColors.sandGold,
       backgroundColor: AppColors.burgundySurface,
       labelStyle: TextStyle(
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
         color: isSelected ? Colors.white : AppColors.sandLight,
       ),

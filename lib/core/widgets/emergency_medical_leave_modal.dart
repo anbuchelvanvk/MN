@@ -153,16 +153,17 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                         ),
                         const Text(
                           'Prescription strictly required • Compressed to <= 150 KB',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                          style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     icon: const Icon(Icons.close, color: AppColors.textMuted, size: 20),
                     onPressed: () => Navigator.pop(context),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                   ),
                 ],
               ),
@@ -172,7 +173,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
               Text(
                 'Leave Duration (Days):',
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppColors.sandGold,
                 ),
@@ -186,7 +187,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                   _daysChip('2 Days', 2),
                   _daysChip('3 Days', 3),
                   ChoiceChip(
-                    label: const Text('Custom Days', style: TextStyle(fontSize: 11)),
+                    label: const Text('Custom Days', style: TextStyle(fontSize: 12)),
                     selected: _isCustomDays,
                     onSelected: (val) {
                       setState(() {
@@ -212,7 +213,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: 'Enter number of days',
-                    labelStyle: const TextStyle(color: AppColors.magentaPrimary, fontSize: 11),
+                    labelStyle: const TextStyle(color: AppColors.magentaPrimary, fontSize: 12),
                     suffixText: 'Days',
                     filled: true,
                     fillColor: AppColors.cardSurface,
@@ -230,7 +231,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
               Text(
                 'Diagnosis / Reason for Medical Leave:',
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppColors.magentaPrimary,
                 ),
@@ -239,10 +240,10 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
               TextField(
                 controller: _reasonController,
                 maxLines: 2,
-                style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'e.g. Severe viral fever, eye infection, prescribed bed rest...',
-                  hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                  hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                   filled: true,
                   fillColor: AppColors.cardSurface,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -263,7 +264,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                   Text(
                     'Doctor Prescription (Mandatory):',
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: AppColors.sandGold,
                     ),
@@ -278,7 +279,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                     ),
                     child: const Text(
                       'REQUIRED',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.ragRed),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.ragRed),
                     ),
                   ),
                 ],
@@ -299,7 +300,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                     children: [
                       CircularProgressIndicator(color: AppColors.sandGold),
                       SizedBox(height: 8),
-                      Text('Compressing prescription to <= 150 KB...', style: TextStyle(color: AppColors.sandLight, fontSize: 11)),
+                      Text('Compressing prescription to <= 150 KB...', style: TextStyle(color: AppColors.sandLight, fontSize: 12)),
                     ],
                   ),
                 ),
@@ -336,19 +337,20 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                                     SizedBox(width: 4),
                                     Text(
                                       'Prescription Attached',
-                                      style: TextStyle(color: AppColors.ragGreen, fontWeight: FontWeight.bold, fontSize: 11),
+                                      style: TextStyle(color: AppColors.ragGreen, fontWeight: FontWeight.bold, fontSize: 12),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   'Size: ${((_prescriptionSizeBytes ?? 0) / 1024).toStringAsFixed(1)} KB (<= 150 KB Verified)',
-                                  style: const TextStyle(color: AppColors.sandGold, fontSize: 11.5),
+                                  style: const TextStyle(color: AppColors.sandGold, fontSize: 12.5),
                                 ),
                               ],
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Delete',
                             icon: const Icon(Icons.delete_outline, color: AppColors.ragRed, size: 20),
                             onPressed: () {
                               setState(() {
@@ -376,7 +378,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                       const Text(
                         'Without doctor prescription, medical leave cannot be submitted or accepted.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFFE11D48), fontSize: 11.5, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: Color(0xFFE11D48), fontSize: 12.5, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 10),
                       Row(
@@ -391,7 +393,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                               ),
                               onPressed: () => _pickPrescription(ImageSource.camera),
                               icon: const Icon(Icons.camera_alt_outlined, size: 14, color: AppColors.sandGold),
-                              label: const Text('Camera', style: TextStyle(fontSize: 11)),
+                              label: const Text('Camera', style: TextStyle(fontSize: 12)),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -405,7 +407,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
                               ),
                               onPressed: () => _pickPrescription(ImageSource.gallery),
                               icon: const Icon(Icons.photo_library_outlined, size: 14, color: AppColors.sandGold),
-                              label: const Text('Gallery', style: TextStyle(fontSize: 11)),
+                              label: const Text('Gallery', style: TextStyle(fontSize: 12)),
                             ),
                           ),
                         ],
@@ -417,7 +419,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
 
               if (_errorMessage != null) ...[
                 const SizedBox(height: 8),
-                Text(_errorMessage!, style: const TextStyle(color: AppColors.ragRed, fontSize: 11.5)),
+                Text(_errorMessage!, style: const TextStyle(color: AppColors.ragRed, fontSize: 12.5)),
               ],
               const SizedBox(height: 18),
 
@@ -490,7 +492,7 @@ class _EmergencyMedicalLeaveModalState extends State<EmergencyMedicalLeaveModal>
   Widget _daysChip(String label, int days) {
     final isSelected = !_isCustomDays && _selectedDays == days;
     return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 11)),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
       selected: isSelected,
       onSelected: (_) {
         setState(() {

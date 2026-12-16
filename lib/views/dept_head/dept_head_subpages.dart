@@ -126,7 +126,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                 const SizedBox(height: 4),
                 const Text(
                   'Biometric Roster Status',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary, height: 1.3),
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
                 ),
                 const SizedBox(height: 12),
 
@@ -179,7 +179,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                           backgroundColor: statusColor.withOpacity(0.15),
                           child: Text(
                             emp.initials,
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: statusColor),
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: statusColor),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -189,11 +189,11 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                             children: [
                               Text(
                                 emp.name,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                               ),
                               Text(
                                 emp.straightCutDesignation,
-                                style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                                style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                               ),
                             ],
                           ),
@@ -226,7 +226,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
           const SizedBox(height: 4),
           const Text(
             'Reassign and Reallocate Staff Tasks to Team Members',
-            style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+            style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
           ),
           const SizedBox(height: 10),
 
@@ -257,7 +257,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                           Text(
                             'Reallocate Tasks (${selectedEmp.name})',
                             style: GoogleFonts.outfit(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: AppColors.sandLight,
                             ),
@@ -265,7 +265,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                           Text(
                             'Shift pending tasks to any active team member',
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               color: AppColors.textMuted,
                             ),
                           ),
@@ -318,7 +318,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                           ? 'HR has not entered today for ${tally.yetToUpdate} of ${tally.tracked} people yet. No one is marked absent so far.'
                           : 'All online team members checked in. Use the button above to reallocate tasks for any staff member.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                     ),
                   ],
                 ),
@@ -352,7 +352,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                           child: Text(
                             'Section $letter • Absent Staff (A to Z)',
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFFB91C1C),
                             ),
@@ -382,7 +382,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                                 backgroundColor: const Color(0xFFEF4444).withOpacity(0.15),
                                 child: Text(
                                   absentEmp.initials,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.ragRed),
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.ragRed),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -396,7 +396,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                                     ),
                                     Text(
                                       '${absentEmp.straightCutDesignation} • ${empTasks.length} Pending Tasks',
-                                      style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                                      style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                                     ),
                                   ],
                                 ),
@@ -409,7 +409,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 ),
                                 icon: const Icon(Icons.swap_horiz, size: 14, color: Colors.white),
-                                label: const Text('Reassign', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+                                label: const Text('Reassign', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
                                 onPressed: () {
                                   AssignTasksToOthersModal.show(context, defaultAbsentEmpId: absentEmp.id);
                                 },
@@ -484,17 +484,17 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
           const SizedBox(height: 2),
           const Text(
             '1-Week Attendance Performance',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           Text(
             'Past 1-Week Attendance Performance (${selectedEmp.name})',
-            style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
           ),
           const SizedBox(height: 12),
 
           const Text(
             'SELECT TEAM MEMBER',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textMuted, letterSpacing: 0.5),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textMuted, letterSpacing: 0.5),
           ),
           const SizedBox(height: 4),
 
@@ -514,7 +514,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                     value: m.id,
                     child: Text(
                       m.name,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
                       overflow: TextOverflow.ellipsis,
                     ),
                   );
@@ -552,8 +552,8 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: const [
-                Text('Date', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
-                Text('Shift Status', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                Text('Date', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                Text('Shift Status', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
               ],
             ),
           ),
@@ -566,7 +566,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                 children: [
                   Text(
                     r.dateLabel,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textDark, fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontSize: 12, color: AppColors.textDark, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(width: 8),
                   Flexible(
@@ -579,7 +579,7 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
                       ),
                       child: Text(
                         r.status,
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: r.statusColor),
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: r.statusColor),
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
@@ -606,9 +606,9 @@ class _TlAbsenteesScreenState extends State<TlAbsenteesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           const SizedBox(height: 2),
-          Text(value, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color), overflow: TextOverflow.ellipsis),
+          Text(value, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color), overflow: TextOverflow.ellipsis),
         ],
       ),
     );
@@ -706,7 +706,7 @@ class TlTeamDirectoryScreen extends StatelessWidget {
                                 child: Text(
                                   badgeText,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: badgeColor,
                                   ),
@@ -717,16 +717,17 @@ class TlTeamDirectoryScreen extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             emp.straightCutDesignation,
-                            style: const TextStyle(fontSize: 11, color: AppColors.magentaPrimary, fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontSize: 12, color: AppColors.magentaPrimary, fontWeight: FontWeight.w600),
                           ),
                           Text(
                             '${emp.email} • ${emp.phone}',
-                            style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Next',
                       icon: const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.textMuted),
                       onPressed: () {
                         Navigator.push(

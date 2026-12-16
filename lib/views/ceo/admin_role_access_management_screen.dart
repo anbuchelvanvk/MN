@@ -81,7 +81,7 @@ class _AdminRoleAccessManagementScreenState
                   Text(
                     'STAFF DIRECTORY (${filtered.length})',
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.8,
                       color: AppColors.magentaPrimary,
@@ -90,7 +90,7 @@ class _AdminRoleAccessManagementScreenState
                   Text(
                     'Tap card to edit permissions',
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: AppColors.textMuted,
                     ),
@@ -197,7 +197,7 @@ class _AdminRoleAccessManagementScreenState
                       'Changes persist instantly to cloud Firestore & execution runtime.',
                       style: GoogleFonts.outfit(
                         color: AppColors.textSecondary,
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -278,7 +278,7 @@ class _AdminRoleAccessManagementScreenState
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
                 color: AppColors.textSecondary,
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -323,11 +323,8 @@ class _AdminRoleAccessManagementScreenState
           ),
           suffixIcon: _searchController.text.isNotEmpty
               ? IconButton(
-                  icon: const Icon(
-                    Icons.clear_rounded,
-                    color: AppColors.textMuted,
-                    size: 18,
-                  ),
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.clear_rounded, color: AppColors.textMuted, size: 18),
                   onPressed: () {
                     _searchController.clear();
                     setState(() {});
@@ -360,7 +357,7 @@ class _AdminRoleAccessManagementScreenState
             selectedColor: AppColors.magentaPrimary,
             backgroundColor: Colors.white,
             labelStyle: GoogleFonts.outfit(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               color: isSelected ? Colors.white : AppColors.textSecondary,
             ),
@@ -500,7 +497,7 @@ class _AdminRoleAccessManagementScreenState
                                       ? emp.roleCode
                                       : emp.straightCutRole,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.magentaPrimary,
                                   ),
@@ -512,7 +509,7 @@ class _AdminRoleAccessManagementScreenState
                           Text(
                             '${emp.straightCutDesignation} • ${emp.dept}',
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               color: AppColors.textSecondary,
                               fontWeight: FontWeight.w500,
                             ),
@@ -541,7 +538,7 @@ class _AdminRoleAccessManagementScreenState
                           Text(
                             'Edit',
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: AppColors.magentaPrimary,
                             ),
@@ -583,7 +580,7 @@ class _AdminRoleAccessManagementScreenState
                         child: Text(
                           'Executive Admin (Protected)',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFFB45309),
                           ),
@@ -602,7 +599,7 @@ class _AdminRoleAccessManagementScreenState
                         child: Text(
                           'Executive Access',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFF1D4ED8),
                           ),
@@ -621,7 +618,7 @@ class _AdminRoleAccessManagementScreenState
                         child: Text(
                           'HR Admin',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFFE11D48),
                           ),
@@ -640,7 +637,7 @@ class _AdminRoleAccessManagementScreenState
                         child: Text(
                           'Team Lead',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFF15803D),
                           ),
@@ -682,7 +679,7 @@ class _AdminRoleAccessManagementScreenState
           Text(
             label,
             style: GoogleFonts.outfit(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: active ? AppColors.textDark : AppColors.textMuted,
             ),
@@ -964,7 +961,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                       Text(
                         'Role: ${widget.employee.straightCutDesignation} • ${widget.employee.dept}',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           color: AppColors.textSecondary,
                           fontWeight: FontWeight.w500,
                         ),
@@ -973,8 +970,8 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded,
-                      color: AppColors.textMuted, size: 22),
+                  tooltip: 'Close',
+                  icon: const Icon(Icons.close_rounded, color: AppColors.textMuted, size: 22),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -992,7 +989,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                 Text(
                   'QUICK ROLE PRESETS',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.8,
                     color: AppColors.magentaPrimary,
@@ -1058,7 +1055,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                 Text(
                   'ROLE CODE & CLASSIFICATION',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.8,
                     color: AppColors.magentaPrimary,
@@ -1100,7 +1097,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                 Text(
                   'DEPARTMENT ASSIGNMENT',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.8,
                     color: AppColors.magentaPrimary,
@@ -1145,7 +1142,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                     Text(
                       'CORE PLATFORM MODULES (8)',
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
                         color: AppColors.magentaPrimary,
@@ -1154,7 +1151,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                     Text(
                       'Granular Routing',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: AppColors.textMuted,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1273,7 +1270,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                     Text(
                       '7 CORE PILLAR COMMITMENTS OF LIFE (7)',
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.8,
                         color: AppColors.magentaPrimary,
@@ -1282,7 +1279,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                     Text(
                       'Ecosystem Foundations',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: AppColors.textMuted,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1434,7 +1431,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
         child: Text(
           label,
           style: GoogleFonts.outfit(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.bold,
             color: effectiveColor,
           ),
@@ -1454,11 +1451,11 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
             children: [
               Text(title,
                   style: GoogleFonts.outfit(
-                      fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.magentaPrimary)),
+                      fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: AppColors.magentaPrimary)),
               Flexible(
                 child: Text(hint,
                     textAlign: TextAlign.right,
-                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -1581,7 +1578,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                     subtitle,
                     style: GoogleFonts.outfit(
                       color: AppColors.textSecondary,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                     ),
                   ),

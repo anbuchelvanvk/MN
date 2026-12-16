@@ -48,7 +48,7 @@ Future<bool> confirmAttendancePublish(BuildContext context, EcosystemProvider ec
               ),
             if (lines.length > shown.length)
               Text('…and ${lines.length - shown.length} more.',
-                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted)),
+                  style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted)),
           ],
         ),
       ),
