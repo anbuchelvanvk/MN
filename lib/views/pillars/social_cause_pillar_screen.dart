@@ -12,6 +12,7 @@ import '../../core/widgets/social_cause_detail_dialog.dart';
 import '../ceo/ceo_subpages.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
+import '../../core/widgets/date_range_sort_bar.dart';
 
 class SocialCausePillarScreen extends StatefulWidget {
   final bool isStandalone;
@@ -23,6 +24,13 @@ class SocialCausePillarScreen extends StatefulWidget {
 
 class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
   String _filter = 'all'; // 'all', 'mine', 'pending'
+  DateRangeFilter _range = DateRangeFilter.preset('all');
+
+  static const _sortOptions = [
+    DateSortOption.newest,
+    DateSortOption.oldest,
+    DateSortOption('amount', 'Highest amount', Icons.currency_rupee_rounded),
+  ];
 
   String _formatDateTime(DateTime dt) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -38,11 +46,16 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
     final allCauses = eco.socialCauses;
     final currentEmpId = eco.activeEmpId;
 
-    final filtered = allCauses.where((c) {
-      if (_filter == 'mine') return c.empId == currentEmpId;
-      if (_filter == 'pending') return c.isPending;
-      return true;
-    }).toList();
+    final filtered = _range.apply<SocialCauseItem>(
+      allCauses.where((c) {
+        if (_filter == 'mine') return c.empId == currentEmpId;
+        if (_filter == 'pending') return c.isPending;
+        return true;
+      }),
+      (c) => c.date,
+      compare: (a, b) => b.amountSpent.compareTo(a.amountSpent),
+    );
+    final filteredAmount = filtered.fold(0.0, (sum, c) => sum + c.amountSpent);
 
     final totalSpent = allCauses.fold(0.0, (sum, c) => sum + (c.isApproved ? c.amountSpent : 0.0));
     final approvedCount = allCauses.where((c) => c.isApproved).length;
@@ -136,6 +149,13 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
               const SizedBox(width: 8),
               _filterTab('pending', 'Pending (${eco.pendingSocialCauses.length})'),
             ],
+          ),
+          const SizedBox(height: 10),
+          DateRangeSortBar(
+            value: _range,
+            onChanged: (f) => setState(() => _range = f),
+            sortOptions: _sortOptions,
+            summary: '${filtered.length} ${filtered.length == 1 ? 'deed' : 'deeds'} · ${_rupees(filteredAmount)}',
           ),
           const SizedBox(height: 14),
 
@@ -860,15 +880,16 @@ class _SocialCausePillarScreenState extends State<SocialCausePillarScreen> {
       padding: const EdgeInsets.all(32),
       alignment: Alignment.center,
       child: Column(
-        children: const [
-          Icon(Icons.volunteer_activism_outlined, size: 40, color: AppColors.textMuted),
-          SizedBox(height: 10),
+        children: [
+          const Icon(Icons.volunteer_activism_outlined, size: 40, color: AppColors.textMuted),
+          const SizedBox(height: 10),
           Text(
-            'No social services found in this category',
-            style: TextStyle(color: AppColors.sandLight, fontSize: 13, fontWeight: FontWeight.w600),
+            _range.preset == 'all' ? 'No social services found in this category' : 'No social services on these dates',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.sandLight, fontSize: 13, fontWeight: FontWeight.w600),
           ),
-          SizedBox(height: 4),
-          Text(
+          const SizedBox(height: 4),
+          const Text(
             'Be the first to record a good deed and inspire the MN Jewel Park family!',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textMuted, fontSize: 12),

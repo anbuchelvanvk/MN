@@ -15,6 +15,7 @@ import '../../core/widgets/mn_app_bar.dart';
 import '../../models/attendance_models.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../shell/my_todo_list_card.dart';
+import '../shell/todo_history_screen.dart';
 
 class ProfilePillarScreen extends StatefulWidget {
   const ProfilePillarScreen({super.key});
@@ -91,6 +92,28 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
 
             // 1b. My Work & To-Do Tasks
             _buildWorkTasksCard(context, provider, employee),
+            const SizedBox(height: 12),
+            KitCard(
+              key: const Key('work_history_link'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TodoHistoryScreen())),
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              child: Row(
+                children: [
+                  const KitIcon(Icons.history_rounded, AppColors.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Work history', style: kitTitle(15)),
+                        Text('Past days by date: pick from and to dates, sort', style: kitBody(12.5)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
 
 

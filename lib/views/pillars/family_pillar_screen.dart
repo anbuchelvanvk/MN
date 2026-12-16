@@ -11,6 +11,7 @@ import '../../providers/ecosystem_provider.dart';
 import '../../services/image_optimization_service.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
+import '../../core/widgets/date_range_sort_bar.dart';
 
 /// User-friendly duration formatter:
 /// - Under 1 hour (e.g. 0.8 hrs): represented as minutes (48 mins)
@@ -2143,6 +2144,13 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
   String? _inspectedStaffId;
   Map<String, dynamic>? _inspectedFamilyData;
   bool _isLoadingInspectedFamily = false;
+  DateRangeFilter _range = DateRangeFilter.preset('7d');
+
+  static const _sortOptions = [
+    DateSortOption.newest,
+    DateSortOption.oldest,
+    DateSortOption('time', 'Most time', Icons.hourglass_bottom_rounded),
+  ];
 
   Future<void> _fetchInspectedStaffFamily(String empId, EcosystemProvider eco) async {
     setState(() {
@@ -2177,22 +2185,16 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
     );
 
     final family = _inspectedFamilyData ?? {};
-    final activities = (family['activities'] as List?)?.cast<FamilyActivityItem>() ?? <FamilyActivityItem>[];
-    final double familyHoursToday = (family['totalFamilyHoursToday'] as num?)?.toDouble() ?? 0.0;
-    final double friendsHoursToday = (family['totalFriendsHoursToday'] as num?)?.toDouble() ?? 0.0;
-    final double totalSocialHours = (family['totalSocialHoursToday'] as num?)?.toDouble() ?? 0.0;
+    final allActivities = (family['activities'] as List?)?.cast<FamilyActivityItem>() ?? <FamilyActivityItem>[];
+    // Only the chosen days, in the chosen order.
+    final activities = _range.apply<FamilyActivityItem>(allActivities, (a) => a.timestamp,
+        compare: (a, b) => b.hoursSpent.compareTo(a.hoursSpent));
 
-    final double allFamilyHours = activities
-        .where((a) => a.category == 'Family')
-        .fold(0.0, (sum, a) => sum + a.hoursSpent);
-    final double allFriendsHours = activities
-        .where((a) => a.category != 'Family')
-        .fold(0.0, (sum, a) => sum + a.hoursSpent);
-    final double allTotalHours = allFamilyHours + allFriendsHours;
-
-    final double displayFamilyHours = allFamilyHours > 0 ? allFamilyHours : familyHoursToday;
-    final double displayFriendsHours = allFriendsHours > 0 ? allFriendsHours : friendsHoursToday;
-    final double displayTotalHours = allTotalHours > 0 ? allTotalHours : totalSocialHours;
+    final double displayFamilyHours =
+        activities.where((a) => a.category == 'Family').fold(0.0, (sum, a) => sum + a.hoursSpent);
+    final double displayFriendsHours =
+        activities.where((a) => a.category != 'Family').fold(0.0, (sum, a) => sum + a.hoursSpent);
+    final double displayTotalHours = displayFamilyHours + displayFriendsHours;
 
     return Scaffold(
       backgroundColor: AppColors.burgundyBg,
@@ -2370,11 +2372,20 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+
+              DateRangeSortBar(
+                value: _range,
+                onChanged: (f) => setState(() => _range = f),
+                sortOptions: _sortOptions,
+                summary: '${activities.length} ${activities.length == 1 ? 'entry' : 'entries'} · '
+                    '${formatDuration(displayTotalHours)} in all',
+              ),
               const SizedBox(height: 16),
 
               // Datewise Activities Section
               Text(
-                'LOGGED ACTIVITIES (DATEWISE)',
+                'LOGGED ACTIVITIES (${activities.length})',
                 style: GoogleFonts.outfit(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
@@ -2404,7 +2415,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                       const Icon(Icons.sentiment_satisfied_alt_rounded, size: 36, color: AppColors.sandGold),
                       const SizedBox(height: 8),
                       Text(
-                        'No Activities Logged Yet',
+                        allActivities.isEmpty ? 'No Activities Logged Yet' : 'Nothing logged on these dates',
                         style: GoogleFonts.outfit(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -2413,7 +2424,10 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${selectedStaff.name} has not recorded family time or activities yet.',
+                        allActivities.isEmpty
+                            ? '${selectedStaff.name} has not recorded family time or activities yet.'
+                            : 'Try a wider date range: ${selectedStaff.name} has ${allActivities.length} '
+                                '${allActivities.length == 1 ? 'entry' : 'entries'} in all.',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                       ),
@@ -2427,7 +2441,17 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                     final d = DateTime(a.timestamp.year, a.timestamp.month, a.timestamp.day);
                     grouped.putIfAbsent(d, () => []).add(a);
                   }
-                  final sortedDates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+                  // Days in the chosen order; "Most time" puts the fullest days first.
+                  double dayTotal(DateTime d) => grouped[d]!.fold(0.0, (s, a) => s + a.hoursSpent);
+                  final sortedDates = grouped.keys.toList()
+                    ..sort((a, b) {
+                      if (_range.sort == 'oldest') return a.compareTo(b);
+                      if (_range.sort == 'time') {
+                        final c = dayTotal(b).compareTo(dayTotal(a));
+                        if (c != 0) return c;
+                      }
+                      return b.compareTo(a);
+                    });
 
                   return Column(
                     children: sortedDates.map((d) {

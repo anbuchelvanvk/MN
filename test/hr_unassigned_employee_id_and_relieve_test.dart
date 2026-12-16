@@ -100,11 +100,9 @@ void main() {
       // 4. EMP #4 returns to unassigned dropdown
       expect(eco.unassignedGoogleSheetEmployees.any((e) => e.empNo == '4'), isTrue);
 
-      // 5. Workforce announcement was generated
-      final announcement = eco.companyNotifications.firstWhere(
-        (n) => n.title.contains('Staff Relieved'),
-      );
-      expect(announcement.content.contains('Balaji'), isTrue);
+      // 5. No company-wide announcement about it
+      expect(eco.companyNotifications.any((n) => n.title.contains('Staff Relieved')), isFalse);
+      expect(eco.companyNotifications.any((n) => n.content.contains('Balaji')), isFalse);
     });
 
     test('CEO account cannot be relieved', () {

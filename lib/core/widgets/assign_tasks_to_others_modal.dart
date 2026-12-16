@@ -439,180 +439,185 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
-      decoration: const BoxDecoration(
+      // A Material (not a coloured box) so the switch and checkbox rows
+      // show their tap ripple.
+      child: Material(
         color: AppColors.burgundyBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.fromBorderSide(BorderSide(color: AppColors.sandGold, width: 1.2)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Drag handle
-          Container(
-            margin: const EdgeInsets.only(top: 10, bottom: 6),
-            width: 44,
-            height: 4,
-            decoration: BoxDecoration(
-              color: const Color(0xFFCBD5E1),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-
-          // Header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.sandGold.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.sandGold.withOpacity(0.4)),
-                  ),
-                  child: const Icon(Icons.assignment_ind_outlined, color: AppColors.sandGold, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ASSIGN TASKS TO OTHERS',
-                        style: GoogleFonts.outfit(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.sandGold,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Absentee Task Reassignment',
-                        style: GoogleFonts.outfit(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.sandLight, size: 20),
-                  onPressed: () => Navigator.pop(context),
-                  tooltip: 'Close',
-                ),
-              ],
-            ),
-          ),
-
-          // Authority Scope Pill
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          side: BorderSide(color: AppColors.sandGold, width: 1.2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Drag handle
+            Container(
+              margin: const EdgeInsets.only(top: 10, bottom: 6),
+              width: 44,
+              height: 4,
               decoration: BoxDecoration(
-                color: AppColors.burgundySurface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.sandBorder),
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
               ),
+            ),
+
+            // Header
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               child: Row(
                 children: [
-                  Icon(
-                    isCeo ? Icons.workspace_premium : (isHr ? Icons.verified_user : Icons.supervised_user_circle),
-                    size: 14,
-                    color: AppColors.sandGold,
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.sandGold.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.sandGold.withOpacity(0.4)),
+                    ),
+                    child: const Icon(Icons.assignment_ind_outlined, color: AppColors.sandGold, size: 20),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      isCeo
-                          ? 'CEO (${activeEmp.name})'
-                          : (isHr
-                              ? 'HR (${activeEmp.name})'
-                              : 'Team Lead (${activeEmp.name})'),
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.sandLight,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ASSIGN TASKS TO OTHERS',
+                          style: GoogleFonts.outfit(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.sandGold,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Absentee Task Reassignment',
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      minimumSize: Size.zero,
-                    ),
-                    icon: Icon(
-                      _showNewTaskForm ? Icons.arrow_back : Icons.add,
-                      size: 13,
-                      color: AppColors.goldBright,
-                    ),
-                    label: Text(
-                      _showNewTaskForm ? 'Absent Tasks' : 'New Task',
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.goldBright,
-                      ),
-                    ),
-                    onPressed: () => setState(() => _showNewTaskForm = !_showNewTaskForm),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: AppColors.sandLight, size: 20),
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: 'Close',
                   ),
                 ],
               ),
             ),
-          ),
 
-          // OTM / CEO: start a connected to-do (workflow) from a template.
-          if (eco.canStartWorkflows)
+            // Authority Scope Pill
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.burgundySurface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.sandBorder),
+                ),
                 child: Row(
                   children: [
-                    Text('Connected to-do: ',
-                        style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-                    for (final t in WorkflowTemplate.all)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ActionChip(
-                          key: Key('assign_wf_${t.key}'),
-                          avatar: Text(t.emoji),
-                          label: Text(t.name, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600)),
-                          onPressed: () {
-                            final nav = Navigator.of(context);
-                            nav.pop();
-                            startWorkflowFlow(nav.context, templateKey: t.key);
-                          },
+                    Icon(
+                      isCeo ? Icons.workspace_premium : (isHr ? Icons.verified_user : Icons.supervised_user_circle),
+                      size: 14,
+                      color: AppColors.sandGold,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isCeo
+                            ? 'CEO (${activeEmp.name})'
+                            : (isHr
+                                ? 'HR (${activeEmp.name})'
+                                : 'Team Lead (${activeEmp.name})'),
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.sandLight,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size.zero,
+                      ),
+                      icon: Icon(
+                        _showNewTaskForm ? Icons.arrow_back : Icons.add,
+                        size: 13,
+                        color: AppColors.goldBright,
+                      ),
+                      label: Text(
+                        _showNewTaskForm ? 'Absent Tasks' : 'New Task',
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.goldBright,
                         ),
                       ),
+                      onPressed: () => setState(() => _showNewTaskForm = !_showNewTaskForm),
+                    ),
                   ],
                 ),
               ),
             ),
 
-          // Search, Department Filter & Sort Hub
-          _buildSearchAndFilterHub(context, eco, isCeoOrHr, activeEmp, departments),
-
-          const Divider(color: AppColors.sandBorder, height: 12),
-
-          // Body Content
-          Expanded(
-            child: _showNewTaskForm
-                ? _buildNewTaskView(context, eco, activeEmp)
-                : _buildAbsenteeReassignmentView(
-                    context,
-                    eco,
-                    activeEmp,
-                    absentList,
-                    selectedAbsentEmp,
-                    absentTasks,
-                    eligibleAssignees,
+            // OTM / CEO: start a connected to-do (workflow) from a template.
+            if (eco.canStartWorkflows)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      Text('Connected to-do: ',
+                          style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                      for (final t in WorkflowTemplate.all)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ActionChip(
+                            key: Key('assign_wf_${t.key}'),
+                            avatar: Text(t.emoji),
+                            label: Text(t.name, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600)),
+                            onPressed: () {
+                              final nav = Navigator.of(context);
+                              nav.pop();
+                              startWorkflowFlow(nav.context, templateKey: t.key);
+                            },
+                          ),
+                        ),
+                    ],
                   ),
-          ),
-        ],
+                ),
+              ),
+
+            // Search, Department Filter & Sort Hub
+            _buildSearchAndFilterHub(context, eco, isCeoOrHr, activeEmp, departments),
+
+            const Divider(color: AppColors.sandBorder, height: 12),
+
+            // Body Content
+            Expanded(
+              child: _showNewTaskForm
+                  ? _buildNewTaskView(context, eco, activeEmp)
+                  : _buildAbsenteeReassignmentView(
+                      context,
+                      eco,
+                      activeEmp,
+                      absentList,
+                      selectedAbsentEmp,
+                      absentTasks,
+                      eligibleAssignees,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

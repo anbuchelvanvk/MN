@@ -5306,7 +5306,10 @@ class EcosystemProvider extends ChangeNotifier {
 
   void _onRemoteChats(List<ChatMessage> remoteMsgs) {
     final filteredRemote = remoteMsgs
-        .where((m) => !m.id.startsWith('SEED-MSG') && !m.text.contains('Online Department is active'))
+        .where(
+          (m) =>
+              !m.id.startsWith('SEED-MSG') && !m.text.contains('Online Department is active') && !isStaffMovementLine(m),
+        )
         .toList();
     final remoteIds = filteredRemote.map((m) => m.id).toSet();
     // Keep unsynced local messages, but only ones this user is part of.
@@ -5316,7 +5319,8 @@ class EcosystemProvider extends ChangeNotifier {
               !remoteIds.contains(m.id) &&
               (m.isGroupChat || m.isSentBy(_activeEmpId) || m.receiverId.toLowerCase() == _activeEmpId.toLowerCase()) &&
               !m.id.startsWith('SEED-MSG') &&
-              !m.text.contains('Online Department is active'),
+              !m.text.contains('Online Department is active') &&
+              !isStaffMovementLine(m),
         )
         .toList();
     final merged = [...filteredRemote, ...localOnly];
@@ -8576,6 +8580,7 @@ class EcosystemProvider extends ChangeNotifier {
           'todayCalories': getCaloriesConsumedForDate(now),
           'dailyStepGoal': _dailyStepGoal,
           'todaySteps': getStepsForDate(now),
+          'dailySteps': Map<String, int>.from(_dailyStepsMap),
           'waterIntakeMl': 0,
           'meals': List<FoodLogItem>.from(_dailyFoodLogs),
           'workouts': List<WorkoutLogItem>.from(_dailyWorkoutLogs),
@@ -8637,9 +8642,13 @@ class EcosystemProvider extends ChangeNotifier {
 
       final todayKey = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       int todaySteps = 0;
+      final dailySteps = <String, int>{};
       if (healthMap['dailySteps'] is Map) {
         final stepsMap = Map<String, dynamic>.from(healthMap['dailySteps'] as Map);
         todaySteps = (stepsMap[todayKey] as num?)?.toInt() ?? 0;
+        stepsMap.forEach((k, v) {
+          if (v is num) dailySteps[k] = v.toInt();
+        });
       }
 
       return {
@@ -8652,6 +8661,7 @@ class EcosystemProvider extends ChangeNotifier {
           'todayCalories': todayCalories,
           'dailyStepGoal': (healthMap['dailyStepGoal'] as num?)?.toInt() ?? 10000,
           'todaySteps': todaySteps,
+          'dailySteps': dailySteps,
           'waterIntakeMl': (healthMap['waterIntakeMl'] as num?)?.toInt() ?? 0,
           'meals': mealsList,
           'workouts': workoutsList,
@@ -9929,16 +9939,7 @@ class EcosystemProvider extends ChangeNotifier {
       // Clean up assigned tasks
       _tasks.removeWhere((t) => t.empId == empId);
 
-      // Farewell line in the all-staff group chat.
-      postGroupFamilyLine(relieveLine(removed));
-
-      // Broadcast company-wide notice
-      broadcastUniversalAnnouncement(
-        title: 'Workforce Notice: Staff Relieved',
-        message:
-            '${removed.name} ($staffIdentifier - ${removed.role}) has been officially relieved from MN Jewel Park.',
-        category: 'hr',
-      );
+      // No announcement in chat, notices or push: relieving stays quiet.
 
       notifyListeners();
 
@@ -10089,8 +10090,7 @@ class EcosystemProvider extends ChangeNotifier {
           debugPrint('Firestore remote add note: $err');
           return false;
         });
-    // Welcome line in the all-staff group chat.
-    postGroupFamilyLine(joinLine(newEmp));
+    // No announcement in chat, notices or push: joining stays quiet.
     return null;
   }
 
@@ -10484,33 +10484,10 @@ class EcosystemProvider extends ChangeNotifier {
   /// Sender id for automatic MN Family lines in the group chat.
   static const familyBotId = 'MN_FAMILY';
 
-  /// Posts an automatic line in the all-staff group chat.
-  void postGroupFamilyLine(String text) {
-    final msg = ChatMessage(
-      id: 'MSG-FAMILY-${DateTime.now().microsecondsSinceEpoch}',
-      senderId: familyBotId,
-      senderName: 'MN Family',
-      senderRole: 'Announcement',
-      receiverId: 'ALL_HANDS',
-      text: text,
-      timestamp: DateTime.now(),
-      isRead: false,
-      readBy: [if (_activeEmpId.isNotEmpty) _activeEmpId],
-      likedBy: [],
-    );
-    _chatMessages.add(msg);
-    _notifiedChatMessageIds.add(msg.id);
-    notifyListeners();
-    _saveChatsToLocal();
-    _firebaseEmployeeService.saveChatMessage(msg).catchError((err) {
-      debugPrint('Firestore family line note: $err');
-    });
-  }
-
-  static String joinLine(Employee e) =>
-      '${e.name} : ${e.straightCutDesignation} has been added to the group and is now a part of MN Family!';
-  static String relieveLine(Employee e) =>
-      '${e.name} : ${e.straightCutDesignation} has officially relieved from MN Jewel Park, but forever a part of our family!';
+  /// An automatic joined / relieved line older versions posted in the group
+  /// chat. These are not shown.
+  static bool isStaffMovementLine(ChatMessage m) =>
+      m.senderId == familyBotId || CompanyNotification.isStaffMovementText(m.text);
 
   Future<void> sendChatMessage({
     required String receiverId,
@@ -10737,7 +10714,12 @@ class EcosystemProvider extends ChangeNotifier {
         if (decoded != null && decoded.isNotEmpty) {
           final loaded = decoded
               .map((e) => ChatMessage.fromJson(Map<String, dynamic>.from(e as Map)))
-              .where((m) => !m.id.startsWith('SEED-MSG') && !m.text.contains('Online Department is active'))
+              .where(
+                (m) =>
+                    !m.id.startsWith('SEED-MSG') &&
+                    !m.text.contains('Online Department is active') &&
+                    !isStaffMovementLine(m),
+              )
               .toList();
           _chatMessages = loaded;
           notifyListeners();

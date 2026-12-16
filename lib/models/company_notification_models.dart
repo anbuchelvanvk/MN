@@ -103,8 +103,24 @@ class CompanyNotification {
     return true;
   }
 
-  /// Only notifications with real non-empty title or content are valid (prevents blank/dead stubs)
-  bool get isValid => title.trim().isNotEmpty && content.trim().isNotEmpty;
+  /// Only notifications with real non-empty title or content are valid (prevents blank/dead stubs).
+  /// Notices that someone joined or was relieved are never shown (older app
+  /// versions posted them).
+  bool get isValid => title.trim().isNotEmpty && content.trim().isNotEmpty && !isStaffMovementNotice;
+
+  /// "Workforce Notice: Staff Relieved" and the like.
+  bool get isStaffMovementNotice => isStaffMovementText('$title $content');
+
+  /// True for the automatic joined / relieved wording older versions sent.
+  static bool isStaffMovementText(String text) {
+    final t = text.toLowerCase();
+    return t.contains('staff relieved') ||
+        t.contains('relieved from mn jewel park') ||
+        t.contains('has officially relieved') ||
+        t.contains('added to the group and is now a part of mn family') ||
+        t.contains('staff joined') ||
+        t.contains('has joined mn jewel park');
+  }
 
   bool isLikedBy(String empId) => likedStaffIds.contains(empId);
   int get likesCount => likedStaffIds.length;

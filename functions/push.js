@@ -113,12 +113,22 @@ async function mayRingEveryone(n) {
   return LEADER_ROLES.has(String(u.roleType || '').toLowerCase()) || String(u.roleCode || '').toUpperCase() === 'OTM';
 }
 
+/** "Staff relieved" / "joined" announcements: never pushed. */
+const STAFF_MOVEMENT = /staff relieved|relieved from mn jewel park|has officially relieved|staff joined|has joined mn jewel park|added to the group and is now a part of mn family/i;
+function isStaffMovement(text) {
+  return STAFF_MOVEMENT.test(String(text || ''));
+}
+
 exports.pushOnNotice = onDocumentCreated({ document: 'company_notifications/{id}', region: 'asia-south1' }, async (event) => {
   const n = event.data && event.data.data();
   if (!n) return;
   const title = clip(n.title, 90);
   const body = clip(n.content, 220);
   if (!title || !body) return;
+  if (isStaffMovement(`${n.title} ${n.content}`)) {
+    console.log('Notice', event.params.id, 'is a joined/relieved announcement: no push');
+    return;
+  }
   const targets = Array.isArray(n.targetEmpIds) && n.targetEmpIds.length
     ? n.targetEmpIds
     : (n.targetEmpId ? [n.targetEmpId] : null);

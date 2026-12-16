@@ -640,10 +640,17 @@ service cloud.firestore {
     }
 
     match /company_notifications/{notifId} {
+      function isStaffMovementNotice(d) {
+        let t = (string(d.get('title', '')) + ' ' + string(d.get('content', ''))).lower();
+        return t.matches('.*(staff relieved|relieved from mn jewel park|has officially relieved|staff joined|has joined mn jewel park|added to the group and is now a part of mn family).*');
+      }
       allow read: if signedIn();
       // Every notice carries the staff ID of the phone that sent it, so a
       // notice can always be traced to a real person.
-      allow create: if signedIn() && request.resource.data.get('senderEmpId', '') == myEmpId();
+      // No "staff joined" / "staff relieved" announcements (older app
+      // versions still try to post them).
+      allow create: if signedIn() && request.resource.data.get('senderEmpId', '') == myEmpId()
+        && !isStaffMovementNotice(request.resource.data);
       // Everyone can read, like, dismiss and comment; only the sender,
       // leads and admins can change a notice itself.
       allow update: if isAdmin() || isLead()

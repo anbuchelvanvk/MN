@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import '../../core/widgets/date_range_sort_bar.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/liquid_glass.dart';
 import '../../models/health_models.dart';
@@ -4714,6 +4716,38 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
   String? _inspectedStaffId;
   Map<String, dynamic>? _inspectedHealthData;
   bool _isLoadingInspectedHealth = false;
+  DateRangeFilter _range = DateRangeFilter.preset('7d');
+
+  static const _sortOptions = [
+    DateSortOption.newest,
+    DateSortOption.oldest,
+    DateSortOption('calories', 'Most calories', Icons.local_fire_department_rounded),
+  ];
+
+  static String _when(DateTime d) => DateFormat('d MMM, h:mm a').format(d);
+
+  /// The list with a day heading above each new day (date sorts only).
+  List<Widget> _withDayHeadings<T>(List<T> items, DateTime Function(T) dateOf, Widget Function(T) row) {
+    if (_range.sort == 'calories' || _range.isSingleDay) return items.map(row).toList();
+    final out = <Widget>[];
+    DateTime? last;
+    for (final e in items) {
+      final d = dateOf(e);
+      final day = DateTime(d.year, d.month, d.day);
+      if (day != last) {
+        last = day;
+        out.add(Padding(
+          padding: EdgeInsets.only(top: out.isEmpty ? 0 : 4, bottom: 6),
+          child: Text(
+            dayHeading(day),
+            style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.sandPrimary),
+          ),
+        ));
+      }
+      out.add(row(e));
+    }
+    return out;
+  }
 
   Future<void> _fetchInspectedStaffHealth(String empId, EcosystemProvider eco) async {
     setState(() {
@@ -4757,8 +4791,35 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
     final int stepGoal = (health['dailyStepGoal'] as num?)?.toInt() ?? 10000;
     final int todaySteps = (health['todaySteps'] as num?)?.toInt() ?? 0;
     final int workoutMins = (health['workoutMinutesToday'] as num?)?.toInt() ?? 0;
-    final meals = (health['meals'] as List?)?.cast<FoodLogItem>() ?? <FoodLogItem>[];
-    final workouts = (health['workouts'] as List?)?.cast<WorkoutLogItem>() ?? <WorkoutLogItem>[];
+    final allMeals = (health['meals'] as List?)?.cast<FoodLogItem>() ?? <FoodLogItem>[];
+    final allWorkouts = (health['workouts'] as List?)?.cast<WorkoutLogItem>() ?? <WorkoutLogItem>[];
+    final dailySteps = (health['dailySteps'] as Map?)?.cast<String, int>() ?? const <String, int>{};
+
+    // Only what falls in the chosen days, in the chosen order.
+    final meals = _range.apply<FoodLogItem>(allMeals, (m) => m.timestamp,
+        compare: (a, b) => b.calories.compareTo(a.calories));
+    final workouts = _range.apply<WorkoutLogItem>(allWorkouts, (w) => w.timestamp,
+        compare: (a, b) => b.caloriesBurned.compareTo(a.caloriesBurned));
+    final now = DateTime.now();
+    final todayKey = DateFormat('yyyy-MM-dd').format(now);
+    final rangeKcal = meals.fold(0.0, (s, m) => s + m.calories);
+    final rangeMins = workouts.fold(0, (s, w) => s + w.durationMinutes);
+    var rangeSteps = 0;
+    dailySteps.forEach((k, v) {
+      final d = DateTime.tryParse(k);
+      if (d != null && _range.contains(d)) rangeSteps += v;
+    });
+    if (_range.contains(now) && !dailySteps.containsKey(todayKey)) rangeSteps += todaySteps;
+    final isToday = _range.preset == 'today' || (_range.isSingleDay && _range.contains(now));
+    final span = isToday
+        ? 'TODAY'
+        : _range.preset == 'all'
+            ? 'ALL DATES'
+            : _range.isSingleDay
+                ? DateFormat('d MMM').format(_range.from).toUpperCase()
+                : '${_range.dayCount} DAYS';
+    final perDay = !_range.isSingleDay && _range.preset != 'all';
+    String avg(num total) => 'Avg ${(total / _range.dayCount).round()} a day';
 
     return Scaffold(
       backgroundColor: AppColors.burgundyBg,
@@ -4894,6 +4955,15 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
               ),
               const SizedBox(height: 14),
 
+              DateRangeSortBar(
+                value: _range,
+                onChanged: (f) => setState(() => _range = f),
+                sortOptions: _sortOptions,
+                summary: '${workouts.length} ${workouts.length == 1 ? 'workout' : 'workouts'} · '
+                    '${meals.length} ${meals.length == 1 ? 'meal' : 'meals'}',
+              ),
+              const SizedBox(height: 14),
+
               if (_isLoadingInspectedHealth)
                 const Center(
                   child: Padding(
@@ -4908,9 +4978,11 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     Expanded(
                       child: _metricTile(
                         icon: Icons.local_fire_department_rounded,
-                        title: 'CALORIES TODAY',
-                        value: '${todayKcal.toInt()} kcal',
-                        subText: calTarget != null ? 'Goal: ${calTarget.toInt()}' : 'No Goal Set',
+                        title: 'CALORIES $span',
+                        value: '${(isToday ? todayKcal : rangeKcal).toInt()} kcal',
+                        subText: perDay
+                            ? avg(rangeKcal)
+                            : (calTarget != null ? 'Goal: ${calTarget.toInt()}' : 'No Goal Set'),
                         accentColor: const Color(0xFFF97316),
                       ),
                     ),
@@ -4932,9 +5004,9 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     Expanded(
                       child: _metricTile(
                         icon: Icons.directions_walk_rounded,
-                        title: 'DAILY STEPS',
-                        value: '$todaySteps steps',
-                        subText: 'Target: $stepGoal',
+                        title: 'STEPS $span',
+                        value: '${isToday ? todaySteps : rangeSteps} steps',
+                        subText: perDay ? avg(rangeSteps) : 'Target: $stepGoal',
                         accentColor: const Color(0xFF06B6D4),
                       ),
                     ),
@@ -4942,8 +5014,8 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     Expanded(
                       child: _metricTile(
                         icon: Icons.fitness_center_rounded,
-                        title: 'EXERCISE TODAY',
-                        value: '$workoutMins mins',
+                        title: 'EXERCISE $span',
+                        value: '${isToday ? workoutMins : rangeMins} mins',
                         subText: '${workouts.length} workouts logged',
                         accentColor: const Color(0xFFBE185D),
                       ),
@@ -4973,13 +5045,16 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     ),
                     child: Center(
                       child: Text(
-                        'No workout sessions recorded yet by ${selectedStaff.name}.',
+                        allWorkouts.isEmpty
+                            ? 'No workout sessions recorded yet by ${selectedStaff.name}.'
+                            : 'No workouts by ${selectedStaff.name} on these dates.',
+                        textAlign: TextAlign.center,
                         style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                     ),
                   )
                 else
-                  ...workouts.map((w) {
+                  ..._withDayHeadings<WorkoutLogItem>(workouts, (w) => w.timestamp, (w) {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(12),
@@ -5005,7 +5080,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                                   ),
                                 ),
                                 Text(
-                                  '${w.durationMinutes} mins • ${w.intensity} • ${w.caloriesBurned.toInt()} kcal • ${w.timeString}',
+                                  '${w.durationMinutes} mins • ${w.intensity} • ${w.caloriesBurned.toInt()} kcal • ${_when(w.timestamp)}',
                                   style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                 ),
                               ],
@@ -5039,13 +5114,16 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     ),
                     child: Center(
                       child: Text(
-                        'No meal intake recorded yet by ${selectedStaff.name}.',
+                        allMeals.isEmpty
+                            ? 'No meal intake recorded yet by ${selectedStaff.name}.'
+                            : 'No meals by ${selectedStaff.name} on these dates.',
+                        textAlign: TextAlign.center,
                         style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                     ),
                   )
                 else
-                  ...meals.map((m) {
+                  ..._withDayHeadings<FoodLogItem>(meals, (m) => m.timestamp, (m) {
                     final qtyDisplay = m.quantity != 1.0 ? 'Qty: ${m.quantity % 1 == 0 ? m.quantity.toInt() : m.quantity.toStringAsFixed(1)} • ' : '';
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
@@ -5072,7 +5150,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                                   ),
                                 ),
                                 Text(
-                                  '${m.mealType} • $qtyDisplay${m.portionSize} (${m.grams.toInt()}g) • ${m.timeString}',
+                                  '${m.mealType} • $qtyDisplay${m.portionSize} (${m.grams.toInt()}g) • ${_when(m.timestamp)}',
                                   style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                 ),
                               ],

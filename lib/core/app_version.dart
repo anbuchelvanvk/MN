@@ -1,14 +1,14 @@
 /// The app's version as shown to people (keep in step with `version:` in
 /// pubspec.yaml; a test checks they match).
-const appVersion = '1.5.42';
+const appVersion = '1.5.44';
 
 /// What changed in this version, shown once after the update ("What's new").
 /// Plain words, a few lines, for staff - not for developers.
 const releaseNotes = <String>[
-  'Sign in with your staff ID (for example 65) or your email.',
-  'Bigger, clearer text and buttons across the app.',
-  'You are told here when a newer version is ready.',
-  'Removed something by mistake? Tap Undo on the message at the bottom.',
+  'Health, Family and Social Service: pick From and To dates, or Today, 7 days, 30 days, This month.',
+  'Sort the lists: newest, oldest, most calories, most time or highest amount.',
+  'Work: open Work history to see any past days, up to a month at a time.',
+  'No more joined or relieved announcements in chat, notices or alerts.',
 ];
 
 /// -1 when [a] is older than [b], 0 when the same, 1 when newer.

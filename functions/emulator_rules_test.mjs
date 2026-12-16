@@ -124,6 +124,9 @@ ok(await create(T['50'], 'departments/NEW', { name: 'New' }), 'HR (from users/{e
 ok(!(await create(T.E2, 'company_notifications/N1', { title: 'From the CEO', content: 'x', senderEmpId: 'MN-CEO01' })), 'staff cannot send a notice as someone else');
 ok(!(await create(T.E2, 'company_notifications/N2', { title: 'x', content: 'x' })), 'a notice without its sender is refused');
 ok(await create(T.E2, 'company_notifications/N3', { title: 'x', content: 'x', senderEmpId: 'E2' }), 'staff send a notice in their own name');
+ok(!(await create(T.E2, 'company_notifications/N4', { title: 'Workforce Notice: Staff Relieved', content: 'Ravi (EMP #4) has been officially relieved from MN Jewel Park.', senderEmpId: 'E2' })), 'a "staff relieved" notice is refused');
+ok(!(await create(T.E2, 'company_notifications/N5', { title: 'Welcome', content: 'Ravi : OS3 has been added to the group and is now a part of MN Family!', senderEmpId: 'E2' })), 'a "joined" notice is refused');
+ok(await create(T.E2, 'company_notifications/N6', { title: 'Relief fund', content: 'Flood relief collection on Friday', senderEmpId: 'E2' }), 'other notices that mention relief still go through');
 
 // 5. Customer numbers
 ok(!(await update(T.E2, 'customer_contacts/LEAD1', { ownerIds: ['E1', 'E2'] })), 'staff cannot add themselves to a customer contact');

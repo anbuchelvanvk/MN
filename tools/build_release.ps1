@@ -9,13 +9,22 @@ $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([\d.]+)').Ma
 
 # One APK per processor type (about 30 MB each instead of 85 MB for all three).
 & $flutter build apk --release --split-per-abi
+if ($LASTEXITCODE -ne 0) { throw 'The APK build failed.' }
 $apks = 'build\app\outputs\flutter-apk'
 Copy-Item "$apks\app-arm64-v8a-release.apk" "releases\MN-Family-v$version.apk" -Force       # almost every phone
 Copy-Item "$apks\app-armeabi-v7a-release.apk" "releases\MN-Family-v$version-old-phones.apk" -Force
 
+# Flutter keeps the list of web plugins from an earlier build and does not
+# remake it when a plugin is added: the 1.5.42 website went out without the
+# file picker ("MissingPluginException ... filepicker" on Upload). Deleting
+# only that list is not enough (the build then cannot find it), so the cached
+# build folders go and the build makes everything fresh.
+Get-ChildItem .dart_tool\flutter_build -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
+
 # Web app, fully optimised. This Flutter version leaves minifying OFF unless
 # asked (its hidden --minify flag defaults to false): 21 MB of JS instead of 7.
 & $flutter build web --release -O 4 --minify  # --minify must be explicit on this Flutter version
+if ($LASTEXITCODE -ne 0) { throw 'The web build failed.' }
 
 # The download behind the in-app Update button. Copied after the web build so
 # the web app's offline cache never includes it.

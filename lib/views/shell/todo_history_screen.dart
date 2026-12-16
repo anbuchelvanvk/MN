@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/date_range_sort_bar.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/pillar_kit.dart';
@@ -11,8 +12,8 @@ import '../../models/task_model.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../services/firebase_employee_service.dart';
 
-/// The past week of to-do lists: what was done, what was not, and what
-/// moved to the next day. Staff see their own; a team lead sees their
+/// Day-by-day to-do lists for a chosen range of days (last 7 by default):
+/// what was done, what was not, and what moved to the next day. Staff see their own; a team lead sees their
 /// team (and outside support); the CEO and HR see everyone they manage.
 class TodoHistoryScreen extends StatefulWidget {
   final String? initialEmpId;
@@ -24,33 +25,62 @@ class TodoHistoryScreen extends StatefulWidget {
 
 class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
   late String _empId;
-  late List<String> _days; // newest first, today included
+  late List<String> _days; // the chosen days, in date order
   String _day = '';
   Map<String, Map<String, dynamic>> _history = {};
   bool _loading = false;
   final _service = FirebaseEmployeeService();
+  DateRangeFilter _range = DateRangeFilter.preset('7d');
+  int _loadId = 0;
+
+  /// Each day is read on its own, so a range is kept to a month.
+  static const maxDays = 31;
+  static const _sortOptions = [
+    DateSortOption.newest,
+    DateSortOption.oldest,
+    DateSortOption('missed', 'Most not done', Icons.report_gmailerrorred_rounded),
+  ];
+
+  String get _todayKey => TaskItem.dayKey(DateTime.now());
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _days = [for (var i = 0; i < 7; i++) TaskItem.dayKey(now.subtract(Duration(days: i)))];
-    _day = _days.first;
+    _days = _range.dayKeys();
+    _day = _days.contains(_todayKey) ? _todayKey : _days.first;
     final eco = context.read<EcosystemProvider>();
     _empId = widget.initialEmpId ?? (eco.currentEmployee.id.isNotEmpty ? eco.currentEmployee.id : eco.activeEmpId);
     _load();
   }
 
   Future<void> _load() async {
+    final id = ++_loadId;
     setState(() => _loading = true);
     try {
-      final h = await _service.loadDailyHistory(_empId, _days);
-      if (mounted) setState(() => _history = h);
+      final h = await _service.loadDailyHistory(_empId, _days.where((d) => d != _todayKey).toList());
+      if (mounted && id == _loadId) setState(() => _history = h);
     } catch (_) {
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && id == _loadId) setState(() => _loading = false);
     }
   }
+
+  void _setRange(DateRangeFilter f) {
+    final sameDays = f.from == _range.from && f.to == _range.to;
+    setState(() {
+      _range = f;
+      _days = f.dayKeys();
+      if (!_days.contains(_day)) _day = _days.contains(_todayKey) ? _todayKey : _days.first;
+    });
+    if (!sameDays) _load();
+  }
+
+  /// One day's to-dos: today live from the app, earlier days from the saved snapshots.
+  List<Map<String, dynamic>> _tasksFor(String key, EcosystemProvider eco) => key == _todayKey
+      ? eco.dailyReportTasks(empId: _empId)
+      : ((_history[key]?['tasks'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+  bool _absentOn(String key) => (_history[key]?['dayAttendance'] ?? _history[key]?['attendance']) == 'absent';
 
   List<Employee> _people(EcosystemProvider eco) {
     final me = eco.currentEmployee;
@@ -72,14 +102,25 @@ class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
     final eco = context.watch<EcosystemProvider>();
     final people = _people(eco);
     final person = people.firstWhere((e) => e.id == _empId, orElse: () => eco.currentEmployee);
-    final isToday = _day == _days.first;
+    final isToday = _day == _todayKey;
 
-    // Today comes live from the app; earlier days from the saved snapshots.
     final rec = _history[_day];
     final attendance = (rec?['dayAttendance'] ?? rec?['attendance'])?.toString();
-    final List<Map<String, dynamic>> tasks = isToday
-        ? eco.dailyReportTasks(empId: _empId)
-        : ((rec?['tasks'] as List?) ?? const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final List<Map<String, dynamic>> tasks = _tasksFor(_day, eco);
+
+    // Totals for the whole range, and the day order for "Most not done".
+    final perDay = {for (final k in _days) k: _tasksFor(k, eco)};
+    int notDoneOn(String k) => perDay[k]!.where((t) => t['status'] != 'done').length;
+    final rangeTotal = perDay.values.fold(0, (s, l) => s + l.length);
+    final rangeDone = perDay.values.fold(0, (s, l) => s + l.where((t) => t['status'] == 'done').length);
+    final absentDays = _days.where(_absentOn).length;
+    final days = [..._days];
+    if (_range.sort == 'missed') {
+      days.sort((a, b) {
+        final c = notDoneOn(b).compareTo(notDoneOn(a));
+        return c != 0 ? c : b.compareTo(a);
+      });
+    }
 
     final done = tasks.where((t) => t['status'] == 'done').toList();
     final notDone = tasks.where((t) => t['status'] != 'done').toList();
@@ -87,7 +128,7 @@ class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'To-Do History', subtitle: 'Last 7 days'),
+      appBar: MnAppBar(title: 'To-Do History', subtitle: _range.label),
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: _load,
@@ -136,19 +177,31 @@ class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
               ),
               const SizedBox(height: 12),
             ],
+            DateRangeSortBar(
+              key: const Key('history_range'),
+              value: _range,
+              onChanged: _setRange,
+              sortOptions: _sortOptions,
+              presets: const ['today', '7d', '30d', 'month'],
+              maxDays: maxDays,
+              summary: _loading
+                  ? 'Loading ${_days.length} ${_days.length == 1 ? 'day' : 'days'}…'
+                  : '${_days.length} ${_days.length == 1 ? 'day' : 'days'} · $rangeDone of $rangeTotal to-dos done'
+                      '${absentDays > 0 ? ' · $absentDays absent' : ''}',
+            ),
+            const SizedBox(height: 12),
             SizedBox(
-              height: 66,
+              height: 74,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                itemCount: _days.length,
+                itemCount: days.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, i) {
-                  final key = _days[i];
+                  final key = days[i];
                   final d = DateTime.parse(key);
                   final on = key == _day;
-                  final r = _history[key];
-                  final absent = (r?['dayAttendance'] ?? r?['attendance']) == 'absent';
-                  final has = i == 0 || r?['tasks'] != null;
+                  final absent = _absentOn(key);
+                  final has = key == _todayKey || _history[key]?['tasks'] != null;
                   final dot = absent
                       ? const Color(0xFFDC2626)
                       : (has ? const Color(0xFF059669) : const Color(0xFFCBD5E1));
@@ -166,13 +219,22 @@ class _TodoHistoryScreenState extends State<TodoHistoryScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(i == 0 ? 'Today' : _w[d.weekday - 1],
+                          Text(key == _todayKey ? 'Today' : _w[d.weekday - 1],
                               style: GoogleFonts.outfit(
                                   fontSize: 12, fontWeight: FontWeight.w600, color: on ? Colors.white70 : AppColors.textMuted)),
                           Text('${d.day}',
                               style: GoogleFonts.outfit(
                                   fontSize: 18, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.textDark)),
-                          Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                              const SizedBox(width: 3),
+                              Text(_m[d.month - 1],
+                                  style: GoogleFonts.outfit(
+                                      fontSize: 11, fontWeight: FontWeight.w600, color: on ? Colors.white70 : AppColors.textMuted)),
+                            ],
+                          ),
                         ],
                       ),
                     ),
