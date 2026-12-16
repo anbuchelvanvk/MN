@@ -31,9 +31,10 @@ if (site.endsWith('mn-family.web.app') && live?.version !== version) {
   process.exit(1);
 }
 initializeApp({ credential: cert(JSON.parse(readFileSync(saPath))) });
+// merge: an App Store page (iosUrl) set once in the console stays.
 await getFirestore().collection('app_settings').doc('release').set({
   latest: version,
   apkUrl,
   publishedAt: new Date().toISOString(),
-});
+}, { merge: true });
 console.log(`Published ${version}: phones on older versions now see the update bar.`);

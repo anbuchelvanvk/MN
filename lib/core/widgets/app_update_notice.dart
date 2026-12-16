@@ -10,26 +10,57 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_version.dart';
 import '../theme/app_colors.dart';
 
+/// Where this copy of the app came from, set when building:
+///   ''         the APK from the website (default)
+///   'play'     Google Play  (flutter build appbundle --dart-define=STORE=play)
+///   'appstore' Apple's App Store / TestFlight
+/// A store copy must only ever be updated by its store, never by a download.
+const String appStore = String.fromEnvironment('STORE');
+
+/// This app's Google Play page.
+const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.mnjewelpark.mn_family_app';
+
 /// The newest released version, from app_settings/release:
-///   { latest: "1.5.42", apkUrl: "https://.../MN-Family.apk" }
+///   { latest: "1.5.42", apkUrl: "https://.../MN-Family.apk", iosUrl: "https://apps.apple.com/..." }
 /// (set with tools/publish_release.mjs). The app is sent to phones by hand,
 /// so without this nobody on an old version knew a fix was out.
 class ReleaseInfo {
   final String latest;
   final String apkUrl;
-  const ReleaseInfo(this.latest, this.apkUrl);
+
+  /// The App Store or TestFlight page; empty until the iPhone app is listed.
+  final String iosUrl;
+  const ReleaseInfo(this.latest, this.apkUrl, {this.iosUrl = ''});
 
   static ReleaseInfo? fromMap(Map<String, dynamic>? m) {
     final latest = '${m?['latest'] ?? ''}'.trim();
     if (latest.isEmpty) return null;
-    return ReleaseInfo(latest, '${m?['apkUrl'] ?? ''}'.trim());
+    return ReleaseInfo(latest, '${m?['apkUrl'] ?? ''}'.trim(), iosUrl: '${m?['iosUrl'] ?? ''}'.trim());
   }
 
   bool get isNewer => compareVersions(appVersion, latest) < 0;
+
+  /// Where the Update button goes on a phone, or null for no update bar:
+  ///  - iPhone: the App Store page (never the Android download);
+  ///  - Android from Google Play: its Play page (Play forbids other updates);
+  ///  - Android from the website: the APK download.
+  Uri? updateUri({required TargetPlatform platform, String store = appStore}) {
+    String url;
+    if (platform == TargetPlatform.iOS) {
+      url = iosUrl;
+    } else if (platform == TargetPlatform.android) {
+      url = store == 'play' ? playStoreUrl : (store.isEmpty ? apkUrl : '');
+    } else {
+      url = '';
+    }
+    final uri = url.isEmpty ? null : Uri.tryParse(url);
+    return (uri != null && uri.hasScheme) ? uri : null;
+  }
 }
 
 /// A slim bar above the screen when a newer version is out. Phone: opens the
-/// download. Web: reloads (the web app updates itself on reload).
+/// store page or the download (see [ReleaseInfo.updateUri]). Web: reloads
+/// (the web app updates itself on reload).
 class AppUpdateBanner extends StatefulWidget {
   /// Replaced in tests (no Firebase there).
   @visibleForTesting
@@ -98,11 +129,12 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
       await launchUrl(Uri.base, webOnlyWindowName: '_self');
       return;
     }
-    if (info.apkUrl.isEmpty) return;
-    final ok = await launchUrl(Uri.parse(info.apkUrl), mode: LaunchMode.externalApplication);
+    final uri = info.updateUri(platform: defaultTargetPlatform);
+    if (uri == null) return;
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the download. Ask HR for the new app.')),
+        const SnackBar(content: Text('Could not open the update. Ask HR for the new app.')),
       );
     }
   }
@@ -111,6 +143,9 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
   Widget build(BuildContext context) {
     final info = _info;
     if (_hidden || info == null || !info.isNewer) return widget.child;
+    // A phone with nowhere to update from (an iPhone before the App Store
+    // page is set) gets no bar.
+    if (!kIsWeb && info.updateUri(platform: defaultTargetPlatform) == null) return widget.child;
     return Column(
       children: [
         _bar(info),

@@ -58,6 +58,9 @@
 		<string>remote-notification</string>
 		<string>fetch</string>
 	</array>
+	<!-- Only standard HTTPS: no export-compliance paperwork per upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

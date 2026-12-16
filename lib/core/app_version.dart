@@ -1,14 +1,14 @@
 /// The app's version as shown to people (keep in step with `version:` in
 /// pubspec.yaml; a test checks they match).
-const appVersion = '1.5.44';
+const appVersion = '1.5.45';
 
 /// What changed in this version, shown once after the update ("What's new").
 /// Plain words, a few lines, for staff - not for developers.
 const releaseNotes = <String>[
-  'Health, Family and Social Service: pick From and To dates, or Today, 7 days, 30 days, This month.',
-  'Sort the lists: newest, oldest, most calories, most time or highest amount.',
-  'Work: open Work history to see any past days, up to a month at a time.',
-  'No more joined or relieved announcements in chat, notices or alerts.',
+  'Reminders and to-do alarms ring as a notification and no longer fill a locked screen.',
+  'Photos are chosen with your phone\'s own photo picker.',
+  'Battery setting: pick MN Family in the list that opens, so alerts keep coming.',
+  'Safer: the app no longer opens over the lock screen.',
 ];
 
 /// -1 when [a] is older than [b], 0 when the same, 1 when newer.

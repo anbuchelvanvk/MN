@@ -93,7 +93,8 @@ class WorkflowAlarmService {
           playSound: true,
           enableVibration: true,
           vibrationPattern: Int64List.fromList([0, 800, 400, 800, 400, 800]),
-          fullScreenIntent: true,
+          // No full-screen alarm: Google Play allows that only for calling
+          // and alarm-clock apps. The alarm still rings until closed.
           visibility: NotificationVisibility.public,
           ongoing: true,
           autoCancel: false,

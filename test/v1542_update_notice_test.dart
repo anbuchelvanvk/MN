@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mn_family_app/core/app_version.dart';
@@ -24,6 +25,46 @@ void main() {
     final i = ReleaseInfo.fromMap({'latest': '99.0.0', 'apkUrl': 'https://x/a.apk'})!;
     expect(i.isNewer, isTrue);
     expect(ReleaseInfo.fromMap({'latest': appVersion})!.isNewer, isFalse);
+  });
+
+  test('Update goes to the store the app came from, never an APK from a store copy', () {
+    final i = ReleaseInfo.fromMap({
+      'latest': '99.0.0',
+      'apkUrl': 'https://x/a.apk',
+      'iosUrl': 'https://apps.apple.com/app/id1',
+    })!;
+    // Website APK: the download.
+    expect(i.updateUri(platform: TargetPlatform.android, store: '').toString(), 'https://x/a.apk');
+    // Google Play copy: the Play page, not the APK.
+    expect(i.updateUri(platform: TargetPlatform.android, store: 'play').toString(), playStoreUrl);
+    // iPhone: the App Store page, never the Android file.
+    expect(i.updateUri(platform: TargetPlatform.iOS, store: 'appstore').toString(), 'https://apps.apple.com/app/id1');
+    expect(i.updateUri(platform: TargetPlatform.iOS, store: '').toString(), 'https://apps.apple.com/app/id1');
+    // iPhone with no App Store page yet: nowhere to go.
+    final noIos = ReleaseInfo.fromMap({'latest': '99.0.0', 'apkUrl': 'https://x/a.apk'})!;
+    expect(noIos.updateUri(platform: TargetPlatform.iOS), isNull);
+    // An Android copy from some other store: no APK either.
+    expect(i.updateUri(platform: TargetPlatform.android, store: 'appstore'), isNull);
+  });
+
+  testWidgets('no update bar on an iPhone until the App Store page is set', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final c = StreamController<ReleaseInfo?>();
+    AppUpdateBanner.debugStream = c.stream;
+    addTearDown(() {
+      AppUpdateBanner.debugStream = null;
+      c.close();
+    });
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: AppUpdateBanner(child: SizedBox()))));
+    c.add(const ReleaseInfo('99.0.0', 'https://x/a.apk'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('update_now')), findsNothing);
+    c.add(const ReleaseInfo('99.0.0', 'https://x/a.apk', iosUrl: 'https://apps.apple.com/app/id1'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('update_now')), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('update bar shows only for a newer version', (tester) async {
