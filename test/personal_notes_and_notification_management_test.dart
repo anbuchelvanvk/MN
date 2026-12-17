@@ -83,8 +83,14 @@ void main() {
       expect(eco.myPersonalNotes.first.isPinned, true);
 
       // Delete
-      eco.deletePersonalNote(noteId);
+      final removed = eco.deletePersonalNote(noteId);
       expect(eco.myPersonalNotes, isEmpty);
+
+      // Undo puts the same note back
+      eco.restorePersonalNote(removed!);
+      expect(eco.myPersonalNotes.single.id, noteId);
+      eco.restorePersonalNote(removed); // twice: no duplicate
+      expect(eco.myPersonalNotes.length, 1);
     });
   });
 

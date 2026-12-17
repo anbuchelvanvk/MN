@@ -392,6 +392,15 @@ class InstantSale {
   /// value typed in the VA box by mistake.
   static const maxVaPct = 60;
 
+  /// The bill's VA is more than the tag's: almost always a typo (e.g. 1.8
+  /// for 18 on the tag), which would otherwise count as "no reduction" and
+  /// pay the highest incentive.
+  static bool billVaAboveTag(String actual, String bill) {
+    final a = _pctNum(actual);
+    final b = _pctNum(bill);
+    return a != null && b != null && b > a + 1e-9;
+  }
+
   /// A VA box holding a number that cannot be a VA % (e.g. 17527.28, the
   /// bill value).
   static bool vaNotPct(String v) {

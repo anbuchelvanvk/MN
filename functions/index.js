@@ -22,10 +22,18 @@ const { getAuth } = require('firebase-admin/auth');
 const crypto = require('crypto');
 
 initializeApp();
-setGlobalOptions({ region: 'asia-south1', maxInstances: 5 });
+// At most 2 copies of each function: plenty for the team (each copy serves
+// many requests at once), and it keeps the project inside Cloud Run's CPU
+// quota for the region (at 5 each, updates were refused for lack of CPU).
+setGlobalOptions({ region: 'asia-south1', maxInstances: 2 });
 
 const db = getFirestore();
+// Leadership logins that HR / CEO can never switch off. Roles themselves
+// come only from users/{email} (see callerRole), never from the address.
 const LEADERSHIP = { 'ceoofmn@mnjpark.com': 'ceo', 'hr@mnj.com': 'hr' };
+// Password-reset requests allowed across all staff in 10 minutes.
+const RESET_WINDOW_MS = 10 * 60 * 1000;
+const RESET_WINDOW_MAX = 30;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I
 const CODE_TTL_MS = 30 * 60 * 1000; // code valid 30 minutes
 const APPROVAL_TTL_MS = 20 * 60 * 1000; // after approval, 20 minutes to set it
@@ -48,7 +56,9 @@ function cleanEmail(v) {
 async function callerRole(auth) {
   if (!auth || !auth.token || !auth.token.email) return null;
   const email = cleanEmail(auth.token.email);
-  if (LEADERSHIP[email]) return LEADERSHIP[email];
+  // The role is what HR / the CEO saved on users/{email}. A matching email
+  // alone is not trusted: if a leadership account were ever deleted,
+  // whoever registered the address again must not become CEO or HR.
   const snap = await db.collection('users').doc(email).get();
   return snap.exists ? String(snap.get('roleType') || 'employee').toLowerCase() : null;
 }
@@ -59,9 +69,35 @@ exports.requestPasswordReset = onCall(async (req) => {
   if (!email || !email.includes('@')) {
     throw new HttpsError('invalid-argument', 'Enter your official email address.');
   }
+  // Too many requests across all staff in a short time: someone is
+  // trying addresses. Slow them down.
+  const lately = await db.collection('password_resets')
+    .where('createdAt', '>', now() - RESET_WINDOW_MS).count().get();
+  if (lately.data().count >= RESET_WINDOW_MAX) {
+    throw new HttpsError('resource-exhausted', 'Too many reset requests right now. Please try again in a few minutes.');
+  }
+
   const userDoc = await db.collection('users').doc(email).get();
   if (!userDoc.exists) {
-    throw new HttpsError('not-found', 'No staff account uses this email. Check it or ask HR.');
+    // Answer exactly as for a real staff email, so this cannot be used to
+    // find out which addresses are staff logins. The request never reaches
+    // HR's queue, so it can never be approved; it simply expires.
+    const ref = db.collection('password_resets').doc();
+    const createdAt = now();
+    const expiresAt = createdAt + CODE_TTL_MS;
+    const code = newCode();
+    const token = crypto.randomBytes(24).toString('hex');
+    await ref.set({
+      email,
+      decoy: true,
+      codeHash: sha(`${ref.id}:${code}`),
+      tokenHash: sha(token),
+      status: 'pending',
+      attempts: 0,
+      createdAt,
+      expiresAt,
+    });
+    return { requestId: ref.id, code, token, expiresAt, name: email.split('@')[0] };
   }
 
   // One live request per person: cancel older pending ones.
@@ -134,6 +170,7 @@ exports.hrVerifyPasswordReset = onCall(async (req) => {
     const snap = await tx.get(ref);
     if (!snap.exists) return { err: ['not-found', 'This request no longer exists.'] };
     const r = snap.data();
+    if (r.decoy === true) return { err: ['not-found', 'This request no longer exists.'] };
     if (r.status !== 'pending') {
       return { err: ['failed-precondition', `This request is already ${r.status}.`] };
     }
@@ -194,7 +231,7 @@ exports.getPasswordResetStatus = onCall(async (req) => {
 exports.completePasswordReset = onCall(async (req) => {
   const { ref, r, requestId } = await loadOwnRequest(req.data);
   const password = String((req.data && req.data.newPassword) || '');
-  if (r.status !== 'approved') {
+  if (r.decoy === true || r.status !== 'approved') {
     throw new HttpsError('failed-precondition', 'HR has not approved this request yet.');
   }
   if (now() > r.expiresAt) {
@@ -219,6 +256,85 @@ exports.completePasswordReset = onCall(async (req) => {
   await ref.update(done);
   await db.collection('password_reset_queue').doc(requestId).set(done, { merge: true });
   return { ok: true, email: r.email };
+});
+
+// The app's public web API key (the same one inside the app, in
+// lib/firebase_options.dart): used only to check a password below.
+const WEB_API_KEY = process.env.WEB_API_KEY || 'AIzaSyAPgk_EG0XcF0oh2WAv2ygB8gpSN5D6uQw';
+
+/**
+ * Sign-in with a staff number (e.g. "65" or "MN-TL1002"): gives that
+ * person's login email back, but only to someone who also typed that
+ * person's correct password. Without the password nothing is revealed, so
+ * this cannot be used to collect staff emails. (Looking the number up on
+ * the phone before sign-in failed: the security rules rightly refuse reads
+ * to signed-out phones.)
+ */
+// Wrong-password limits for sign-in by staff number. Every attempt reaches
+// Google from this server, so Google's own "too many attempts" guard sees one
+// address for all staff: without these, one person guessing could get every
+// staff-number sign-in blocked, or keep guessing one person's password.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_PER_ID = 8; // wrong tries on one staff number per 15 minutes
+const LOGIN_MAX_PER_IP = 40; // wrong tries from one internet address per 15 minutes
+const throttleRef = (kind, key) => db.collection('login_throttle').doc(`${kind}_${sha(key).slice(0, 32)}`);
+async function failsSoFar(ref) {
+  const d = (await ref.get()).data();
+  return d && Date.now() - d.start < LOGIN_WINDOW_MS ? d.fails : 0;
+}
+async function noteFailure(ref) {
+  await db.runTransaction(async (tx) => {
+    const d = (await tx.get(ref)).data();
+    if (!d || Date.now() - d.start >= LOGIN_WINDOW_MS) tx.set(ref, { start: Date.now(), fails: 1 });
+    else tx.update(ref, { fails: d.fails + 1 });
+  });
+}
+function callerAddress(req) {
+  const fwd = String(req.rawRequest?.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.rawRequest?.ip || 'unknown';
+}
+
+exports.emailForStaffId = onCall(async (req) => {
+  const refuse = () => new HttpsError('permission-denied', 'Email / Password incorrect');
+  const id = String((req.data && req.data.id) || '').trim();
+  const password = String((req.data && req.data.password) || '');
+  if (!id || id.length > 40 || !password) throw refuse();
+  const idRef = throttleRef('id', id.toUpperCase());
+  const ipRef = throttleRef('ip', callerAddress(req));
+  if ((await failsSoFar(idRef)) >= LOGIN_MAX_PER_ID || (await failsSoFar(ipRef)) >= LOGIN_MAX_PER_IP) {
+    throw new HttpsError('resource-exhausted', 'too-many-requests');
+  }
+  const failed = async () => {
+    await Promise.all([noteFailure(idRef), noteFailure(ipRef)]).catch(() => {});
+    return refuse();
+  };
+  let snap = await db.collection('users').where('empId', '==', id).limit(2).get();
+  if (snap.empty && id.toUpperCase() !== id) {
+    snap = await db.collection('users').where('empId', '==', id.toUpperCase()).limit(2).get();
+  }
+  if (snap.size !== 1) throw await failed();
+  const email = snap.docs[0].id;
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const base = host ? `http://${host}/identitytoolkit.googleapis.com/v1` : 'https://identitytoolkit.googleapis.com/v1';
+  let res;
+  try {
+    res = await fetch(`${base}/accounts:signInWithPassword?key=${WEB_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: false }),
+    });
+  } catch (e) {
+    throw new HttpsError('unavailable', 'Login service unavailable. Please check your connection and try again.');
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    const code = String(body?.error?.message || '');
+    if (code.startsWith('USER_DISABLED')) throw new HttpsError('permission-denied', 'user-disabled');
+    if (code.startsWith('TOO_MANY_ATTEMPTS')) throw new HttpsError('resource-exhausted', 'too-many-requests');
+    throw await failed();
+  }
+  await idRef.delete().catch(() => {}); // right password: start this staff number afresh
+  return { email };
 });
 
 // Company data backup / delete / restore (CEO only)
@@ -303,6 +419,42 @@ exports.enableStaffLogin = onCall(async (req) => {
   return { ok: true, enabled: true, passwordSet: password.length >= 6 };
 });
 
+/**
+ * A new staff member's sign-in, made by the server (HR or CEO only) with the
+ * password HR typed in the hire form. The app used to make it from HR's phone
+ * through public sign-up; with this, public sign-up can be switched off in
+ * the Firebase Console. Never changes an existing login (so it cannot be used
+ * to reset someone's password): a rejoining person goes through
+ * enableStaffLogin.
+ */
+exports.createStaffLogin = onCall(async (req) => {
+  const role = await callerRole(req.auth);
+  if (role !== 'hr' && role !== 'ceo') {
+    throw new HttpsError('permission-denied', 'Only HR or the CEO can do this.');
+  }
+  const email = cleanEmail(req.data && req.data.email);
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    throw new HttpsError('invalid-argument', 'Missing or wrong email.');
+  }
+  const password = String((req.data && req.data.password) || '');
+  if (password.length < 6) {
+    throw new HttpsError('invalid-argument', 'The password needs at least 6 characters.');
+  }
+  // Only for someone already on the staff list (the hire saved users/{email}).
+  const userDoc = await db.collection('users').doc(email).get();
+  if (!userDoc.exists) {
+    throw new HttpsError('failed-precondition', 'Add them as staff first.');
+  }
+  try {
+    await getAuth().getUserByEmail(email);
+    return { ok: true, note: 'already has a login' };
+  } catch (e) {
+    if (!e || e.code !== 'auth/user-not-found') throw e;
+  }
+  await getAuth().createUser({ email, password, displayName: String(userDoc.get('name') || '') || undefined });
+  return { ok: true, created: true };
+});
+
 Object.assign(exports, require('./data_vault'));
 
 // Push notifications for notices and chat (see push.js).
@@ -342,5 +494,9 @@ exports.purchasePhotosToDrive = require('./purchase_media').purchasePhotosToDriv
 exports.purchaseVideoSession = require('./purchase_media').purchaseVideoSession;
 
 // Daily IBJA gold / silver / platinum rates for purchase bills.
+// KONAR Book PDFs and media drafts: the phone gets a one-file Drive upload.
+exports.driveUploadSession = require('./drive_uploads').driveUploadSession;
+exports.driveUploadShare = require('./drive_uploads').driveUploadShare;
+
 exports.metalRatesDaily = require('./metal_rates').metalRatesDaily;
 exports.refreshMetalRates = require('./metal_rates').refreshMetalRates;

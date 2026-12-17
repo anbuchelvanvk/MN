@@ -146,7 +146,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                                     child: Text(
                                       'ID: ${eco.currentEmployee.id}',
                                       style: const TextStyle(
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.bold,
                                         color: AppColors.magentaPrimary,
                                         letterSpacing: 0.4,
@@ -160,7 +160,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                                 eco.currentEmployee.role.isNotEmpty
                                     ? eco.currentEmployee.role
                                     : 'Team Lead',
-                                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                               ),
                               const SizedBox(height: 6),
                               Wrap(
@@ -182,7 +182,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                                         const SizedBox(width: 4),
                                         Text(
                                           '${teamMembers.length} Members',
-                                          style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                                          style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
                                         ),
                                       ],
                                     ),
@@ -205,7 +205,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                                               eco.currentEmployee.dept,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                                              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
                                             ),
                                           ),
                                         ],
@@ -253,7 +253,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                         child: Text(
                           'TEAM TOOLS',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: AppColors.textDark,
                             letterSpacing: 0.5,
@@ -265,7 +265,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                       Text(
                         '',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textMuted,
                         ),
@@ -400,19 +400,19 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                         children: [
                           Text(
                             'Absentee Notice (${teamAbsentees.length})',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                           ),
                           const SizedBox(height: 2),
                           const Text(
                             'Reallocate SOP Tasks',
-                            style: TextStyle(fontSize: 11.5, color: AppColors.ragRed),
+                            style: TextStyle(fontSize: 12.5, color: AppColors.ragRed),
                           ),
                         ],
                       ),
                     ),
                     TextButton(
                       onPressed: () => AssignTasksToOthersModal.show(context),
-                      child: const Text('Resolve', style: TextStyle(color: AppColors.magentaPrimary, fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      child: const Text('Resolve', style: TextStyle(color: AppColors.magentaPrimary, fontSize: 12.5, fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -487,7 +487,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                             SizedBox(height: 2),
                             Text(
                               'Workflow Checklist',
-                              style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],
@@ -503,7 +503,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: const [
-                            Text('Open', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white)),
+                            Text('Open', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white)),
                             SizedBox(width: 3),
                             Icon(Icons.arrow_forward_ios, size: 9, color: Colors.white),
                           ],
@@ -552,7 +552,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 'SLA due dates passed for ${eco.overdueOnlineOrders.map((o) => "#${o.orderId} (${o.brand})").join(", ")}. Tap to review & reassign.',
-                                style: const TextStyle(fontSize: 11.5, color: AppColors.ragRed),
+                                style: const TextStyle(fontSize: 12.5, color: AppColors.ragRed),
                               ),
                             ],
                           ),
@@ -640,7 +640,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                 child: Text(
                   badge,
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: AppColors.magentaPrimary,
                   ),
@@ -693,15 +693,15 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
               children: [
                 Text(
                   'Goes only to your team (${eco.myTeamMembers.length} people). Nobody else gets it.',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.35),
+                  style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.35),
                 ),
                 const SizedBox(height: 12),
-                const Text('Message:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                const Text('Message:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: msgController,
                   maxLines: 3,
-                  style: const TextStyle(fontSize: 12, color: AppColors.textDark),
+                  style: const TextStyle(fontSize: 13, color: AppColors.textDark),
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: const Color(0xFFF8FAFC),
@@ -731,7 +731,7 @@ class _DeptHeadPortalScreenState extends State<DeptHeadPortalScreen> {
                         ),
                         child: Text(
                           preset,
-                          style: const TextStyle(fontSize: 11.5, color: AppColors.magentaPrimary, fontWeight: FontWeight.w600),
+                          style: const TextStyle(fontSize: 12.5, color: AppColors.magentaPrimary, fontWeight: FontWeight.w600),
                         ),
                       ),
                     );

@@ -94,7 +94,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                       Text(
                         'View Suggestions',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                           color: tierColor,
                         ),
@@ -150,7 +150,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                 child: Text(
                   '4-PILLAR COMMITMENT EQUILIBRIUM SCORES',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: AppColors.sandGold,
                     letterSpacing: 0.6,
@@ -168,7 +168,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                 child: Text(
                   '${provider.holisticEquilibriumScore}% OVERALL',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: provider.holisticTierColor,
                   ),
@@ -229,7 +229,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                 Text(
                   title,
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textSecondary,
                   ),
@@ -253,7 +253,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
           Text(
             isExempt ? 'Exempt' : '$score%',
             style: GoogleFonts.outfit(
-              fontSize: isExempt ? 10 : 12,
+              fontSize: isExempt ? 11 : 13,
               fontWeight: FontWeight.w800,
               color: color,
             ),
@@ -366,7 +366,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                           Text(
                             tierBadgeDesc,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: AppColors.sandLight,
                             ),
@@ -382,7 +382,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                             child: Text(
                               '$score% SCORE',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: tierColor,
                                 letterSpacing: 0.5,
@@ -399,7 +399,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                                 child: Text(
                                   'Tap to inspect audit',
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                                 ),
                               ),
                             ],
@@ -455,7 +455,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                 Text(
                   'Combines Pillar Commitment 1 (Health), Pillar Commitment 2 (Family), Pillar Commitment 3 (Profile), and Pillar Commitment 4 (Attendance) to show your current status.',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -482,7 +482,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
               child: Text(
                 'YOUR 4 PILLAR COMMITMENTS TODAY',
                 style: GoogleFonts.outfit(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.sandGold,
                   letterSpacing: 0.5,
@@ -496,7 +496,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
               icon: const Icon(Icons.insights, size: 14, color: AppColors.sandGold),
               label: Text(
                 'View Details',
-                style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandGold, fontWeight: FontWeight.bold),
+                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandGold, fontWeight: FontWeight.bold),
               ),
               onPressed: () => _showLagAuditBottomSheet(context, provider),
             ),
@@ -546,7 +546,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                       child: Text(
                         item.pillarTitle,
                         style: GoogleFonts.outfit(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: AppColors.sandLight,
                         ),
@@ -566,7 +566,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                         item.status,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: item.indicatorColor,
                         ),
@@ -579,7 +579,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                 Text(
                   item.description,
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     color: AppColors.textMuted,
                   ),
                 ),
@@ -600,7 +600,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                           child: Text(
                             'Fix: ${item.improvementAction}',
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: item.indicatorColor,
                             ),
@@ -694,7 +694,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                           Text(
                             tierName,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: tierColor,
                             ),
@@ -703,6 +703,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close, color: AppColors.sandLight, size: 20),
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -722,7 +723,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                       Text(
                         'Pillar Commitment Status & Improvement Suggestions:',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: AppColors.sandPrimary,
                         ),
@@ -752,7 +753,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                                 Text(
                                   'How to Get Green Status',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.sandGold,
                                   ),
@@ -766,7 +767,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                               '3. Profile: Submit all required original documents to HR.\n'
                               '4. Attendance: Maintain clean attendance recorded and audited by HR in the Master Ledger.',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 height: 1.45,
                                 color: AppColors.sandLight,
                               ),
@@ -848,7 +849,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                     Text(
                       item.status,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: item.indicatorColor,
                       ),
@@ -881,7 +882,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                   child: Text(
                     item.description,
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: AppColors.sandLight,
                     ),
                   ),
@@ -901,7 +902,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
                 child: Text(
                   'Suggestion: ${item.improvementAction}',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.sandPrimary,
                   ),
@@ -919,7 +920,7 @@ class _TierPillarScreenState extends State<TierPillarScreen> with SingleTickerPr
               label: Text(
                 _getActionTextForPillar(item.pillarTitle),
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppColors.burgundyBg,
                 ),

@@ -231,7 +231,7 @@ class AutoStepsPanel extends StatelessWidget {
                     const SizedBox(height: 1),
                     Text(
                       subtitle,
-                      style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFF7A6A74), height: 1.3),
+                      style: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFF7A6A74), height: 1.3),
                     ),
                   ],
                 ),
@@ -261,7 +261,7 @@ class _FixRow extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF92400E), height: 1.3),
+              style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF92400E), height: 1.3),
             ),
           ),
           const SizedBox(width: 8),
@@ -272,7 +272,7 @@ class _FixRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14),
             ),
             onPressed: onTap,
-            child: Text(button, style: const TextStyle(fontSize: 12)),
+            child: Text(button, style: const TextStyle(fontSize: 13)),
           ),
         ],
       ),
@@ -296,7 +296,7 @@ class _Hint extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandPrimary, height: 1.35),
+              style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandPrimary, height: 1.35),
             ),
           ),
         ],

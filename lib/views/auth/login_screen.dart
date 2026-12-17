@@ -168,7 +168,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       Widget targetScreen;
-      if (eco.activeEmpId == 'MN-CEO01' || detectedRole == 'ceo' || email.toLowerCase().contains('ceoofmn')) {
+      // The CEO screens follow the role the server gave, never the address typed.
+      if (eco.activeEmpId == 'MN-CEO01' || detectedRole == 'ceo') {
         targetScreen = const MainShell(role: 'ceo');
       } else {
         switch (detectedRole) {
@@ -219,6 +220,9 @@ class _LoginScreenState extends State<LoginScreen> {
         } else if (errStr.contains('invalid-credential')) {
           // Firebase returns this for both unknown emails and wrong passwords
           msg = 'Incorrect email or password.';
+        } else if (errStr.contains('ask hr')) {
+          // A staff record that needs HR (e.g. no staff ID): say exactly what.
+          msg = e.toString().replaceFirst('Exception: ', '');
         } else if (errStr.contains('not active')) {
           msg = 'This account is not active. Please contact HR.';
         } else if (errStr.contains('too-many-requests')) {
@@ -406,7 +410,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ? 'Sign in to another account. Tap back above to return to your current session without logging out.'
                               : 'Enter your official credentials to sign in.',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: AppColors.textMuted,
                           ),
                         ),
@@ -445,7 +449,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           Text(
                                             'ACTIVE ACCOUNT',
                                             style: GoogleFonts.outfit(
-                                              fontSize: 11,
+                                              fontSize: 12,
                                               fontWeight: FontWeight.w800,
                                               color: const Color(0xFF10B981),
                                               letterSpacing: 0.5,
@@ -454,7 +458,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           Text(
                                             '$currentName ($currentRole)',
                                             style: GoogleFonts.outfit(
-                                              fontSize: 11.5,
+                                              fontSize: 12.5,
                                               fontWeight: FontWeight.bold,
                                               color: AppColors.sandLight,
                                             ),
@@ -475,9 +479,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         // Email Address Input
                         Text(
-                          'Email',
+                          'Email or staff ID',
                           style: GoogleFonts.outfit(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: AppColors.sandLight,
                           ),
@@ -486,17 +490,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextField(
                           controller: _emailController,
                           enabled: !_isLoading,
-                          keyboardType: TextInputType.emailAddress,
+                          // Plain keyboard: a staff ID ("65", "MN-TL1002") works here
+                          // too, and the email keyboard hides it.
+                          keyboardType: TextInputType.text,
                           textInputAction: TextInputAction.next,
                           autocorrect: false,
+                          enableSuggestions: false,
                           autofillHints: const [AutofillHints.username, AutofillHints.email],
                           style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
                           decoration: InputDecoration(
                             filled: true,
                             fillColor: AppColors.burgundySurface,
                             prefixIcon: const Icon(Icons.email_outlined, size: 18, color: AppColors.sandPrimary),
-                            hintText: 'Official email',
-                            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
+                            hintText: 'Official email or staff ID (e.g. 65)',
+                            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 13),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
                               borderSide: const BorderSide(color: AppColors.sandBorder),
@@ -521,7 +528,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Text(
                                 'Password',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.sandLight,
                                 ),
@@ -532,7 +539,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: Text(
                                 'Forgot Password?',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: AppColors.sandGold,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -558,7 +565,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             fillColor: AppColors.burgundySurface,
                             prefixIcon: const Icon(Icons.lock_outline, size: 18, color: AppColors.sandPrimary),
                             hintText: 'Password',
-                            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
+                            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 13),
                             suffixIcon: IconButton(
                               icon: Icon(
                                 _obscurePassword ? Icons.visibility_off : Icons.visibility,
@@ -599,7 +606,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 Expanded(
                                   child: Text(
                                     _errorMessage!,
-                                    style: const TextStyle(fontSize: 11, color: AppColors.ragRed, fontWeight: FontWeight.w600),
+                                    style: const TextStyle(fontSize: 12, color: AppColors.ragRed, fontWeight: FontWeight.w600),
                                   ),
                                 ),
                               ],
@@ -629,7 +636,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         'Validating credentials...',
                                         style: GoogleFonts.outfit(
                                           color: AppColors.sandGold,
-                                          fontSize: 12,
+                                          fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -637,11 +644,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               )
-                            : LiquidGlassButton(
-                                label: widget.isSwitchAccount ? 'Switch Account' : 'Sign In',
-                                icon: widget.isSwitchAccount ? Icons.switch_account : Icons.login,
-                                height: 48,
-                                onPressed: _handleLogin,
+                            // Full width: the one main action on this screen.
+                            : SizedBox(
+                                width: double.infinity,
+                                child: LiquidGlassButton(
+                                  key: const Key('login_sign_in'),
+                                  label: widget.isSwitchAccount ? 'Switch Account' : 'Sign In',
+                                  icon: widget.isSwitchAccount ? Icons.switch_account : Icons.login,
+                                  height: 50,
+                                  onPressed: _handleLogin,
+                                ),
                               ),
                         const SizedBox(height: 14),
                         // Privacy Policy and Terms, readable before signing in.
@@ -651,7 +663,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             for (final page in LegalPage.values) ...[
                               if (page != LegalPage.values.first)
-                                Text('·', style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary)),
+                                Text('·', style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandPrimary)),
                               TextButton(
                                 key: ValueKey('login_legal_${page.slug}'),
                                 onPressed: () => page.open(context),
@@ -662,7 +674,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 child: Text(
                                   page.title,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: AppColors.sandPrimary,
                                     decoration: TextDecoration.underline,

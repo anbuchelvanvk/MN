@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../models/creative_media_asset_model.dart';
 import '../models/employee_model.dart';
@@ -806,6 +807,10 @@ class KonarStore extends ChangeNotifier {
         if (InstantSale.vaNotPct(d.making)) return '${which}The VA on the bill is a % (e.g. 16), not the rupee value.';
         if (InstantSale.goldLevel(d.actualVa, '0') == null) return '${which}Write the actual VA on the tag of the product.';
         if (InstantSale.goldLevel(d.actualVa, d.making) == null) return '${which}Write the VA on the bill.';
+        if (InstantSale.billVaAboveTag(d.actualVa, d.making)) {
+          return '${which}The VA on the bill (${d.making.replaceAll('%', '').trim()}%) is more than on the tag '
+              '(${d.actualVa.replaceAll('%', '').trim()}%). Check both numbers.';
+        }
       }
       if (photos.isEmpty) return '${which}Add at least one photo of the product.';
       if (photos.length > maxProductPhotos) return '${which}Up to $maxProductPhotos product photos.';
@@ -903,6 +908,7 @@ class KonarStore extends ChangeNotifier {
         targetEmpIds: [first.handledById],
       );
     }
+    HapticFeedback.mediumImpact(); // the sale is in: a light buzz
     return null;
   }
 
@@ -969,6 +975,9 @@ class KonarStore extends ChangeNotifier {
     if (InstantSale.vaNotPct(b)) return 'The VA on the bill is a % (e.g. 16), not the rupee value.';
     if (InstantSale.goldLevel(a, '0') == null) return 'Write the actual VA on the tag of the product.';
     if (InstantSale.goldLevel(a, b) == null) return 'Write the VA on the bill.';
+    if (InstantSale.billVaAboveTag(a, b)) {
+      return 'The VA on the bill ($b%) is more than on the tag ($a%). Check both numbers.';
+    }
     final status = s.onSheet ? 'update' : (s.sheetStatus == 'failed' ? 'retry' : s.sheetStatus);
     final saved = InstantSale.fromMap({...s.toMap(), 'actualVa': a, 'making': b, 'sheetStatus': status, 'sheetError': ''});
     _sales[i] = saved;
@@ -1060,6 +1069,7 @@ class KonarStore extends ChangeNotifier {
         targetEmpIds: [saved.handledById],
       );
     }
+    HapticFeedback.mediumImpact();
     return null;
   }
 

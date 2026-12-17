@@ -19,6 +19,7 @@
 //
 // The sheet must be shared (Editor) with this function's service account,
 // and the Google Sheets API must be on for the project.
+const { withServerIncentive } = require('./incentive');
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { getFirestore } = require('firebase-admin/firestore');
 const { GoogleAuth } = require('google-auth-library');
@@ -706,6 +707,14 @@ function trigger(collection, kind) {
         return true;
       });
       if (!claimed) return;
+      // The incentive is always the server's: a figure changed on a phone
+      // never reaches the sheet (functions/incentive.js).
+      const checked = withServerIncentive(kind, rec);
+      Object.assign(rec, checked.rec);
+      if (Object.keys(checked.fix).length) {
+        console.warn(`${kind} ${event.params.id}: incentive corrected by the server`, Object.keys(checked.fix));
+        await ref.update(checked.fix);
+      }
       try {
         if (kind === 'sale' && rec.billKey && (rec.lineNo || 1) > 1) {
           // Earlier products of the bill that look exactly the same.

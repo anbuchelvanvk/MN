@@ -76,7 +76,7 @@ Future<void> startWorkflowFlow(BuildContext context, {String? templateKey}) asyn
                 padding: const EdgeInsets.fromLTRB(4, 14, 4, 2),
                 child: Text(text,
                     style: GoogleFonts.outfit(
-                        fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.textMuted)),
+                        fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.textMuted)),
               );
           return SafeArea(
             child: DraggableScrollableSheet(
@@ -189,7 +189,7 @@ class _WorkflowListScreenState extends State<WorkflowListScreen> {
                       Expanded(
                         child: Text('ALERT ZONE · ${alert.length} OVERDUE',
                             style: GoogleFonts.outfit(
-                                fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: const Color(0xFFB91C1C))),
+                                fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: const Color(0xFFB91C1C))),
                       ),
                     ],
                   ),
@@ -562,7 +562,7 @@ class _StepsEditorState extends State<_StepsEditor> {
                     child: d.locked
                         ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
                         : Text('${i + 1}',
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                            style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
                   ),
                   const SizedBox(width: 10),
                   Expanded(child: Text(d.title.isEmpty ? 'Untitled step' : d.title, style: kitTitle(15))),
@@ -878,7 +878,7 @@ class _WorkflowCreateScreenState extends State<WorkflowCreateScreen> {
                 firstDate: DateTime(n.year, n.month, n.day),
                 lastDate: DateTime(n.year + 1, n.month, n.day),
               );
-              if (p == null || !mounted) return;
+              if (p == null || !context.mounted) return;
               final t = await showTimePicker(
                 context: context,
                 helpText: 'DUE TIME',
@@ -1522,13 +1522,13 @@ class _RoadmapStep extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             '${isMe ? 'You' : name}${e == null ? '' : ' · ${EcosystemProvider.workflowRoleOf(e)}'}',
-            style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600),
+            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           if (target != null && !done)
             Text(
               ' · 🎯 ${target.day}/${target.month} ${_hm(target)}',
               style: GoogleFonts.outfit(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: isLate ? const Color(0xFFDC2626) : const Color(0xFF0369A1)),
             ),
@@ -1604,7 +1604,7 @@ class _StepComment extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.photo_rounded, size: 16, color: Color(0xFF2563EB)),
                   SizedBox(width: 3),
-                  Text('Photo', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                  Text('Photo', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
                 ]),
               ),
             ),
@@ -1691,7 +1691,7 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
       children: [
         const SizedBox(height: 16),
         Text('LISTED TODAY ON EACH PLATFORM (REQUIRED)',
-            style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: AppColors.textMuted)),
+            style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: AppColors.textMuted)),
         if (w.hasListingCounts)
           Text('Entered by ${w.listingByName}. Change a number only to correct it.', style: kitBody(11.5)),
         const SizedBox(height: 8),
@@ -1784,7 +1784,7 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
             Text(w.title, style: kitBody(12.5)),
             const SizedBox(height: 16),
             Text(approval ? 'APPROVAL NOTE (REQUIRED)' : 'YOUR COMMENT (REQUIRED)',
-                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: AppColors.textMuted)),
+                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: AppColors.textMuted)),
             const SizedBox(height: 6),
             TextField(
               key: const Key('wf_comment_field'),
@@ -1807,7 +1807,7 @@ class _MarkStepSheetState extends State<_MarkStepSheet> {
                 ? 'PHOTO (REQUIRED: NOBODY HAS ADDED ONE YET)'
                 : (step.needsPhoto ? 'PHOTO (AT LEAST ONE PERSON ADDS ONE)' : 'PHOTO (OPTIONAL)'),
                 style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.5,
                     color: photoNeeded ? const Color(0xFFB45309) : AppColors.textMuted)),
@@ -1953,7 +1953,7 @@ class MyConnectedTodos extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('CONNECTED TO-DOS', style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.primary)),
+        Text('CONNECTED TO-DOS', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.primary)),
         const SizedBox(height: 6),
         for (final (w, i) in actions)
           Padding(

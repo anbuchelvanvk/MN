@@ -508,7 +508,6 @@ class PushNotificationService {
         visibility: NotificationVisibility.public,
         playSound: true,
         enableVibration: true,
-        fullScreenIntent: true,
         ticker: isChat ? 'New Chat Message' : 'MN Family Alert',
         icon: '@mipmap/ic_launcher',
         // A button on the notification that opens the page it is about.
@@ -622,10 +621,8 @@ class PushNotificationService {
   Future<void> requestAllPriorPermissions({String? empId, String? empName}) async {
     await initialize();
     if (!kIsWeb && Platform.isAndroid) {
-      final isIgnored = await isBatteryOptimizationIgnored();
-      if (!isIgnored) {
-        await requestIgnoreBatteryOptimizations();
-      }
+      // No automatic "ignore battery optimisation" request: Google Play only
+      // allows that for a few kinds of apps. Pushes arrive anyway (FCM).
       if (empId != null && empId.isNotEmpty) {
         await syncActiveUserToNative(empId, empName ?? empId);
       }

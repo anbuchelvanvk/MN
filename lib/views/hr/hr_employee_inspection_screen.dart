@@ -145,7 +145,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                               child: Text(
                                 isAbsent ? 'ABSENT TODAY' : 'ON DUTY',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: isAbsent ? const Color(0xFFE11D48) : const Color(0xFF059669),
                                 ),
@@ -157,7 +157,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                         Text(
                           emp.straightCutDesignation,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: AppColors.magentaPrimary,
                           ),
@@ -166,7 +166,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                         const SizedBox(height: 2),
                         Text(
                           '${emp.department.isNotEmpty ? emp.department : "Operations"} • #${emp.id}',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                         ),
                       ],
                     ),
@@ -215,7 +215,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                               Text(
                                 'Edit',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.magentaPrimary,
                                 ),
@@ -280,7 +280,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                             label: Text(
                               'Reset',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.magentaPrimary,
                               ),
@@ -328,7 +328,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                           Text(
                             'Exempt from retail punch logs and document vault custody.',
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: AppColors.textMuted,
                             ),
                           ),
@@ -374,7 +374,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                             child: Text(
                               '$submissionPercent% Submitted ($submittedDocsCount/$totalDocsCount)',
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: submissionPercent >= 80 ? const Color(0xFF059669) : const Color(0xFFD97706),
                               ),
@@ -385,7 +385,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                   const SizedBox(height: 4),
                   Text(
                     'HR Custody of employee certificates & original ID verifications.',
-                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                   ),
                   const Divider(color: Color(0xFFF1F5F9), height: 20),
 
@@ -409,7 +409,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                                 Text(
                                   'No Certificates Deposited Yet',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.textDark,
                                   ),
@@ -417,7 +417,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                                 const SizedBox(height: 2),
                                 Text(
                                   'Employee has not reported certificate submission in MN Pillar Commitment yet. Once deposited, original records will appear here.',
-                                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                 ),
                               ],
                             ),
@@ -456,7 +456,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                                   Text(
                                     d.title,
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.textDark,
                                     ),
@@ -464,7 +464,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                                   const SizedBox(height: 2),
                                   Text(
                                     '${d.category} • Vault: ${d.vaultLockerRef}',
-                                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                   ),
                                 ],
                               ),
@@ -504,7 +504,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                                     Text(
                                       d.status.name.toUpperCase(),
                                       style: GoogleFonts.outfit(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: badgeColor,
                                       ),
@@ -605,12 +605,12 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
         const SizedBox(width: 8),
         Text(
           '$label: ',
-          style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
         ),
         Expanded(
           child: Text(
             value,
-            style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+            style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -629,7 +629,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted)),
+          Text(label, style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted)),
           const SizedBox(height: 2),
           Text(
             value,
@@ -637,7 +637,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
           ),
           if (subLabel != null) ...[
             const SizedBox(height: 1),
-            Text(subLabel, style: const TextStyle(fontSize: 10, color: Color(0xFFF65C8F), fontWeight: FontWeight.w600)),
+            Text(subLabel, style: const TextStyle(fontSize: 11, color: Color(0xFFF65C8F), fontWeight: FontWeight.w600)),
           ],
         ],
       ),
@@ -697,7 +697,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                 child: Text(
                   isFemale ? 'FEMALE (SAREE)' : 'MALE (FORMAL)',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: isFemale ? AppColors.magentaPrimary : const Color(0xFF2563EB),
                   ),
@@ -711,7 +711,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
               Expanded(
                 child: Text(
                   'Gender: ${emp.genderDisplay} • 50 Pts Scale',
-                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textSecondary),
+                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -722,7 +722,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                       ? 'Pending Floor Audit (0/50 Pts)'
                       : 'Score: $livePercentage% ($livePoints/50 Pts)',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: isPendingAudit
                         ? AppColors.textMuted
@@ -758,7 +758,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                   ),
                   child: Text(
                     'Select All (50 Pts)',
-                    style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF059669)),
+                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF059669)),
                   ),
                 ),
               ),
@@ -779,7 +779,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                   ),
                   child: Text(
                     'Deselect All',
-                    style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
                   ),
                 ),
               ),
@@ -810,7 +810,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                       child: Text(
                         item,
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           color: isChecked ? AppColors.textDark : AppColors.textSecondary,
                           fontWeight: isChecked ? FontWeight.w500 : FontWeight.normal,
                         ),
@@ -826,7 +826,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                       child: Text(
                         isChecked ? '+10 Pts' : '0 Pts',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: isChecked ? const Color(0xFF059669) : const Color(0xFFE11D48),
                         ),
@@ -844,7 +844,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
             icon: const Icon(Icons.check, size: 14, color: Colors.white),
             label: Text(
               'Save Grooming Audit ($livePoints/50 Pts • $livePercentage%)',
-              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: isCompliant ? const Color(0xFF059669) : AppColors.magentaPrimary,
@@ -875,7 +875,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
             const SizedBox(height: 10),
             Text(
               'Recent Audits: ${audits.take(2).map((a) => "${a.pointsChange > 0 ? '+' : ''}${a.pointsChange}pts (${a.category})").join(" • ")}',
-              style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
             ),
           ],
         ],
@@ -897,12 +897,12 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Reset password for ${emp.name} (#${emp.id}):', style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted)),
+            Text('Reset password for ${emp.name} (#${emp.id}):', style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted)),
             const SizedBox(height: 10),
             Text(
               'A secure reset link will be emailed to ${emp.email.isNotEmpty ? emp.email : 'their login email'}. '
               'They set the new password themselves, so it is never shared or visible to HR/CEO.',
-              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+              style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
             ),
           ],
         ),
@@ -981,6 +981,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                       ],
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close, color: AppColors.textMuted),
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -988,12 +989,12 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                 ),
                 Text(
                   'Update details for ${emp.name} (#${emp.id}) and sync to Cloud Firestore.',
-                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 14),
 
                 // Name
-                Text('Full Legal Name', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                Text('Full Legal Name', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                 const SizedBox(height: 4),
                 TextField(
                   controller: nameCtrl,
@@ -1007,7 +1008,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                 const SizedBox(height: 12),
 
                 // Phone
-                Text('Mobile Phone Number', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                Text('Mobile Phone Number', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                 const SizedBox(height: 4),
                 TextField(
                   controller: phoneCtrl,
@@ -1022,7 +1023,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                 const SizedBox(height: 12),
 
                 // Date of Birth
-                Text('Date of Birth (DOB)', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                Text('Date of Birth (DOB)', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                 const SizedBox(height: 4),
                 TextField(
                   controller: dobCtrl,
@@ -1051,7 +1052,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                 const SizedBox(height: 12),
 
                 // Gender
-                Text('Gender (Attire & Grooming Allocation)', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                Text('Gender (Attire & Grooming Allocation)', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
                   value: gender,
@@ -1072,7 +1073,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
                 const SizedBox(height: 12),
 
                 // Relationship Status
-                Text('Relationship Status', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                Text('Relationship Status', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
                   value: relStatus,
@@ -1093,7 +1094,7 @@ class _HrEmployeeInspectionScreenState extends State<HrEmployeeInspectionScreen>
 
                 if (relStatus == 'Married') ...[
                   const SizedBox(height: 12),
-                  Text('Marriage Anniversary Date', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
+                  Text('Marriage Anniversary Date', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
                   const SizedBox(height: 4),
                   TextField(
                     controller: annivCtrl,

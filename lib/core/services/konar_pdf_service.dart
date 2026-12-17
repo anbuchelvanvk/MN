@@ -115,7 +115,7 @@ class KonarPdfService {
                     pw.Text(
                       'OFFICIAL STANDARD OPERATING PROCEDURES',
                       style: const pw.TextStyle(
-                        fontSize: 8,
+                        fontSize: 9,
                         color: PdfColors.grey700,
                       ),
                     ),
@@ -131,7 +131,7 @@ class KonarPdfService {
                   child: pw.Text(
                     '${book.departmentCode} • ${book.version}',
                     style: pw.TextStyle(
-                      fontSize: 8.5,
+                      fontSize: 9,
                       fontWeight: pw.FontWeight.bold,
                       color: PdfColor.fromInt(0xFF9D174D),
                     ),
@@ -154,11 +154,11 @@ class KonarPdfService {
               children: [
                 pw.Text(
                   'CONFIDENTIAL • MN JEWEL PARK INTERNAL WORKFORCE',
-                  style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey600),
+                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
                 ),
                 pw.Text(
                   'Page ${context.pageNumber} of ${context.pagesCount}',
-                  style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
                 ),
               ],
             ),
@@ -200,12 +200,12 @@ class KonarPdfService {
                     children: [
                       pw.Text(
                         'Department: ${book.department}',
-                        style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.grey800),
+                        style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.grey800),
                       ),
                       pw.SizedBox(width: 16),
                       pw.Text(
                         'Authorized By: ${book.updatedByName} (${book.updatedByRole})',
-                        style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColors.grey800),
+                        style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColors.grey800),
                       ),
                     ],
                   ),
@@ -268,7 +268,7 @@ class KonarPdfService {
                             pw.Text(
                               'MANDATORY OPERATIONAL RULES & SLAS:',
                               style: pw.TextStyle(
-                                fontSize: 8,
+                                fontSize: 9,
                                 fontWeight: pw.FontWeight.bold,
                                 color: PdfColor.fromInt(0xFF475569),
                               ),
@@ -283,7 +283,7 @@ class KonarPdfService {
                                       pw.Expanded(
                                         child: pw.Text(
                                           r,
-                                          style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey900, height: 1.25),
+                                          style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey900, height: 1.25),
                                         ),
                                       ),
                                     ],

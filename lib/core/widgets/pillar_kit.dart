@@ -186,7 +186,7 @@ class KitPill extends StatelessWidget {
               text,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: solid ? Colors.white : color,
               ),
@@ -361,7 +361,7 @@ class KitStatTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.outfit(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                   color: sub,
                 ),
@@ -548,7 +548,7 @@ class KitMiniStat extends StatelessWidget {
           Text(
             label,
             style: GoogleFonts.outfit(
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: _muted,
               height: 1.2,
@@ -650,7 +650,7 @@ class KitChoiceChips extends StatelessWidget {
                         child: Text(
                           '$count',
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: on ? Colors.white : AppColors.primary,
                           ),
@@ -830,7 +830,7 @@ class KitListRow extends StatelessWidget {
                       Text(
                         subtitle!,
                         style: GoogleFonts.outfit(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: _muted,
                           height: 1.3,
                         ),
@@ -857,11 +857,12 @@ class KitHowItWorks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
+    // A Material (not a coloured box) so the tile's tap ripple shows.
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.line),
+        side: const BorderSide(color: AppColors.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: Theme(

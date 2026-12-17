@@ -2,7 +2,6 @@ package com.mnjewelpark.mn_family_app
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -51,29 +50,13 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
                 "requestIgnoreBatteryOptimizations" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        try {
-                            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                            if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
-                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                                    data = Uri.parse("package:$packageName")
-                                }
-                                startActivity(intent)
-                                result.success(true)
-                            } else {
-                                result.success(true)
-                            }
-                        } catch (_: Exception) {
-                            try {
-                                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                                startActivity(intent)
-                                result.success(true)
-                            } catch (e2: Exception) {
-                                result.error("BATTERY_ERROR", e2.message, null)
-                            }
-                        }
-                    } else {
+                    // Opens the phone's battery settings list: the direct
+                    // "allow" prompt needs a permission Google Play restricts.
+                    try {
+                        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                         result.success(true)
+                    } catch (e: Exception) {
+                        result.error("BATTERY_ERROR", e.message, null)
                     }
                 }
                 "syncActiveUser" -> {

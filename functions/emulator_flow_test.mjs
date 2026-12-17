@@ -47,8 +47,16 @@ await getAuth().createUser({ email: 'peer@test.com', password: 'peerpass1' });
 const hrToken = (await signIn('hr@mnj.com', 'hrpass1')).idToken;
 const peerToken = (await signIn('peer@test.com', 'peerpass1')).idToken;
 
-// Unknown email is rejected
-ok((await call('requestPasswordReset', { email: 'nobody@test.com' })).error?.status === 'NOT_FOUND', 'unknown email rejected');
+// An unknown email gets the same answer as a staff email (so nobody can
+// find out which addresses are staff logins), but never reaches HR's queue
+// and can never be approved or used.
+const decoy = await call('requestPasswordReset', { email: 'nobody@test.com' });
+ok(!decoy.error && decoy.requestId && decoy.code && decoy.token, 'unknown email answered like a real one');
+ok(!(await db.doc(`password_reset_queue/${decoy.requestId}`).get()).exists, 'unknown email never reaches HR');
+const hrTry = await call('hrVerifyPasswordReset', { requestId: decoy.requestId, code: decoy.code }, hrToken);
+ok(hrTry.error?.status === 'NOT_FOUND', 'unknown email cannot be approved');
+const decoyDone = await call('completePasswordReset', { requestId: decoy.requestId, token: decoy.token, newPassword: 'whatever1' });
+ok(decoyDone.error?.status === 'FAILED_PRECONDITION', 'unknown email cannot set a password');
 
 // 1. Staff requests a code
 const req = await call('requestPasswordReset', { email: 'Staff@Test.com ' });

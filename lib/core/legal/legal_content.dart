@@ -70,7 +70,7 @@ const privacyPolicy = LegalDocument(
   lead: 'MN Family is the internal staff app of MN Jewel Park. This policy explains what information the app '
       'collects about you, why, who can see it, and the choices you have.',
   effective: '26 November 2026',
-  updated: '2 December 2026',
+  updated: '16 December 2026',
   sections: [
     LegalSection('Who we are', [
       LegalPara('The MN Family app ("the app") is operated by MN Jewel Park, Vellore, Tamil Nadu, India '
@@ -192,6 +192,9 @@ const privacyPolicy = LegalDocument(
         ('Google Firebase',
             'Authentication, Cloud Firestore, Cloud Functions and Cloud Messaging: sign-in, storing app data, '
                 'password-reset and admin functions, push notifications.'),
+        ('Firebase Crashlytics',
+            'Crash reports from the phone app: what went wrong in the app, the app version, the phone model and '
+                'Android version. No messages, photos, sales or health details are included.'),
         ('Google Drive and Apps Script', 'Storing media sent for review and Konar Book PDF files.'),
         ('Google Sheets', 'The attendance sheet from the office biometric system.'),
         ('Health Connect / Apple Health', 'Reading your step count on your phone, only if you allow it.'),

@@ -140,16 +140,17 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
                         ),
                         const Text(
                           'Immediate step-out request • Approvals flow: TL/Staff → HR & CEO',
-                          style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                          style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     icon: const Icon(Icons.close, color: AppColors.textMuted, size: 20),
                     onPressed: () => Navigator.pop(context),
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                   ),
                 ],
               ),
@@ -171,13 +172,13 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
                         children: [
                           const Text(
                             '4-Hour Permission Quota',
-                            style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                            style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '${remainingQuota.toStringAsFixed(1)}h Remaining of 4.0h',
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: AppColors.sandLight,
                             ),
@@ -200,7 +201,7 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
                       child: Text(
                         willExceedQuota ? 'Orange Flag (Exceeds 4h)' : 'Within 4h Quota',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                           color: willExceedQuota ? AppColors.ragYellow : AppColors.ragGreen,
                         ),
@@ -215,7 +216,7 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
               Text(
                 'Select Step-Out Duration:',
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppColors.sandGold,
                 ),
@@ -231,7 +232,7 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
                   _durationChip('2 Hours', 2.0, isSelected: !_isCustomDuration && _selectedHours == 2.0),
                   _durationChip('4 Hours', 4.0, isSelected: !_isCustomDuration && _selectedHours == 4.0),
                   ChoiceChip(
-                    label: const Text('> 4h Custom', style: TextStyle(fontSize: 11)),
+                    label: const Text('> 4h Custom', style: TextStyle(fontSize: 12)),
                     selected: _isCustomDuration,
                     onSelected: (val) {
                       setState(() {
@@ -258,7 +259,7 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     labelText: 'Enter Custom Duration in Hours (e.g. 4.5, 5.0)',
-                    labelStyle: const TextStyle(color: AppColors.magentaPrimary, fontSize: 11),
+                    labelStyle: const TextStyle(color: AppColors.magentaPrimary, fontSize: 12),
                     suffixText: 'Hours',
                     suffixStyle: const TextStyle(color: AppColors.textMuted),
                     filled: true,
@@ -294,7 +295,7 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
                         child: Text(
                           'The time you gave [$timeGiven] exceeds your quota of 4hr window, by [$timeDifference]. Do you still want to proceed?',
                           style: const TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: Color(0xFFB45309),
                             fontWeight: FontWeight.w600,
                             height: 1.35,
@@ -311,7 +312,7 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
               Text(
                 'Reason for Emergency Permission:',
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppColors.magentaPrimary,
                 ),
@@ -320,10 +321,10 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
               TextField(
                 controller: _reasonController,
                 maxLines: 2,
-                style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'e.g. Urgent banking errand, family emergency, doctor consultation...',
-                  hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                  hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                   filled: true,
                   fillColor: AppColors.cardSurface,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -396,7 +397,7 @@ class _EmergencyPermissionModalState extends State<EmergencyPermissionModal> {
 
   Widget _durationChip(String label, double hours, {required bool isSelected}) {
     return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 11)),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
       selected: isSelected,
       onSelected: (_) => _onPresetSelected(hours),
       selectedColor: AppColors.magentaPrimary,

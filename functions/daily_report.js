@@ -262,7 +262,11 @@ exports.dailyReport9pm = onSchedule(
 /** CEO only: post today's reports now (for checking; re-posting replaces them). */
 exports.postDailyReportsNow = onCall({ region: 'asia-south1' }, async (req) => {
   const email = String((req.auth && req.auth.token && req.auth.token.email) || '').toLowerCase();
-  if (email !== 'ceoofmn@mnjpark.com') throw new HttpsError('permission-denied', 'Only the CEO can do this.');
+  // The CEO is whoever users/{email} says is the CEO (not a hard-wired address).
+  const me = email ? await getFirestore().collection('users').doc(email).get() : null;
+  if (!me || !me.exists || String(me.get('roleType') || '').toLowerCase() !== 'ceo') {
+    throw new HttpsError('permission-denied', 'Only the CEO can do this.');
+  }
   return postDailyReports();
 });
 

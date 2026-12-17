@@ -1,3 +1,4 @@
+import '../../core/widgets/undo_snack.dart';
 import '../../core/widgets/mn_brand_logo.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import 'dart:io';
@@ -68,10 +69,11 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
               style: const TextStyle(fontSize: 13, color: AppColors.textDark),
               decoration: InputDecoration(
                 hintText: 'Search personal notes...',
-                hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                 prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.textMuted),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.clear_rounded, size: 16, color: AppColors.textMuted),
                         onPressed: () {
                           _searchCtrl.clear();
@@ -153,7 +155,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                   ? 'Try searching for something else or clear the search query.'
                   : 'Capture ideas, to-do thoughts, and private reflections safely here. Nobody else can see them.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.4),
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4),
             ),
             const SizedBox(height: 16),
             if (_searchQuery.isEmpty)
@@ -221,7 +223,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           Text(
                             'Pinned',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: colorOption.accent,
                             ),
@@ -295,7 +297,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                 Text(
                   note.content,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     color: colorOption.textDark.withOpacity(0.85),
                     height: 1.4,
                   ),
@@ -318,14 +320,14 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                       const SizedBox(width: 4),
                       Text(
                         formattedDate,
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
                       ),
                     ],
                   ),
                   Text(
                     colorOption.name,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: colorOption.accent.withOpacity(0.8),
                     ),
@@ -394,12 +396,13 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           ),
                           Text(
                             'Updated $formattedDate',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8)),
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
                       onPressed: () => Navigator.pop(ctx),
                     ),
@@ -446,7 +449,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                               'Delete',
                               style: TextStyle(
                                 color: Color(0xFFDC2626),
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -479,7 +482,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                               'Share Image',
                               style: TextStyle(
                                 color: Color(0xFF9D174D),
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -512,7 +515,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                               'Edit Note',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 12,
+                                fontSize: 13,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -552,8 +555,8 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
           ],
         ),
         content: Text(
-          'Are you sure you want to delete "${note.title}"? This cannot be undone.',
-          style: const TextStyle(fontSize: 12, color: AppColors.textDark),
+          'Delete "${note.title}"? You can undo this for a few seconds.',
+          style: const TextStyle(fontSize: 13, color: AppColors.textDark),
         ),
         actions: [
           TextButton(
@@ -562,15 +565,11 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              eco.deletePersonalNote(note.id);
+              final removed = eco.deletePersonalNote(note.id);
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Note deleted permanently'),
-                  duration: Duration(seconds: 2),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+              if (removed != null) {
+                showUndoSnack(context, 'Note deleted', () => eco.restorePersonalNote(removed));
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
@@ -635,6 +634,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           ],
                         ),
                         IconButton(
+                          tooltip: 'Close',
                           icon: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF64748B)),
                           onPressed: () => Navigator.pop(dialogCtx),
                         ),
@@ -780,7 +780,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                       const Text(
                         'PERSONAL NOTE & OFFICIAL MEMO',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.8,
                           color: Color(0xFFFDE68A),
@@ -832,7 +832,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                                 ? '${author.role} • ${author.displayEmpId}'
                                 : author.role),
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: Color(0xFF64748B),
                         ),
@@ -846,7 +846,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           Text(
                             formattedDate,
                             style: const TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w500,
                               color: Color(0xFF94A3B8),
                             ),
@@ -918,13 +918,13 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                     SizedBox(width: 4),
                     Text(
                       'MN Family Verified Note',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
                     ),
                   ],
                 ),
                 const Text(
                   'mnjewelpark.com',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8)),
                 ),
               ],
             ),
@@ -1044,6 +1044,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           ],
                         ),
                         IconButton(
+                          tooltip: 'Close',
                           icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
                           onPressed: () => Navigator.pop(sheetCtx),
                         ),
@@ -1062,7 +1063,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           // Note Title
                           const Text(
                             'Title',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                           ),
                           const SizedBox(height: 6),
                           TextField(
@@ -1070,7 +1071,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                             decoration: InputDecoration(
                               hintText: 'e.g. Daily thoughts, personal reminders, private checklist...',
-                              hintStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal, color: AppColors.textMuted),
+                              hintStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal, color: AppColors.textMuted),
                               filled: true,
                               fillColor: const Color(0xFFF8FAFC),
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1084,7 +1085,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           // Color selector
                           const Text(
                             'Card Color Theme',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                           ),
                           const SizedBox(height: 8),
                           SingleChildScrollView(
@@ -1122,7 +1123,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                                         Text(
                                           opt.name,
                                           style: TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                                             color: isSelected ? opt.accent : AppColors.textDark,
                                           ),
@@ -1139,7 +1140,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           // Note Content
                           const Text(
                             'Note Content',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                           ),
                           const SizedBox(height: 6),
                           TextField(
@@ -1149,7 +1150,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                             style: const TextStyle(fontSize: 12.5, color: AppColors.textDark, height: 1.45),
                             decoration: InputDecoration(
                               hintText: 'Start writing your private note here...',
-                              hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                              hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
                               filled: true,
                               fillColor: currentColor.bg,
                               contentPadding: const EdgeInsets.all(12),
@@ -1170,7 +1171,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                               ),
                               const Text(
                                 'Pin this note to top',
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
                               ),
                             ],
                           ),

@@ -86,7 +86,7 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
                         Text(
                           'SOP discipline, hallmarking precision, and master craftsmanship records.',
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -120,7 +120,7 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
                   Text(
                     'Department Unit',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.sandLight,
                     ),
@@ -210,7 +210,7 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
                       ),
                       subtitle: Text(
                         'Certified electronic scale zeroed with official weights',
-                        style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                        style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                       value: _scaleCalibrated,
                       onChanged: (v) => setState(() => _scaleCalibrated = v ?? false),
@@ -238,7 +238,7 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
                       ),
                       subtitle: Text(
                         'Shift opening checklist physically and digitally verified',
-                        style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                        style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                       value: _sopAcknowledged,
                       onChanged: (v) => setState(() => _sopAcknowledged = v ?? false),
@@ -249,7 +249,7 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
                   Text(
                     'Operational Observations & Notes',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: AppColors.sandLight,
                     ),
@@ -258,10 +258,10 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
                   TextField(
                     controller: _notesController,
                     maxLines: 2,
-                    style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 12),
+                    style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
                     decoration: InputDecoration(
                       hintText: 'Enter scale readings, tray numbers, or tool maintenance logs...',
-                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11.5),
+                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12.5),
                       filled: true,
                       fillColor: AppColors.burgundySurface,
                       border: OutlineInputBorder(
@@ -311,7 +311,7 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
         Text(
           label,
           style: GoogleFonts.outfit(
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: AppColors.sandLight,
           ),
@@ -323,7 +323,7 @@ class _WorkPillarScreenState extends State<WorkPillarScreen> {
           decoration: InputDecoration(
             prefixIcon: Icon(icon, size: 16, color: AppColors.sandGold),
             hintText: hint,
-            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11),
+            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
             filled: true,
             fillColor: AppColors.burgundySurface,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),

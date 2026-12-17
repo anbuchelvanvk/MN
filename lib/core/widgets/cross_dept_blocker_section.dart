@@ -63,7 +63,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
         );
-    const label = TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark);
+    const label = TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark);
 
     showModalBottomSheet(
       context: context,
@@ -81,7 +81,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                     label: Text(text,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                     style: OutlinedButton.styleFrom(
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -108,7 +108,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                           child: Text('Raise Blocker',
                               style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                         ),
-                        IconButton(icon: const Icon(Icons.close, color: AppColors.textMuted), onPressed: () => Navigator.pop(ctx)),
+                        IconButton(tooltip: 'Close', icon: const Icon(Icons.close, color: AppColors.textMuted), onPressed: () => Navigator.pop(ctx)),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -157,7 +157,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                             key: const Key('blocker_sender'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 13),
                           ),
                         ),
                       ],
@@ -245,7 +245,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                           : '${againstIds.map((id) => eco.allEmployees.where((e) => e.id == id).firstOrNull?.name.split(' ').first ?? id).join(', ')}, '
                               'the team lead of $toDept and the CEO will be told.',
                       key: const Key('blocker_recipients_hint'),
-                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 12),
                     const Text('Problem / reason', style: label),
@@ -257,7 +257,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                       style: const TextStyle(color: AppColors.textDark, fontSize: 12.5),
                       decoration: box().copyWith(
                         hintText: 'What is blocked and what you need from them.',
-                        hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                        hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 13),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -294,7 +294,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                     ),
                     if (error != null) ...[
                       const SizedBox(height: 8),
-                      Text(error!, style: const TextStyle(fontSize: 11.5, color: AppColors.ragRed, fontWeight: FontWeight.w600)),
+                      Text(error!, style: const TextStyle(fontSize: 12.5, color: AppColors.ragRed, fontWeight: FontWeight.w600)),
                     ],
                     const SizedBox(height: 16),
                     LiquidGlassButton(
@@ -391,7 +391,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                         'Respond to Blocker Ticket',
                         style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark),
                       ),
-                      IconButton(icon: const Icon(Icons.close, color: AppColors.textMuted), onPressed: () => Navigator.pop(ctx)),
+                      IconButton(tooltip: 'Close', icon: const Icon(Icons.close, color: AppColors.textMuted), onPressed: () => Navigator.pop(ctx)),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -407,12 +407,12 @@ class CrossDeptBlockerSection extends StatefulWidget {
                       children: [
                         Text(
                           'Raised by ${blocker.raisedByDept} (${blocker.raisedByName}):',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFEF4444)),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFFEF4444)),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           blocker.issue,
-                          style: const TextStyle(fontSize: 11.5, color: AppColors.textDark),
+                          style: const TextStyle(fontSize: 12.5, color: AppColors.textDark),
                         ),
                       ],
                     ),
@@ -420,16 +420,16 @@ class CrossDeptBlockerSection extends StatefulWidget {
                   const SizedBox(height: 12),
                   const Text(
                     'Your Reply & Solution:',
-                    style: TextStyle(fontSize: 11, color: AppColors.sandLight),
+                    style: TextStyle(fontSize: 12, color: AppColors.sandLight),
                   ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: answerController,
                     maxLines: 3,
-                    style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                    style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                     decoration: InputDecoration(
                       hintText: 'Explain why and when it will be done.',
-                      hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+                      hintStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
                       filled: true,
                       fillColor: AppColors.cardSurface,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
@@ -439,7 +439,7 @@ class CrossDeptBlockerSection extends StatefulWidget {
                   Text(
                     '${blocker.raisedByName.isEmpty ? 'The person who raised it' : blocker.raisedByName} closes the ticket once it is solved. '
                     'If not, it comes back to you.',
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                   ),
                   const SizedBox(height: 12),
                   LiquidGlassButton(
@@ -540,7 +540,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                   Text(
                     'Track and resolve issues between teams',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       color: AppColors.textMuted,
                     ),
                   ),
@@ -606,7 +606,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                         ? 'All cross-department tickets are progressing smoothly within SLA.'
                         : 'Your unit has no pending blockers in this view.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -649,7 +649,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                       Expanded(
                         child: Text(
                           '${blk.raisedByDept}  ➔  ${blk.againstLabel}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                         ),
                       ),
                       Container(
@@ -675,7 +675,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                               ? 'OVERDUE / LATE'
                               : (isResolved ? 'RESOLVED' : (hasResponse ? 'RESPONDED' : 'AWAITING REPLY')),
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: overdue
                                 ? AppColors.ragRed
@@ -713,12 +713,12 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                     Text(
                       blk.issue,
                       key: Key('blocker_issue_${blk.id}'),
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textDark, height: 1.3),
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.textDark, height: 1.3),
                     ),
                   const SizedBox(height: 6),
 
                   // Who raised it and when it must be solved by
-                  Text('Raised at ${blk.time} by ${blk.raisedByName}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  Text('Raised at ${blk.time} by ${blk.raisedByName}', style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   const SizedBox(height: 2),
                   Row(
                     children: [
@@ -728,7 +728,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                         child: Text(
                           isResolved ? 'Was due ${blk.dueLabel}' : 'Solve by ${blk.dueLabel}',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: overdue ? AppColors.ragRed : const Color(0xFFB45309),
                           ),
@@ -749,7 +749,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                       ),
                       child: Text(
                         'Overdue. ${blk.againstLabel} must answer why it was not solved in time.',
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.ragRed),
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.ragRed),
                       ),
                     ),
                   ],
@@ -762,7 +762,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                         child: Text(
                           h['kind'] == 'reopen' ? '🔁 Not solved yet · ${h['by']}: ${h['text']}' : '💬 ${h['by']}: ${h['text']}',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             height: 1.3,
                             color: h['kind'] == 'reopen' ? AppColors.ragRed : AppColors.textMuted,
                             fontWeight: h['kind'] == 'reopen' ? FontWeight.w600 : FontWeight.normal,
@@ -790,20 +790,20 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                               Expanded(
                                 child: Text(
                                   'Response from ${blk.blockingDept} (${blk.respondedByName ?? "Team Lead"}):',
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.goldBright),
+                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.goldBright),
                                 ),
                               ),
                               if (blk.respondedAt != null)
                                 Text(
                                   blk.respondedAt!,
-                                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                                 ),
                             ],
                           ),
                           const SizedBox(height: 3),
                           Text(
                             blk.responseText!,
-                            style: const TextStyle(fontSize: 11, color: AppColors.textPrimary, height: 1.3),
+                            style: const TextStyle(fontSize: 12, color: AppColors.textPrimary, height: 1.3),
                           ),
                         ],
                       ),
@@ -829,7 +829,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                           icon: const Icon(Icons.reply, size: 13),
                           label: Text(
                             hasResponse ? 'Update Answer' : 'Answer',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           onPressed: () => CrossDeptBlockerSection.showAnswerWhyDialog(context, blk),
                         ),
@@ -845,7 +845,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                           icon: const Icon(Icons.check, size: 13, color: AppColors.ragGreen),
-                          label: const Text('Solved, close it', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          label: const Text('Solved, close it', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                           onPressed: () {
                             final err = eco.resolveBlocker(blk.id);
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -866,14 +866,14 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
                             icon: const Icon(Icons.replay, size: 13, color: AppColors.ragRed),
-                            label: const Text('Not solved yet', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            label: const Text('Not solved yet', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                             onPressed: () => _reopen(context, eco, blk),
                           ),
                       ],
                       if (!isResolved && !canClose && hasResponse)
                         Text(
                           'Waiting for ${blk.raisedByName.isEmpty ? 'the raiser' : blk.raisedByName.split(' (').first} to close it',
-                          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                          style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
                         ),
 
                       // The person who raised it (or the CEO) can delete a wrong ticket.
@@ -882,7 +882,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
                           key: Key('blocker_delete_${blk.id}'),
                           style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
                           icon: const Icon(Icons.delete_outline, size: 14, color: AppColors.ragRed),
-                          label: const Text('Delete', style: TextStyle(fontSize: 11, color: AppColors.ragRed, fontWeight: FontWeight.bold)),
+                          label: const Text('Delete', style: TextStyle(fontSize: 12, color: AppColors.ragRed, fontWeight: FontWeight.bold)),
                           onPressed: () => _confirmDelete(context, eco, blk),
                         ),
                     ],
@@ -968,7 +968,7 @@ class _CrossDeptBlockerSectionState extends State<CrossDeptBlockerSection> {
         label: Text(
           label,
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             color: isSelected
                 ? Colors.white

@@ -15,6 +15,7 @@ import '../../core/widgets/mn_app_bar.dart';
 import '../../models/attendance_models.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../shell/my_todo_list_card.dart';
+import '../shell/todo_history_screen.dart';
 
 class ProfilePillarScreen extends StatefulWidget {
   const ProfilePillarScreen({super.key});
@@ -91,6 +92,28 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
 
             // 1b. My Work & To-Do Tasks
             _buildWorkTasksCard(context, provider, employee),
+            const SizedBox(height: 12),
+            KitCard(
+              key: const Key('work_history_link'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TodoHistoryScreen())),
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              child: Row(
+                children: [
+                  const KitIcon(Icons.history_rounded, AppColors.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Work history', style: kitTitle(15)),
+                        Text('Past days by date: pick from and to dates, sort', style: kitBody(12.5)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
 
 
@@ -214,7 +237,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
           Text(
             'Tap a ring for details.',
             style: GoogleFonts.outfit(
-              fontSize: 11.5,
+              fontSize: 12.5,
               color: AppColors.textMuted,
             ),
           ),
@@ -414,7 +437,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         Text(
                           displayValue,
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w800,
                             height: 1.0,
                             color: AppColors.textDark,
@@ -434,7 +457,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                 color: isSelected ? AppColors.magentaPrimary : AppColors.textDark,
               ),
@@ -445,7 +468,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(
-                fontSize: 11,
+                fontSize: 12,
                 color: AppColors.textMuted,
               ),
             ),
@@ -459,7 +482,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
               child: Text(
                 statusText,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.bold,
                   color: ringColor,
                 ),
@@ -568,7 +591,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         Text(
                           '${monthNames[_selectedCalendarMonth - 1]} $_selectedCalendarYear • $totalMonthDays Days Full Calendar',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: AppColors.textMuted,
                           ),
                           maxLines: 1,
@@ -592,7 +615,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         dropdownColor: AppColors.burgundySurface,
                         icon: const Icon(Icons.arrow_drop_down, color: AppColors.sandGold, size: 18),
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: AppColors.sandGold,
                         ),
@@ -690,7 +713,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     child: Text(
                       '${monthNames[_selectedCalendarMonth - 1].toUpperCase()} PUNCH MATRIX ($totalMonthDays DAYS)',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: AppColors.sandLight,
                       ),
@@ -709,7 +732,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     child: Text(
                       'Tuesday = Overtime (OT)',
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: const Color(0xFFC084FC),
                       ),
@@ -829,7 +852,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         Text(
                           '$dayNumber $wLabel',
                           style: GoogleFonts.outfit(
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: textColor,
                           ),
@@ -845,7 +868,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                             Text(
                               statusTag,
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: textColor,
                               ),
@@ -890,7 +913,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     Expanded(
                       child: Text(
                         'Full calendar tracking (Jan–Dec, 28-31 days). Tuesday is the company week-off; any attendance punched on Tuesday is strictly recorded as Overtime (OT). Each calendar day is logged.',
-                        style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandLight),
+                        style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandLight),
                       ),
                     ),
                   ],
@@ -916,7 +939,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
         Text(
           label,
           style: GoogleFonts.outfit(
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: FontWeight.w600,
             color: AppColors.sandLight,
           ),
@@ -945,7 +968,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
             const Text(
               'Online Team Manager (OTM) operates under digital project delivery and media editor standards, and is exempt from retail showroom attire & grooming audits.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.4),
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.4),
             ),
           ],
         ),
@@ -1015,7 +1038,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     child: Text(
                       hasAudit ? '${percentage.toStringAsFixed(0)}% ($dailyPoints/50)' : 'Pending HR Audit',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: !hasAudit
                             ? AppColors.textSecondary
@@ -1028,7 +1051,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
               const SizedBox(height: 6),
               Text(
                 'Evaluated across 5 daily criteria (10 pts each, 50 pts max) and converted into compliance percentage.',
-                style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
               ),
               const SizedBox(height: 14),
 
@@ -1068,7 +1091,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                   ? 'Approved Daily Attire (${percentage.toStringAsFixed(0)}% • $dailyPoints/50 Pts)'
                                   : 'Attire Standard Attention Needed (${percentage.toStringAsFixed(0)}%)')),
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: !hasAudit
                             ? AppColors.textSecondary
@@ -1096,7 +1119,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     child: Text(
                       isFemale ? "TODAY'S SAREE & ATTIRE CHECKLIST" : "TODAY'S FORMAL ATTIRE CHECKLIST",
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textDark,
                         letterSpacing: 0.3,
@@ -1109,7 +1132,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                   Text(
                     '50 Pts Max',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       color: AppColors.magentaPrimary,
                     ),
@@ -1142,7 +1165,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         child: Text(
                           item,
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: isFollowed ? FontWeight.w600 : FontWeight.normal,
                             color: isFollowed ? AppColors.textDark : const Color(0xFF9F1239),
                           ),
@@ -1157,7 +1180,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         child: Text(
                           isFollowed ? '+10 Pts' : '0 Pts',
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: isFollowed ? const Color(0xFF059669) : const Color(0xFFE11D48),
                           ),
@@ -1185,7 +1208,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     child: Text(
                       'HR GROOMING AUDIT HISTORY',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textDark,
                         letterSpacing: 0.3,
@@ -1197,7 +1220,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                   const SizedBox(width: 8),
                   Text(
                     '${audits.length} Records',
-                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -1206,7 +1229,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
               if (audits.isEmpty)
                 Text(
                   'No grooming audits recorded yet.',
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                 )
               else
                 ListView.separated(
@@ -1240,7 +1263,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                               '${auditPercent.toStringAsFixed(0)}%\n${audit.pointsEarned}/50',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: isGood ? const Color(0xFF059669) : const Color(0xFFE11D48),
                                 height: 1.1,
@@ -1255,7 +1278,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                 Text(
                                   audit.category,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.textDark,
                                   ),
@@ -1264,7 +1287,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                 Text(
                                   audit.reason,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
@@ -1277,13 +1300,13 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                             children: [
                               Text(
                                 audit.dateFormatted,
-                                style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 audit.auditedBy.split(' ').first,
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: AppColors.magentaPrimary,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1327,7 +1350,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 child: Text(
                   'VAULT COMPLIANCE',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: AppColors.sandGold,
                     letterSpacing: 0.5,
@@ -1359,7 +1382,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                       ? '0 DOCUMENTS'
                       : (pending == 0 ? '$compliancePct% SECURED' : '$pending ACTION REQUIRED'),
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: total == 0
                         ? const Color(0xFF94A3B8)
@@ -1440,7 +1463,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: GoogleFonts.outfit(
-            fontSize: 11,
+            fontSize: 12,
             color: AppColors.textMuted,
           ),
           textAlign: TextAlign.center,
@@ -1516,7 +1539,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                       Text(
                         'Add Certificate',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
@@ -1531,7 +1554,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
           Text(
             'Select prefilled standard company originals or add custom ones via the + button:',
             style: GoogleFonts.outfit(
-              fontSize: 11,
+              fontSize: 12,
               color: AppColors.textSecondary,
             ),
           ),
@@ -1564,7 +1587,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                           child: Text(
                             title,
                             style: GoogleFonts.outfit(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: AppColors.textDark,
                               fontWeight: FontWeight.w500,
                             ),
@@ -1643,7 +1666,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                   Text(
                     isSubmitted ? 'Already Deposited in Vault' : 'Tracked as Pending in Vault',
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: isSubmitted ? const Color(0xFF166534) : const Color(0xFF92400E),
                     ),
@@ -1652,7 +1675,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                   Text(
                     '${existingDoc.vaultLockerRef} • Status: ${existingDoc.statusLabel}',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       color: isSubmitted ? const Color(0xFF15803D) : const Color(0xFFB45309),
                     ),
                     maxLines: 1,
@@ -1683,7 +1706,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 child: Text(
                   isSubmitted ? 'Mark Pending' : 'Mark Submitted',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: isSubmitted ? const Color(0xFF166534) : const Color(0xFF92400E),
                   ),
@@ -1724,7 +1747,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 Text(
                   'Not in Vault Ledger yet',
                   style: GoogleFonts.outfit(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textDark,
                   ),
@@ -1733,7 +1756,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 Text(
                   'Ready to deposit into safe vault locker',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -1746,7 +1769,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
             label: Text(
               'Submit',
               style: GoogleFonts.outfit(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
               ),
@@ -1860,7 +1883,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
         child: Text(
           '$label ($count)',
           style: GoogleFonts.outfit(
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
             color: isSelected ? color : AppColors.textSecondary,
           ),
@@ -1954,7 +1977,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                               child: Text(
                                 'MANDATORY',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.magentaPrimary,
                                   letterSpacing: 0.3,
@@ -1973,7 +1996,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                           Text(
                             doc.category,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: AppColors.textSecondary,
                             ),
@@ -1988,7 +2011,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                               child: Text(
                                 'Cert #: ${doc.certificateNumber}',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: const Color(0xFF475569),
                                 ),
@@ -2023,7 +2046,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                       Text(
                         doc.vaultLockerRef,
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: AppColors.textSecondary,
                         ),
@@ -2039,7 +2062,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     Text(
                       doc.submissionDate.isNotEmpty ? 'Date: ${doc.submissionDate}' : 'Date: Pending',
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
                       ),
@@ -2078,7 +2101,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         children: const [
                           Icon(Icons.check_circle, color: Color(0xFF10B981), size: 16),
                           SizedBox(width: 8),
-                          Text('Submitted (In Safe Vault)', style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text('Submitted (In Safe Vault)', style: TextStyle(color: Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -2088,7 +2111,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         children: const [
                           Icon(Icons.schedule, color: Color(0xFFEF4444), size: 16),
                           SizedBox(width: 8),
-                          Text('Pending Submission', style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text('Pending Submission', style: TextStyle(color: Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -2098,7 +2121,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         children: const [
                           Icon(Icons.hourglass_top, color: Color(0xFFF59E0B), size: 16),
                           SizedBox(width: 8),
-                          Text('Under Verification', style: TextStyle(color: Color(0xFF0F172A), fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text('Under Verification', style: TextStyle(color: Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -2126,7 +2149,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                           child: Text(
                             isSubmitted ? 'Submitted (In Safe Vault)' : doc.statusLabel,
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: statusColor,
                             ),
@@ -2188,7 +2211,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
             const SizedBox(height: 4),
             Text(
               'Select from dropdown above or click the + button to add.',
-              style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
+              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -2238,7 +2261,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 child: Text(
                   tier == PillarTierLevel.green ? 'CRITERIA MET' : 'PENDING',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: tier == PillarTierLevel.green ? const Color(0xFF059669) : AppColors.ragRed,
                   ),
@@ -2259,7 +2282,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
           Text(
             'Submitting your original documents helps you maintain a Green status ($tierName). Keeping all required documents safely submitted ensures your status stays green.',
             style: GoogleFonts.outfit(
-              fontSize: 11,
+              fontSize: 12,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
@@ -2270,7 +2293,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
             label: Text(
               'Check Your Overall Status',
               style: GoogleFonts.outfit(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
                 color: Colors.white,
               ),
@@ -2347,7 +2370,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
               children: [
                 Text(
                   'Deposit original certificate record into company vault:',
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 12),
 
@@ -2372,7 +2395,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 // Category dropdown
                 Text(
                   'Category',
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textDark, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Container(
@@ -2387,7 +2410,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                       isExpanded: true,
                       dropdownColor: AppColors.pureWhite,
                       value: selectedCategory,
-                      items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12, color: AppColors.textDark)))).toList(),
+                      items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 13, color: AppColors.textDark)))).toList(),
                       onChanged: (val) {
                         if (val != null) setDlgState(() => selectedCategory = val);
                       },
@@ -2399,7 +2422,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 // Custody Status Selection
                 Text(
                   'Submission Status',
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textDark, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Row(
@@ -2431,7 +2454,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                   activeColor: AppColors.magentaPrimary,
                   title: Text(
                     'Mandatory for Company Verification',
-                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textDark),
+                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textDark),
                   ),
                   value: isMandatory,
                   onChanged: (v) => setDlgState(() => isMandatory = v),
@@ -2440,7 +2463,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 // Emoji Picker
                 Text(
                   'Icon Emoji',
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textDark, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -2521,16 +2544,16 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
       children: [
         Text(
           label,
-          style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textDark, fontWeight: FontWeight.w600),
+          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         TextField(
           controller: controller,
-          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+          style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
           decoration: InputDecoration(
             isDense: true,
             hintText: hint,
-            hintStyle: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+            hintStyle: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
             prefixIcon: Icon(icon, size: 16, color: AppColors.magentaPrimary),
             filled: true,
             fillColor: const Color(0xFFF8FAFC),
@@ -2568,7 +2591,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
         child: Text(
           label,
           style: GoogleFonts.outfit(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.bold : FontWeight.normal,
             color: selected ? color : AppColors.textDark,
           ),
@@ -2592,7 +2615,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
         ),
         content: Text(
           'Are you sure you want to remove "${doc.title}" from the custody tracking registry?',
-          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textSecondary),
+          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textSecondary),
         ),
         actions: [
           TextButton(
@@ -2613,7 +2636,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 const SnackBar(content: Text('Document record removed')),
               );
             },
-            child: const Text('Remove', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+            child: const Text('Remove', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -2691,7 +2714,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                               ),
                               Text(
                                 '${sheet?.monthTitle ?? "November 2026"} • Google Sheet ($timeStr)',
-                                style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandGold),
+                                style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandGold),
                               ),
                             ],
                           ),
@@ -2707,7 +2730,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     icon: const Icon(Icons.open_in_new, size: 12, color: AppColors.sandGold),
                     label: Text(
                       'Full Console',
-                      style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                      style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(color: AppColors.sandGold.withOpacity(0.5)),
@@ -2841,7 +2864,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                           Text(
                             emp.dept,
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               color: AppColors.sandPrimary,
                             ),
                           ),
@@ -2860,7 +2883,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                       child: Text(
                         statusText,
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: statusColor,
                         ),
@@ -2934,7 +2957,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     ),
                     Text(
                       '${emp.dept} • $currentMonthName $_selectedCalendarYear',
-                      style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandGold),
+                      style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandGold),
                     ),
                   ],
                 ),
@@ -2944,7 +2967,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 icon: const Icon(Icons.arrow_back, size: 12, color: AppColors.sandPrimary),
                 label: Text(
                   'All Staff',
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandPrimary),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
                 ),
               ),
             ],
@@ -3065,7 +3088,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                     Text(
                       '${rec.date.day} ${DateFormat('E').format(rec.date)}',
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: textColor,
                       ),
@@ -3076,7 +3099,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                             'Yet to\nupdate',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.outfit(
-                              fontSize: 7.8,
+                              fontSize: 10,
                               fontWeight: FontWeight.bold,
                               color: textColor,
                               height: 1.05,
@@ -3085,7 +3108,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         : Text(
                             badgeText,
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w900,
                               color: textColor,
                             ),
@@ -3280,7 +3303,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         child: Text(
                           emp.name,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: AppColors.textDark,
                           ),
@@ -3294,7 +3317,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                 Text(
                   emp.dept,
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textMuted,
                   ),
@@ -3353,7 +3376,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                               child: const Text(
                                 'MANDATORY',
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFFE11D48),
                                 ),
@@ -3370,7 +3393,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         children: [
                           Text(
                             doc.category,
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
@@ -3380,7 +3403,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                             ),
                             child: Text(
                               'Cert #: ${doc.certificateNumber}',
-                              style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textSecondary),
+                              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textSecondary),
                             ),
                           ),
                         ],
@@ -3406,7 +3429,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                 Flexible(
                                   child: Text(
                                     'Safe Custody',
-                                    style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textDark, fontWeight: FontWeight.w600),
+                                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark, fontWeight: FontWeight.w600),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -3420,7 +3443,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                 Flexible(
                                   child: Text(
                                     'Date: ${doc.submissionDate}',
-                                    style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
@@ -3458,7 +3481,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                   child: Text(
                                     doc.statusLabel,
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: isSubmitted ? const Color(0xFF059669) : const Color(0xFFD97706),
                                     ),
@@ -3482,7 +3505,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                 Text(
                                   'HR Verified',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: const Color(0xFF059669),
                                   ),
@@ -3550,7 +3573,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
           Text(
             desc,
             style: GoogleFonts.outfit(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppColors.sandPrimary,
             ),
@@ -3597,7 +3620,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
           const SizedBox(height: 2),
           Text(
             nice,
-            style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary, height: 1.2),
+            style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textSecondary, height: 1.2),
           ),
         ],
       ),
@@ -3620,7 +3643,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
         child: Text(
           label,
           style: GoogleFonts.outfit(
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
             color: isSelected ? Colors.white : AppColors.sandLight,
           ),
@@ -3640,8 +3663,8 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
         ),
         child: Column(
           children: [
-            Text(value, style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: color)),
-            Text(label, style: GoogleFonts.outfit(fontSize: 10, color: AppColors.textMuted)),
+            Text(value, style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: color)),
+            Text(label, style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted)),
           ],
         ),
       ),
@@ -3690,7 +3713,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                         ),
                         Text(
                           'Daily showroom attire & grooming compliance across online team staff',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandGold),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandGold),
                         ),
                       ],
                     ),
@@ -3729,7 +3752,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                             backgroundColor: AppColors.sandGold.withOpacity(0.2),
                             child: Text(
                               emp.initials,
-                              style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                              style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -3745,7 +3768,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                                 ),
                                 Text(
                                   '${emp.id} • ${emp.straightCutDesignation}',
-                                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -3766,7 +3789,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                       child: Text(
                         '$pts / 50 Pts',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: isCompliant ? const Color(0xFF10B981) : AppColors.sandGold,
                         ),
@@ -3794,7 +3817,7 @@ class _ProfilePillarScreenState extends State<ProfilePillarScreen> {
                             const SizedBox(width: 3),
                             Text(
                               item,
-                              style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandLight),
+                              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandLight),
                             ),
                           ],
                         ),

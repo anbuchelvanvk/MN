@@ -92,7 +92,7 @@ class PillarsPopupDialog extends StatelessWidget {
                             Text(
                               'Vital Inputs & Operations',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.magentaPrimary,
                               ),
@@ -104,7 +104,7 @@ class PillarsPopupDialog extends StatelessWidget {
                       ),
                       IconButton(
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
+                        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                         icon: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
@@ -125,7 +125,7 @@ class PillarsPopupDialog extends StatelessWidget {
                   Text(
                     'Select Pillar Commitment:',
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: const Color(0xFF64748B),
                       fontWeight: FontWeight.w600,
                     ),
@@ -283,7 +283,7 @@ class PillarsPopupDialog extends StatelessWidget {
                                               child: Text(
                                                 isRed ? 'ACTION NEEDED' : 'OPTIMAL',
                                                 style: const TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: 11,
                                                   fontWeight: FontWeight.w800,
                                                   color: Colors.white,
                                                   letterSpacing: 0.5,
@@ -296,7 +296,7 @@ class PillarsPopupDialog extends StatelessWidget {
                                         Text(
                                           tierName,
                                           style: GoogleFonts.outfit(
-                                            fontSize: 11.5,
+                                            fontSize: 12.5,
                                             fontWeight: FontWeight.bold,
                                             color: isRed ? const Color(0xFFE11D48) : const Color(0xFF047857),
                                             letterSpacing: 0.2,
@@ -424,7 +424,7 @@ class PillarsPopupDialog extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.outfit(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: const Color(0xFF64748B),
                         ),
@@ -456,7 +456,7 @@ class PillarsPopupDialog extends StatelessWidget {
                             Text(
                               isDaily ? 'Daily' : 'Occasional',
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: isDaily ? const Color(0xFF047857) : const Color(0xFFB45309),
                                 letterSpacing: 0.2,

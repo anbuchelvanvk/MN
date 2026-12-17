@@ -96,7 +96,7 @@ class InternetConnectionBanner extends StatelessWidget {
                                     Text(
                                       isChecking ? 'Checking' : 'Retry',
                                       style: GoogleFonts.outfit(
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.bold,
                                         color: Colors.white,
                                       ),

@@ -151,6 +151,7 @@ class _InstantSaleSettingsScreenState extends State<InstantSaleSettingsScreen> {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Add',
                         key: Key('sale_add_btn_${e.key}'),
                         icon: const Icon(Icons.add_circle_rounded, color: AppColors.primary),
                         onPressed: () => _addOption(e.key),
@@ -218,6 +219,7 @@ class _InstantSaleSettingsScreenState extends State<InstantSaleSettingsScreen> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Delete',
                       key: Key('sale_question_remove_${q.id}'),
                       icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFDC2626)),
                       onPressed: () => _change(() => _questions.removeWhere((x) => x.id == q.id)),

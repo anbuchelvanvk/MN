@@ -4,6 +4,7 @@
   },
   "hosting": {
     "public": "build/web",
+    "predeploy": ["node tools/predeploy_web.mjs"],
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -113,7 +114,9 @@
         "node_modules",
         ".git",
         "firebase-debug.log",
-        "*.local"
+        "*.local",
+        "*_test.mjs",
+        "incentive_cases.json.gz"
       ]
     }
   ],

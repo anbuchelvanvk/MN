@@ -321,7 +321,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                         ),
                         Text(
                           emp.straightCutDesignation,
-                          style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -368,7 +368,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'Keep your official contact and family milestones up to date.',
-                      style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 16),
 
@@ -403,10 +403,15 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                       readOnly: true,
                       onTap: () => _selectDate(context, _dobController),
                       style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
-                      decoration: _buildInputDecoration('YYYY-MM-DD', Icons.cake_outlined, suffix: IconButton(
-                        icon: const Icon(Icons.calendar_today, size: 18, color: AppColors.sandPrimary),
-                        onPressed: () => _selectDate(context, _dobController),
-                      )),
+                      decoration: _buildInputDecoration(
+                        'YYYY-MM-DD',
+                        Icons.cake_outlined,
+                        suffix: IconButton(
+                          tooltip: 'Pick a date',
+                          icon: const Icon(Icons.calendar_today, size: 18, color: AppColors.sandPrimary),
+                          onPressed: () => _selectDate(context, _dobController),
+                        ),
+                      ),
                       validator: (val) => val == null || val.trim().isEmpty ? 'Please select your Date of Birth' : null,
                     ),
                     const SizedBox(height: 14),
@@ -470,10 +475,16 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                         readOnly: true,
                         onTap: () => _selectDate(context, _anniversaryController, initial: DateTime(2020, 1, 1)),
                         style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
-                        decoration: _buildInputDecoration('YYYY-MM-DD', Icons.celebration_outlined, suffix: IconButton(
-                          icon: const Icon(Icons.calendar_month, size: 18, color: AppColors.sandPrimary),
-                          onPressed: () => _selectDate(context, _anniversaryController, initial: DateTime(2020, 1, 1)),
-                        )),
+                        decoration: _buildInputDecoration(
+                          'YYYY-MM-DD',
+                          Icons.celebration_outlined,
+                          suffix: IconButton(
+                            tooltip: 'Pick a date',
+                            icon: const Icon(Icons.calendar_month, size: 18, color: AppColors.sandPrimary),
+                            onPressed: () =>
+                                _selectDate(context, _anniversaryController, initial: DateTime(2020, 1, 1)),
+                          ),
+                        ),
                         validator: (val) {
                           if (_relationshipStatus == 'Married' && (val == null || val.trim().isEmpty)) {
                             return 'Please select your marriage anniversary date';
@@ -538,7 +549,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     const SizedBox(height: 4),
                     Text(
                       'Update your password. Ensure it has at least 6 characters.',
-                      style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 16),
 
@@ -644,7 +655,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.sandGold,
                               decoration: TextDecoration.underline,
@@ -712,7 +723,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                   ),
                   Text(
                     'Exempt from retail showroom attire & grooming audits',
-                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -760,7 +771,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                 child: Text(
                   isStar ? '★ Star' : 'Standard',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: isStar ? const Color(0xFF10B981) : AppColors.sandGold,
                   ),
@@ -785,7 +796,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                     children: [
                       Text(
                         'Daily Grooming Score',
-                        style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                        style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -809,7 +820,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                   child: Text(
                     '${((dailyPoints / 50) * 100).toInt()}% Score',
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.sandLight,
                     ),
@@ -853,7 +864,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                   ),
                   Text(
                     'Autonomous Leadership Cadence • Biometrics Waived',
-                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -942,7 +953,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                       child: Text(
                         dateLabel,
                         style: GoogleFonts.outfit(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: AppColors.sandLight,
                         ),
@@ -963,7 +974,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                 child: Text(
                   statusLabel,
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: statusColor,
                   ),
@@ -1014,7 +1025,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
                 child: Text(
                   'PAST 7 DAYS',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: AppColors.sandGold,
                   ),
@@ -1025,7 +1036,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
           const SizedBox(height: 4),
           Text(
             'Official record from HR Google Sheets Master Ledger',
-            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
           ),
           const SizedBox(height: 12),
           ...dayItems,
@@ -1038,7 +1049,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
     return Text(
       label,
       style: GoogleFonts.outfit(
-        fontSize: 12,
+        fontSize: 13,
         fontWeight: FontWeight.w700,
         color: AppColors.sandLight,
       ),
@@ -1052,7 +1063,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen> {
       prefixIcon: Icon(icon, size: 18, color: AppColors.sandPrimary),
       suffixIcon: suffix,
       hintText: hint,
-      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
+      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.sandBorder),

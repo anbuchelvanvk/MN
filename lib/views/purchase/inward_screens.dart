@@ -246,10 +246,11 @@ class _ParcelArrivalScreenState extends State<ParcelArrivalScreen> {
             const SizedBox(height: 6),
             if (_by == 'individual') ...[
               pQ('Name of the individual',
-                  TextField(key: const Key('arrival_name'), controller: _name, decoration: pBox('Who delivered it'))),
+                  TextField(textInputAction: TextInputAction.next, key: const Key('arrival_name'), controller: _name, decoration: pBox('Who delivered it'))),
               pQ(
                 'Mobile number',
                 TextField(
+                  textInputAction: TextInputAction.next,
                   key: const Key('arrival_mobile'),
                   controller: _mobile,
                   keyboardType: TextInputType.phone,
@@ -260,7 +261,7 @@ class _ParcelArrivalScreenState extends State<ParcelArrivalScreen> {
               ),
             ] else ...[
               pQ('Company name',
-                  TextField(key: const Key('arrival_company'), controller: _company, decoration: pBox('Courier or company'))),
+                  TextField(textInputAction: TextInputAction.next, key: const Key('arrival_company'), controller: _company, decoration: pBox('Courier or company'))),
               pQ(
                 'Company details',
                 TextField(
@@ -584,7 +585,7 @@ class _DocketCardState extends State<_DocketCard> {
           Expanded(child: Text('Docket & bill', style: kitTitle(14.5))),
           if (p.docketDone) const KitPill('Done', AppColors.ragGreen),
           if (p.docketDone && can && !_editing)
-            IconButton(
+            IconButton(tooltip: 'Edit', 
               key: const Key('docket_edit'),
               icon: const Icon(Icons.edit_rounded, size: 18),
               onPressed: () => setState(() => _editing = true),
@@ -592,8 +593,8 @@ class _DocketCardState extends State<_DocketCard> {
         ]),
         const SizedBox(height: 6),
         if (can && _editing) ...[
-          pQ('Docket No.', TextField(key: const Key('docket_no'), controller: _docket, decoration: pBox('Courier docket number'))),
-          pQ('Bill No. or Voucher', TextField(key: const Key('docket_bill'), controller: _bill, decoration: pBox('e.g. 1452'))),
+          pQ('Docket No.', TextField(textInputAction: TextInputAction.next, key: const Key('docket_no'), controller: _docket, decoration: pBox('Courier docket number'))),
+          pQ('Bill No. or Voucher', TextField(textInputAction: TextInputAction.next, key: const Key('docket_bill'), controller: _bill, decoration: pBox('e.g. 1452'))),
           FilledButton(
             key: const Key('docket_save'),
             onPressed: () {
@@ -948,6 +949,7 @@ class _TagWeightState extends State<_TagWeight> {
         Row(children: [
           Expanded(
             child: TextField(
+              textInputAction: TextInputAction.next,
               key: Key('tag_weight_$k'),
               controller: _w,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1149,12 +1151,13 @@ class _AddProductScreenState extends State<AddProductScreen> {
               onChanged: (v) => setState(() => _photos = v),
             ),
             const SizedBox(height: 14),
-            pQ('Product name', TextField(key: const Key('item_name'), controller: _name, decoration: pBox('e.g. Gold stud'))),
+            pQ('Product name', TextField(textInputAction: TextInputAction.next, key: const Key('item_name'), controller: _name, decoration: pBox('e.g. Gold stud'))),
             Row(children: [
               Expanded(
                 child: pQ(
                   'Gross weight',
                   TextField(
+                    textInputAction: TextInputAction.next,
                     key: const Key('item_gross'),
                     controller: _gross,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1168,6 +1171,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
                 child: pQ(
                   'Net weight',
                   TextField(
+                    textInputAction: TextInputAction.next,
                     key: const Key('item_net'),
                     controller: _net,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1180,6 +1184,7 @@ class _AddProductScreenState extends State<AddProductScreen> {
             pQ(
               'Quantity',
               TextField(
+                textInputAction: TextInputAction.next,
                 key: const Key('item_qty'),
                 controller: _qty,
                 keyboardType: TextInputType.number,
@@ -1288,6 +1293,7 @@ class _MetalSplit extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: TextField(
+                  textInputAction: TextInputAction.next,
                   key: Key('item_grams_$m'),
                   controller: grams[m],
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),

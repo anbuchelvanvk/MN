@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mn_family_app/core/services/google_drive_upload_service.dart';
@@ -12,12 +13,14 @@ void main() {
   });
 
   group('Drive Upload, Chat Scroll & Family Activity Clean UI Tests', () {
-    test('1. GoogleDriveUploadService mediaFolderId and mediaWebhookUrl match user configuration', () {
+    test('1. GoogleDriveUploadService uses the media folder and holds no Drive secret', () {
       expect(GoogleDriveUploadService.mediaFolderId, '1zfY6b6xuI8GOT1cfUOw3DpXa2u81-BX2');
-      expect(
-        GoogleDriveUploadService.mediaWebhookUrl,
-        'https://script.google.com/macros/s/AKfycbzCv4GGti_wzFZy5vilJjiuh-FxDRNQY0c7ENpkV9JYwzaLjDBh65MDbNhvFJl43jYw/exec',
-      );
+      // The server opens each upload (driveUploadSession): the app must not
+      // carry the web app's secret or address.
+      final src = File('lib/core/services/google_drive_upload_service.dart').readAsStringSync();
+      expect(src.contains('script.google.com'), isFalse);
+      expect(src.contains('secretToken'), isFalse);
+      expect(GoogleDriveUploadService.mimeFor('draft.MP4'), 'video/mp4');
     });
 
     test('2. Family Pillar Commitment formatDuration produces clean duration strings without awkward plus signs', () {

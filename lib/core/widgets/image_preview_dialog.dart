@@ -86,7 +86,7 @@ class ImagePreviewDialog extends StatelessWidget {
                         Text(
                           subtitle!,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: AppColors.textMuted,
                           ),
                           maxLines: 1,
@@ -96,9 +96,10 @@ class ImagePreviewDialog extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Close',
                   icon: const Icon(Icons.close, color: AppColors.sandGold, size: 20),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -142,7 +143,7 @@ class ImagePreviewDialog extends StatelessWidget {
                     SizedBox(width: 6),
                     Text(
                       'Pinch or double tap to zoom',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -156,7 +157,7 @@ class ImagePreviewDialog extends StatelessWidget {
                   child: Text(
                     'Close Preview',
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: AppColors.sandGold,
                     ),

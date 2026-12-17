@@ -213,7 +213,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 child: Text(
                   'ACTIVE / ON DUTY STAFF (${activeAssignees.length})',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFF10B981),
                     letterSpacing: 0.5,
@@ -243,7 +243,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                     child: Text(
                       '${e.name} (${e.straightCutRole}) • On Duty',
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: AppColors.textDark, fontWeight: FontWeight.w600),
+                      style: const TextStyle(fontSize: 12, color: AppColors.textDark, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -267,7 +267,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                   child: Text(
                     'No Active Recipients',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontStyle: FontStyle.italic,
                       color: AppColors.textMuted,
                       fontWeight: FontWeight.w500,
@@ -304,7 +304,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 child: Text(
                   'OFF DUTY STAFF (${offDutyAssignees.length})',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: const Color(0xFFEF4444),
                     letterSpacing: 0.5,
@@ -333,7 +333,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                   child: Text(
                     '${e.name} (${e.straightCutRole}) • Off Duty',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ),
               ],
@@ -367,7 +367,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
           '${emp.name} (${emp.straightCutRole}) • $duty',
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: isOnDuty ? FontWeight.w600 : FontWeight.normal,
             color: isOnDuty ? Colors.white : AppColors.sandLight,
           ),
@@ -439,180 +439,185 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
-      decoration: const BoxDecoration(
+      // A Material (not a coloured box) so the switch and checkbox rows
+      // show their tap ripple.
+      child: Material(
         color: AppColors.burgundyBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.fromBorderSide(BorderSide(color: AppColors.sandGold, width: 1.2)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Drag handle
-          Container(
-            margin: const EdgeInsets.only(top: 10, bottom: 6),
-            width: 44,
-            height: 4,
-            decoration: BoxDecoration(
-              color: const Color(0xFFCBD5E1),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-
-          // Header
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.sandGold.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.sandGold.withOpacity(0.4)),
-                  ),
-                  child: const Icon(Icons.assignment_ind_outlined, color: AppColors.sandGold, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'ASSIGN TASKS TO OTHERS',
-                        style: GoogleFonts.outfit(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.sandGold,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Absentee Task Reassignment',
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.sandLight, size: 20),
-                  onPressed: () => Navigator.pop(context),
-                  tooltip: 'Close',
-                ),
-              ],
-            ),
-          ),
-
-          // Authority Scope Pill
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          side: BorderSide(color: AppColors.sandGold, width: 1.2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Drag handle
+            Container(
+              margin: const EdgeInsets.only(top: 10, bottom: 6),
+              width: 44,
+              height: 4,
               decoration: BoxDecoration(
-                color: AppColors.burgundySurface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.sandBorder),
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2),
               ),
+            ),
+
+            // Header
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               child: Row(
                 children: [
-                  Icon(
-                    isCeo ? Icons.workspace_premium : (isHr ? Icons.verified_user : Icons.supervised_user_circle),
-                    size: 14,
-                    color: AppColors.sandGold,
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.sandGold.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.sandGold.withOpacity(0.4)),
+                    ),
+                    child: const Icon(Icons.assignment_ind_outlined, color: AppColors.sandGold, size: 20),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      isCeo
-                          ? 'CEO (${activeEmp.name})'
-                          : (isHr
-                              ? 'HR (${activeEmp.name})'
-                              : 'Team Lead (${activeEmp.name})'),
-                      style: GoogleFonts.outfit(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.sandLight,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ASSIGN TASKS TO OTHERS',
+                          style: GoogleFonts.outfit(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.sandGold,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Absentee Task Reassignment',
+                          style: GoogleFonts.outfit(
+                            fontSize: 12,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      minimumSize: Size.zero,
-                    ),
-                    icon: Icon(
-                      _showNewTaskForm ? Icons.arrow_back : Icons.add,
-                      size: 13,
-                      color: AppColors.goldBright,
-                    ),
-                    label: Text(
-                      _showNewTaskForm ? 'Absent Tasks' : 'New Task',
-                      style: GoogleFonts.outfit(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.goldBright,
-                      ),
-                    ),
-                    onPressed: () => setState(() => _showNewTaskForm = !_showNewTaskForm),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: AppColors.sandLight, size: 20),
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: 'Close',
                   ),
                 ],
               ),
             ),
-          ),
 
-          // OTM / CEO: start a connected to-do (workflow) from a template.
-          if (eco.canStartWorkflows)
+            // Authority Scope Pill
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.burgundySurface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.sandBorder),
+                ),
                 child: Row(
                   children: [
-                    Text('Connected to-do: ',
-                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-                    for (final t in WorkflowTemplate.all)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ActionChip(
-                          key: Key('assign_wf_${t.key}'),
-                          avatar: Text(t.emoji),
-                          label: Text(t.name, style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600)),
-                          onPressed: () {
-                            final nav = Navigator.of(context);
-                            nav.pop();
-                            startWorkflowFlow(nav.context, templateKey: t.key);
-                          },
+                    Icon(
+                      isCeo ? Icons.workspace_premium : (isHr ? Icons.verified_user : Icons.supervised_user_circle),
+                      size: 14,
+                      color: AppColors.sandGold,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isCeo
+                            ? 'CEO (${activeEmp.name})'
+                            : (isHr
+                                ? 'HR (${activeEmp.name})'
+                                : 'Team Lead (${activeEmp.name})'),
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.sandLight,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        minimumSize: Size.zero,
+                      ),
+                      icon: Icon(
+                        _showNewTaskForm ? Icons.arrow_back : Icons.add,
+                        size: 13,
+                        color: AppColors.goldBright,
+                      ),
+                      label: Text(
+                        _showNewTaskForm ? 'Absent Tasks' : 'New Task',
+                        style: GoogleFonts.outfit(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.goldBright,
                         ),
                       ),
+                      onPressed: () => setState(() => _showNewTaskForm = !_showNewTaskForm),
+                    ),
                   ],
                 ),
               ),
             ),
 
-          // Search, Department Filter & Sort Hub
-          _buildSearchAndFilterHub(context, eco, isCeoOrHr, activeEmp, departments),
-
-          const Divider(color: AppColors.sandBorder, height: 12),
-
-          // Body Content
-          Expanded(
-            child: _showNewTaskForm
-                ? _buildNewTaskView(context, eco, activeEmp)
-                : _buildAbsenteeReassignmentView(
-                    context,
-                    eco,
-                    activeEmp,
-                    absentList,
-                    selectedAbsentEmp,
-                    absentTasks,
-                    eligibleAssignees,
+            // OTM / CEO: start a connected to-do (workflow) from a template.
+            if (eco.canStartWorkflows)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      Text('Connected to-do: ',
+                          style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
+                      for (final t in WorkflowTemplate.all)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ActionChip(
+                            key: Key('assign_wf_${t.key}'),
+                            avatar: Text(t.emoji),
+                            label: Text(t.name, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600)),
+                            onPressed: () {
+                              final nav = Navigator.of(context);
+                              nav.pop();
+                              startWorkflowFlow(nav.context, templateKey: t.key);
+                            },
+                          ),
+                        ),
+                    ],
                   ),
-          ),
-        ],
+                ),
+              ),
+
+            // Search, Department Filter & Sort Hub
+            _buildSearchAndFilterHub(context, eco, isCeoOrHr, activeEmp, departments),
+
+            const Divider(color: AppColors.sandBorder, height: 12),
+
+            // Body Content
+            Expanded(
+              child: _showNewTaskForm
+                  ? _buildNewTaskView(context, eco, activeEmp)
+                  : _buildAbsenteeReassignmentView(
+                      context,
+                      eco,
+                      activeEmp,
+                      absentList,
+                      selectedAbsentEmp,
+                      absentTasks,
+                      eligibleAssignees,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -639,17 +644,18 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
             ),
             child: TextField(
               controller: _searchController,
-              style: const TextStyle(color: AppColors.textDark, fontSize: 11.5),
+              style: const TextStyle(color: AppColors.textDark, fontSize: 12.5),
               onChanged: (val) => setState(() => _searchQuery = val),
               decoration: InputDecoration(
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                 hintText: isCeoOrHr ? 'Search staff by name, role, dept...' : 'Search team members...',
-                hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                 prefixIcon: const Icon(Icons.search, size: 16, color: AppColors.sandGold),
                 prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
+                        tooltip: 'Clear',
                         icon: const Icon(Icons.clear, size: 14, color: AppColors.sandLight),
                         onPressed: () {
                           _searchController.clear();
@@ -682,7 +688,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                       isExpanded: true,
                       icon: const Icon(Icons.arrow_drop_down, color: AppColors.sandGold, size: 20),
                       dropdownColor: AppColors.burgundySurface,
-                      style: const TextStyle(fontSize: 11, color: AppColors.textDark),
+                      style: const TextStyle(fontSize: 12, color: AppColors.textDark),
                       items: departments.map((d) {
                         return DropdownMenuItem<String>(
                           value: d,
@@ -690,7 +696,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                             d == 'All' ? 'Dept: All' : 'Dept: $d',
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               color: d == _selectedDeptFilter ? AppColors.magentaPrimary : AppColors.textSecondary,
                               fontWeight: d == _selectedDeptFilter ? FontWeight.bold : FontWeight.normal,
                             ),
@@ -719,7 +725,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                         child: Text(
                           '${activeEmp.dept.contains("Online") ? "Online Dept" : activeEmp.dept} (My Team)',
                           style: const TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppColors.sandLight,
                           ),
@@ -780,7 +786,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                     : 'No absent staff members found. All daily SOP tasks are covered by active present team members.',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: AppColors.textMuted,
                   height: 1.4,
                 ),
@@ -826,7 +832,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 child: Text(
                   'ABSENT STAFF (A TO Z)',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: AppColors.sandLight,
                     letterSpacing: 0.5,
@@ -845,7 +851,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                   ),
                   child: Text(
                     '${absentList.length} Absent • A-Z Arranged',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                   ),
                 ),
               ],
@@ -898,7 +904,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                           child: Text(
                             firstLetter,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w900,
                               color: isSelected ? Colors.white : AppColors.magentaPrimary,
                             ),
@@ -911,7 +917,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                             Text(
                               emp.name,
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: isSelected ? Colors.white : AppColors.textDark,
                               ),
@@ -919,7 +925,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                             Text(
                               '$taskCount pending tasks',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 color: isSelected ? Colors.white.withOpacity(0.9) : AppColors.textSecondary,
                               ),
                             ),
@@ -974,7 +980,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                               ),
                               child: const Text(
                                 'ABSENT',
-                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.ragRed),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.ragRed),
                               ),
                             ),
                           ],
@@ -982,7 +988,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                         const SizedBox(height: 2),
                         Text(
                           '${selectedAbsentEmp.role} • ${selectedAbsentEmp.dept}',
-                          style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                          style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -1013,7 +1019,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                         Text(
                           'Reassign All (${absentTasks.length}) Tasks',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: AppColors.goldBright,
                           ),
@@ -1039,7 +1045,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                                 isExpanded: true,
                                 value: batchValue,
                                 dropdownColor: AppColors.burgundySurface,
-                                style: const TextStyle(color: AppColors.textDark, fontSize: 11),
+                                style: const TextStyle(color: AppColors.textDark, fontSize: 12),
                                 decoration: InputDecoration(
                                   isDense: true,
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -1072,7 +1078,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
                               icon: const Icon(Icons.check, size: 14),
-                              label: const Text('Reassign All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                              label: const Text('Reassign All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                               onPressed: () {
                                 final targetId = _resolveDefaultAssigneeId(
                                   eco: eco,
@@ -1113,7 +1119,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 Text(
                   'PENDING TASKS (${absentTasks.length})',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: AppColors.sandLight,
                     letterSpacing: 0.5,
@@ -1134,7 +1140,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 child: Center(
                   child: Text(
                     'No pending tasks for ${selectedAbsentEmp.name}.',
-                    style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                   ),
                 ),
               ),
@@ -1182,7 +1188,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                               child: Text(
                                 task.priority,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: task.priority == 'Critical SLA' ? AppColors.ragRed : AppColors.sandGold,
                                 ),
@@ -1195,12 +1201,12 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                           children: [
                             const Icon(Icons.access_time, size: 12, color: AppColors.textMuted),
                             const SizedBox(width: 4),
-                            Text('Due: ${task.due}', style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted)),
+                            Text('Due: ${task.due}', style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 '• ${task.category}',
-                                style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                                style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1228,7 +1234,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                                       isExpanded: true,
                                       value: taskAssigneeValue,
                                       dropdownColor: AppColors.burgundySurface,
-                                      style: const TextStyle(color: AppColors.textDark, fontSize: 11),
+                                      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
                                       decoration: InputDecoration(
                                         isDense: true,
                                         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -1261,7 +1267,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
                                     icon: const Icon(Icons.swap_horiz, size: 14),
-                                    label: const Text('Assign', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                    label: const Text('Assign', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                                     onPressed: () {
                                       final newEmpId = _resolveDefaultAssigneeId(
                                         eco: eco,
@@ -1305,7 +1311,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                                     _searchQuery.isNotEmpty
                                         ? 'No staff found matching "$_searchQuery". Clear search to reassign.'
                                         : 'No eligible assignees available.',
-                                    style: const TextStyle(fontSize: 11.5, color: AppColors.sandGold),
+                                    style: const TextStyle(fontSize: 12.5, color: AppColors.sandGold),
                                   ),
                                 ),
                               ],
@@ -1323,7 +1329,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                             icon: const Icon(Icons.schedule_send, size: 12, color: AppColors.textMuted),
                             label: const Text(
                               'Shift to Tomorrow',
-                              style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                              style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                             ),
                             onPressed: () {
                               eco.shiftTaskToNextDay(task.id);
@@ -1369,7 +1375,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
           Text(
             'DISPATCH NEW TASK TO OTHERS',
             style: GoogleFonts.outfit(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.bold,
               color: AppColors.sandGold,
               letterSpacing: 0.6,
@@ -1390,7 +1396,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
               _asGroup
                   ? '${_groupIds.length} picked · each person gets the same to-do and sees who else has it'
                   : 'Give the same to-do to two or more people',
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
           ),
           if (_asGroup) ...[
@@ -1401,7 +1407,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 for (final e in staffList)
                   FilterChip(
                     key: Key('assign_group_${e.id}'),
-                    label: Text(e.name, style: const TextStyle(fontSize: 12)),
+                    label: Text(e.name, style: const TextStyle(fontSize: 13)),
                     selected: _groupIds.contains(e.id),
                     selectedColor: AppColors.magentaPrimary.withOpacity(0.15),
                     onSelected: (on) => setState(() => on ? _groupIds.add(e.id) : _groupIds.remove(e.id)),
@@ -1412,7 +1418,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
           ],
           // Assignee dropdown
           if (!_asGroup) ...[
-          const Text('Assign To Colleague', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
+          const Text('Assign To Colleague', style: TextStyle(fontSize: 12, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
           ],
           if (staffList.isNotEmpty && !_asGroup)
@@ -1431,7 +1437,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                   isExpanded: true,
                   value: newAssigneeVal,
                   dropdownColor: AppColors.burgundySurface,
-                  style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                  style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: AppColors.burgundySurface,
@@ -1467,7 +1473,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 _searchQuery.isNotEmpty
                     ? 'No colleagues found matching "$_searchQuery". Clear search.'
                     : 'No eligible colleagues found for assignment.',
-                style: const TextStyle(fontSize: 11, color: AppColors.sandGold),
+                style: const TextStyle(fontSize: 12, color: AppColors.sandGold),
               ),
             ),
           // Someone in more than one department: pick the department.
@@ -1481,13 +1487,13 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${who.name.split(' ').first} works in more than one department. This task is for:',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 6, runSpacing: 4, children: [
                     for (final d in who.allDepts)
                       ChoiceChip(
                         key: Key('assign_dept_$d'),
-                        label: Text(d, style: const TextStyle(fontSize: 12)),
+                        label: Text(d, style: const TextStyle(fontSize: 13)),
                         selected: EcosystemProvider.sameDept(current, d),
                         onSelected: (_) => setState(() => _newDept = d),
                       ),
@@ -1499,14 +1505,14 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
           const SizedBox(height: 12),
 
           // Title
-          const Text('Task Description', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
+          const Text('Task Description', style: TextStyle(fontSize: 12, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
           TextField(
             controller: _newTitleController,
-            style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+            style: const TextStyle(color: AppColors.textDark, fontSize: 13),
             decoration: InputDecoration(
               hintText: 'e.g. Verify Gold Hallmark or Settle Counter Register',
-              hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+              hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
               filled: true,
               fillColor: AppColors.burgundySurface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
@@ -1522,13 +1528,13 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Priority', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
+                    const Text('Priority', style: TextStyle(fontSize: 12, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
                       value: _newPriority,
                       dropdownColor: AppColors.burgundySurface,
-                      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: AppColors.burgundySurface,
@@ -1552,7 +1558,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Due Time', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
+                    const Text('Due Time', style: TextStyle(fontSize: 12, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 6),
                     // The person assigning sets the exact time.
                     OutlinedButton.icon(
@@ -1586,7 +1592,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
 
           const SizedBox(height: 10),
           // The day it is due (a daily task starts on this day).
-          const Text('Due Date', style: TextStyle(fontSize: 11, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
+          const Text('Due Date', style: TextStyle(fontSize: 12, color: AppColors.sandLight, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
           OutlinedButton.icon(
             key: const Key('assign_pick_date'),
@@ -1623,7 +1629,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textDark)),
             subtitle: Text(
               _newDaily ? 'Repeats every day at this time.' : 'Only for ${_newDateLabel.split(',').first.toLowerCase() == 'today' ? 'today' : _newDateLabel}.',
-              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
             ),
           ),
           const SizedBox(height: 10),

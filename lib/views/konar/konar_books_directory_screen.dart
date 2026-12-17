@@ -87,7 +87,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                           isCeo
                               ? 'Manage department manuals, toggle staff visibility per department, or delete manuals & departments with staff reallocation.'
                               : 'Select your department to view, read, and acknowledge official KONAR Book and SOP guidelines.',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF92400E)),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
                         ),
                       ],
                     ),
@@ -146,7 +146,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                     const Text(
                       'KONAR manuals for your department are either disabled or being updated by Executive Leadership.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                     ),
                   ],
                 ),
@@ -370,7 +370,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                                 child: Text(
                                   book.version,
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF475569),
                                   ),
@@ -387,7 +387,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                                   child: const Text(
                                     'HIDDEN FOR STAFF',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFFDC2626),
                                     ),
@@ -399,7 +399,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                           const SizedBox(height: 3),
                           Text(
                             book.title,
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -420,14 +420,14 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                       child: Text(
                         'Updated: ${DateFormat('dd MMM yyyy').format(book.lastUpdated)}',
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                        style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                       ),
                     ),
                     const SizedBox(width: 6),
                     Text(
                       '${book.sections.length} Chapters',
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.bold,
                         color: AppColors.magentaPrimary,
                       ),
@@ -451,7 +451,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                       Text(
                         book.isVisible ? 'Staff Access: ON' : 'Staff Access: OFF',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: book.isVisible ? const Color(0xFF059669) : const Color(0xFFDC2626),
                         ),
@@ -491,7 +491,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                           icon: const Icon(Icons.delete_outline_rounded, size: 16),
                           label: const Text(
                             'Delete Book',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           onPressed: () => _confirmDeleteKonarBook(context, eco, book),
                         ),
@@ -509,7 +509,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                           icon: const Icon(Icons.domain_disabled_rounded, size: 16),
                           label: const Text(
                             'Delete Dept',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           onPressed: () => _startDeleteDepartmentWorkflow(context, eco, book.department),
                         ),
@@ -824,7 +824,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                           ),
                           Text(
                             'Reassigning ${deptEmployees.length} member(s) from "$deptName"',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
@@ -837,7 +837,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                 Text(
                   'SELECT TARGET DEPARTMENT',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF475569),
                     letterSpacing: 0.5,
@@ -883,7 +883,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                 Text(
                   'STAFF MEMBERS BEING TRANSFERRED (${deptEmployees.length})',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF475569),
                     letterSpacing: 0.5,
@@ -905,7 +905,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                           backgroundColor: const Color(0xFF881337),
                           child: Text(
                             emp.initials.toString().isNotEmpty ? emp.initials.toString() : 'MN',
-                            style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
                           ),
                         ),
                         title: Text(
@@ -914,7 +914,7 @@ class _KonarBooksDirectoryScreenState extends State<KonarBooksDirectoryScreen> {
                         ),
                         subtitle: Text(
                           '${emp.role} • ID: ${emp.id}',
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                          style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                         ),
                         trailing: const Icon(Icons.arrow_forward_rounded, size: 16, color: Color(0xFF9D174D)),
                       ));

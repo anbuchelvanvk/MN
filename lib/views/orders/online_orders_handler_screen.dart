@@ -84,12 +84,12 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         children: [
                           Text(
                             'SLA Overdue (${eco.overdueOnlineOrders.length})',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                           ),
                           const SizedBox(height: 2),
                           const Text(
                             'Overdue Workflow Alert',
-                            style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
+                            style: TextStyle(fontSize: 12.5, color: Color(0xFFEF4444)),
                           ),
                         ],
                       ),
@@ -121,14 +121,14 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                             isOS1Absent && isOS2Absent
                                 ? 'OS1 & OS2 Absent'
                                 : (isOS1Absent ? 'OS1 Absent Today' : 'OS2 Absent Today'),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textDark),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             isTLOrCeo
                                 ? 'Reassign Staff Orders'
                                 : 'Requires Lead Reallocation',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFFEA580C)),
+                            style: const TextStyle(fontSize: 12.5, color: Color(0xFFEA580C)),
                           ),
                         ],
                       ),
@@ -153,7 +153,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                       SizedBox(height: 2),
                       Text(
                         'Order Tracking Workflow',
-                        style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                        style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -169,7 +169,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                   ),
                   onPressed: () => _openCreateOrderDialog(context, eco),
                   icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                  label: const Text('New Order', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5, color: Colors.white)),
+                  label: const Text('New Order', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.white)),
                 ),
               ],
             ),
@@ -221,7 +221,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                   Text(
                                     ord.orderId,
                                     style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                                       color: isSelected ? AppColors.textDark : AppColors.textSecondary,
                                     ),
@@ -229,7 +229,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                   Text(
                                     '${ord.brand} • ${ord.completedCount}/${ord.totalCount}',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       color: isSelected ? brandColor : AppColors.textMuted,
                                     ),
                                   ),
@@ -286,7 +286,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                     ),
                                     Text(
                                       currentOrder.customerName,
-                                      style: const TextStyle(fontSize: 12, color: AppColors.sandLight),
+                                      style: const TextStyle(fontSize: 13, color: AppColors.sandLight),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -311,7 +311,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                           child: Text(
                             currentOrder.brand,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: currentOrder.brand == 'Vadivam' ? const Color(0xFF38BDF8) : AppColors.sandGold,
                             ),
@@ -416,7 +416,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         Flexible(
                           child: Text(
                             '${currentOrder.completedCount}/${currentOrder.totalCount} (${(currentOrder.progressPercentage * 100).toStringAsFixed(0)}%)',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -454,7 +454,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                           currentOrder.reallocatedToName != null
                               ? 'Reassigned: ${currentOrder.reallocatedToName}'
                               : 'Reassign Order',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -475,7 +475,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         icon: const Icon(Icons.delete_outline, size: 16),
                         label: const Text(
                           'Delete Order',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],
@@ -505,7 +505,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                       ),
                       onPressed: () => _confirmResetDialog(context, eco, currentOrder),
                       icon: const Icon(Icons.refresh, size: 16),
-                      label: const Text('Reset', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      label: const Text('Reset', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -520,7 +520,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                       ),
                       onPressed: () => _copyChecklistToClipboard(context, currentOrder),
                       icon: const Icon(Icons.copy, size: 16),
-                      label: const Text('Copy checklist', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      label: const Text('Copy checklist', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     ),
                   ),
                 ],
@@ -544,7 +544,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(fontSize: 11.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+                style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -554,7 +554,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
         Text(
           value,
           style: TextStyle(
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: FontWeight.bold,
             color: highlightColor ?? AppColors.textDark,
           ),
@@ -564,7 +564,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
           const SizedBox(height: 1),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             overflow: TextOverflow.ellipsis,
           ),
         ],
@@ -646,7 +646,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     ),
                     const Text(
                       'Custom Client Order Requirements',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                      style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -673,7 +673,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                           'Copy Enquiry Details',
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: AppColors.magentaPrimary,
                           ),
@@ -697,7 +697,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     flex: 4,
                     child: Text(
                       '${_reqLabel(e.key)}:',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -705,7 +705,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     flex: 6,
                     child: Text(
                       '${e.value}',
-                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
                     ),
                   ),
                 ],
@@ -726,7 +726,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                 Expanded(
                   child: Text(
                     footerTagline,
-                    style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppColors.textMuted),
+                    style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: AppColors.textMuted),
                   ),
                 ),
               ],
@@ -793,7 +793,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                     ? const Icon(Icons.check, size: 13, color: AppColors.ragGreen)
                                     : Text(
                                         '${stage.index}',
-                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: stageColor),
+                                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: stageColor),
                                       ),
                               ),
                             ),
@@ -821,7 +821,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                             child: Text(
                               '$completedCount/${stage.totalItems}',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: isCompleted ? AppColors.ragGreen : AppColors.textSecondary,
                               ),
@@ -854,7 +854,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                 child: Text(
                                   'Due: ${stage.dueDate.isNotEmpty ? stage.dueDate : "Set Due"}',
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                     color: isOverdue ? AppColors.ragRed : AppColors.sandLight,
                                     decoration: TextDecoration.underline,
@@ -882,7 +882,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                               SizedBox(width: 3),
                               Text(
                                 'OVERDUE',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                               ),
                             ],
                           ),
@@ -925,7 +925,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                 Expanded(
                                   child: Text(
                                     err,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                   ),
                                 ),
                               ],
@@ -968,7 +968,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                             child: Text(
                               item.title,
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 color: item.isCompleted ? const Color(0xFF64748B) : AppColors.textDark,
                                 decoration: item.isCompleted ? TextDecoration.lineThrough : null,
                                 height: 1.3,
@@ -1220,17 +1220,21 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        IconButton(icon: const Icon(Icons.close, color: AppColors.textMuted), onPressed: () => Navigator.pop(ctx)),
+                        IconButton(
+                          tooltip: 'Close',
+                          icon: const Icon(Icons.close, color: AppColors.textMuted),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
 
                     // 1. Order ID
-                    const Text('1. Order ID / Number', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    const Text('1. Order ID / Number', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                     const SizedBox(height: 4),
                     TextField(
                       controller: orderIdCtrl,
-                      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: AppColors.cardSurface,
@@ -1240,14 +1244,14 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     const SizedBox(height: 10),
 
                     // 2. Customer Name
-                    const Text('2. Customer Name', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    const Text('2. Customer Name', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                     const SizedBox(height: 4),
                     TextField(
                       controller: customerCtrl,
-                      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                       decoration: InputDecoration(
                         hintText: 'e.g. Mrs. Priya Sundaram',
-                        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                        hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                         filled: true,
                         fillColor: AppColors.cardSurface,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
@@ -1256,12 +1260,12 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     const SizedBox(height: 10),
 
                     // 3. Sales Channel
-                    const Text('3. Sales Channel', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                    const Text('3. Sales Channel', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                     const SizedBox(height: 4),
                     DropdownButtonFormField<String>(
                       value: salesChannel,
                       dropdownColor: AppColors.burgundySurface,
-                      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: AppColors.cardSurface,
@@ -1277,12 +1281,12 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     const SizedBox(height: 10),
 
                     // 4. Brand (Vadivam or MN Jewel Park)
-                    const Text('4. Brand / Unit (Mandatory)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
+                    const Text('4. Brand / Unit (Mandatory)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
                     const SizedBox(height: 4),
                     DropdownButtonFormField<String>(
                       value: brand,
                       dropdownColor: AppColors.burgundySurface,
-                      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: AppColors.cardSurface,
@@ -1312,7 +1316,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                           const SizedBox(width: 8),
                           Text(
                             '5. Handled by: $autoHandlerName (Auto-assigned)',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.textDark),
                           ),
                         ],
                       ),
@@ -1355,7 +1359,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 icon: const Icon(Icons.copy_rounded, size: 12, color: AppColors.magentaPrimary),
-                                label: const Text('Copy Enquiry Details', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
+                                label: const Text('Copy Enquiry Details', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
                                 onPressed: copyEnquiryToClipboard,
                               ),
                             ],
@@ -1369,7 +1373,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                             style: const TextStyle(color: AppColors.textDark, fontSize: 12.5, fontWeight: FontWeight.bold),
                             decoration: InputDecoration(
                               labelText: 'Select Jewellery Type',
-                              labelStyle: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                              labelStyle: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
                               filled: true,
                               fillColor: Colors.white,
                               isDense: true,
@@ -1468,7 +1472,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                               controller: pendantAdditionalCtrl,
                             ),
                             const SizedBox(height: 10),
-                            const Text('* Required fields. Reference images can be shared separately through WhatsApp.', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
+                            const Text('* Required fields. Reference images can be shared separately through WhatsApp.', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
                           ] else if (selectedCategory == 'Chain') ...[
                             // Chain Type
                             _formDropdown(
@@ -1544,7 +1548,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                               controller: chainAdditionalCtrl,
                             ),
                             const SizedBox(height: 10),
-                            const Text('Our team will review your requirements and assist you with the design, estimated weight and quotation.', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
+                            const Text('Our team will review your requirements and assist you with the design, estimated weight and quotation.', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
                           ] else if (selectedCategory == 'Bracelet') ...[
                             // Bracelet Type & Purity
                             Row(
@@ -1649,7 +1653,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                               controller: braceletAdditionalCtrl,
                             ),
                             const SizedBox(height: 10),
-                            const Text('VADIVAM by MN Jewel Park | Your Idea. Your Design. Our Craftsmanship.', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
+                            const Text('VADIVAM by MN Jewel Park | Your Idea. Your Design. Our Craftsmanship.', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
                           ] else ...[
                             // Earrings: Type & Purity
                             Row(
@@ -1726,7 +1730,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                               controller: earringAdditionalCtrl,
                             ),
                             const SizedBox(height: 10),
-                            const Text('Please share your design reference images along with the completed requirements, if available.', style: TextStyle(fontSize: 11.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
+                            const Text('Please share your design reference images along with the completed requirements, if available.', style: TextStyle(fontSize: 12.5, color: AppColors.textMuted, fontStyle: FontStyle.italic)),
                           ],
                         ],
                       ),
@@ -1734,7 +1738,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     const SizedBox(height: 12),
 
                     // 7. MOVED TO 7TH POSITION: Expected Delivery Date
-                    const Text('7. Expected Delivery Date', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
+                    const Text('7. Expected Delivery Date', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
                     const SizedBox(height: 4),
                     TextField(
                       controller: deliveryCtrl,
@@ -1750,12 +1754,13 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                           setModalState(() => deliveryCtrl.text = fmt(p));
                         }
                       },
-                      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: AppColors.cardSurface,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
                         suffixIcon: IconButton(
+                          tooltip: 'Pick a date',
                           icon: const Icon(Icons.calendar_today, size: 16, color: AppColors.magentaPrimary),
                           onPressed: () async {
                             final p = await showDatePicker(
@@ -1774,7 +1779,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                     const SizedBox(height: 14),
 
                     // Subcategory Due Dates (Customer Verification, Product Verification, etc.)
-                    const Text('SLA Target Due Dates for 5 Subcategories:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textDark)),
+                    const Text('SLA Target Due Dates for 5 Subcategories:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                     const SizedBox(height: 6),
                     _subDateInput('1. Customer Verification Due', stage1DueCtrl, fmt),
                     _subDateInput('2. Product Verification Due', stage2DueCtrl, fmt),
@@ -1788,7 +1793,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Text(
                           formError!,
-                          style: const TextStyle(color: AppColors.ragRed, fontSize: 12, fontWeight: FontWeight.w600),
+                          style: const TextStyle(color: AppColors.ragRed, fontSize: 13, fontWeight: FontWeight.w600),
                         ),
                       ),
 
@@ -1877,10 +1882,10 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
     return DropdownButtonFormField<String>(
       value: items.contains(value) ? value : items.first,
       dropdownColor: Colors.white,
-      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        labelStyle: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         filled: true,
@@ -1901,12 +1906,12 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
   }) {
     return TextField(
       controller: controller,
-      style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+      style: const TextStyle(color: AppColors.textDark, fontSize: 13),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+        labelStyle: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
         hintText: hint,
-        hintStyle: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         filled: true,
@@ -1925,7 +1930,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
         children: [
           Expanded(
             flex: 3,
-            child: Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+            child: Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
           ),
           Expanded(
             flex: 2,
@@ -1948,7 +1953,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
                   );
                   if (p != null) ctrl.text = fmt(p);
                 },
-                style: const TextStyle(color: AppColors.textDark, fontSize: 11),
+                style: const TextStyle(color: AppColors.textDark, fontSize: 12),
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: AppColors.cardSurface,
@@ -2025,15 +2030,15 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
             children: [
               Text(
                 'Primary Handler for ${order.brand} is ${order.primaryResponsibleRole}. Use this if the staff is absent or overloaded to maintain SLA.',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, height: 1.3),
+                style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary, height: 1.3),
               ),
               const SizedBox(height: 12),
-              const Text('Reassign To Available Staff Member:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
+              const Text('Reassign To Available Staff Member:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary)),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
                 value: selectedEmp,
                 dropdownColor: AppColors.burgundySurface,
-                style: const TextStyle(color: AppColors.textDark, fontSize: 12),
+                style: const TextStyle(color: AppColors.textDark, fontSize: 13),
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: AppColors.cardSurface,
@@ -2096,7 +2101,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
         backgroundColor: AppColors.burgundyCard,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: AppColors.sandBorder)),
         title: const Text('Reset Checklist?', style: TextStyle(color: AppColors.textDark, fontSize: 15, fontWeight: FontWeight.bold)),
-        content: const Text('Are you sure you want to clear all checked items for this order?', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+        content: const Text('Are you sure you want to clear all checked items for this order?', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel', style: TextStyle(color: Color(0xFF94A3B8)))),
           ElevatedButton(
@@ -2175,7 +2180,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
               'Online orders will appear here once booked or synced from store.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: AppColors.sandLight,
                 height: 1.4,
               ),
@@ -2192,7 +2197,7 @@ class _OnlineOrdersHandlerScreenState extends State<OnlineOrdersHandlerScreen> {
               icon: const Icon(Icons.add, size: 16, color: Colors.white),
               label: const Text(
                 'Create Order',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white),
               ),
             ),
           ],
@@ -2265,7 +2270,7 @@ class _NextStepCard extends StatelessWidget {
                 children: [
                   Text(title, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c)),
                   const SizedBox(height: 3),
-                  Text(body, style: const TextStyle(fontSize: 11.5, height: 1.35, color: AppColors.textDark)),
+                  Text(body, style: const TextStyle(fontSize: 12.5, height: 1.35, color: AppColors.textDark)),
                 ],
               ),
             ),

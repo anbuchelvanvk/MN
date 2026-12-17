@@ -1,3 +1,4 @@
+import '../../core/widgets/skeleton.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,7 +39,7 @@ class HrPasswordRequestsScreen extends StatelessWidget {
                 if (snap.hasError) {
                   return const _Message(icon: Icons.error_outline_rounded, text: 'Could not load requests. Pull down or reopen this page.');
                 }
-                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                if (!snap.hasData) return const SkeletonList(cards: 3);
                 final now = DateTime.now().millisecondsSinceEpoch;
                 final docs = snap.data!.docs
                     .where((d) => ((d.data()['expiresAt'] ?? 0) as num) > now)
@@ -145,14 +146,14 @@ class _RequestCard extends StatelessWidget {
                   '$email • ${_ago(data['createdAt'] as num?)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+                  style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
                 ),
                 if (approved)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       'Verified • waiting for them to set a new password',
-                      style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.ragGreen),
+                      style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.ragGreen),
                     ),
                   ),
               ],

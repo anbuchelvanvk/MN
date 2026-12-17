@@ -11,6 +11,7 @@ import '../../providers/ecosystem_provider.dart';
 import '../../services/image_optimization_service.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
+import '../../core/widgets/date_range_sort_bar.dart';
 
 /// User-friendly duration formatter:
 /// - Under 1 hour (e.g. 0.8 hrs): represented as minutes (48 mins)
@@ -335,6 +336,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: 'Previous',
                         onPressed: () => set(() => month = DateTime(month.year, month.month - 1)),
                         icon: const Icon(Icons.chevron_left_rounded),
                       ),
@@ -343,6 +345,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                             textAlign: TextAlign.center, style: kitTitle(17)),
                       ),
                       IconButton(
+                        tooltip: 'Next',
                         onPressed: canNext ? () => set(() => month = DateTime(month.year, month.month + 1)) : null,
                         icon: const Icon(Icons.chevron_right_rounded),
                       ),
@@ -924,7 +927,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
             const SizedBox(height: 2),
             Text(
               'Log Your Time',
-              style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandPrimary),
+              style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandPrimary),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -962,7 +965,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                         Text(
                           'Entry Date: ${_formatDayLabel(_selectedDate)}',
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: AppColors.sandLight,
                           ),
@@ -1001,7 +1004,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                         child: Text(
                           'Change',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: AppColors.sandGold,
                           ),
@@ -1015,7 +1018,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
               // Step 1: Who was this with? (Segmented Choice)
               Text(
                 'STEP 1: COMPANION',
-                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
               ),
               const SizedBox(height: 8),
               Row(
@@ -1044,7 +1047,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
               // Step 2: Choose Preset Template or Custom Name
               Text(
                 'STEP 2: ACTIVITY',
-                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
               ),
               const SizedBox(height: 8),
 
@@ -1066,7 +1069,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                           width: isChosen ? 1.4 : 0.8,
                         ),
                         labelStyle: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: isChosen ? FontWeight.bold : FontWeight.normal,
                           color: isChosen ? Colors.white : AppColors.textDark,
                         ),
@@ -1084,13 +1087,13 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                 style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
                 decoration: InputDecoration(
                   labelText: 'Activity Name',
-                  labelStyle: GoogleFonts.outfit(color: AppColors.sandPrimary, fontSize: 11.5),
+                  labelStyle: GoogleFonts.outfit(color: AppColors.sandPrimary, fontSize: 12.5),
                   prefixIcon: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(_selectedEmoji, style: const TextStyle(fontSize: 18)),
                   ),
                   hintText: 'e.g. Shopping for festival / Helping with science project',
-                  hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11),
+                  hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
                   filled: true,
                   fillColor: AppColors.burgundySurface,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1106,7 +1109,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                 children: [
                   Text(
                     'UPLOAD PICTURE (OPTIONAL)',
-                    style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                    style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                   ),
                   const SizedBox(width: 6),
                   const Icon(Icons.photo_camera_back_outlined, size: 14, color: AppColors.sandGold),
@@ -1118,7 +1121,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.camera_alt, size: 14, color: AppColors.sandGold),
-                      label: const Text('Camera', style: TextStyle(fontSize: 11, color: AppColors.sandGold)),
+                      label: const Text('Camera', style: TextStyle(fontSize: 12, color: AppColors.sandGold)),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.sandBorder),
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1138,7 +1141,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.photo_library, size: 14, color: AppColors.sandGold),
-                      label: const Text('Gallery', style: TextStyle(fontSize: 11, color: AppColors.sandGold)),
+                      label: const Text('Gallery', style: TextStyle(fontSize: 12, color: AppColors.sandGold)),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.sandBorder),
                         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1193,7 +1196,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   Expanded(
                     child: Text(
                       'STEP 3: DURATION',
-                      style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                      style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1209,7 +1212,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                     child: Text(
                       formatDuration(_loggedHours),
                       style: GoogleFonts.outfit(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: AppColors.sandGold,
                       ),
@@ -1241,7 +1244,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                           child: Text(
                             h == 0.5 ? '30m' : (h % 1 == 0 ? '${h.toInt()}h' : '${h}h'),
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: isSelected ? Colors.white : AppColors.textDark,
                             ),
@@ -1258,6 +1261,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
               Row(
                 children: [
                   IconButton(
+                    tooltip: 'Remove',
                     icon: const Icon(Icons.remove_circle_outline, color: AppColors.sandGold),
                     onPressed: () {
                       if (_loggedHours > 0.25) {
@@ -1285,6 +1289,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Add',
                     icon: const Icon(Icons.add_circle_outline, color: AppColors.sandGold),
                     onPressed: () {
                       if (_loggedHours < 8.0) {
@@ -1299,16 +1304,16 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
               // Step 4: Notes (Optional)
               Text(
                 'STEP 4: NOTES',
-                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _notesController,
                 maxLines: 2,
-                style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 12),
+                style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
                 decoration: InputDecoration(
                   hintText: 'e.g. Hearty laughter, kids solved maths fractions, mom felt joyful...',
-                  hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11),
+                  hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
                   filled: true,
                   fillColor: AppColors.burgundySurface,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1335,7 +1340,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                         child: Text(
                           'Entries Locked for Past Dates (${_formatDayLabel(_selectedDate)}). Previous dates are view & delete only.',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF991B1B),
                           ),
@@ -1406,7 +1411,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.outfit(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   color: isSelected ? Colors.white : AppColors.textDark,
                 ),
@@ -1461,7 +1466,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                     _showAllHistory
                         ? '${allLogs.length} total entries across all dates'
                         : '${dateLogs.length} entries on ${_formatDayLabel(_selectedDate)}',
-                    style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandPrimary),
+                    style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandPrimary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1501,7 +1506,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                       child: Text(
                         '${_formatDayShort(_selectedDate)} (${dateLogs.length})',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: !_showAllHistory ? AppColors.burgundyBg : AppColors.sandLight,
                         ),
@@ -1525,7 +1530,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                       child: Text(
                         'All History (${allLogs.length})',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: _showAllHistory ? AppColors.burgundyBg : AppColors.sandLight,
                         ),
@@ -1556,11 +1561,11 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   children: [
                     Text(
                       'DAILY TIME RATIO',
-                      style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                      style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                     ),
                     Text(
                       'Total: ${formatDuration(totalHours)}',
-                      style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandLight),
+                      style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandLight),
                     ),
                   ],
                 ),
@@ -1604,7 +1609,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                             Expanded(
                               child: Text(
                                 'Family: ${formatDuration(familyHours)} (${totalHours > 0 ? ((familyHours / totalHours) * 100).toInt() : 0}%)',
-                                style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.sandLight),
+                                style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.sandLight),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1628,7 +1633,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                             Expanded(
                               child: Text(
                                 'Friends: ${formatDuration(friendsHours)} (${totalHours > 0 ? ((friendsHours / totalHours) * 100).toInt() : 0}%)',
-                                style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppColors.sandLight),
+                                style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.sandLight),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -1659,7 +1664,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   backgroundColor: AppColors.burgundySurface,
                   side: BorderSide(color: isSelected ? AppColors.magentaPrimary : AppColors.sandBorder),
                   labelStyle: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                     color: isSelected ? Colors.white : AppColors.textDark,
                   ),
@@ -1691,7 +1696,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   Text(
                     'No activities logged under "$_diaryFilter" yet today.',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
+                    style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandPrimary),
                   ),
                   const SizedBox(height: 10),
                   ElevatedButton.icon(
@@ -1701,7 +1706,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add Activity', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    label: const Text('Add Activity', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                     onPressed: () => setState(() => _selectedSectionIndex = 2),
                   ),
                 ],
@@ -1755,7 +1760,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                           Text(
                             dateHeader,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: AppColors.sandLight,
                             ),
@@ -1765,7 +1770,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                       Text(
                         '${dayLogs.length} ${dayLogs.length == 1 ? "entry" : "entries"} • ${formatDuration(dayHours)}',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: AppColors.sandGold,
                         ),
@@ -1836,7 +1841,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                       child: Text(
                         log.category,
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: isFam ? const Color(0xFFA855F7) : AppColors.sandGold,
                         ),
@@ -1845,7 +1850,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                     const SizedBox(width: 6),
                     Text(
                       log.timeString,
-                      style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -1863,7 +1868,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       log.notes!,
-                      style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted, fontStyle: FontStyle.italic),
+                      style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted, fontStyle: FontStyle.italic),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1901,7 +1906,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                                 children: [
                                   Icon(Icons.fullscreen, size: 11, color: AppColors.sandGold),
                                   SizedBox(width: 3),
-                                  Text('Preview', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                  Text('Preview', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                                 ],
                               ),
                             ),
@@ -1937,7 +1942,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                     Text(
                       formatDuration(log.hoursSpent),
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: const Color(0xFFBE185D),
                       ),
@@ -1946,8 +1951,9 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                 ),
               ),
               IconButton(
+                tooltip: 'Delete',
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 icon: const Icon(Icons.delete_outline, size: 16, color: AppColors.ragRed),
                 onPressed: () {
                   eco.deleteFamilyActivityItem(log);
@@ -1997,7 +2003,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
                   decoration: InputDecoration(
                     labelText: 'Total Family Members',
-                    labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 12),
+                    labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 13),
                     filled: true,
                     fillColor: AppColors.burgundySurface,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2009,7 +2015,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                   style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
                   decoration: InputDecoration(
                     labelText: 'Emergency Contact Number',
-                    labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 12),
+                    labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 13),
                     filled: true,
                     fillColor: AppColors.burgundySurface,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2094,7 +2100,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
                 Text(
                   'View team family time, quality moments & social logs',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     color: AppColors.textMuted,
                   ),
                 ),
@@ -2117,7 +2123,7 @@ class _FamilyPillarScreenState extends State<FamilyPillarScreen> {
             },
             child: Text(
               'Inspect',
-              style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold),
+              style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -2138,6 +2144,13 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
   String? _inspectedStaffId;
   Map<String, dynamic>? _inspectedFamilyData;
   bool _isLoadingInspectedFamily = false;
+  DateRangeFilter _range = DateRangeFilter.preset('7d');
+
+  static const _sortOptions = [
+    DateSortOption.newest,
+    DateSortOption.oldest,
+    DateSortOption('time', 'Most time', Icons.hourglass_bottom_rounded),
+  ];
 
   Future<void> _fetchInspectedStaffFamily(String empId, EcosystemProvider eco) async {
     setState(() {
@@ -2172,22 +2185,16 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
     );
 
     final family = _inspectedFamilyData ?? {};
-    final activities = (family['activities'] as List?)?.cast<FamilyActivityItem>() ?? <FamilyActivityItem>[];
-    final double familyHoursToday = (family['totalFamilyHoursToday'] as num?)?.toDouble() ?? 0.0;
-    final double friendsHoursToday = (family['totalFriendsHoursToday'] as num?)?.toDouble() ?? 0.0;
-    final double totalSocialHours = (family['totalSocialHoursToday'] as num?)?.toDouble() ?? 0.0;
+    final allActivities = (family['activities'] as List?)?.cast<FamilyActivityItem>() ?? <FamilyActivityItem>[];
+    // Only the chosen days, in the chosen order.
+    final activities = _range.apply<FamilyActivityItem>(allActivities, (a) => a.timestamp,
+        compare: (a, b) => b.hoursSpent.compareTo(a.hoursSpent));
 
-    final double allFamilyHours = activities
-        .where((a) => a.category == 'Family')
-        .fold(0.0, (sum, a) => sum + a.hoursSpent);
-    final double allFriendsHours = activities
-        .where((a) => a.category != 'Family')
-        .fold(0.0, (sum, a) => sum + a.hoursSpent);
-    final double allTotalHours = allFamilyHours + allFriendsHours;
-
-    final double displayFamilyHours = allFamilyHours > 0 ? allFamilyHours : familyHoursToday;
-    final double displayFriendsHours = allFriendsHours > 0 ? allFriendsHours : friendsHoursToday;
-    final double displayTotalHours = allTotalHours > 0 ? allTotalHours : totalSocialHours;
+    final double displayFamilyHours =
+        activities.where((a) => a.category == 'Family').fold(0.0, (sum, a) => sum + a.hoursSpent);
+    final double displayFriendsHours =
+        activities.where((a) => a.category != 'Family').fold(0.0, (sum, a) => sum + a.hoursSpent);
+    final double displayTotalHours = displayFamilyHours + displayFriendsHours;
 
     return Scaffold(
       backgroundColor: AppColors.burgundyBg,
@@ -2206,7 +2213,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
               Text(
                 'SELECT EMPLOYEE',
                 style: GoogleFonts.outfit(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.sandGold,
                   letterSpacing: 0.5,
@@ -2241,7 +2248,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                                 child: Text(
                                   emp.initials,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color: isSelected ? AppColors.sandGold : AppColors.sandLight,
                                   ),
@@ -2251,7 +2258,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                               Text(
                                 emp.name,
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                                   color: isSelected ? AppColors.burgundyBg : AppColors.sandLight,
                                 ),
@@ -2305,7 +2312,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                               ),
                               Text(
                                 selectedStaff.role.isNotEmpty ? selectedStaff.role : selectedStaff.dept,
-                                style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandPrimary),
+                                style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandPrimary),
                               ),
                             ],
                           ),
@@ -2320,7 +2327,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                           child: Text(
                             '${formatDuration(displayTotalHours)} Total',
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: AppColors.sandGold,
                             ),
@@ -2365,13 +2372,22 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+
+              DateRangeSortBar(
+                value: _range,
+                onChanged: (f) => setState(() => _range = f),
+                sortOptions: _sortOptions,
+                summary: '${activities.length} ${activities.length == 1 ? 'entry' : 'entries'} · '
+                    '${formatDuration(displayTotalHours)} in all',
+              ),
               const SizedBox(height: 16),
 
               // Datewise Activities Section
               Text(
-                'LOGGED ACTIVITIES (DATEWISE)',
+                'LOGGED ACTIVITIES (${activities.length})',
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: AppColors.sandGold,
                   letterSpacing: 0.6,
@@ -2399,7 +2415,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                       const Icon(Icons.sentiment_satisfied_alt_rounded, size: 36, color: AppColors.sandGold),
                       const SizedBox(height: 8),
                       Text(
-                        'No Activities Logged Yet',
+                        allActivities.isEmpty ? 'No Activities Logged Yet' : 'Nothing logged on these dates',
                         style: GoogleFonts.outfit(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
@@ -2408,9 +2424,12 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${selectedStaff.name} has not recorded family time or activities yet.',
+                        allActivities.isEmpty
+                            ? '${selectedStaff.name} has not recorded family time or activities yet.'
+                            : 'Try a wider date range: ${selectedStaff.name} has ${allActivities.length} '
+                                '${allActivities.length == 1 ? 'entry' : 'entries'} in all.',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                        style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -2422,7 +2441,17 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                     final d = DateTime(a.timestamp.year, a.timestamp.month, a.timestamp.day);
                     grouped.putIfAbsent(d, () => []).add(a);
                   }
-                  final sortedDates = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+                  // Days in the chosen order; "Most time" puts the fullest days first.
+                  double dayTotal(DateTime d) => grouped[d]!.fold(0.0, (s, a) => s + a.hoursSpent);
+                  final sortedDates = grouped.keys.toList()
+                    ..sort((a, b) {
+                      if (_range.sort == 'oldest') return a.compareTo(b);
+                      if (_range.sort == 'time') {
+                        final c = dayTotal(b).compareTo(dayTotal(a));
+                        if (c != 0) return c;
+                      }
+                      return b.compareTo(a);
+                    });
 
                   return Column(
                     children: sortedDates.map((d) {
@@ -2452,7 +2481,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                                     Text(
                                       dateHeader,
                                       style: GoogleFonts.outfit(
-                                        fontSize: 11.5,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.bold,
                                         color: AppColors.sandLight,
                                       ),
@@ -2468,7 +2497,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                                   child: Text(
                                     '${dayLogs.length} ${dayLogs.length == 1 ? "entry" : "entries"} • ${formatDuration(dayHours)}',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.sandGold,
                                     ),
@@ -2561,7 +2590,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                                                         Text(
                                                           formatDuration(a.hoursSpent),
                                                           style: GoogleFonts.outfit(
-                                                            fontSize: 11.5,
+                                                            fontSize: 12.5,
                                                             fontWeight: FontWeight.w700,
                                                             color: const Color(0xFFBE185D),
                                                             letterSpacing: 0.2,
@@ -2590,7 +2619,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                                                     child: Text(
                                                       '${a.category} • ${a.subCategory}',
                                                       style: GoogleFonts.outfit(
-                                                        fontSize: 11.5,
+                                                        fontSize: 12.5,
                                                         fontWeight: FontWeight.w600,
                                                         color: isFam
                                                             ? const Color(0xFFA855F7)
@@ -2622,7 +2651,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                                         child: Text(
                                           a.notes!,
                                           style: GoogleFonts.outfit(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             color: const Color(0xFF475569),
                                             fontStyle: FontStyle.normal,
                                             height: 1.35,
@@ -2668,7 +2697,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                                                     Text('Preview Photo',
                                                         style: TextStyle(
                                                             color: Colors.white,
-                                                            fontSize: 11.5,
+                                                            fontSize: 12.5,
                                                             fontWeight: FontWeight.bold)),
                                                   ],
                                                 ),
@@ -2725,7 +2754,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
                   child: Text(
                     title,
                     style: GoogleFonts.outfit(
-                      fontSize: 10,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppColors.sandPrimary,
                       letterSpacing: 0.4,
@@ -2754,7 +2783,7 @@ class _EmployeeFamilyActivitiesScreenState extends State<EmployeeFamilyActivitie
             alignment: Alignment.centerLeft,
             child: Text(
               subText,
-              style: GoogleFonts.outfit(fontSize: 10, color: accentColor),
+              style: GoogleFonts.outfit(fontSize: 11, color: accentColor),
             ),
           ),
         ],

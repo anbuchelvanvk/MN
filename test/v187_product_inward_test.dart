@@ -44,7 +44,7 @@ Future<EcosystemProvider> setup() async {
 void as(EcosystemProvider eco, String id) => eco.setActiveEmpId(id);
 
 List<String> titlesFor(EcosystemProvider eco, String empId) =>
-    [for (final n in eco.companyNotifications) if (n.targetEmpIds?.contains(empId) ?? false) n.title];
+    [for (final n in eco.companyNotifications) if (n.targetEmpIds.contains(empId)) n.title];
 
 /// Arrived (recorded by the CEO), docket saved, unboxed on video.
 String unboxed(EcosystemProvider eco) {
@@ -406,6 +406,10 @@ void main() {
     await tester.pumpAndSettle();
     final page = find.descendant(of: find.byKey(const Key('inward_detail')), matching: find.byType(Scrollable)).first;
     Future<void> tap(Finder f) async {
+      // A message from the last step can still sit over the bottom of the
+      // page (newer Flutter keeps it a little longer): clear it first.
+      tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger).first).clearSnackBars();
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(f.hitTestable(), 150, scrollable: page, maxScrolls: 80);
       await tester.pumpAndSettle();
       await tester.tap(f);

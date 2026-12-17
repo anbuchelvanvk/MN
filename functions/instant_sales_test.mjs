@@ -16,6 +16,14 @@ function parseCsv(text) {
   return rows;
 }
 
+// Checks against a real tab of the sale sheet (real names and sales, so it is
+// not kept in the project). Without one there is nothing to check: say so
+// and skip, instead of crashing the normal test run.
+if (!process.argv[2]) {
+  console.log('SKIP instant_sales_test: needs the team score tab as CSV.');
+  console.log('  node tools/sheet_csv.mjs ... > team.csv, then: node functions/instant_sales_test.mjs team.csv');
+  process.exit(0);
+}
 const rows = parseCsv(readFileSync(process.argv[2], 'utf8'));
 const p = _test.placeRow(rows);
 const totalRow = rows.findIndex((r) => (r[4] || '').trim() === 'Total');

@@ -125,11 +125,12 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                       child: TextField(
                         controller: _searchController,
                         onChanged: (val) => setState(() => _searchQuery = val.trim()),
-                        style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                        style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF64748B)),
                           suffixIcon: _searchQuery.isNotEmpty
                               ? IconButton(
+                                  tooltip: 'Clear',
                                   icon: const Icon(Icons.clear, size: 16),
                                   onPressed: () {
                                     _searchController.clear();
@@ -138,7 +139,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                                 )
                               : null,
                           hintText: 'Search by title, creator, or collection...',
-                          hintStyle: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF94A3B8)),
+                          hintStyle: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF94A3B8)),
                           border: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(vertical: 10),
                         ),
@@ -182,7 +183,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                           label: Text(
                             cat,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                               color: isSelected ? Colors.white : const Color(0xFF475569),
                             ),
@@ -224,7 +225,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
         icon: const Icon(Icons.cloud_upload_outlined, color: Colors.white),
         label: Text(
           'Submit Media Draft',
-          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+          style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
         ),
         onPressed: () => _openSubmitAssetSheet(context),
       ),
@@ -249,7 +250,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
             const SizedBox(height: 2),
             Text(
               label,
-              style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w600, color: color.withOpacity(0.9)),
+              style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600, color: color.withOpacity(0.9)),
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
@@ -280,7 +281,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
               Text(
                 label,
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                   color: isSelected ? AppColors.magentaPrimary : const Color(0xFF475569),
                 ),
@@ -295,7 +296,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                 child: Text(
                   '$count',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: isSelected ? Colors.white : const Color(0xFF334155),
                   ),
@@ -322,7 +323,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
           const SizedBox(height: 4),
           Text(
             'Upload a new photoshoot or reel draft to initiate CEO review.',
-            style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF64748B)),
+            style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFF64748B)),
           ),
         ],
       ),
@@ -384,7 +385,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                       const SizedBox(width: 4),
                       Text(
                         asset.category.toUpperCase(),
-                        style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ],
                   ),
@@ -401,7 +402,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                     child: Text(
                       asset.collectionTag,
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF92400E),
                       ),
@@ -424,7 +425,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                       const SizedBox(width: 4),
                       Text(
                         asset.displayStatus,
-                        style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor),
+                        style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: statusColor),
                       ),
                     ],
                   ),
@@ -450,7 +451,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                 const SizedBox(height: 3),
                 Text(
                   asset.description,
-                  style: GoogleFonts.outfit(fontSize: 11, color: const Color(0xFF475569), height: 1.35),
+                  style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFF475569), height: 1.35),
                 ),
               ],
             ),
@@ -475,7 +476,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                       child: Text(
                         asset.captionDraft,
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontStyle: FontStyle.italic,
                           color: const Color(0xFF334155),
                         ),
@@ -515,7 +516,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                       child: Text(
                         asset.creatorName.isNotEmpty ? asset.creatorName.substring(0, 1) : 'M',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                           color: const Color(0xFF0F172A),
                         ),
@@ -528,7 +529,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF334155),
                         ),
@@ -553,7 +554,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                           child: Text(
                             ch,
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: const Color(0xFF475569),
                             ),
@@ -584,7 +585,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                             child: Text(
                               'Google Drive preview URL copied: ${asset.driveUrl}',
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11),
+                              style: const TextStyle(fontSize: 12),
                             ),
                           ),
                         ],
@@ -608,7 +609,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                         child: Text(
                           'Google Drive: ${asset.driveUrl}',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFF1D4ED8),
                           ),
@@ -633,7 +634,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   Text(
                     'REVIEW LOG (${asset.comments.length})',
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5,
                       color: const Color(0xFF64748B),
@@ -667,7 +668,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                                   TextSpan(
                                     text: '${comment.authorName} (${comment.authorRole}): ',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: comment.isExecutiveNote
                                           ? const Color(0xFFB45309)
@@ -676,7 +677,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                                   ),
                                   TextSpan(
                                     text: comment.comment,
-                                    style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF334155)),
+                                    style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF334155)),
                                   ),
                                 ],
                               ),
@@ -706,7 +707,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                     foregroundColor: const Color(0xFF475569),
                     side: const BorderSide(color: Color(0xFFCBD5E1)),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
+                    textStyle: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   onPressed: () => _openFeedbackDialog(context, asset, eco),
                 ),
@@ -720,7 +721,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                         foregroundColor: const Color(0xFFE11D48),
                         side: const BorderSide(color: Color(0xFFFDA4AF)),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
+                        textStyle: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       onPressed: () => _openRequestRevisionsDialog(context, asset, eco),
                       child: const Text('Request Changes'),
@@ -733,7 +734,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                         backgroundColor: const Color(0xFF059669),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
+                        textStyle: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       onPressed: () {
                         eco.reviewCreativeMediaAsset(
@@ -757,7 +758,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                         backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        textStyle: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
+                        textStyle: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       onPressed: () => _openMarkPublishedDialog(context, asset, eco),
                     ),
@@ -780,7 +781,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
         content: TextField(
           controller: controller,
           maxLines: 3,
-          style: GoogleFonts.outfit(fontSize: 12),
+          style: GoogleFonts.outfit(fontSize: 13),
           decoration: const InputDecoration(
             hintText: 'Enter feedback note, lighting tweak, or edit request...',
             border: OutlineInputBorder(),
@@ -815,7 +816,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
         content: TextField(
           controller: controller,
           maxLines: 3,
-          style: GoogleFonts.outfit(fontSize: 12),
+          style: GoogleFonts.outfit(fontSize: 13),
           decoration: const InputDecoration(
             hintText: 'Specify required changes (e.g. angle out of focus, adjust color grading)...',
             border: OutlineInputBorder(),
@@ -853,7 +854,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
         ),
         content: TextField(
           controller: controller,
-          style: GoogleFonts.outfit(fontSize: 12),
+          style: GoogleFonts.outfit(fontSize: 13),
           decoration: const InputDecoration(
             hintText: 'Paste live Instagram Reel URL or post link...',
             border: OutlineInputBorder(),
@@ -934,12 +935,16 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                             ),
                             Text(
                               'Uploaded to Google Drive for CEO sign-off',
-                              style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF64748B)),
+                              style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF64748B)),
                             ),
                           ],
                         ),
                       ),
-                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(sheetCtx)),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(sheetCtx),
+                      ),
                     ],
                   ),
                   const Divider(height: 20),
@@ -948,7 +953,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   Text(
                     'ASSET TITLE *',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF475569),
                     ),
@@ -956,7 +961,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   const SizedBox(height: 4),
                   TextField(
                     controller: titleController,
-                    style: GoogleFonts.outfit(fontSize: 12),
+                    style: GoogleFonts.outfit(fontSize: 13),
                     decoration: const InputDecoration(
                       hintText: 'e.g. 22K Antique Lakshmi Choker 4K Reel',
                       border: OutlineInputBorder(),
@@ -968,7 +973,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   Text(
                     'CATEGORY',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF475569),
                     ),
@@ -976,7 +981,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   const SizedBox(height: 4),
                   DropdownButtonFormField<String>(
                     value: category,
-                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textDark),
+                    style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textDark),
                     decoration: const InputDecoration(border: OutlineInputBorder()),
                     items: [
                       'Content Reel',
@@ -997,7 +1002,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   Text(
                     'UPLOAD MEDIA FILE *',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF475569),
                     ),
@@ -1029,7 +1034,6 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                               final res = await GoogleDriveUploadService.uploadMediaToDrive(
                                 fileBytes: bytes,
                                 fileName: file.name,
-                                folderId: GoogleDriveUploadService.mediaFolderId,
                               );
 
                               final driveUrl =
@@ -1078,7 +1082,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                                 Text(
                                   'Uploading Media File...',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
                                     color: const Color(0xFF16A34A),
                                   ),
@@ -1096,7 +1100,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                                         ? 'Uploaded: $uploadedDriveFileName (Tap to replace)'
                                         : 'Upload Media File',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: const Color(0xFF15803D),
                                     ),
@@ -1109,7 +1113,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   ),
                   if (uploadErrorMessage != null) ...[
                     const SizedBox(height: 4),
-                    Text(uploadErrorMessage!, style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626))),
+                    Text(uploadErrorMessage!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFDC2626))),
                   ],
                   const SizedBox(height: 8),
 
@@ -1117,7 +1121,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   Text(
                     'OR PASTE MEDIA LINK / SHARING URL',
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: const Color(0xFF64748B),
                     ),
@@ -1125,7 +1129,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   const SizedBox(height: 4),
                   TextField(
                     controller: driveController,
-                    style: GoogleFonts.outfit(fontSize: 12),
+                    style: GoogleFonts.outfit(fontSize: 13),
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.link, size: 16),
                       hintText: 'https://drive.google.com/file/d/...',
@@ -1138,7 +1142,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   Text(
                     'PRODUCTION NOTES / SCOPE',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF475569),
                     ),
@@ -1147,7 +1151,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   TextField(
                     controller: descController,
                     maxLines: 2,
-                    style: GoogleFonts.outfit(fontSize: 12),
+                    style: GoogleFonts.outfit(fontSize: 13),
                     decoration: const InputDecoration(
                       hintText: 'Describe shoot angles, models, or lighting...',
                       border: OutlineInputBorder(),
@@ -1159,7 +1163,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   Text(
                     'SOCIAL MEDIA CAPTION & HASHTAGS DRAFT',
                     style: GoogleFonts.outfit(
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       color: const Color(0xFF475569),
                     ),
@@ -1168,7 +1172,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                   TextField(
                     controller: captionController,
                     maxLines: 2,
-                    style: GoogleFonts.outfit(fontSize: 12),
+                    style: GoogleFonts.outfit(fontSize: 13),
                     decoration: const InputDecoration(
                       hintText: 'e.g. 916 Hallmark Gold. DM for custom bridal orders. #MNJewelPark',
                       border: OutlineInputBorder(),
@@ -1186,7 +1190,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.magentaPrimary,
                         foregroundColor: Colors.white,
-                        textStyle: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
+                        textStyle: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.bold),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: () {

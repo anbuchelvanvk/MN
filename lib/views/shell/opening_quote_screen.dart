@@ -123,7 +123,7 @@ class _OpeningQuoteScreenState extends State<OpeningQuoteScreen> {
                   cur == null
                       ? ''
                       : (cur.isCustom ? 'Set by ${cur.setBy}' : 'Built-in quote of the month (none set)'),
-                  style: GoogleFonts.outfit(fontSize: 11.5, color: Colors.white70),
+                  style: GoogleFonts.outfit(fontSize: 12.5, color: Colors.white70),
                 ),
               ],
             ),

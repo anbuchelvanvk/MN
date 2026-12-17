@@ -127,7 +127,7 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
             Text(
               label,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected ? AppColors.magentaPrimary : AppColors.textMuted,
               ),
@@ -205,7 +205,7 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                     const SizedBox(width: 8),
                     const Text(
                       'STAFF SMART ID',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary, letterSpacing: 1),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.magentaPrimary, letterSpacing: 1),
                     ),
                   ],
                 ),
@@ -219,9 +219,9 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(emp.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-                          Text(emp.role, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                          Text(emp.role, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                           const SizedBox(height: 4),
-                          Text('EMP ID: ${emp.id}', style: const TextStyle(fontSize: 11, color: AppColors.magentaPrimary, fontWeight: FontWeight.w700)),
+                          Text('EMP ID: ${emp.id}', style: const TextStyle(fontSize: 12, color: AppColors.magentaPrimary, fontWeight: FontWeight.w700)),
                         ],
                       ),
                     ),
@@ -234,14 +234,14 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                   spacing: 14,
                   runSpacing: 4,
                   children: [
-                    Text('Dept: ${emp.dept}', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
-                    Text('DOJ: ${emp.doj.isNotEmpty ? emp.doj : '-'}', style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+                    Text('Dept: ${emp.dept}', style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                    Text('DOJ: ${emp.doj.isNotEmpty ? emp.doj : '-'}', style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
                     Builder(builder: (_) {
                       final verified = emp.profileCompletion.kycVerified && emp.profileCompletion.photoVerified;
                       return Text(
                         verified ? 'Status: VERIFIED' : 'Status: PENDING VERIFICATION',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           color: verified ? AppColors.ragGreen : AppColors.ragYellow,
                           fontWeight: FontWeight.bold,
                         ),
@@ -346,14 +346,14 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+          Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textDark),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textDark),
             ),
           ),
         ],
@@ -368,7 +368,7 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
-            child: Text(title, style: const TextStyle(fontSize: 12, color: AppColors.textPrimary)),
+            child: Text(title, style: const TextStyle(fontSize: 13, color: AppColors.textPrimary)),
           ),
           const SizedBox(width: 8),
           Icon(
@@ -403,15 +403,22 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Profile Verification Wizard', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-                      IconButton(icon: const Icon(Icons.close, color: AppColors.textSecondary), onPressed: () => Navigator.pop(ctx)),
+                      const Text(
+                        'Profile Verification Wizard',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
                     ],
                   ),
-                  Text('Progress: ${pc.percentage}% • ${pc.isAuthorized ? "VERIFIED" : "ACTION REQUIRED"}', style: const TextStyle(fontSize: 11.5, color: AppColors.magentaPrimary, fontWeight: FontWeight.bold)),
+                  Text('Progress: ${pc.percentage}% • ${pc.isAuthorized ? "VERIFIED" : "ACTION REQUIRED"}', style: const TextStyle(fontSize: 12.5, color: AppColors.magentaPrimary, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   Material(type: MaterialType.transparency, child: CheckboxListTile(
                     title: const Text('1. Photo Identity Verified', style: TextStyle(color: AppColors.textDark, fontSize: 12.5)),
-                    subtitle: const Text('Biometric pass verified', style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5)),
+                    subtitle: const Text('Biometric pass verified', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                     value: pc.photoVerified,
                     activeColor: AppColors.magentaPrimary,
                     onChanged: (v) {
@@ -421,7 +428,7 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                   )),
                   Material(type: MaterialType.transparency, child: CheckboxListTile(
                     title: const Text('2. Residential Address Proof', style: TextStyle(color: AppColors.textDark, fontSize: 12.5)),
-                    subtitle: const Text('Utility bill & Aadhaar copy verified', style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5)),
+                    subtitle: const Text('Utility bill & Aadhaar copy verified', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                     value: pc.addressVerified,
                     activeColor: AppColors.magentaPrimary,
                     onChanged: (v) {
@@ -431,7 +438,7 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                   )),
                   Material(type: MaterialType.transparency, child: CheckboxListTile(
                     title: const Text('3. Government Tax KYC & PAN Card', style: TextStyle(color: AppColors.textDark, fontSize: 12.5)),
-                    subtitle: const Text('PAN linked to payroll portal', style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5)),
+                    subtitle: const Text('PAN linked to payroll portal', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                     value: pc.kycVerified,
                     activeColor: AppColors.magentaPrimary,
                     onChanged: (v) {
@@ -441,7 +448,7 @@ class _EmployeePortalScreenState extends State<EmployeePortalScreen> {
                   )),
                   Material(type: MaterialType.transparency, child: CheckboxListTile(
                     title: const Text('4. Predefined Daily SOP Responsibilities', style: TextStyle(color: AppColors.textDark, fontSize: 12.5)),
-                    subtitle: const Text('Digitally signed and acknowledged', style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5)),
+                    subtitle: const Text('Digitally signed and acknowledged', style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                     value: pc.sopRolesAcknowledged,
                     activeColor: AppColors.magentaPrimary,
                     onChanged: (v) {

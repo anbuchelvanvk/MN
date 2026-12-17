@@ -76,7 +76,10 @@ const listing = {
 };
 assert.deepStrictEqual(scoreKeysOf(listing), ['listing.website', 'listing.meta', 'listing.pinterest', 'listing.websiteVadivam']);
 assert.deepStrictEqual(scoreKeysOf({ templateKey: 'website_listing' }), ['listing.website'], 'older listings: website');
-assert.deepStrictEqual(scoreKeysOf({ templateKey: 'whatsapp_assets' }), ['whatsapp.stories', 'whatsapp.channels']);
+// Since v1.5.35 WhatsApp, blogs and Google are typed on the daily scorecard,
+// so their to-dos no longer count by themselves.
+assert.deepStrictEqual(scoreKeysOf({ templateKey: 'whatsapp_assets' }), [], 'WhatsApp is typed, not counted');
+assert.deepStrictEqual(scoreKeysOf({ templateKey: 'blog' }), [], 'blogs are typed, not counted');
 const wa = { templateKey: 'whatsapp_assets', steps: [step('1', '2026-12-07T09:00:00.000')] };
 const day9 = workflowCounts([reel, listing, wa, half], (at) => String(at).startsWith('2026-12-09'));
 assert.strictEqual(day9['instagram.productReel'], 1);
@@ -98,7 +101,7 @@ const f = channelFields([reel, listing, wa], days, { webVadivamListingActual: 0 
 assert.strictEqual(f.instaProductReelActual, 1, 'app count on the published day; drafts do not count');
 assert.strictEqual(f.osmPinterestActual, 2, 'typed 2 beats app 1');
 assert.strictEqual(f.metaListingActual, 1);
-assert.strictEqual(f.waStoriesActual, 1, 'the app counted it in the month (7th, not published)');
+assert.strictEqual(f.waStoriesActual ?? 0, 0, 'WhatsApp is typed on the scorecard: the to-do does not count it');
 assert.strictEqual(f.webMnListingActual, 1, 'the published day counted the Vadivam website listing too');
 assert.strictEqual(f.webVadivamListingActual, 1);
 // No published day: never less than what is stored.

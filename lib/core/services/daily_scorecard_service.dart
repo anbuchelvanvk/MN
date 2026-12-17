@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -20,7 +21,9 @@ class DailyScorecardService {
     final id = DailyScorecardModel.idFor(date);
     if (FirebaseEmployeeService.isFirebaseAvailable) {
       try {
-        final doc = await FirebaseFirestore.instance.collection(collection).doc(id).get();
+        // Bad signal: fall back to this phone's copy after 10 s instead of
+        // leaving the screen loading.
+        final doc = await FirebaseFirestore.instance.collection(collection).doc(id).get().timeout(const Duration(seconds: 10));
         if (doc.exists && doc.data() != null) {
           final m = DailyScorecardModel.fromJson(doc.data()!);
           await _cache(m);
@@ -69,7 +72,8 @@ class DailyScorecardService {
             .collection(collection)
             .where('year', isEqualTo: year)
             .where('month', isEqualTo: month)
-            .get();
+            .get()
+            .timeout(const Duration(seconds: 10));
         for (final d in snap.docs) {
           final m = DailyScorecardModel.fromJson(d.data());
           if (m.isPublished) days[m.id] = m;

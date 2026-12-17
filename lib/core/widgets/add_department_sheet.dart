@@ -50,12 +50,12 @@ class AddDepartmentSheet {
                       child: Text('Add Department',
                           style: GoogleFonts.outfit(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textDark)),
                     ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
                   ],
                 ),
                 Text(
                   'Now: ${eco.availableDepartments.join(', ')}',
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 14),
                 TextField(
@@ -91,11 +91,11 @@ class AddDepartmentSheet {
                 const SizedBox(height: 6),
                 const Text(
                   'You can hire a new team lead or staff into it straight after.',
-                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
                 if (error != null) ...[
                   const SizedBox(height: 8),
-                  Text(error!, style: const TextStyle(fontSize: 12, color: AppColors.ragRed, fontWeight: FontWeight.w600)),
+                  Text(error!, style: const TextStyle(fontSize: 13, color: AppColors.ragRed, fontWeight: FontWeight.w600)),
                 ],
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
@@ -150,7 +150,7 @@ class AddDepartmentButton extends StatelessWidget {
         visualDensity: VisualDensity.compact,
       ),
       icon: const Icon(Icons.add_business_rounded, size: 16),
-      label: const Text('Add department', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+      label: const Text('Add department', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
       onPressed: () async {
         final added = await AddDepartmentSheet.show(context);
         if (added == null || !context.mounted) return;

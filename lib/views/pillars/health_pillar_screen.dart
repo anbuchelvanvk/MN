@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import '../../core/widgets/date_range_sort_bar.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/liquid_glass.dart';
 import '../../models/health_models.dart';
@@ -235,7 +237,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       'Welcome ${eco.currentEmployee.name}! Please enter your baseline biometric parameters to calibrate your daily health targets and BMI profile.',
                       textAlign: TextAlign.center,
                       style: GoogleFonts.outfit(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: AppColors.sandPrimary,
                         height: 1.45,
                       ),
@@ -274,7 +276,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               Text(
                                 'Height (cm)',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.sandLight,
                                 ),
@@ -294,7 +296,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   fillColor: AppColors.burgundySurface,
                                   prefixIcon: const Icon(Icons.height, size: 18, color: AppColors.sandGold),
                                   suffixText: 'cm',
-                                  suffixStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 12),
+                                  suffixStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 13),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                 ),
@@ -310,7 +312,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               Text(
                                 'Weight (kg)',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.sandLight,
                                 ),
@@ -330,7 +332,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   fillColor: AppColors.burgundySurface,
                                   prefixIcon: const Icon(Icons.monitor_weight_outlined, size: 18, color: AppColors.sandGold),
                                   suffixText: 'kg',
-                                  suffixStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 12),
+                                  suffixStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 13),
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                 ),
@@ -361,7 +363,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   Text(
                                     'CALCULATED BMI',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.textMuted,
                                       letterSpacing: 0.5,
@@ -400,7 +402,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   liveCategory,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: hasBoth
                                         ? ((liveBmi >= 18.5 && liveBmi < 25.0)
@@ -426,7 +428,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                       ? 'Ideal Weight Range for ${heightVal.toStringAsFixed(0)} cm: ${minIdeal.toStringAsFixed(1)} kg – ${maxIdeal.toStringAsFixed(1)} kg'
                                       : 'Enter height and weight above to calculate ideal range',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: AppColors.sandLight,
                                   ),
                                 ),
@@ -786,6 +788,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: 'Remove',
                         key: const Key('water_goal_minus'),
                         onPressed: glasses > 1 ? () => set(() => glasses--) : null,
                         icon: const Icon(Icons.remove_circle_outline_rounded),
@@ -795,6 +798,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                             key: const Key('water_goal_value'), textAlign: TextAlign.center, style: kitTitle(16)),
                       ),
                       IconButton(
+                        tooltip: 'Add',
                         key: const Key('water_goal_plus'),
                         onPressed: glasses < 30 ? () => set(() => glasses++) : null,
                         icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF0EA5E9)),
@@ -901,11 +905,13 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
+                  tooltip: 'Remove',
                   key: const Key('water_minus'),
                   onPressed: past || water == 0 ? null : () => eco.setWaterForDate(_selectedDate, water - 1),
                   icon: const Icon(Icons.remove_circle_outline_rounded),
                 ),
                 IconButton(
+                  tooltip: 'Add',
                   key: const Key('water_plus'),
                   onPressed: past ? null : () => eco.setWaterForDate(_selectedDate, water + 1),
                   icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF0EA5E9)),
@@ -977,7 +983,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                 Text(
                   'Inspect team calorie targets, BMI, workouts & meals',
                   style: GoogleFonts.outfit(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     color: AppColors.textMuted,
                   ),
                 ),
@@ -1000,7 +1006,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             },
             child: Text(
               'Inspect',
-              style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold),
+              style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -1212,6 +1218,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   Row(
                     children: [
                       IconButton(
+                        tooltip: 'Previous',
                         onPressed: () => set(() => month = DateTime(month.year, month.month - 1)),
                         icon: const Icon(Icons.chevron_left_rounded),
                       ),
@@ -1220,6 +1227,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                             textAlign: TextAlign.center, style: kitTitle(17)),
                       ),
                       IconButton(
+                        tooltip: 'Next',
                         onPressed: canNext ? () => set(() => month = DateTime(month.year, month.month + 1)) : null,
                         icon: const Icon(Icons.chevron_right_rounded),
                       ),
@@ -1485,7 +1493,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   children: [
                     Text(
                       'Set your daily walking step goal. A higher goal increases endurance and daily metabolic balance.',
-                      style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandPrimary),
+                      style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
                     ),
                     const SizedBox(height: 14),
 
@@ -1493,7 +1501,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                     Text(
                       'QUICK PRESETS',
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppColors.sandGold,
                         letterSpacing: 0.5,
@@ -1509,7 +1517,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                           label: Text(
                             '$preset steps',
                             style: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                               color: isSel ? AppColors.burgundyBg : AppColors.sandLight,
                             ),
@@ -1540,7 +1548,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                     Text(
                       'CUSTOM STEP TARGET',
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppColors.sandGold,
                         letterSpacing: 0.5,
@@ -1555,9 +1563,9 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         filled: true,
                         fillColor: AppColors.burgundySurface,
                         hintText: 'e.g. 7500',
-                        hintStyle: GoogleFonts.outfit(color: AppColors.sandPrimary.withOpacity(0.5)),
+                        hintStyle: GoogleFonts.outfit(color: AppColors.sandPrimary.withOpacity(0.7)),
                         suffixText: 'steps / day',
-                        suffixStyle: GoogleFonts.outfit(color: AppColors.sandGold, fontSize: 11),
+                        suffixStyle: GoogleFonts.outfit(color: AppColors.sandGold, fontSize: 12),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
                         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandBorder)),
                         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.sandGold, width: 1.5)),
@@ -1580,7 +1588,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(
                     'Cancel',
-                    style: GoogleFonts.outfit(color: AppColors.sandPrimary, fontSize: 12),
+                    style: GoogleFonts.outfit(color: AppColors.sandPrimary, fontSize: 13),
                   ),
                 ),
                 ElevatedButton(
@@ -1611,7 +1619,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   child: Text(
                     'Save Goal',
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.burgundyBg,
                     ),
@@ -1754,7 +1762,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         child: Text(
                           'Search Indian and international dishes',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: AppColors.sandPrimary,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1788,7 +1796,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             onChanged: _onFoodSearchChanged,
             decoration: InputDecoration(
               hintText: 'Search Tamil & Indian food — idli, meen kuzhambu, இட்லி…',
-              hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
+              hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 13),
               prefixIcon: const Icon(Icons.search, color: AppColors.sandGold, size: 20),
               suffixIcon: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1807,6 +1815,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                     ),
                   if (_foodSearchController.text.isNotEmpty)
                     IconButton(
+                      tooltip: 'Clear',
                       icon: const Icon(Icons.clear, color: AppColors.sandPrimary, size: 18),
                       onPressed: () {
                         _foodSearchController.clear();
@@ -1847,7 +1856,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   selectedColor: AppColors.magentaPrimary,
                   backgroundColor: AppColors.pureWhite,
                   labelStyle: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: isCatSelected ? FontWeight.bold : FontWeight.w500,
                     color: isCatSelected ? Colors.white : AppColors.textDark,
                   ),
@@ -1893,7 +1902,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                             child: Text(
                               'POPULAR EVERYDAY INDIAN FOODS & BEVERAGES',
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.sandGold,
                                 letterSpacing: 0.5,
@@ -1925,7 +1934,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                             ),
                             subtitle: Text(
                               '${item.caloriesPer100g.toStringAsFixed(0)} kcal / 100g • ${item.servingUnit}',
-                              style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                              style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                             ),
                             trailing: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1937,7 +1946,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               child: Text(
                                 '+ Log',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.sandGold,
                                 ),
@@ -1962,7 +1971,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   ? 'Searching public open food database API...'
                                   : 'No matching food items found.\nTap "+" above to log a custom food item.',
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
+                              style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandPrimary),
                             ),
                             if (!_isSearchingApi && queryText.isNotEmpty) ...[
                               const SizedBox(height: 12),
@@ -1988,7 +1997,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                       Text(
                                         'Log "$queryText" as custom food',
                                         style: GoogleFonts.outfit(
-                                          fontSize: 11.5,
+                                          fontSize: 12.5,
                                           fontWeight: FontWeight.bold,
                                           color: AppColors.sandGold,
                                         ),
@@ -2038,7 +2047,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               child: Text(
                                 'Open API',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 10,
+                                  fontSize: 11,
                                   color: AppColors.sandGold,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -2048,7 +2057,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       ),
                       subtitle: Text(
                         '${item.caloriesPer100g.toStringAsFixed(0)} kcal / 100g • ${item.servingUnit}',
-                        style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                        style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                       trailing: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -2060,7 +2069,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         child: Text(
                           '+ Log',
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.bold,
                             color: AppColors.sandGold,
                           ),
@@ -2081,7 +2090,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
               child: Text(
                 "INTAKE DIARY • ${_formatDayLabel(_selectedDate).toUpperCase()} (${selectedDateLogs.length})",
                 style: GoogleFonts.outfit(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: AppColors.sandGold,
                   letterSpacing: 0.5,
@@ -2093,7 +2102,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             Text(
               'Total: ${selectedDateCalories.toInt()} kcal',
               style: GoogleFonts.outfit(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
                 color: AppColors.sandLight,
               ),
@@ -2114,7 +2123,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
               child: Text(
                 'No meals logged for ${_formatDayLabel(_selectedDate)}.\nSelect an item from the catalog above to add.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
+                style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandPrimary),
               ),
             ),
           )
@@ -2141,7 +2150,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       child: Text(
                         log.mealType,
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                           color: AppColors.sandGold,
                         ),
@@ -2162,7 +2171,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                           ),
                           Text(
                             '${log.portionSize} • ${log.quantity != 1.0 ? "Qty: ${log.quantity % 1 == 0 ? log.quantity.toInt() : log.quantity.toStringAsFixed(1)} • " : ""}${log.grams.toStringAsFixed(0)}g • ${log.timeString}',
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -2176,6 +2185,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Delete',
                       icon: const Icon(Icons.delete_outline, size: 16, color: AppColors.ragRed),
                       onPressed: () => eco.deleteFoodLog(log.id),
                     ),
@@ -2267,12 +2277,13 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   '${item.caloriesPer100g.toStringAsFixed(0)} kcal / 100g • ${item.category}',
-                                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandPrimary),
+                                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
                                 ),
                               ],
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Close',
                             icon: const Icon(Icons.close, color: AppColors.sandPrimary, size: 20),
                             onPressed: () => Navigator.pop(ctx),
                           ),
@@ -2286,7 +2297,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       Text(
                         '1. Choose Meal Timing',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.sandGold,
                           letterSpacing: 0.4,
@@ -2330,7 +2341,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       Text(
                         item.isBeverage ? '2. Cup / Serving Size' : '2. Portion Size',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.sandGold,
                           letterSpacing: 0.4,
@@ -2386,7 +2397,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   Text(
                                     '3. Quantity / Count',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                       color: AppColors.sandGold,
                                       letterSpacing: 0.4,
@@ -2396,7 +2407,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   Text(
                                     '$portionLabel x ${quantity % 1 == 0 ? quantity.toInt() : quantity.toStringAsFixed(1)} = ${totalGrams.toInt()}g total',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       color: AppColors.sandPrimary,
                                     ),
                                     maxLines: 2,
@@ -2416,9 +2427,10 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   IconButton(
+                                    tooltip: 'Remove',
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(minWidth: 26, minHeight: 28),
+                                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                                     icon: const Icon(Icons.remove, size: 15, color: AppColors.sandGold),
                                     onPressed: quantity > 0.5
                                         ? () {
@@ -2459,9 +2471,10 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                     ),
                                   ),
                                   IconButton(
+                                    tooltip: 'Add',
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(minWidth: 26, minHeight: 28),
+                                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                                     icon: const Icon(Icons.add, size: 15, color: AppColors.sandGold),
                                     onPressed: () {
                                       setDialogState(() {
@@ -2497,7 +2510,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 Text(
                                   'CALCULATED ENERGY',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11.5,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.sandGold,
                                     letterSpacing: 0.6,
@@ -2507,7 +2520,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 Text(
                                   '${totalGrams.toInt()}g • $selectedMealType',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: AppColors.sandPrimary,
                                   ),
                                 ),
@@ -2529,7 +2542,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 Text(
                                   'kcal',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.sandLight,
                                   ),
@@ -2553,7 +2566,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               onPressed: () => Navigator.pop(ctx),
                               child: Text(
                                 'Cancel',
-                                style: GoogleFonts.outfit(color: AppColors.sandPrimary, fontSize: 12),
+                                style: GoogleFonts.outfit(color: AppColors.sandPrimary, fontSize: 13),
                               ),
                             ),
                           ),
@@ -2566,7 +2579,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 'Add to Diary ($selectedMealType)',
                                 style: GoogleFonts.outfit(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 12,
+                                  fontSize: 13,
                                 ),
                               ),
                               style: ElevatedButton.styleFrom(
@@ -2649,9 +2662,9 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   style: GoogleFonts.outfit(color: AppColors.sandLight, fontSize: 13),
                   decoration: InputDecoration(
                     labelText: 'Food Name',
-                    labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 12),
+                    labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 13),
                     hintText: 'e.g. Millet Dosa / Protein Shake',
-                    hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                    hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                     filled: true,
                     fillColor: AppColors.burgundySurface,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2668,8 +2681,8 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         decoration: InputDecoration(
                           labelText: 'Grams',
                           hintText: 'e.g. 100',
-                          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-                          labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 12),
+                          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                          labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 13),
                           filled: true,
                           fillColor: AppColors.burgundySurface,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2685,8 +2698,8 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         decoration: InputDecoration(
                           labelText: 'Total Calories',
                           hintText: 'e.g. 150',
-                          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-                          labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 12),
+                          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                          labelStyle: const TextStyle(color: AppColors.sandPrimary, fontSize: 13),
                           filled: true,
                           fillColor: AppColors.burgundySurface,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -2773,7 +2786,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   ),
                   Text(
                     'Track steps, walk duration & stamina allocations',
-                    style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandPrimary),
+                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
                   ),
                 ],
               ),
@@ -2782,7 +2795,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
               icon: const Icon(Icons.add, size: 16),
               label: Text(
                 'Record Session',
-                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold),
+                style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.sandGold,
@@ -2798,7 +2811,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
         Text(
           'QUICK LOG FAVORITE EXERCISE',
           style: GoogleFonts.outfit(
-            fontSize: 11.5,
+            fontSize: 12.5,
             fontWeight: FontWeight.bold,
             color: AppColors.textMuted,
             letterSpacing: 0.5,
@@ -2835,7 +2848,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         displayName,
                         textAlign: TextAlign.center,
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
                           color: AppColors.sandLight,
                         ),
@@ -2857,7 +2870,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             Text(
               "WORKOUTS • ${_formatDayLabel(_selectedDate).toUpperCase()} (${selectedDateWorkouts.length})",
               style: GoogleFonts.outfit(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
                 color: AppColors.sandGold,
                 letterSpacing: 0.5,
@@ -2866,7 +2879,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             Text(
               '${selectedDateWorkoutMins}m • $selectedDateWorkoutSteps steps',
               style: GoogleFonts.outfit(
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: FontWeight.bold,
                 color: AppColors.sandLight,
               ),
@@ -2887,7 +2900,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
               child: Text(
                 'No workout sessions recorded for ${_formatDayLabel(_selectedDate)}.\nTap "Record Session" above to add your activity.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
+                style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandPrimary),
               ),
             ),
           )
@@ -2938,7 +2951,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 ),
                                 child: Text(
                                   w.intensity,
-                                  style: const TextStyle(fontSize: 11, color: AppColors.sandPrimary),
+                                  style: const TextStyle(fontSize: 12, color: AppColors.sandPrimary),
                                 ),
                               ),
                             ],
@@ -2946,14 +2959,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '${w.durationMinutes} mins • ${w.laps > 0 ? '${w.laps} laps • ' : ''}${w.sets > 0 ? '${w.sets} sets • ' : ''}${w.rounds > 0 ? '${w.rounds} rounds • ' : ''}${w.steps > 0 ? '${w.steps} steps • ' : ''}${w.distanceKm > 0 ? '${w.distanceKm.toStringAsFixed(1)} km • ' : ''}${w.customMetric.isNotEmpty ? '${w.customMetric} • ' : ''}${w.timeAllocation}',
-                            style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+                            style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
                           ),
                           if (w.notes.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
                                 w.notes,
-                                style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandPrimary),
+                                style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandPrimary),
                               ),
                             ),
                         ],
@@ -2971,8 +2984,9 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                           ),
                         ),
                         IconButton(
+                          tooltip: 'Delete',
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
+                          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                           icon: const Icon(Icons.delete_outline, size: 16, color: AppColors.ragRed),
                           onPressed: () => eco.deleteWorkoutLog(w.id),
                         ),
@@ -3073,12 +3087,13 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 const SizedBox(height: 1),
                                 Text(
                                   'MET formula calibrated for ${eco.userWeightKg.toStringAsFixed(1)} kg body weight',
-                                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                 ),
                               ],
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Close',
                             icon: const Icon(Icons.close, color: AppColors.textMuted, size: 20),
                             onPressed: () => Navigator.pop(ctx),
                           ),
@@ -3092,7 +3107,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       Text(
                         'Activity Type',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textDark,
                         ),
@@ -3137,7 +3152,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       Text(
                         'Health Time Allocation',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textDark,
                         ),
@@ -3204,14 +3219,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Stroke Style',
-                          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
                         ),
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           value: strokeStyle,
                           isExpanded: true,
                           dropdownColor: AppColors.pureWhite,
-                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                           decoration: _inputDecoration(),
                           items: const [
                             DropdownMenuItem(value: 'Freestyle / Crawl', child: Text('Freestyle / Front Crawl')),
@@ -3251,14 +3266,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Walking Pace',
-                          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
                         ),
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           value: walkingPace,
                           isExpanded: true,
                           dropdownColor: AppColors.pureWhite,
-                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                           decoration: _inputDecoration(),
                           items: const [
                             DropdownMenuItem(value: 'Casual Walk (4.0 km/h)', child: Text('Casual Walk (~4.0 km/h)')),
@@ -3312,14 +3327,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                 children: [
                                   Text(
                                     'Running Style',
-                                    style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                                    style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
                                   ),
                                   const SizedBox(height: 5),
                                   DropdownButtonFormField<String>(
                                     value: runningStyle,
                                     isExpanded: true,
                                     dropdownColor: AppColors.pureWhite,
-                                    style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                                    style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                                     decoration: _inputDecoration(),
                                     items: const [
                                       DropdownMenuItem(value: 'Steady Jogging', child: Text('Jogging')),
@@ -3363,14 +3378,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Cycling Terrain / Mode',
-                          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
                         ),
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           value: cyclingMode,
                           isExpanded: true,
                           dropdownColor: AppColors.pureWhite,
-                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                           decoration: _inputDecoration(),
                           items: const [
                             DropdownMenuItem(value: 'Road Cycling', child: Text('Outdoor Road Cycling')),
@@ -3408,14 +3423,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Target Muscle Focus',
-                          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
                         ),
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           value: targetMuscle,
                           isExpanded: true,
                           dropdownColor: AppColors.pureWhite,
-                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                           decoration: _inputDecoration(),
                           items: const [
                             DropdownMenuItem(value: 'Full Body & Core', child: Text('Full Body & Core')),
@@ -3455,14 +3470,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Practice Style',
-                          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
                         ),
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           value: yogaStyle,
                           isExpanded: true,
                           dropdownColor: AppColors.pureWhite,
-                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                           decoration: _inputDecoration(),
                           items: const [
                             DropdownMenuItem(value: 'Hatha Yoga & Asanas', child: Text('Hatha Yoga & Postures')),
@@ -3501,14 +3516,14 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         const SizedBox(height: 12),
                         Text(
                           'Match Format',
-                          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
                         ),
                         const SizedBox(height: 5),
                         DropdownButtonFormField<String>(
                           value: badmintonFormat,
                           isExpanded: true,
                           dropdownColor: AppColors.pureWhite,
-                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                          style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                           decoration: _inputDecoration(),
                           items: const [
                             DropdownMenuItem(value: 'Doubles Rally Match', child: Text('Doubles Rally Match')),
@@ -3532,7 +3547,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         Text(
                           'Session Intensity',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textDark,
                           ),
@@ -3559,10 +3574,10 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       // Optional workout notes
                       TextField(
                         controller: notesController,
-                        style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 12),
+                        style: GoogleFonts.outfit(color: AppColors.textDark, fontSize: 13),
                         decoration: InputDecoration(
                           hintText: 'Optional workout notes (e.g. morning park session)...',
-                          hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11),
+                          hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
                           filled: true,
                           fillColor: const Color(0xFFF8FAFC),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
@@ -3602,7 +3617,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   Text(
                                     'ESTIMATED CALORIES BURNED',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: const Color(0xFF9A3412),
                                       letterSpacing: 0.5,
@@ -3612,7 +3627,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   Text(
                                     'Calibrated with MET metabolic formula',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       color: const Color(0xFFC2410C),
                                     ),
                                   ),
@@ -3638,7 +3653,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                   Text(
                                     'kcal',
                                     style: GoogleFonts.outfit(
-                                      fontSize: 12,
+                                      fontSize: 13,
                                       fontWeight: FontWeight.bold,
                                       color: const Color(0xFFEA580C),
                                     ),
@@ -3663,7 +3678,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               onPressed: () => Navigator.pop(ctx),
                               child: Text(
                                 'Cancel',
-                                style: GoogleFonts.outfit(color: AppColors.textSecondary, fontWeight: FontWeight.w600, fontSize: 12),
+                                style: GoogleFonts.outfit(color: AppColors.textSecondary, fontWeight: FontWeight.w600, fontSize: 13),
                               ),
                             ),
                           ),
@@ -3765,7 +3780,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
         ),
         Text(
           'Update your weight and height whenever needed to recalibrate BMI',
-          style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandPrimary),
+          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
         ),
         const SizedBox(height: 14),
 
@@ -3788,7 +3803,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         Text(
                           'Height (cm)',
                           style: GoogleFonts.outfit(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: AppColors.sandLight,
                           ),
@@ -3823,7 +3838,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                         Text(
                           'Weight (kg)',
                           style: GoogleFonts.outfit(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: AppColors.sandLight,
                           ),
@@ -3859,7 +3874,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   ActionChip(
                     label: const Text('-0.5 kg'),
                     backgroundColor: AppColors.burgundySurface,
-                    labelStyle: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandGold),
+                    labelStyle: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandGold),
                     onPressed: () {
                       final curW = double.tryParse(_updateWeightController.text) ?? eco.userWeightKg;
                       _updateWeightController.text = (curW - 0.5).clamp(20.0, 300.0).toStringAsFixed(1);
@@ -3870,7 +3885,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   ActionChip(
                     label: const Text('+0.5 kg'),
                     backgroundColor: AppColors.burgundySurface,
-                    labelStyle: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandGold),
+                    labelStyle: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandGold),
                     onPressed: () {
                       final curW = double.tryParse(_updateWeightController.text) ?? eco.userWeightKg;
                       _updateWeightController.text = (curW + 0.5).clamp(20.0, 300.0).toStringAsFixed(1);
@@ -3907,7 +3922,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       },
                       child: Text(
                         'Save BMI',
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 12),
+                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -3951,7 +3966,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       Text(
                         rec.dateString,
                         style: GoogleFonts.outfit(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: AppColors.sandLight,
                           fontWeight: FontWeight.w600,
                         ),
@@ -3960,7 +3975,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                   ),
                   Text(
                     '${rec.weightKg.toStringAsFixed(1)} kg • ${rec.heightCm.toStringAsFixed(0)} cm',
-                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
+                    style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandPrimary),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -3972,7 +3987,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                     child: Text(
                       'BMI ${rec.bmi.toStringAsFixed(1)}',
                       style: GoogleFonts.outfit(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppColors.sandGold,
                       ),
@@ -4108,10 +4123,10 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               children: [
                                 Text(bands[i].$4,
                                     style: GoogleFonts.outfit(
-                                        fontSize: 11, fontWeight: FontWeight.w700, color: bands[i].$3)),
+                                        fontSize: 12, fontWeight: FontWeight.w700, color: bands[i].$3)),
                                 Text(
                                   i == 0 ? '<18.5' : (i == 3 ? '30+' : '${bands[i].$1}–${(bands[i].$2 - 0.1).toStringAsFixed(1)}'),
-                                  style: GoogleFonts.outfit(fontSize: 10.5, color: AppColors.textMuted),
+                                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
                                 ),
                               ],
                             ),
@@ -4190,7 +4205,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
           ),
           content: Text(
             'This will re-open the initial setup screen to re-enter your baseline height and weight.',
-            style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
+            style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandPrimary),
           ),
           actions: [
             TextButton(
@@ -4275,7 +4290,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                                       ? 'Calibrated from your height & weight'
                                       : 'Adjust your daily expected calorie intake',
                                   style: GoogleFonts.outfit(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     color: AppColors.sandPrimary,
                                   ),
                                 ),
@@ -4284,6 +4299,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                           ),
                           if (!isFirstTime)
                             IconButton(
+                              tooltip: 'Close',
                               icon: const Icon(Icons.close, color: AppColors.sandPrimary, size: 20),
                               onPressed: () => Navigator.pop(ctx),
                             ),
@@ -4309,7 +4325,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                               child: Text(
                                 'Based on your height (${eco.userHeightCm.toStringAsFixed(0)} cm) & weight (${eco.userWeightKg.toStringAsFixed(1)} kg), we suggest ${suggested.toInt()} kcal/day.',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   color: AppColors.sandLight,
                                   height: 1.4,
                                 ),
@@ -4323,7 +4339,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
                       Text(
                         'Target Calories (kcal/day)',
                         style: GoogleFonts.outfit(
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: AppColors.sandLight,
                         ),
@@ -4448,7 +4464,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
         child: Text(
           label,
           style: GoogleFonts.outfit(
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
             color: isSelected ? AppColors.burgundyBg : AppColors.sandLight,
           ),
@@ -4489,7 +4505,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             children: [
               Text(
                 'Enter total steps walked on this date:',
-                style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandPrimary),
+                style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandPrimary),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -4584,7 +4600,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
               Text(
                 label,
                 style: GoogleFonts.outfit(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                   color: isSelected ? AppColors.burgundyBg : AppColors.sandLight,
                 ),
@@ -4621,7 +4637,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             Text(
               sublabel,
               style: GoogleFonts.outfit(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
                 color: isSelected ? AppColors.sandGold : AppColors.sandLight,
               ),
@@ -4631,7 +4647,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
               label,
               textAlign: TextAlign.center,
               style: GoogleFonts.outfit(
-                fontSize: 11,
+                fontSize: 12,
                 color: isSelected ? AppColors.sandLight : AppColors.sandPrimary,
               ),
               maxLines: 2,
@@ -4655,7 +4671,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
       children: [
         Text(
           label,
-          style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+          style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
         ),
         const SizedBox(height: 5),
         TextField(
@@ -4667,7 +4683,7 @@ class _HealthPillarScreenState extends State<HealthPillarScreen> {
             filled: true,
             fillColor: const Color(0xFFF8FAFC),
             suffixText: suffix,
-            suffixStyle: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+            suffixStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -4700,6 +4716,38 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
   String? _inspectedStaffId;
   Map<String, dynamic>? _inspectedHealthData;
   bool _isLoadingInspectedHealth = false;
+  DateRangeFilter _range = DateRangeFilter.preset('7d');
+
+  static const _sortOptions = [
+    DateSortOption.newest,
+    DateSortOption.oldest,
+    DateSortOption('calories', 'Most calories', Icons.local_fire_department_rounded),
+  ];
+
+  static String _when(DateTime d) => DateFormat('d MMM, h:mm a').format(d);
+
+  /// The list with a day heading above each new day (date sorts only).
+  List<Widget> _withDayHeadings<T>(List<T> items, DateTime Function(T) dateOf, Widget Function(T) row) {
+    if (_range.sort == 'calories' || _range.isSingleDay) return items.map(row).toList();
+    final out = <Widget>[];
+    DateTime? last;
+    for (final e in items) {
+      final d = dateOf(e);
+      final day = DateTime(d.year, d.month, d.day);
+      if (day != last) {
+        last = day;
+        out.add(Padding(
+          padding: EdgeInsets.only(top: out.isEmpty ? 0 : 4, bottom: 6),
+          child: Text(
+            dayHeading(day),
+            style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.sandPrimary),
+          ),
+        ));
+      }
+      out.add(row(e));
+    }
+    return out;
+  }
 
   Future<void> _fetchInspectedStaffHealth(String empId, EcosystemProvider eco) async {
     setState(() {
@@ -4743,8 +4791,35 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
     final int stepGoal = (health['dailyStepGoal'] as num?)?.toInt() ?? 10000;
     final int todaySteps = (health['todaySteps'] as num?)?.toInt() ?? 0;
     final int workoutMins = (health['workoutMinutesToday'] as num?)?.toInt() ?? 0;
-    final meals = (health['meals'] as List?)?.cast<FoodLogItem>() ?? <FoodLogItem>[];
-    final workouts = (health['workouts'] as List?)?.cast<WorkoutLogItem>() ?? <WorkoutLogItem>[];
+    final allMeals = (health['meals'] as List?)?.cast<FoodLogItem>() ?? <FoodLogItem>[];
+    final allWorkouts = (health['workouts'] as List?)?.cast<WorkoutLogItem>() ?? <WorkoutLogItem>[];
+    final dailySteps = (health['dailySteps'] as Map?)?.cast<String, int>() ?? const <String, int>{};
+
+    // Only what falls in the chosen days, in the chosen order.
+    final meals = _range.apply<FoodLogItem>(allMeals, (m) => m.timestamp,
+        compare: (a, b) => b.calories.compareTo(a.calories));
+    final workouts = _range.apply<WorkoutLogItem>(allWorkouts, (w) => w.timestamp,
+        compare: (a, b) => b.caloriesBurned.compareTo(a.caloriesBurned));
+    final now = DateTime.now();
+    final todayKey = DateFormat('yyyy-MM-dd').format(now);
+    final rangeKcal = meals.fold(0.0, (s, m) => s + m.calories);
+    final rangeMins = workouts.fold(0, (s, w) => s + w.durationMinutes);
+    var rangeSteps = 0;
+    dailySteps.forEach((k, v) {
+      final d = DateTime.tryParse(k);
+      if (d != null && _range.contains(d)) rangeSteps += v;
+    });
+    if (_range.contains(now) && !dailySteps.containsKey(todayKey)) rangeSteps += todaySteps;
+    final isToday = _range.preset == 'today' || (_range.isSingleDay && _range.contains(now));
+    final span = isToday
+        ? 'TODAY'
+        : _range.preset == 'all'
+            ? 'ALL DATES'
+            : _range.isSingleDay
+                ? DateFormat('d MMM').format(_range.from).toUpperCase()
+                : '${_range.dayCount} DAYS';
+    final perDay = !_range.isSingleDay && _range.preset != 'all';
+    String avg(num total) => 'Avg ${(total / _range.dayCount).round()} a day';
 
     return Scaffold(
       backgroundColor: AppColors.burgundyBg,
@@ -4763,7 +4838,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
               Text(
                 'SELECT EMPLOYEE',
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: AppColors.sandGold,
                   letterSpacing: 0.5,
@@ -4800,7 +4875,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                                 child: Text(
                                   emp.initials,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: isSel ? AppColors.magentaPrimary : AppColors.sandGold,
                                   ),
@@ -4810,7 +4885,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                               Text(
                                 emp.name,
                                 style: GoogleFonts.outfit(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   color: isSel ? Colors.white : AppColors.sandLight,
                                 ),
@@ -4858,7 +4933,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                           ),
                           Text(
                             selectedStaff.role.isNotEmpty ? selectedStaff.role : selectedStaff.dept,
-                            style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandPrimary),
+                            style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandPrimary),
                           ),
                         ],
                       ),
@@ -4872,11 +4947,20 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                       ),
                       child: Text(
                         calTarget != null && calTarget > 0 ? '${calTarget.toStringAsFixed(0)} kcal Target' : 'No Target Set',
-                        style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: const Color(0xFF10B981)),
+                        style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: const Color(0xFF10B981)),
                       ),
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 14),
+
+              DateRangeSortBar(
+                value: _range,
+                onChanged: (f) => setState(() => _range = f),
+                sortOptions: _sortOptions,
+                summary: '${workouts.length} ${workouts.length == 1 ? 'workout' : 'workouts'} · '
+                    '${meals.length} ${meals.length == 1 ? 'meal' : 'meals'}',
               ),
               const SizedBox(height: 14),
 
@@ -4894,9 +4978,11 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     Expanded(
                       child: _metricTile(
                         icon: Icons.local_fire_department_rounded,
-                        title: 'CALORIES TODAY',
-                        value: '${todayKcal.toInt()} kcal',
-                        subText: calTarget != null ? 'Goal: ${calTarget.toInt()}' : 'No Goal Set',
+                        title: 'CALORIES $span',
+                        value: '${(isToday ? todayKcal : rangeKcal).toInt()} kcal',
+                        subText: perDay
+                            ? avg(rangeKcal)
+                            : (calTarget != null ? 'Goal: ${calTarget.toInt()}' : 'No Goal Set'),
                         accentColor: const Color(0xFFF97316),
                       ),
                     ),
@@ -4918,9 +5004,9 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     Expanded(
                       child: _metricTile(
                         icon: Icons.directions_walk_rounded,
-                        title: 'DAILY STEPS',
-                        value: '$todaySteps steps',
-                        subText: 'Target: $stepGoal',
+                        title: 'STEPS $span',
+                        value: '${isToday ? todaySteps : rangeSteps} steps',
+                        subText: perDay ? avg(rangeSteps) : 'Target: $stepGoal',
                         accentColor: const Color(0xFF06B6D4),
                       ),
                     ),
@@ -4928,8 +5014,8 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     Expanded(
                       child: _metricTile(
                         icon: Icons.fitness_center_rounded,
-                        title: 'EXERCISE TODAY',
-                        value: '$workoutMins mins',
+                        title: 'EXERCISE $span',
+                        value: '${isToday ? workoutMins : rangeMins} mins',
                         subText: '${workouts.length} workouts logged',
                         accentColor: const Color(0xFFBE185D),
                       ),
@@ -4942,7 +5028,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                 Text(
                   'LOGGED WORKOUTS & EXERCISES (${workouts.length})',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.sandGold,
                     letterSpacing: 0.5,
@@ -4959,13 +5045,16 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     ),
                     child: Center(
                       child: Text(
-                        'No workout sessions recorded yet by ${selectedStaff.name}.',
-                        style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                        allWorkouts.isEmpty
+                            ? 'No workout sessions recorded yet by ${selectedStaff.name}.'
+                            : 'No workouts by ${selectedStaff.name} on these dates.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                     ),
                   )
                 else
-                  ...workouts.map((w) {
+                  ..._withDayHeadings<WorkoutLogItem>(workouts, (w) => w.timestamp, (w) {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
                       padding: const EdgeInsets.all(12),
@@ -4991,8 +5080,8 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                                   ),
                                 ),
                                 Text(
-                                  '${w.durationMinutes} mins • ${w.intensity} • ${w.caloriesBurned.toInt()} kcal • ${w.timeString}',
-                                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                                  '${w.durationMinutes} mins • ${w.intensity} • ${w.caloriesBurned.toInt()} kcal • ${_when(w.timestamp)}',
+                                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                 ),
                               ],
                             ),
@@ -5008,7 +5097,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                 Text(
                   'LOGGED MEALS & FOOD INTAKE (${meals.length})',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.sandGold,
                     letterSpacing: 0.5,
@@ -5025,13 +5114,16 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                     ),
                     child: Center(
                       child: Text(
-                        'No meal intake recorded yet by ${selectedStaff.name}.',
-                        style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                        allMeals.isEmpty
+                            ? 'No meal intake recorded yet by ${selectedStaff.name}.'
+                            : 'No meals by ${selectedStaff.name} on these dates.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                       ),
                     ),
                   )
                 else
-                  ...meals.map((m) {
+                  ..._withDayHeadings<FoodLogItem>(meals, (m) => m.timestamp, (m) {
                     final qtyDisplay = m.quantity != 1.0 ? 'Qty: ${m.quantity % 1 == 0 ? m.quantity.toInt() : m.quantity.toStringAsFixed(1)} • ' : '';
                     return Container(
                       margin: const EdgeInsets.only(bottom: 8),
@@ -5058,8 +5150,8 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                                   ),
                                 ),
                                 Text(
-                                  '${m.mealType} • $qtyDisplay${m.portionSize} (${m.grams.toInt()}g) • ${m.timeString}',
-                                  style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                                  '${m.mealType} • $qtyDisplay${m.portionSize} (${m.grams.toInt()}g) • ${_when(m.timestamp)}',
+                                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                                 ),
                               ],
                             ),
@@ -5073,7 +5165,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                             child: Text(
                               '${m.calories.toInt()} kcal',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: const Color(0xFFF97316),
                               ),
@@ -5117,7 +5209,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
                 child: Text(
                   title,
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.sandPrimary,
                     letterSpacing: 0.5,
@@ -5141,7 +5233,7 @@ class _EmployeeHealthActivitiesScreenState extends State<EmployeeHealthActivitie
           const SizedBox(height: 2),
           Text(
             subText,
-            style: GoogleFonts.outfit(fontSize: 11, color: accentColor),
+            style: GoogleFonts.outfit(fontSize: 12, color: accentColor),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

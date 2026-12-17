@@ -108,7 +108,7 @@ class _LeadBoardScreenState extends State<LeadBoardScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: FilterChip(
-                    label: Text(l, style: const TextStyle(fontSize: 12)),
+                    label: Text(l, style: const TextStyle(fontSize: 13)),
                     selected: _label == l,
                     onSelected: (on) => setState(() => _label = on ? l : null),
                   ),
@@ -439,7 +439,7 @@ class _LeadDetailScreenState extends State<LeadDetailScreen> {
               for (final lab in KonarLead.labels)
                 ChoiceChip(
                   key: Key('lead_label_$lab'),
-                  label: Text(lab, style: const TextStyle(fontSize: 12)),
+                  label: Text(lab, style: const TextStyle(fontSize: 13)),
                   selected: l.label == lab,
                   onSelected: (_) => _show(k.updateLead(l.id, label: lab)),
                 ),

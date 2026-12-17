@@ -84,11 +84,26 @@ void main() {
     for (var i = 0; i < 7; i++) {
       expect(find.byKey(Key('history_day_$i')), findsOneWidget);
     }
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('history_day_0')), matching: find.text('Today')), findsOneWidget);
     expect(find.textContaining(RegExp(r'^COMPLETED')), findsOneWidget);
     await tester.tap(find.byKey(const Key('history_day_3')));
     await tester.pumpAndSettle();
     expect(find.text('No record for this day'), findsOneWidget);
+
+    // A chosen range of days, oldest first.
+    expect(find.byKey(const Key('history_range')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('range_preset_30d')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(RegExp(r'^30 days · ')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('range_sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Oldest first').last);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('history_day_0')), matching: find.text('Today')), findsNothing);
+    await tester.tap(find.byKey(const Key('range_preset_today')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('history_day_1')), findsNothing);
+    expect(find.textContaining(RegExp(r'^COMPLETED')), findsOneWidget);
   });
 
   testWidgets('daily scorecard has a calendar to jump to any day', (tester) async {

@@ -200,7 +200,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                       Text(
                         'Promote or reassign workforce roles, departments, and executive privileges across the organization.',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: AppColors.sandLight.withOpacity(0.85),
                           height: 1.3,
                         ),
@@ -231,7 +231,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                     style: GoogleFonts.outfit(fontSize: 13, color: AppColors.sandLight),
                     decoration: InputDecoration(
                       hintText: 'Search staff by name, role or ID...',
-                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
+                      hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 13),
                       border: InputBorder.none,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -239,6 +239,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 ),
                 if (_searchCtrl.text.isNotEmpty)
                   IconButton(
+                    tooltip: 'Clear',
                     icon: const Icon(Icons.clear, size: 16, color: AppColors.sandGold),
                     onPressed: () => setState(() => _searchCtrl.clear()),
                   ),
@@ -251,7 +252,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
           Text(
             'SELECT TEAM MEMBER (${filtered.length})',
             style: GoogleFonts.outfit(
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.bold,
               color: AppColors.sandGold,
               letterSpacing: 0.5,
@@ -296,7 +297,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                           child: Text(
                             emp.initials,
                             style: const TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: AppColors.sandGold,
                             ),
@@ -306,7 +307,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                         Text(
                           emp.name.split(' ').first,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: isSelected ? Colors.white : AppColors.sandLight,
                           ),
@@ -316,7 +317,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                         Text(
                           emp.id,
                           style: GoogleFonts.outfit(
-                            fontSize: 11,
+                            fontSize: 12,
                             color: isSelected ? Colors.white.withOpacity(0.85) : AppColors.textMuted,
                           ),
                         ),
@@ -358,7 +359,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                           ),
                           Text(
                             'Current: ${activeEmp.role} • ${activeEmp.dept}',
-                            style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandGold),
+                            style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandGold),
                           ),
                         ],
                       ),
@@ -368,7 +369,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 const Divider(color: Color(0x33F8FAFC), height: 24),
 
                 // Designation Dropdown
-                Text('ASSIGNED DESIGNATION', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
+                Text('ASSIGNED DESIGNATION', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -405,7 +406,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 const SizedBox(height: 14),
 
                 // Department Dropdown
-                Text('DEPARTMENT / DIVISION', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
+                Text('DEPARTMENT / DIVISION', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -442,7 +443,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 const SizedBox(height: 18),
 
                 // Privilege Perks Toggles
-                Text('EXECUTIVE PRIVILEGES & PERKS', style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
+                Text('EXECUTIVE PRIVILEGES & PERKS', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold)),
                 const SizedBox(height: 8),
                 ...[
                   'Can Assign Works to Others',
@@ -487,7 +488,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                               child: Text(
                                 perk,
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   color: isChecked ? AppColors.sandLight : AppColors.textSecondary,
                                   fontWeight: isChecked ? FontWeight.w600 : FontWeight.normal,
                                 ),
@@ -552,7 +553,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
           Text(
             'ORGANIZATIONAL DEPARTMENTS (${eco.availableDepartments.length})',
             style: GoogleFonts.outfit(
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.bold,
               color: AppColors.sandGold,
               letterSpacing: 0.5,
@@ -588,7 +589,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Add a department, or delete one (you choose to delete or move its staff).',
-                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandLight.withOpacity(0.75)),
+                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandLight.withOpacity(0.75)),
                 ),
                 const SizedBox(height: 6),
                 Align(alignment: Alignment.centerLeft, child: AddDepartmentButton(onAdded: (_) {})),
@@ -635,7 +636,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                                   eco.departmentInfo(dept)!.description,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(fontSize: 11, color: AppColors.sandLight.withOpacity(0.85)),
+                                  style: GoogleFonts.outfit(fontSize: 12, color: AppColors.sandLight.withOpacity(0.85)),
                                 ),
                               ],
                               const SizedBox(height: 2),
@@ -645,7 +646,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                                   if ((eco.departmentInfo(dept)?.headName ?? '').isNotEmpty) 'Lead: ${eco.departmentInfo(dept)!.headName}',
                                 ].join(' · '),
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   color: AppColors.sandLight.withOpacity(0.7),
                                 ),
                               ),
@@ -659,7 +660,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             ),
                             icon: const Icon(Icons.delete_forever_rounded, size: 16),
-                            label: const Text('Delete', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                            label: const Text('Delete', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                             onPressed: () => _startDeleteDepartmentWorkflow(context, eco, dept),
                           )
                         else
@@ -672,7 +673,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                             child: Text(
                               'CORE',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.sandGold,
                               ),
@@ -928,7 +929,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                           ),
                           Text(
                             'Reassigning ${deptEmployees.length} member(s) from "$deptName"',
-                            style: const TextStyle(fontSize: 11.5, color: AppColors.sandBorder),
+                            style: const TextStyle(fontSize: 12.5, color: AppColors.sandBorder),
                           ),
                         ],
                       ),
@@ -939,7 +940,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 Text(
                   'SELECT TARGET DEPARTMENT',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: AppColors.sandGold,
                     letterSpacing: 0.5,
@@ -984,7 +985,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                 Text(
                   'STAFF MEMBERS BEING TRANSFERRED (${deptEmployees.length})',
                   style: GoogleFonts.outfit(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: AppColors.sandGold,
                     letterSpacing: 0.5,
@@ -1006,7 +1007,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                           backgroundColor: AppColors.burgundySurface,
                           child: Text(
                             emp.initials.toString().isNotEmpty ? emp.initials.toString() : 'MN',
-                            style: const TextStyle(fontSize: 11, color: AppColors.sandGold, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 12, color: AppColors.sandGold, fontWeight: FontWeight.bold),
                           ),
                         ),
                         title: Text(
@@ -1015,7 +1016,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
                         ),
                         subtitle: Text(
                           '${emp.role} • ID: ${emp.id}',
-                          style: const TextStyle(fontSize: 11.5, color: AppColors.sandBorder),
+                          style: const TextStyle(fontSize: 12.5, color: AppColors.sandBorder),
                         ),
                         trailing: const Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.sandGold),
                       ));
@@ -1156,7 +1157,7 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
                       Text(
                         'Select any staff profile to view KYC, document custody, attendance records, and reset portal passwords.',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           color: AppColors.textSecondary,
                           height: 1.3,
                         ),
@@ -1197,7 +1198,7 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
                           style: GoogleFonts.outfit(fontSize: 13.5, color: AppColors.sandLight),
                           decoration: InputDecoration(
                             hintText: 'Search staff by name, role, ID, phone...',
-                            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12),
+                            hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 13),
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: const EdgeInsets.symmetric(vertical: 10),
@@ -1261,7 +1262,7 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
                   Text(
                     'No staff matched "$_searchQuery". Try searching with another name, ID, phone, or role.',
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+                    style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
                   ),
                 ],
               ),
@@ -1334,7 +1335,7 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
             ),
             child: Text(
               '$count Staff',
-              style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.bold, color: accent),
+              style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold, color: accent),
             ),
           ),
         ],
@@ -1396,14 +1397,14 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '${emp.straightCutDesignation} • ${emp.dept}',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF94A3B8)),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF94A3B8)),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${emp.phone} • ${emp.email}',
-                          style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1452,7 +1453,7 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
                             Text(
                               'Reset Password',
                               style: GoogleFonts.outfit(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.sandGold,
                               ),
@@ -1480,7 +1481,7 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
                               Text(
                                 'Relieve Staff',
                                 style: GoogleFonts.outfit(
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.bold,
                                   color: const Color(0xFFEF4444),
                                 ),
@@ -1575,13 +1576,13 @@ class _CeoStaffDossiersScreenState extends State<CeoStaffDossiersScreen> {
           children: [
             Text(
               'Reset portal password for ${emp.name}:',
-              style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textSecondary),
+              style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 10),
             Text(
               'A secure reset link will be emailed to ${emp.email.isNotEmpty ? emp.email : 'their login email'}. '
               'They set the new password themselves, so it is never shared or visible to HR/CEO.',
-              style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
+              style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted),
             ),
           ],
         ),
@@ -1778,7 +1779,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                             child: Text(
                               'Master Sheet',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: _activeViewTab == 0 ? AppColors.burgundyBg : AppColors.sandLight,
                               ),
@@ -1813,7 +1814,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                             child: Text(
                               'Today\'s Shifts',
                               style: GoogleFonts.outfit(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: _activeViewTab == 1 ? AppColors.burgundyBg : AppColors.sandLight,
                               ),
@@ -1855,7 +1856,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                       style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandLight),
                       decoration: InputDecoration(
                         hintText: 'Search staff by name or EMP NO...',
-                        hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 11.5),
+                        hintStyle: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12.5),
                         border: InputBorder.none,
                       ),
                       onChanged: (v) => setState(() => _searchQuery = v),
@@ -1875,7 +1876,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                   border: Border.all(color: AppColors.sandBorder),
                 ),
                 alignment: Alignment.center,
-                child: Text('No employee records found in this month sheet.', style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted)),
+                child: Text('No employee records found in this month sheet.', style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textMuted)),
               )
             else
               ...filteredSheetRows.map((r) {
@@ -1906,7 +1907,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                                     ),
                                     child: Text(
                                       'EMP #${r.empNo}',
-                                      style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                                      style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -1923,7 +1924,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                           ),
                           Text(
                             'S.No ${r.sNo}',
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -1968,7 +1969,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                                 alignment: Alignment.center,
                                 child: Text(
                                   '$day',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: tc),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: tc),
                                 ),
                               );
                             }),
@@ -2000,7 +2001,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                   child: Text(
                     'Biometric Stream Active • $total Staff Tracked',
                     style: GoogleFonts.outfit(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
                       color: AppColors.sandLight,
                     ),
@@ -2010,7 +2011,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                 ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.refresh, size: 13, color: AppColors.sandGold),
-                  label: const Text('Sync', style: TextStyle(fontSize: 11, color: AppColors.sandGold)),
+                  label: const Text('Sync', style: TextStyle(fontSize: 12, color: AppColors.sandGold)),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.sandGold),
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -2108,7 +2109,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                 border: Border.all(color: AppColors.sandBorder.withOpacity(0.3)),
               ),
               child: Center(
-                child: Text('No staff matching filter criteria.', style: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 12)),
+                child: Text('No staff matching filter criteria.', style: GoogleFonts.outfit(color: AppColors.textMuted, fontSize: 13)),
               ),
             )
           else
@@ -2141,14 +2142,14 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                             alignment: Alignment.center,
                             child: Text(
                               firstLetter,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.white),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Section $firstLetter • Absent Staff (A to Z)',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -2174,7 +2175,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                           child: Text(
                             s.initials,
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.bold,
                               color: isEmpAbsent ? Colors.white : AppColors.sandGold,
                             ),
@@ -2193,7 +2194,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                               const SizedBox(height: 1),
                               Text(
                                 '${s.employeeId} • ${s.department}',
-                                style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF94A3B8)),
+                                style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF94A3B8)),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -2256,12 +2257,12 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
           children: [
             const Text(
               'Notify all employees that their attendance for a specific date has been officially recorded or reviewed by Executive Management.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
             ),
             const SizedBox(height: 14),
             const Text(
               'DATE / DATES UPDATED',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: AppColors.sandGold),
             ),
             const SizedBox(height: 6),
             TextField(
@@ -2321,7 +2322,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
       ),
       child: Text(
         '$label: $value',
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: text),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: text),
       ),
     );
   }
@@ -2365,7 +2366,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                       child: Text(
                         'SELECT ATTENDANCE MONTH',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                           color: AppColors.sandGold,
                           letterSpacing: 0.5,
@@ -2388,7 +2389,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                 child: Text(
                   eco.hrAttendanceSheet?.monthTitle ?? 'November 2026',
                   style: const TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: AppColors.sandGold,
                   ),
@@ -2409,7 +2410,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                     label: Text(
                       m.$2,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
                         color: isSel ? AppColors.burgundyBg : AppColors.sandLight,
                       ),
@@ -2462,7 +2463,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
               Text(
                 'FILTER BY EMPLOYEE',
                 style: GoogleFonts.outfit(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w800,
                   color: AppColors.sandGold,
                   letterSpacing: 0.5,
@@ -2483,7 +2484,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
                     label: Text(
                       opt.$2,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
                         color: isSel ? AppColors.burgundyBg : AppColors.sandLight,
                       ),
@@ -2535,7 +2536,7 @@ class _CeoAttendanceScreenState extends State<CeoAttendanceScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   color: isSelected ? color : AppColors.textMuted,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 ),
@@ -2598,7 +2599,7 @@ class CeoPipelinesBlockersScreen extends StatelessWidget {
                       Text(
                         'Monitor cross-departmental blocker escalations and shift handovers in real time.',
                         style: GoogleFonts.outfit(
-                          fontSize: 11.5,
+                          fontSize: 12.5,
                           color: AppColors.textSecondary,
                           height: 1.3,
                         ),
@@ -2759,7 +2760,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
             Text(
               '• ALL old & current notifications will be permanently deleted from Firebase.\n• ALL social service feed entries will be cleared.\n\n• STRICTLY PRESERVED: Employee accounts, departments, health metrics (BMI/height/weight/calories), and document vault submissions & safe custody.\n\nEnsure you have downloaded an Excel backup before proceeding.',
               style: GoogleFonts.outfit(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 color: AppColors.textMuted,
                 height: 1.4,
               ),
@@ -2864,7 +2865,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
                           ),
                           Text(
                             '8 Comprehensive sheets exported to Microsoft Excel format',
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandGold),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandGold),
                           ),
                         ],
                       ),
@@ -2953,7 +2954,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
                           ),
                           Text(
                             'Upload previously generated Excel backup to verify and view data',
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.sandGold),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.sandGold),
                           ),
                         ],
                       ),
@@ -2996,7 +2997,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
                         child: Text(
                           'Loaded: ${_uploadedFileName ?? "Backup.xlsx"} (${_uploadedSheets.length} sheets)',
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.bold,
                             color: const Color(0xFF10B981),
                           ),
@@ -3023,7 +3024,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
                             selectedColor: AppColors.sandGold,
                             backgroundColor: AppColors.burgundyBg,
                             labelStyle: GoogleFonts.outfit(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                               color: isSelected ? AppColors.burgundyCard : AppColors.sandLight,
                             ),
@@ -3085,7 +3086,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
                           ),
                           Text(
                             'Cleans notifications and social services while preserving users & documents',
-                            style: GoogleFonts.outfit(fontSize: 11.5, color: AppColors.textMuted),
+                            style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
                           ),
                         ],
                       ),
@@ -3111,7 +3112,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
                           Expanded(
                             child: Text(
                               'Preserved: All User Accounts, Staff Directory, Departments, Health Profiles (BMI, weight, height, calorie targets), and Document Vault Submissions & Safe Custody.',
-                              style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFF10B981), height: 1.3),
+                              style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF10B981), height: 1.3),
                             ),
                           ),
                         ],
@@ -3125,7 +3126,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
                           Expanded(
                             child: Text(
                               'Erased from Firebase: All company and personal notification alerts, social service posts, and transient logs to keep database performant.',
-                              style: GoogleFonts.outfit(fontSize: 11.5, color: const Color(0xFFF87171), height: 1.3),
+                              style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFFF87171), height: 1.3),
                             ),
                           ),
                         ],
@@ -3174,7 +3175,7 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
         alignment: Alignment.center,
         child: Text(
           'This sheet contains no data.',
-          style: GoogleFonts.outfit(fontSize: 11, color: AppColors.textMuted),
+          style: GoogleFonts.outfit(fontSize: 12, color: AppColors.textMuted),
         ),
       );
     }
@@ -3198,12 +3199,12 @@ class _CeoDataVaultAndResetScreenState extends State<CeoDataVaultAndResetScreen>
             child: DataTable(
               headingRowColor: WidgetStateProperty.all(AppColors.sandGold.withOpacity(0.15)),
               headingTextStyle: GoogleFonts.outfit(
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: FontWeight.bold,
                 color: AppColors.sandGold,
               ),
               dataTextStyle: GoogleFonts.outfit(
-                fontSize: 11.5,
+                fontSize: 12.5,
                 color: AppColors.sandLight,
               ),
               horizontalMargin: 12,
@@ -3258,7 +3259,7 @@ class _DatasetChip extends StatelessWidget {
           Text(
             label,
             style: GoogleFonts.outfit(
-              fontSize: 11.5,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: const Color(0xFF10B981),
             ),

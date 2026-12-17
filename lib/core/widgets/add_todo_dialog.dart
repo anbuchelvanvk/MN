@@ -280,7 +280,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
                 child: Text(
                   "Today's 9 PM report has gone out, so new to-dos start from tomorrow.",
                   key: const ValueKey('add_todo_after9'),
-                  style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFFB45309)),
+                  style: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFFB45309)),
                 ),
               ),
             const SizedBox(height: 6),

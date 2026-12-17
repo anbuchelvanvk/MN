@@ -346,7 +346,7 @@ class _ActionCard extends StatelessWidget {
                 ),
           if (footnote != null) ...[
             const SizedBox(height: 8),
-            Text(footnote!, textAlign: TextAlign.center, style: GoogleFonts.outfit(fontSize: 12, color: AppColors.ragGreen)),
+            Text(footnote!, textAlign: TextAlign.center, style: GoogleFonts.outfit(fontSize: 13, color: AppColors.ragGreen)),
           ],
         ],
       ),
@@ -426,7 +426,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
               title: Text('Also clear pillar commitment activity on staff profiles',
                   style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.w600)),
               subtitle: Text('Health logs, family time, work documents, grooming',
-                  style: GoogleFonts.outfit(fontSize: 12)),
+                  style: GoogleFonts.outfit(fontSize: 13)),
             ),
             const SizedBox(height: 6),
             Text('Type DELETE to confirm', style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -828,7 +828,7 @@ class _RecordScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(k, style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+            Text(k, style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
             const SizedBox(height: 3),
             SelectableText(v, style: GoogleFonts.outfit(fontSize: 14, color: AppColors.textDark, height: 1.35)),
           ],

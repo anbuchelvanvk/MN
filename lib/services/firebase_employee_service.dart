@@ -3,10 +3,10 @@ import '../models/workflow_model.dart';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import '../firebase_options.dart';
 import '../models/employee_model.dart';
 import '../models/social_cause_models.dart';
 import '../models/company_notification_models.dart';
@@ -1030,34 +1030,28 @@ class FirebaseEmployeeService {
     }
   }
 
-  /// Creates a user in Firebase Authentication on the cloud without logging out active session
+  /// Creates a new staff member's sign-in. The server makes it (HR or CEO
+  /// only: functions/index.js createStaffLogin), so public sign-up can stay
+  /// switched off and HR stays signed in. false: not made (the reason is
+  /// shown to HR).
   Future<bool> createAuthUserWithoutSignout({
     required String email,
     required String password,
   }) async {
-    FirebaseApp? secondaryApp;
     final cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail.contains('@') || password.length < 6) return false;
+    if (!isFirebaseAvailable) return false;
     try {
-      final appName = 'AuthProvision_${DateTime.now().millisecondsSinceEpoch}';
-      secondaryApp = await Firebase.initializeApp(
-        name: appName,
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-      final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
-      await secondaryAuth.createUserWithEmailAndPassword(
-        email: cleanEmail,
-        password: password,
-      );
-      debugPrint('Successfully registered $cleanEmail directly in enterprise cloud directory.');
+      await FirebaseFunctions.instanceFor(region: 'asia-south1')
+          .httpsCallable('createStaffLogin', options: HttpsCallableOptions(timeout: const Duration(seconds: 30)))
+          .call<dynamic>({'email': cleanEmail, 'password': password});
       return true;
-    } catch (e) {
-      debugPrint('Secondary Firebase App user creation note: $e');
+    } on FirebaseFunctionsException catch (e) {
+      reportWriteError('createStaffLogin', Exception(e.message ?? e.code));
       return false;
-    } finally {
-      try {
-        await secondaryApp?.delete();
-      } catch (_) {}
+    } catch (e) {
+      reportWriteError('createStaffLogin', e);
+      return false;
     }
   }
 
@@ -1127,14 +1121,16 @@ class FirebaseEmployeeService {
       await _employeeCollection.doc(employee.id).delete().catchError((_) {});
     }
 
-    // 2. Register department in departments registry
-    try {
-      await _departmentsCollection.doc(deptColName).set({
-        'name': employee.dept,
-        'collection': deptColName,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (_) {}
+      // 2. Register department in departments registry
+      try {
+        await _departmentsCollection.doc(deptColName).set({
+          'name': employee.dept,
+          'collection': deptColName,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        reportWriteError('registerDepartment', e);
+      }
 
     // 3. Save in users collection for authentication & role lookup
     final emailKey = employee.email.toLowerCase().trim();
@@ -1190,14 +1186,16 @@ class FirebaseEmployeeService {
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
 
-    // Added again after being removed: take it off the removed list, or it
-    // would vanish again for everyone.
-    try {
-      await _firestore.collection('system_metadata').doc('departments_metadata').set({
-        'deletedDepartments': FieldValue.arrayRemove([cleanName.toLowerCase(), cleanName]),
-        'lastUpdated': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (_) {}
+      // Added again after being removed: take it off the removed list, or it
+      // would vanish again for everyone.
+      try {
+        await _firestore.collection('system_metadata').doc('departments_metadata').set({
+          'deletedDepartments': FieldValue.arrayRemove([cleanName.toLowerCase(), cleanName]),
+          'lastUpdated': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        reportWriteError('restoreDepartmentMetadata', e);
+      }
 
     return deptColName;
   
@@ -1363,7 +1361,9 @@ class FirebaseEmployeeService {
       for (final doc in dSnap.docs) {
         await doc.reference.delete().catchError((_) {});
       }
-    } catch (_) {}
+    } catch (e) {
+      reportWriteError('deleteDepartment', e);
+    }
 
     // 3. Delete any KONAR books associated with this department
     try {
@@ -1376,7 +1376,9 @@ class FirebaseEmployeeService {
         'deletedDepartments': FieldValue.arrayUnion([lowerDept, cleanDept]),
         'lastUpdated': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-    } catch (_) {}
+    } catch (e) {
+      reportWriteError('markDepartmentDeleted', e);
+    }
   }
 
   /// Toggle KONAR book visibility for department staff (Strictly CEO privilege)
@@ -1412,14 +1414,15 @@ class FirebaseEmployeeService {
     if (role != 'ceo') {
       throw Exception('Permission Denied: Only the CEO can delete a KONAR book.');
     }
-    try {
-      final chunks = await _konarBooksCollection.doc(bookId).collection('pdf_chunks').get();
-      for (final c in chunks.docs) {
-        await c.reference.delete().catchError((_) {});
+      try {
+        final chunks = await _konarBooksCollection.doc(bookId).collection('pdf_chunks').get();
+        for (final c in chunks.docs) {
+          await c.reference.delete().catchError((_) {});
+        }
+      } catch (e) {
+        reportWriteError('deleteKonarBookChunks', e);
       }
-    } catch (_) {}
-    await _konarBooksCollection.doc(bookId).delete();
-  
+      await _konarBooksCollection.doc(bookId).delete();
     } catch (e) {
       reportWriteError('deleteKonarBook', e);
       rethrow;
@@ -1515,20 +1518,23 @@ class FirebaseEmployeeService {
     } else if (EcosystemProvider.corporateRegistry[query] != null) {
       // Known login alias (e.g. "gokul", "os1", "gokul@mnj.com") -> official email
       targetEmail = EcosystemProvider.corporateRegistry[query]!.defaultEmail;
-    } else if (!query.contains('@')) {
-      // Look up user doc or employee doc by ID/empNo
+    } else if (!query.contains('@') && isFirebaseAvailable) {
+      // A staff number: the server gives back that person's login email only
+      // when the password is also right (functions/index.js:
+      // emailForStaffId). A signed-out phone cannot read staff records.
       try {
-        for (final col in [_employeeCollection, _offlineEmployeeCollection]) {
-          final doc = await col.doc(emailOrId.trim()).get();
-          if (doc.exists && doc.data() != null) {
-            final e = doc.data()!['email']?.toString().trim().toLowerCase();
-            if (e != null && e.contains('@')) {
-              targetEmail = e;
-              break;
-            }
-          }
+        final res = await FirebaseFunctions.instanceFor(region: 'asia-south1')
+            .httpsCallable('emailForStaffId', options: HttpsCallableOptions(timeout: const Duration(seconds: 20)))
+            .call<dynamic>({'id': emailOrId.trim(), 'password': password});
+        final e = '${(res.data as Map?)?['email'] ?? ''}'.trim().toLowerCase();
+        if (e.contains('@')) targetEmail = e;
+      } on FirebaseFunctionsException catch (e) {
+        final m = '${e.message}';
+        if (m == 'user-disabled' || m == 'too-many-requests') throw Exception(m);
+        if (e.code == 'unavailable' || e.code == 'deadline-exceeded') {
+          throw Exception('Login service unavailable. Please check your connection and try again.');
         }
-      } catch (_) {}
+      }
     }
 
     if (!targetEmail.contains('@')) {
@@ -1704,6 +1710,14 @@ class FirebaseEmployeeService {
       await _auth.signOut();
     } catch (_) {}
     throw Exception('This account is not active. Please contact HR.');
+  }
+
+  /// Signs this phone out of Firebase (a login that cannot be used).
+  Future<void> signOut() async {
+    if (!isFirebaseAvailable) return;
+    try {
+      await _auth.signOut();
+    } catch (_) {}
   }
 
   /// Save specific Pillar data for an Employee to Cloud Firestore in their department collection
@@ -2019,22 +2033,26 @@ class FirebaseEmployeeService {
   /// Today's tick on one daily routine task (null clears it).
   Future<void> saveTaskTick(String empId, String day, String taskId, Map<String, dynamic>? rec) async {
     try {
-    if (!isFirebaseAvailable || empId.trim().isEmpty) return;
-    final ref = _firestore.collection('task_ticks').doc('${empId.trim()}_$day');
-    if (rec == null) {
-      await ref.set({
-        'empId': empId.trim(),
-        'date': day,
-        'ticks': {taskId: FieldValue.delete()},
-      }, SetOptions(merge: true));
-    } else {
-      await ref.set({
-        'empId': empId.trim(),
-        'date': day,
-        'ticks': {taskId: rec},
-      }, SetOptions(merge: true));
-    }
-  
+      if (!isFirebaseAvailable || empId.trim().isEmpty) return;
+      final ref = _firestore.collection('task_ticks').doc('${empId.trim()}_$day');
+      if (rec == null) {
+        await ref.set({
+          'empId': empId.trim(),
+          'date': day,
+          'ticks': {taskId: FieldValue.delete()},
+        }, SetOptions(merge: true));
+      } else {
+        await ref.set({
+          'empId': empId.trim(),
+          'date': day,
+          // 'at' is the phone's clock (shown to people); savedAt is the
+          // server's, so a phone with a wrong clock cannot backdate a tick.
+          'ticks': {
+            taskId: {...rec, 'savedAt': FieldValue.serverTimestamp()},
+          },
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
     } catch (e) {
       reportWriteError('saveTaskTick', e);
       rethrow;
@@ -2046,8 +2064,12 @@ class FirebaseEmployeeService {
     final doc = await _firestore.collection('task_ticks').doc('${empId.trim()}_$day').get();
     final t = doc.data()?['ticks'];
     if (t is! Map) return {};
-    return t.map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map)));
+    return t.map((k, v) => MapEntry(k.toString(), _tickForApp(v)));
   }
+
+  /// A tick as the app keeps it (savedAt is the server's record only, and a
+  /// Timestamp cannot go into the phone's JSON copy).
+  static Map<String, dynamic> _tickForApp(Object? v) => Map<String, dynamic>.from(v as Map)..remove('savedAt');
 
   /// Everyone's ticks for [day]: empId -> taskId -> tick.
   Stream<Map<String, Map<String, Map<String, dynamic>>>> streamTaskTicks(String day) {
@@ -2059,7 +2081,7 @@ class FirebaseEmployeeService {
         final emp = data['empId']?.toString() ?? '';
         final t = data['ticks'];
         if (emp.isEmpty || t is! Map) continue;
-        out[emp] = t.map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map)));
+        out[emp] = t.map((k, v) => MapEntry(k.toString(), _tickForApp(v)));
       }
       return out;
     });
@@ -2435,19 +2457,23 @@ class FirebaseEmployeeService {
     }
   }
 
-  /// Atomically approve a social cause using a transaction to prevent duplicate concurrent approvals
-  Future<bool> approveSocialCauseAtomic({
+  /// Atomically approve a social cause using a transaction to prevent
+  /// duplicate concurrent approvals. true: approved now; false: someone else
+  /// approved it first; null: it could not be saved (offline, refused, or
+  /// the good deed was removed) - nothing was approved.
+  Future<bool?> approveSocialCauseAtomic({
     required String causeId,
     required String approvedByName,
     required String approverRole,
     required DateTime approvedAt,
   }) async {
+    if (!isFirebaseAvailable) return true; // tests / no server: local only
     try {
       final docRef = _socialCausesCollection.doc(causeId);
-      return await _firestore.runTransaction<bool>((transaction) async {
+      return await _firestore.runTransaction<bool?>((transaction) async {
         final snapshot = await transaction.get(docRef);
         if (!snapshot.exists) {
-          return true; // Optimistic fallback if local-only
+          return null; // removed meanwhile: nothing to approve
         }
         final data = snapshot.data();
         if (data != null && data['status'] == 'approved') {
@@ -2463,7 +2489,7 @@ class FirebaseEmployeeService {
     } catch (e) {
       reportWriteError('approveSocialCauseAtomic', e);
       debugPrint('Firestore approveSocialCauseAtomic note: $e');
-      return true; // Fallback to allowing local update
+      return null; // not saved: never show it as approved
     }
   }
 

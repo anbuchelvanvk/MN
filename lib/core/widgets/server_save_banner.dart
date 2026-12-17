@@ -92,6 +92,7 @@ class _ServerSaveBannerState extends State<ServerSaveBanner> {
                     )
                   else
                     IconButton(
+                      tooltip: 'Close',
                       key: const Key('server_save_dismiss'),
                       onPressed: eco.clearSaveProblem,
                       icon: const Icon(Icons.close_rounded, color: Colors.white),

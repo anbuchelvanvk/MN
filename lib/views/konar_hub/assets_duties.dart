@@ -208,7 +208,7 @@ class DutiesScreen extends StatelessWidget {
                             visualDensity: VisualDensity.compact,
                             avatar: PersonAvatar(empId: id, size: 20),
                             label: Text(eco.allEmployees.where((e) => e.id == id).firstOrNull?.name.split(' ').first ?? id,
-                                style: const TextStyle(fontSize: 12)),
+                                style: const TextStyle(fontSize: 13)),
                           ),
                       ]),
                     ],
@@ -283,7 +283,7 @@ Future<void> showDutyEditor(BuildContext context, {RecurringDuty? duty}) {
                 for (final e in people)
                   FilterChip(
                     key: Key('duty_owner_${e.id}'),
-                    label: Text('${e.name.split(' ').first} · ${EcosystemProvider.workflowRoleOf(e)}', style: const TextStyle(fontSize: 12)),
+                    label: Text('${e.name.split(' ').first} · ${EcosystemProvider.workflowRoleOf(e)}', style: const TextStyle(fontSize: 13)),
                     selected: owners.contains(e.id),
                     onSelected: (on) => set(() => on ? owners.add(e.id) : owners.remove(e.id)),
                   ),

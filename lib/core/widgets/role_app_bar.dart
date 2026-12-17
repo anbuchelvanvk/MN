@@ -63,7 +63,9 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(96);
+  // Room for the two lines of text at the app's larger text sizes (96 was
+  // exact for the old, smaller text and overflowed by under 1 px).
+  Size get preferredSize => const Size.fromHeight(100);
 
   Widget _glassButton({
     required Key key,
@@ -119,7 +121,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                         badge > 99 ? '99+' : '$badge',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontSize: 10,
+                          fontSize: 11,
                           color: AppColors.midnight,
                           fontWeight: FontWeight.w800,
                         ),
@@ -177,7 +179,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                             child: Text(
                               userName,
                               style: const TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFFFFD6E5),
                               ),
@@ -207,7 +209,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                           Text(
                             'Switch Role',
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
                             ),
@@ -250,7 +252,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                         Text(
                           roleName.toUpperCase(),
                           style: GoogleFonts.outfit(
-                            fontSize: 10.5,
+                            fontSize: 11.5,
                             letterSpacing: 1.2,
                             color: AppColors.heroAccent,
                             fontWeight: FontWeight.w700,
@@ -385,7 +387,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                                   Text(
                                     roleName,
                                     style: GoogleFonts.outfit(
-                                      fontSize: 11.5,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
                                       color: AppColors.sandGold,
                                       letterSpacing: 0.5,
@@ -398,10 +400,10 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                         ),
                       ),
                     ),
-                    IconButton(
+                    IconButton(tooltip: 'Close', 
                       icon: const Icon(Icons.close, color: AppColors.sandPrimary, size: 20),
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -511,7 +513,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                             children: [
                               Icon(Icons.check_circle_outline, color: Color(0xFF10B981), size: 16),
                               SizedBox(width: 8),
-                              Text('App refreshed successfully', style: TextStyle(color: Colors.white, fontSize: 12)),
+                              Text('App refreshed successfully', style: TextStyle(color: Colors.white, fontSize: 13)),
                             ],
                           ),
                         ),
@@ -724,7 +726,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                                 child: Text(
                                   badgeText,
                                   style: const TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
                                   ),
@@ -737,7 +739,7 @@ class RoleAppBar extends StatelessWidget implements PreferredSizeWidget {
                         Text(
                           subtitle,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             color: isDestructive ? AppColors.ragRed : AppColors.textMuted,
                           ),
                           maxLines: 1,

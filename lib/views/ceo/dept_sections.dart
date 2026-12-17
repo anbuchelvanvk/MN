@@ -6,7 +6,6 @@ import '../../core/widgets/pillar_kit.dart';
 import '../../models/purchase_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../purchase/bill_screens.dart';
-import '../purchase/inward_screens.dart';
 import '../purchase/purchase_hub_screen.dart';
 import '../purchase/purchase_widgets.dart';
 import '../shell/role_hub_widgets.dart';
@@ -65,20 +64,24 @@ class _PurchaseDeptSectionState extends State<PurchaseDeptSection> {
       key: const Key('dept_purchase_section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(children: [
-          const Expanded(child: KitSectionHeader('Purchase compliance')),
-          IconButton(
-            key: const Key('purchase_month_prev'),
-            icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
-          ),
-          Text('${_months[_month.month - 1].substring(0, 3)} ${_month.year}', style: kitTitle(13)),
-          IconButton(
-            key: const Key('purchase_month_next'),
-            icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: isThisMonth ? null : () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
-          ),
-        ]),
+        Row(
+          children: [
+            const Expanded(child: KitSectionHeader('Purchase compliance')),
+            IconButton(
+              tooltip: 'Previous',
+              key: const Key('purchase_month_prev'),
+              icon: const Icon(Icons.chevron_left_rounded),
+              onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
+            ),
+            Text('${_months[_month.month - 1].substring(0, 3)} ${_month.year}', style: kitTitle(13)),
+            IconButton(
+              tooltip: 'Next',
+              key: const Key('purchase_month_next'),
+              icon: const Icon(Icons.chevron_right_rounded),
+              onPressed: isThisMonth ? null : () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         KitCard(
           child: Row(children: [

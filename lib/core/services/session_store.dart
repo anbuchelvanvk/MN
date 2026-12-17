@@ -37,7 +37,9 @@ class SessionStore {
     await prefs.setString(_kEmpId, empId);
     await prefs.setString(_kRole, role);
     await prefs.setString(_kEmail, email);
-    if (password != null && password.isNotEmpty) {
+    // Not in the browser: there "secure" storage is only the browser's local
+    // storage, and Firebase keeps the web session by itself anyway.
+    if (password != null && password.isNotEmpty && !kIsWeb) {
       try {
         await _secure.write(key: _kCredEmail, value: email.trim().toLowerCase());
         await _secure.write(key: _kCredPass, value: password);
@@ -183,47 +185,58 @@ class SessionStore {
         await clear();
         return null;
       }
-      final serverId = await _serverEmpId(savedEmail.toLowerCase());
-      if (serverId != null && serverId != savedEmpId) {
-        await save(empId: serverId, role: savedRole ?? 'employee', email: savedEmail.toLowerCase());
-      }
-      return RestoredSession(
-        empId: serverId ?? savedEmpId,
-        role: savedRole ?? 'employee',
-        email: savedEmail.toLowerCase(),
-      );
+      return _withServerRecord(savedEmpId, savedRole, savedEmail.toLowerCase());
     }
 
     final email = (user.email ?? savedEmail).toLowerCase();
     if (hasSaved) {
       // The saved employee ID may have changed on the server (an ID was
       // corrected): use the login record's ID when it differs.
-      final serverId = await _serverEmpId(email);
-      if (serverId != null && serverId != savedEmpId) {
-        await save(empId: serverId, role: savedRole ?? 'employee', email: email);
-      }
-      return RestoredSession(
-        empId: serverId ?? savedEmpId,
-        role: savedRole ?? 'employee',
-        email: email,
-      );
+      return _withServerRecord(savedEmpId, savedRole, email);
     }
 
     return _lookUp(email);
   }
 
-  /// The employee ID on the person's login record, or null (offline, slow
-  /// or not found: then the saved one is used).
-  static Future<String?> _serverEmpId(String email) async {
+  /// The app's role for a users/{email} roleType.
+  static String roleFor(String rawRole) => switch (rawRole.toLowerCase()) {
+        'ceo' => 'ceo',
+        'hr' => 'hr',
+        'team_lead' || 'dept_head' => 'dept_head',
+        _ => 'employee',
+      };
+
+  /// The saved session, brought in line with the person's login record on
+  /// the server: their ID may have been corrected, and their role changed
+  /// (a lead moved back to staff must not keep the lead screens). Offline
+  /// or slow: the saved copy is used, and the server's rules still apply.
+  static Future<RestoredSession> _withServerRecord(String savedEmpId, String? savedRole, String email) async {
+    var empId = savedEmpId;
+    var role = savedRole ?? 'employee';
+    final server = await _serverRecord(email);
+    if (server != null) {
+      if (server.empId.isNotEmpty) empId = server.empId;
+      role = server.role;
+      if (empId != savedEmpId || role != savedRole) {
+        await save(empId: empId, role: role, email: email);
+      }
+    }
+    return RestoredSession(empId: empId, role: role, email: email);
+  }
+
+  /// The person's login record (ID and role), or null (offline, slow or
+  /// not found).
+  static Future<({String empId, String role})?> _serverRecord(String email) async {
     if (email.isEmpty) return null;
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(email)
-          .get()
-          .timeout(const Duration(seconds: 2));
-      final id = (doc.data()?['empId'] ?? '').toString();
-      return id.isEmpty ? null : id;
+      final doc =
+          await FirebaseFirestore.instance.collection('users').doc(email).get().timeout(const Duration(seconds: 2));
+      final data = doc.data();
+      if (data == null) return null;
+      return (
+        empId: (data['empId'] ?? '').toString(),
+        role: roleFor((data['roleType'] ?? data['role'] ?? 'employee').toString()),
+      );
     } catch (_) {
       return null;
     }
@@ -238,13 +251,7 @@ class SessionStore {
       if (data == null) return null;
       final empId = (data['empId'] ?? '').toString();
       if (empId.isEmpty) return null;
-      final rawRole = (data['roleType'] ?? data['role'] ?? 'employee').toString().toLowerCase();
-      final role = switch (rawRole) {
-        'ceo' => 'ceo',
-        'hr' => 'hr',
-        'team_lead' || 'dept_head' => 'dept_head',
-        _ => 'employee',
-      };
+      final role = roleFor((data['roleType'] ?? data['role'] ?? 'employee').toString());
       await save(empId: empId, role: role, email: email);
       return RestoredSession(empId: empId, role: role, email: email);
     } catch (e) {

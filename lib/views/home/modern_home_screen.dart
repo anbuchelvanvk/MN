@@ -180,13 +180,15 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                       // First screen: only the header and the 4 pillar cards,
                       // with room to breathe. It is at least one screen tall,
                       // so everything else starts below the fold. Text here
-                      // does not grow with the phone's large-font setting.
+                      // grows with the phone's large-font setting up to 1.3x,
+                      // and the cards grow with it (their heights are scaled
+                      // the same way below).
                       ConstrainedBox(
                         key: const Key('home_first_screen'),
                         constraints: BoxConstraints(minHeight: viewport.maxHeight),
                         child: MediaQuery(
                           data: MediaQuery.of(context).copyWith(
-                            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.0),
+                            textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -350,7 +352,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                           Text(
                             'Welcome',
                             style: GoogleFonts.outfit(
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFFFFD6E5),
                               height: 1.1,
@@ -447,7 +449,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                                   ),
                                   child: Text(
                                     '🎂 Happy birthday',
-                                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, color: const Color(0xFF7C2D12)),
+                                    style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w800, color: const Color(0xFF7C2D12)),
                                   ),
                                 ),
                               Container(
@@ -459,7 +461,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                                 child: Text(
                                   role,
                                   style: GoogleFonts.outfit(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w800,
                                     color: AppColors.midnight,
                                   ),
@@ -554,7 +556,8 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             () => _open(context, const CreativeMediaReviewBoardScreen())),
     ];
     return SizedBox(
-      height: 92,
+      // Taller when the phone's text is larger, so labels never get cut off.
+      height: MediaQuery.textScalerOf(context).scale(92),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -596,7 +599,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -772,7 +775,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                       overflow: TextOverflow.ellipsis,
                       textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
                       style: GoogleFonts.outfit(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: const Color(0xFF1E293B),
                         letterSpacing: -0.2,
@@ -1015,7 +1018,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
     const muted = AppColors.textMuted;
     final pct = (int.tryParse(percent.replaceAll('%', '')) ?? 0).clamp(0, 100) / 100.0;
     return SizedBox(
-      height: 168,
+      height: MediaQuery.textScalerOf(context).scale(168),
       child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -1151,7 +1154,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: GoogleFonts.outfit(
-                                        fontSize: 10.5,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
                                         color: muted,
                                       ),
@@ -1180,7 +1183,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.outfit(
-                              fontSize: 10.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w500,
                               color: muted,
                             ),
@@ -1208,11 +1211,11 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                                         TextSpan(children: [
                                           TextSpan(
                                             text: '${stats[i].$1} ',
-                                            style: GoogleFonts.outfit(fontSize: 10.5, color: muted, fontWeight: FontWeight.w500),
+                                            style: GoogleFonts.outfit(fontSize: 11.5, color: muted, fontWeight: FontWeight.w500),
                                           ),
                                           TextSpan(
                                             text: stats[i].$2,
-                                            style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.w800, color: ink),
+                                            style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w800, color: ink),
                                           ),
                                         ]),
                                       ),
@@ -1382,7 +1385,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                           : (missing ? 'Not uploaded yet • tap for details' : 'Your department handbook • tap to open'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.outfit(fontSize: 12, color: const Color(0xFFFFD6E5)),
+                      style: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFFFFD6E5)),
                     ),
                   ],
                 ),
@@ -1522,7 +1525,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                       Text(
                         'Add To Do',
                         style: GoogleFonts.outfit(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF881337),
                         ),
@@ -1602,10 +1605,10 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
               note: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TodoMetaLine(shown[i], fontSize: 12),
+                  TodoMetaLine(shown[i], fontSize: 13),
                   TaskDescription(shown[i], fontSize: 12.5, maxLines: 3),
-                  CarryNote(shown[i], fontSize: 11.5),
-                  MissNote(shown[i], fontSize: 11.5),
+                  CarryNote(shown[i], fontSize: 12.5),
+                  MissNote(shown[i], fontSize: 12.5),
                 ],
               ),
               isCompleted: shown[i].status == 'completed',
@@ -1656,7 +1659,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
         child: Text(
           label,
           style: GoogleFonts.outfit(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
             color: isSelected ? Colors.white : const Color(0xFF334155),
           ),
@@ -1867,7 +1870,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                             unread > 99 ? '99+' : '$unread',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1940,7 +1943,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                         Text(
                           drawerRole,
                           style: GoogleFonts.outfit(
-                            fontSize: 12,
+                            fontSize: 13,
                             color: const Color(0xFFFDE68A),
                           ),
                         ),
@@ -1965,7 +1968,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                     key: const ValueKey('drawer_pillars'),
                     leading: const Icon(Icons.auto_awesome_mosaic_rounded, color: Color(0xFF881337)),
                     title: Text('My Pillar Commitments', style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
-                    subtitle: Text('Health, Family, Work, Attendance, Social', style: GoogleFonts.outfit(fontSize: 12)),
+                    subtitle: Text('Health, Family, Work, Attendance, Social', style: GoogleFonts.outfit(fontSize: 13)),
                     onTap: () {
                       Navigator.pop(context);
                       PillarsPopupDialog.show(context);
@@ -2008,7 +2011,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
               child: Text(
                 'MN Family • v$appVersion',
                 style: GoogleFonts.outfit(
-                  fontSize: 11,
+                  fontSize: 12,
                   color: const Color(0xFF94A3B8),
                 ),
               ),

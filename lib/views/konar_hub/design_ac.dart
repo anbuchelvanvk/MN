@@ -345,19 +345,26 @@ class _AcReportScreenState extends State<AcReportScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          Row(children: [
-            IconButton(
-              onPressed: () => setState(() => _week = konarWeekKey(DateTime.parse(_week).subtract(const Duration(days: 7)))),
-              icon: const Icon(Icons.chevron_left_rounded),
-            ),
-            Expanded(child: Text('Week of ${_weekLabel(_week)}', textAlign: TextAlign.center, style: kitTitle(15))),
-            IconButton(
-              onPressed: _week == konarWeekKey(DateTime.now())
-                  ? null
-                  : () => setState(() => _week = konarWeekKey(DateTime.parse(_week).add(const Duration(days: 7)))),
-              icon: const Icon(Icons.chevron_right_rounded),
-            ),
-          ]),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Previous',
+                onPressed: () =>
+                    setState(() => _week = konarWeekKey(DateTime.parse(_week).subtract(const Duration(days: 7)))),
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Expanded(
+                child: Text('Week of ${_weekLabel(_week)}', textAlign: TextAlign.center, style: kitTitle(15)),
+              ),
+              IconButton(
+                tooltip: 'Next',
+                onPressed: _week == konarWeekKey(DateTime.now())
+                    ? null
+                    : () => setState(() => _week = konarWeekKey(DateTime.parse(_week).add(const Duration(days: 7)))),
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ],
+          ),
           if (k.reportForWeek(_week) != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
