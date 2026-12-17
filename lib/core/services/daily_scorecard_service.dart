@@ -129,7 +129,9 @@ class DailyScorecardService {
     sync('appCampaign', 'mobileApp', 'campaign', (v) => mo.appCampaignActual = v, (v) => mo.appCampaignTarget = v);
     sync('appNotification', 'mobileApp', 'notification', (v) => mo.appNotificationActual = v, (v) => mo.appNotificationTarget = v);
 
-    sync('googleBlogs', 'google', 'blog', (v) => mo.googleBlogsActual = v, (v) => mo.googleBlogsTarget = v);
+    // Blogs: 2 a week, 8 for the month (not the sum of the days' targets).
+    sync('googleBlogs', 'google', 'blog', (v) => mo.googleBlogsActual = v,
+        (_) => mo.googleBlogsTarget = DailyScorecardModel.monthlyBlogTarget);
     sync('googleCampaign', 'google', 'campaign', (v) => mo.googleCampaignActual = v, (v) => mo.googleCampaignTarget = v);
 
     sync('osmSnapchat', 'otherSocial', 'snapchat', (v) => mo.osmSnapchatActual = v, (v) => mo.osmSnapchatTarget = v);

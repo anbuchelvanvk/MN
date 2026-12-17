@@ -15,6 +15,14 @@ class ScoreItem {
   /// is typed is extra work done outside the app and is added to it. Set by
   /// [DailyScorecardModel] from the day.
   bool appOnly;
+
+  /// A weekly item (Google blogs: 2 a week): its target is for the week and
+  /// the circle shows the week so far (Monday to this day).
+  bool weekly;
+
+  /// For a weekly item: what was counted on the earlier days of the same
+  /// week (set by the daily scorecard screen; not stored).
+  int earlierThisWeek;
   ScoreItem({
     required this.key,
     required this.label,
@@ -22,6 +30,8 @@ class ScoreItem {
     required this.target,
     this.auto = 0,
     this.appOnly = false,
+    this.weekly = false,
+    this.earlierThisWeek = 0,
   });
 
   /// The number that counts: for an app-counted item, the app's count plus
@@ -29,8 +39,12 @@ class ScoreItem {
   /// whichever is more.
   int get count => appOnly ? auto + done : (done > auto ? done : auto);
 
-  double get ratio => target <= 0 ? 1.0 : (count / target).clamp(0.0, 1.0);
-  bool get met => count >= target;
+  /// The number shown in the circle and scored: the day's count, or for a
+  /// weekly item the week so far.
+  int get shown => weekly ? earlierThisWeek + count : count;
+
+  double get ratio => target <= 0 ? 1.0 : (shown / target).clamp(0.0, 1.0);
+  bool get met => shown >= target;
 
   Map<String, dynamic> toJson() => {'key': key, 'label': label, 'done': done, 'target': target};
   factory ScoreItem.fromJson(Map<String, dynamic> j) => ScoreItem(
@@ -132,10 +146,43 @@ class DailyScorecardModel {
     final appCounted = !date.isBefore(appCountedFrom);
     for (final c in channels) {
       for (final i in c.items) {
-        i.appOnly = appCounted && appCountedKeys.contains('${c.key}.${i.key}');
+        final key = '${c.key}.${i.key}';
+        final from = appCountedLater[key];
+        i.appOnly = (appCounted && appCountedKeys.contains(key)) || (from != null && !date.isBefore(from));
+        i.weekly = weeklyKeys.contains(key);
+        // Blogs were 8 a day on older days: 2 a week now.
+        if (i.weekly && i.target == 8) i.target = weeklyBlogTarget;
       }
     }
   }
+
+  /// Items whose target is for the week.
+  static const weeklyKeys = {'google.blog'};
+  static const weeklyBlogTarget = 2;
+
+  /// The month's blog target (2 a week).
+  static const monthlyBlogTarget = 8;
+
+  /// Items that became connected to-dos (and the OTM's daily duties) later:
+  /// from that day the app counts them, plus anything typed for work done
+  /// outside the app (the server's APP_ONLY_LATER has the same list).
+  static final appCountedLater = {
+    for (final k in const [
+      'instagram.campaign',
+      'whatsapp.stories',
+      'whatsapp.channels',
+      'whatsapp.campaign',
+      'mobileApp.campaign',
+      'mobileApp.notification',
+      'google.blog',
+      'google.campaign',
+      'otherSocial.snapchat',
+      'otherSocial.shorts',
+      'otherSocial.linkedin',
+      'otherSocial.xpost',
+    ])
+      k: DateTime(2026, 12, 18),
+  };
 
   /// From this day, reels, stories, carousels and listings are counted by
   /// the app (finished connected to-dos and the Listing step's numbers),
@@ -246,9 +293,9 @@ class DailyScorecardModel {
             key: 'google',
             name: 'Google',
             weight: 20,
-            targetText: 'Listing, Campaign',
+            targetText: 'Blog (2 a week), Campaign',
             items: [
-              ScoreItem(key: 'blog', label: 'Blog', target: 8),
+              ScoreItem(key: 'blog', label: 'Blog (week)', target: weeklyBlogTarget),
               ScoreItem(key: 'campaign', label: 'Campaign', target: 1),
             ],
           ),

@@ -8,6 +8,7 @@ import '../../models/konar_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../providers/konar_store.dart';
 import '../../services/firebase_employee_service.dart';
+import '../models/daily_scorecard_model.dart';
 import '../models/monthly_scorecard_model.dart';
 import 'daily_scorecard_service.dart';
 
@@ -32,8 +33,8 @@ class ScorecardSync {
     'product_reels': 'instaProductReel',
     'stories': 'instaStories',
     'carousels': 'instaCarousel',
-    'listings_mn': 'webMnListing',
-    'listings_vadivam': 'webVadivamListing',
+    // (Website listings: the scorecard counts both brands together; the
+    // Targets page keeps MN Jewel Park and Vadivam apart.)
     'blogs': 'googleBlogs',
   };
 
@@ -52,6 +53,16 @@ class ScorecardSync {
     'google.blog': 'googleBlogs',
     'whatsapp.stories': 'waStories',
     'whatsapp.channels': 'waChannels',
+    // v1.5.46: the channel to-dos and the OTM's daily duties.
+    'whatsapp.campaign': 'waCampaign',
+    'instagram.campaign': 'instaCampaign',
+    'mobileApp.campaign': 'appCampaign',
+    'mobileApp.notification': 'appNotification',
+    'google.campaign': 'googleCampaign',
+    'otherSocial.snapchat': 'osmSnapchat',
+    'otherSocial.shorts': 'osmShorts',
+    'otherSocial.linkedin': 'osmLinkedin',
+    'otherSocial.xpost': 'osmXPost',
   };
 
   /// Monthly scorecard fields the app fills (locked in its edit sheet while
@@ -79,6 +90,11 @@ class ScorecardSync {
     'ashaGold',
   };
 
+  /// Every monthly scorecard number the app counts (sales and schemes).
+  /// A number typed for one of these is kept as an extra on top of the
+  /// app's count ([MonthlyScorecardModel.appExtras]), so it keeps moving.
+  static final appFields = {...salesFields, ...schemeFields};
+
   /// Monthly scorecard performance slot -> role.
   static const slotRoles = {'gokul': 'OSH', 'kaaviya': 'OS1', 'nisha': 'OS2', 'asha': 'ECE'};
 
@@ -88,33 +104,47 @@ class ScorecardSync {
     final month = DateTime(mo.year, mo.month);
     final m = mo.toJson();
     final metrics = {for (final x in k.metricsFor(month)) x.key: x};
-    final keep = mo.targetOverrides;
+    final keep = {...mo.targetOverrides};
+    final extras = {...mo.appExtras};
+    // The app's own count of each number it fills this month.
+    final appCount = <String, double>{};
 
     // Sales: from the app once it has any sale this month (older months keep
     // what was typed).
     String? slotPerson(String role) =>
         k.eco.allEmployees.where((x) => EcosystemProvider.workflowRoleOf(x) == role).firstOrNull?.id;
     if (k.hasSalesIn(month)) {
-      m['totalSalesActual'] = k.salesValueIn(month).toDouble();
-      m['salesOrdersActual'] = k.salesCountIn(month);
+      appCount['totalSalesActual'] = k.salesValueIn(month).toDouble();
+      appCount['salesOrdersActual'] = k.salesCountIn(month).toDouble();
       for (final e in slotRoles.entries) {
         final who = slotPerson(e.value);
         if (who == null) continue;
         final (sales, _) = k.personSales(who, month);
-        m['${e.key}Sales'] = sales.toDouble();
+        appCount['${e.key}Sales'] = sales.toDouble();
       }
     }
     if (k.hasSchemesIn(month)) {
       final (grams, amount) = k.schemeTotalsIn(month);
-      m['schemeConversionsActual'] = grams.toDouble();
-      m['monthlySchemeActual'] = amount.toDouble();
+      appCount['schemeConversionsActual'] = grams.toDouble();
+      appCount['monthlySchemeActual'] = amount.toDouble();
       for (final e in slotRoles.entries) {
         final who = slotPerson(e.value);
         if (who == null) continue;
         final (g, a) = k.schemeTotalsIn(month, empId: who);
-        m['${e.key}Schemes'] = a.toDouble();
-        m['${e.key}Gold'] = g.toDouble();
+        appCount['${e.key}Schemes'] = a.toDouble();
+        appCount['${e.key}Gold'] = g.toDouble();
       }
+    }
+    for (final e in appCount.entries) {
+      final f = e.key;
+      // Typed before extras existed (the whole number): from now on it is
+      // what was typed beyond the app's count, so new records add to it.
+      if (keep.remove(f) && !extras.containsKey(f)) {
+        final extra = ((m[f] as num?) ?? 0).toDouble() - e.value;
+        if (extra.abs() > 1e-9) extras[f] = extra;
+      }
+      final v = e.value + (extras[f] ?? 0);
+      m[f] = f == 'salesOrdersActual' ? v.round().clamp(0, 1 << 31) : (v < 0 ? 0.0 : v);
     }
     if (!keep.contains('totalSalesTarget')) m['totalSalesTarget'] = (metrics['sales_value']?.target ?? 0).toDouble();
     if (!keep.contains('salesOrdersTarget')) m['salesOrdersTarget'] = (metrics['sales_orders']?.target ?? 0).toInt();
@@ -125,7 +155,8 @@ class ScorecardSync {
     int c(String key) => counts[key] ?? 0;
     final app = <String, int>{
       for (final e in itemFields.entries) e.value: c(e.key),
-      'webMnListing': c('listing.website') - c('listing.websiteVadivam'),
+      // Every website listing (both brands), as on the daily scorecard.
+      'webMnListing': c('listing.website'),
       'webVadivamListing': c('listing.websiteVadivam'),
     };
     for (final e in app.entries) {
@@ -142,6 +173,9 @@ class ScorecardSync {
     out.targetOverrides
       ..clear()
       ..addAll(keep);
+    out.appExtras
+      ..clear()
+      ..addAll(extras);
     return out;
   }
 
@@ -196,10 +230,47 @@ class ScorecardSync {
 
   /// The month as the monthly scorecard shows it: stored numbers, the
   /// published daily scorecards and the app's counts.
-  static Future<MonthlyScorecardModel> load(int year, int month, KonarStore k) async {
+  static Future<MonthlyScorecardModel> load(int year, int month, KonarStore k) async =>
+      applyApp(await loadWithDays(year, month), k);
+
+  /// The stored month with the published daily scorecards applied, before
+  /// the app's counts: pass it to [applyApp] on every rebuild so the numbers
+  /// follow new sales and finished to-dos at once.
+  static Future<MonthlyScorecardModel> loadWithDays(int year, int month) async => (await loadMonth(year, month)).$1;
+
+  /// [loadWithDays] and the published daily scorecards it used.
+  static Future<(MonthlyScorecardModel, List<DailyScorecardModel>)> loadMonth(int year, int month) async {
     final mo = await loadStored(year, month);
     final days = await DailyScorecardService.publishedForMonth(year, month);
     DailyScorecardService.applyToMonthly(mo, days);
-    return applyApp(mo, k);
+    return (mo, days);
   }
+
+  /// The four sales numbers at the top of the monthly scorecard (field ->
+  /// title), each with its own breakdown page.
+  static const salesBreakdowns = {
+    'totalSales': 'Total Sales and Order',
+    'salesOrders': 'Sales Order',
+    'schemeConversions': 'Scheme Conversions',
+    'monthlyScheme': 'Monthly Scheme',
+  };
+
+  /// The daily scorecard item ("channel.item") a monthly field adds up, or
+  /// null when the month has no daily item for it.
+  static String? channelItemOf(String field) {
+    if (field == 'webMnListing') return 'listing.website';
+    for (final e in itemFields.entries) {
+      if (e.value == field) return e.key;
+    }
+    return null;
+  }
+
+  /// Whether a monthly scorecard number has a breakdown page.
+  static bool hasBreakdown(String field) => salesBreakdowns.containsKey(field) || channelItemOf(field) != null;
+
+  /// The Targets metrics for [month] exactly as the Targets page and the
+  /// monthly scorecard show them ([withDays] from [loadWithDays]; null while
+  /// it loads: the app's own counts).
+  static List<KonarMetric> metrics(KonarStore k, DateTime month, MonthlyScorecardModel? withDays) =>
+      overlay(k.metricsFor(month), withDays == null ? null : applyApp(withDays, k));
 }

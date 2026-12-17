@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_colors.dart';
 import '../../models/task_model.dart';
+import '../../providers/konar_store.dart';
 import '../../providers/ecosystem_provider.dart';
 
 class PersonalTodoSectionWidget extends StatefulWidget {
@@ -329,12 +330,14 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFB9A3AF)),
-                  tooltip: 'Delete To-Do',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => _confirmDeleteDialog(context, eco, task),
-                ),
+                // A scorecard duty (push notification, LinkedIn, X) stays.
+                if (KonarStore.dutyScoreKeyOf(task.id) == null)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFB9A3AF)),
+                    tooltip: 'Delete To-Do',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _confirmDeleteDialog(context, eco, task),
+                  ),
               ],
             ),
           ),

@@ -1,14 +1,14 @@
 /// The app's version as shown to people (keep in step with `version:` in
 /// pubspec.yaml; a test checks they match).
-const appVersion = '1.5.45';
+const appVersion = '1.5.47';
 
 /// What changed in this version, shown once after the update ("What's new").
 /// Plain words, a few lines, for staff - not for developers.
 const releaseNotes = <String>[
-  'Reminders and to-do alarms ring as a notification and no longer fill a locked screen.',
-  'Photos are chosen with your phone\'s own photo picker.',
-  'Battery setting: pick MN Family in the list that opens, so alerts keep coming.',
-  'Safer: the app no longer opens over the lock screen.',
+  'Monthly Scorecard: tap a sales box or a circle to see how its number adds up, bill by bill.',
+  'Online Team: the targets card now shows the same numbers as the Monthly Scorecard.',
+  'Konar duties you mark done stay done.',
+  'Messages now show on top of pop-ups, so you can always read them.',
 ];
 
 /// -1 when [a] is older than [b], 0 when the same, 1 when newer.

@@ -79,7 +79,8 @@ assert.deepStrictEqual(scoreKeysOf({ templateKey: 'website_listing' }), ['listin
 // Since v1.5.35 WhatsApp, blogs and Google are typed on the daily scorecard,
 // so their to-dos no longer count by themselves.
 assert.deepStrictEqual(scoreKeysOf({ templateKey: 'whatsapp_assets' }), [], 'WhatsApp is typed, not counted');
-assert.deepStrictEqual(scoreKeysOf({ templateKey: 'blog' }), [], 'blogs are typed, not counted');
+// v1.5.46: the Google Blog to-do (OTM assets -> AC) counts again.
+assert.deepStrictEqual(scoreKeysOf({ templateKey: 'blog' }), ['google.blog'], 'a finished blog to-do counts');
 const wa = { templateKey: 'whatsapp_assets', steps: [step('1', '2026-12-07T09:00:00.000')] };
 const day9 = workflowCounts([reel, listing, wa, half], (at) => String(at).startsWith('2026-12-09'));
 assert.strictEqual(day9['instagram.productReel'], 1);
@@ -124,4 +125,64 @@ console.log('scorecard_sales ok');
   assert.equal(df.people[0].value, 1700);
   assert.equal(df.people[0]._b, undefined);
   console.log('bills ok');
+}
+
+// v1.5.46: each sales person's slot without a roleCode (as the app works it
+// out), and numbers typed for the month keep counting new records.
+{
+  const { salesRoleOf, addExtras } = _test;
+  assert.equal(salesRoleOf({ roleCode: 'OS2' }), 'OS2');
+  assert.equal(salesRoleOf({ roleCode: 'OTM' }), '');
+  assert.equal(salesRoleOf({ role: 'employee', email: 'gokulakrishnanosh@mnj.com', empId: '6' }), 'OSH');
+  assert.equal(salesRoleOf({ role: 'employee', email: 'kaaviyaos1@mnj.com', empId: '65' }), 'OS1');
+  assert.equal(salesRoleOf({ role: 'employee', email: 'nishaos2@mnj.com', empId: '67' }), 'OS2');
+  assert.equal(salesRoleOf({ role: 'employee', email: 'aashaece@mnj.com', empId: '73' }), 'ECE');
+  assert.equal(salesRoleOf({ role: 'Online Sale Person 2 (OS2)', email: 'x@mnj.com', empId: '99' }), 'OS2');
+  assert.equal(salesRoleOf({ role: 'Receptionist', email: 'reception@mnj.com', empId: '98' }), '');
+  assert.equal(salesRoleOf({ role: 'Assistant Photographer', email: 'mithraassvpe@mnj.com', empId: '33' }), '');
+
+  // ₹16,000 typed (stored whole, before extras); the app counts ₹2,000.
+  let fields = { monthlySchemeActual: 2000, nishaSchemes: 2000, totalSalesActual: 500 };
+  let t = addExtras(fields, { monthlySchemeActual: 16000 }, ['monthlySchemeActual', 'waStoriesActual']);
+  assert.equal(fields.monthlySchemeActual, 16000, 'what was typed is still shown');
+  assert.deepEqual(t.extras, { monthlySchemeActual: 14000 });
+  assert.deepEqual([...t.keep], ['waStoriesActual'], 'channel numbers stay typed');
+  assert.equal(fields.nishaSchemes, 2000);
+  // Another joining (₹3,000): it adds up.
+  fields = { monthlySchemeActual: 5000 };
+  t = addExtras(fields, { monthlySchemeActual: 16000, appExtras: t.extras }, [...t.keep]);
+  assert.equal(fields.monthlySchemeActual, 19000);
+  // Orders stay whole numbers and never go below 0.
+  fields = { salesOrdersActual: 3, schemeConversionsActual: 1.0004 };
+  addExtras(fields, { appExtras: { salesOrdersActual: -5, schemeConversionsActual: 0.0002 } }, []);
+  assert.equal(fields.salesOrdersActual, 0);
+  assert.equal(fields.schemeConversionsActual, 1.001);
+  console.log('extras and slots ok');
+}
+
+// v1.5.46: the channel to-dos and the OTM's daily duties count.
+{
+  const { dutyEntry, CHANNEL_TODOS } = _test;
+  assert.equal(Object.keys(CHANNEL_TODOS).length, 9);
+  assert.deepStrictEqual(scoreKeysOf({ templateKey: 'shorts' }), ['otherSocial.shorts']);
+  assert.deepStrictEqual(scoreKeysOf({ templateKey: 'wa_campaign' }), ['whatsapp.campaign']);
+  const done = { status: 'completed', forDate: '2026-12-18' };
+  assert.deepStrictEqual(dutyEntry('DUTY-konar-push-2026-12-18-1100AM', done),
+    { kind: 'duty', key: 'mobileApp.notification', at: '2026-12-18T12:00:00' });
+  assert.equal(dutyEntry('DUTY-konar-x-2026-12-18-1100AM', { ...done, status: 'pending' }), null, 'not done yet');
+  assert.equal(dutyEntry('DUTY-abc-2026-12-18-1100AM', done), null, 'other duties do not count');
+  const counts = workflowCounts(
+    [dutyEntry('DUTY-konar-linkedin-2026-12-18-1100AM', done), dutyEntry('DUTY-konar-x-2026-12-18-1100AM', done)],
+    (at) => String(at).startsWith('2026-12-18'));
+  assert.equal(counts['otherSocial.linkedin'], 1);
+  assert.equal(counts['otherSocial.xpost'], 1);
+  assert.deepStrictEqual(touched(null, dutyEntry('DUTY-konar-x-2026-12-18-1100AM', done), 'duty'),
+    { months: [{ y: 2026, m: 12 }], days: ['2026-12-18'] });
+  // From 18 Dec a day counts the app's to-dos plus what was typed; blogs are 8 a month.
+  const day = { status: 'published', day: 18, channels: [{ key: 'otherSocial', items: [{ key: 'xpost', done: 1 }] }] };
+  const f = channelFields(
+    [dutyEntry('DUTY-konar-x-2026-12-18-1100AM', done)], [day], {}, 2026, 12);
+  assert.equal(f.osmXPostActual, 2, 'the duty plus one typed');
+  assert.equal(f.googleBlogsTarget, 8);
+  console.log('channel to-dos and duties ok');
 }

@@ -484,6 +484,7 @@ exports.scorecardOnSale = scorecardSales.scorecardOnSale;
 exports.scorecardOnScheme = scorecardSales.scorecardOnScheme;
 exports.scorecardOnLead = scorecardSales.scorecardOnLead;
 exports.scorecardOnWorkflow = scorecardSales.scorecardOnWorkflow;
+exports.scorecardOnDuty = scorecardSales.scorecardOnDuty;
 exports.scorecardOnDay = scorecardSales.scorecardOnDay;
 
 // Instant Sale bill and product photos to the team's Drive folder.

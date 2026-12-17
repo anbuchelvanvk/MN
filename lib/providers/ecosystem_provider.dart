@@ -3357,8 +3357,13 @@ class EcosystemProvider extends ChangeNotifier {
     required String due,
     String? description,
     bool needsProof = true,
+    bool locked = false,
   }) {
     if (_tasks.any((t) => t.id == id)) return;
+    // The saved to-dos are not in yet (the duties list can arrive first when
+    // the app opens): today's duty may already be marked done on the server.
+    // Wait; the to-dos arriving run this again.
+    if (FirebaseEmployeeService.isFirebaseAvailable && !_todosLoadedFromServer) return;
     final t = TaskItem(
       id: id,
       empId: currentEmployee.id,
@@ -3370,13 +3375,16 @@ class EcosystemProvider extends ChangeNotifier {
       due: due,
       priority: 'High Priority',
       status: 'pending',
-      isImmutable: false,
+      // A scorecard duty's to-do cannot be deleted.
+      isImmutable: locked,
       forDate: TaskItem.dayKey(DateTime.now()),
       description: (description ?? '').trim().isEmpty ? null : description!.trim(),
     );
     _tasks.insert(0, t);
     notifyListeners();
-    _firebaseEmployeeService.savePersonalTodo(t).catchError((e) => debugPrint('Duty to-do note: $e'));
+    // Only if the server has none yet: never "pending" over a done one (the
+    // list here may be a cached copy, or another phone made it first).
+    _firebaseEmployeeService.createPersonalTodoIfAbsent(t);
   }
 
   // ---- Connected to-dos (workflows) ----
@@ -3697,6 +3705,24 @@ class EcosystemProvider extends ChangeNotifier {
         }
         continue;
       }
+      // A person past their own target is asked for the reason (once).
+      final me = currentEmployee.id;
+      final a = w.activeIndex;
+      if (!w.isOrder && a != -1 && w.steps[a].needsDelayReason(me, now)) {
+        final lateId = lateNoticeId(w.id, a, me);
+        if (!_overdueWorkflowsTold.contains(lateId) && !_companyNotifications.any((n) => n.id == lateId)) {
+          _overdueWorkflowsTold.add(lateId);
+          postBroadcastNotification(
+            title: '⏰ Late: ${w.title}',
+            content: 'Your part of "${w.steps[a].title}" is past your target. Open it and write the reason for the delay.',
+            senderName: 'MN Family',
+            senderRole: 'Connected to-dos',
+            targetEmpIds: [me],
+            id: lateId,
+            onlyIfNew: true,
+          );
+        }
+      }
       if (w.isOrder || !w.isOverdue(now)) continue;
       final id = overdueNoticeId(w.id);
       if (_overdueWorkflowsTold.contains(id) || _companyNotifications.any((n) => n.id == id)) continue;
@@ -3714,6 +3740,140 @@ class EcosystemProvider extends ChangeNotifier {
       );
     }
   }
+
+  /// The OTM (and whoever started the to-do): told about change requests
+  /// and late parts.
+  List<String> _workflowLeadIds(Workflow w) =>
+      ({...peopleWithRoles(const ['OTM']), if (w.createdBy.isNotEmpty) w.createdBy}.toList()..sort());
+
+  String _nameOf(String empId) => _employees.where((e) => e.id == empId).firstOrNull?.name ?? empId;
+
+  /// Someone on a step asks the OTM to give their part to another person,
+  /// with the reason. The OTM (or the CEO) answers with
+  /// [answerWorkflowChange].
+  String? requestWorkflowChange(String workflowId, int stepIndex, String reason) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows[idx];
+    if (stepIndex < 0 || stepIndex >= w.steps.length) return 'Step not found.';
+    final me = currentEmployee.id;
+    final step = w.steps[stepIndex];
+    if (!step.assignees.contains(me)) return 'You are not part of this step.';
+    if (step.isComplete || step.isDoneBy(me)) return 'Your part of this step is already done.';
+    final why = reason.trim();
+    if (why.length < 10) return 'Write the reason (at least a few words).';
+    _workflows[idx] = w.copyWithStep(stepIndex, step.copyWith(changeRequests: {...step.changeRequests, me: why}));
+    notifyListeners();
+    _firebaseEmployeeService
+        .updateWorkflowFields(workflowId, {'steps.$stepIndex.changeRequests.$me': why})
+        .catchError((e) => debugPrint('Workflow change request note: $e'));
+    postBroadcastNotification(
+      title: '🔁 Change request: ${w.title}',
+      content: '${currentEmployee.name} asks to give "${step.title}" to someone else. Reason: $why',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: _workflowLeadIds(w),
+    );
+    return null;
+  }
+
+  /// OTM / CEO: answer a change request. With [replacementId] the part goes
+  /// to that person (both are told, each in their own notice); without it
+  /// the request is turned down and the person stays on the step.
+  String? answerWorkflowChange(String workflowId, int stepIndex, String empId, {String? replacementId}) {
+    if (!canStartWorkflows) return 'Only the OTM or the CEO can answer change requests.';
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows[idx];
+    if (stepIndex < 0 || stepIndex >= w.steps.length) return 'Step not found.';
+    final step = w.steps[stepIndex];
+    final reason = step.changeRequests[empId];
+    if (reason == null) return 'There is no request from this person.';
+    final requests = {...step.changeRequests}..remove(empId);
+    if (replacementId == null) {
+      final kept = w.copyWithStep(stepIndex, step.copyWith(changeRequests: requests));
+      _workflows[idx] = kept;
+      notifyListeners();
+      _firebaseEmployeeService.saveWorkflow(kept).catchError((e) => debugPrint('Workflow change answer note: $e'));
+      postBroadcastNotification(
+        title: '↩️ Stay on: ${w.title}',
+        content: '${currentEmployee.name} kept you on "${step.title}".',
+        senderName: currentEmployee.name,
+        senderRole: currentEmployee.role,
+        targetEmpIds: [empId],
+      );
+      return null;
+    }
+    if (replacementId == empId || step.assignees.contains(replacementId)) {
+      return 'Pick someone who is not on this step yet.';
+    }
+    if (!_employees.any((e) => e.id == replacementId)) return 'Person not found.';
+    Map<String, String> without(Map<String, String> m) => {...m}..remove(empId);
+    final updated = w.copyWithStep(
+      stepIndex,
+      step.copyWith(
+        assignees: [for (final a in step.assignees) a == empId ? replacementId : a],
+        doneBy: without(step.doneBy),
+        notes: without(step.notes),
+        photoBy: step.photoBy.where((x) => x != empId).toList(),
+        targets: without(step.targets),
+        delayReasons: without(step.delayReasons),
+        changeRequests: requests,
+      ),
+    );
+    _workflows[idx] = updated;
+    notifyListeners();
+    syncWorkflowAlarms();
+    _firebaseEmployeeService.saveWorkflow(updated).catchError((e) => debugPrint('Workflow change note: $e'));
+    final who = _nameOf(replacementId);
+    postBroadcastNotification(
+      title: '✅ Change accepted: ${w.title}',
+      content: '${currentEmployee.name} gave your part of "${step.title}" to $who. You are off this step.',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: [empId],
+    );
+    postBroadcastNotification(
+      title: '🆕 Added to: ${w.title}',
+      content: '${currentEmployee.name} gave you "${step.title}" (in place of ${_nameOf(empId)}).'
+          '${updated.askTargets ? ' Set your target date.' : ''}',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: [replacementId],
+    );
+    return null;
+  }
+
+  /// Someone whose part went past their target says why. The OTM is told;
+  /// the OTM and the CEO see it under the step.
+  String? setWorkflowDelayReason(String workflowId, int stepIndex, String reason, {DateTime? now}) {
+    final idx = _workflows.indexWhere((w) => w.id == workflowId);
+    if (idx == -1) return 'Workflow not found.';
+    final w = _workflows[idx];
+    if (stepIndex < 0 || stepIndex >= w.steps.length) return 'Step not found.';
+    final me = currentEmployee.id;
+    final step = w.steps[stepIndex];
+    if (!step.assignees.contains(me)) return 'You are not part of this step.';
+    if (!step.isPersonLate(me, now)) return 'Your part is not late.';
+    final why = reason.trim();
+    if (why.length < 10) return 'Write the actual reason for the delay (at least a few words).';
+    _workflows[idx] = w.copyWithStep(stepIndex, step.copyWith(delayReasons: {...step.delayReasons, me: why}));
+    notifyListeners();
+    _firebaseEmployeeService
+        .updateWorkflowFields(workflowId, {'steps.$stepIndex.delayReasons.$me': why})
+        .catchError((e) => debugPrint('Workflow delay reason note: $e'));
+    postBroadcastNotification(
+      title: '⏰ Delay reason: ${w.title}',
+      content: '${currentEmployee.name} is late on "${step.title}". Reason: $why',
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.role,
+      targetEmpIds: _workflowLeadIds(w),
+    );
+    return null;
+  }
+
+  /// The notice that asks a late person for their reason (one per part).
+  static String lateNoticeId(String workflowId, int step, String empId) => 'NOTIF-WFLATE-$workflowId-$step-$empId';
 
   String? _workflowStepsProblem(List<WorkflowStep> steps) {
     if (steps.isEmpty) return 'Add at least one step.';
@@ -11632,6 +11792,8 @@ class EcosystemProvider extends ChangeNotifier {
   }
 
   bool deletePersonalTodo(String taskId) {
+    // The OTM's scorecard duties (push notification, LinkedIn, X) stay.
+    if (KonarStore.dutyScoreKeyOf(taskId) != null) return false;
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx != -1) {
       final task = _tasks.removeAt(idx);

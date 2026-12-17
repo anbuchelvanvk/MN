@@ -116,6 +116,12 @@ class MonthlyScorecardModel {
   /// as typed; every other channel target is the sum of the daily targets.
   Set<String> targetOverrides;
 
+  /// For the numbers the app counts (sales, schemes, each person's): what
+  /// was typed on top of the app's count (field -> extra, e.g. schemes
+  /// joined outside the app). The month shows the app's count plus this, so
+  /// new sales and schemes keep adding up after a number is typed.
+  Map<String, double> appExtras;
+
   /// Channel fields that are filled, day by day, from the published daily
   /// scorecards (see DailyScorecardService.applyToMonthly).
   static const Set<String> dailySyncedActualKeys = {
@@ -217,7 +223,9 @@ class MonthlyScorecardModel {
     this.ashaGold = 0.0,
     this.topPerformer = 'Gokul',
     Set<String>? targetOverrides,
+    Map<String, double>? appExtras,
   })  : targetOverrides = targetOverrides ?? <String>{},
+        appExtras = appExtras ?? <String, double>{},
         instaContentReelTarget = instaContentReelTarget ?? DateTime(year, month + 1, 0).day,
         instaProductReelTarget = instaProductReelTarget ?? DateTime(year, month + 1, 0).day;
 
@@ -280,16 +288,26 @@ class MonthlyScorecardModel {
     return _calculateAveragePercentage(metrics);
   }
 
+  /// Every website listing, MN Jewel Park and Vadivam together (the daily
+  /// scorecard's Website item; kept in the webMnListing fields).
+  int get websiteListingActual => webMnListingActual;
+  int get websiteListingTarget => webMnListingTarget;
+
+  /// The Listing section, as on the daily scorecard: Website, App, Meta,
+  /// Pinterest and Google listings.
   int get webPercentage {
     final metrics = [
-      _subCategoryScore(webMnListingActual, webMnListingTarget),
-      _subCategoryScore(webVadivamListingActual, webVadivamListingTarget),
+      _subCategoryScore(websiteListingActual, websiteListingTarget),
+      _subCategoryScore(appMnListingActual, appMnListingTarget),
       _subCategoryScore(metaListingActual, metaListingTarget),
       _subCategoryScore(osmPinterestActual, osmPinterestTarget),
-      _subCategoryScore(webCampaignActual, webCampaignTarget),
+      _subCategoryScore(googleListingActual, googleListingTarget),
     ];
     return _calculateAveragePercentage(metrics);
   }
+
+  /// The Website Campaign section.
+  int get webCampaignPercentage => _calculateAveragePercentage([_subCategoryScore(webCampaignActual, webCampaignTarget)]);
 
   int get waPercentage {
     final metrics = [
@@ -303,8 +321,6 @@ class MonthlyScorecardModel {
 
   int get appPercentage {
     final metrics = [
-      _subCategoryScore(appMnListingActual, appMnListingTarget),
-      _subCategoryScore(appVadivamListingActual, appVadivamListingTarget),
       _subCategoryScore(appCampaignActual, appCampaignTarget),
       _subCategoryScore(appNotificationActual, appNotificationTarget),
     ];
@@ -314,7 +330,6 @@ class MonthlyScorecardModel {
   int get googlePercentage {
     final metrics = [
       _subCategoryScore(googleBlogsActual, googleBlogsTarget),
-      _subCategoryScore(googleListingActual, googleListingTarget),
       _subCategoryScore(googleCampaignActual, googleCampaignTarget),
     ];
     return _calculateAveragePercentage(metrics);
@@ -419,6 +434,7 @@ class MonthlyScorecardModel {
     'ashaGold': ashaGold,
     'topPerformer': topPerformer,
     'targetOverrides': targetOverrides.toList()..sort(),
+    'appExtras': {...appExtras},
   };
 
   factory MonthlyScorecardModel.fromJson(Map<String, dynamic> json) {
@@ -511,6 +527,10 @@ class MonthlyScorecardModel {
       ashaGold: (json['ashaGold'] as num?)?.toDouble() ?? 0.0,
       topPerformer: json['topPerformer'] ?? 'Gokul',
       targetOverrides: ((json['targetOverrides'] as List?) ?? const []).map((e) => '$e').toSet(),
+      appExtras: {
+        for (final e in ((json['appExtras'] as Map?) ?? const {}).entries)
+          if (e.value is num) '${e.key}': (e.value as num).toDouble(),
+      },
     );
   }
 

@@ -124,11 +124,20 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
   /// server records it; this phone's own count is used too, so a to-do
   /// finished a moment ago shows straight away.
   void _applyApp(DailyScorecardModel m) {
-    final counts = context.read<EcosystemProvider>().konar.dayCounts(m.date);
+    final konar = context.read<EcosystemProvider>().konar;
+    final counts = konar.dayCounts(m.date);
+    // Weekly items (blogs): what the earlier days of the week counted.
+    final earlier = <String, int>{};
+    for (var d = m.date.subtract(Duration(days: m.date.weekday - 1)); d.isBefore(m.date); d = d.add(const Duration(days: 1))) {
+      for (final e in konar.dayCounts(d).entries) {
+        earlier[e.key] = (earlier[e.key] ?? 0) + e.value;
+      }
+    }
     for (final c in m.channels) {
       for (final i in c.items) {
         final v = counts['${c.key}.${i.key}'] ?? 0;
         if (v > i.auto) i.auto = v;
+        if (i.weekly) i.earlierThisWeek = earlier['${c.key}.${i.key}'] ?? 0;
       }
     }
   }
@@ -414,7 +423,11 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('${c.name} · ${i.label}: ${i.count} of ${i.target}', style: kitTitle(18)),
+              Text(
+                  i.weekly
+                      ? '${c.name} · ${i.label}: ${i.shown} of ${i.target} this week (${i.count} today)'
+                      : '${c.name} · ${i.label}: ${i.count} of ${i.target}',
+                  style: kitTitle(18)),
               const SizedBox(height: 6),
               _appCountedInfo(c, i),
               if (i.done > 0) Text('Typed (outside the app): ${i.done}', style: kitBody(12.5)),
@@ -749,7 +762,7 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
                     _FeedbackBanner(model: m, onTap: _editFeedback),
                   ],
                   const SizedBox(height: 10),
-                  _DaySalesCard(day: _date),
+                  DaySalesCard(day: _date),
                 ],
               ),
         bottomNavigationBar: m == null
@@ -817,9 +830,9 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
 
 /// The day's sales and scheme joinings, counted by the app (Instant Sale and
 /// converted leads). The server records the same numbers on the day.
-class _DaySalesCard extends StatelessWidget {
+class DaySalesCard extends StatelessWidget {
   final DateTime day;
-  const _DaySalesCard({required this.day});
+  const DaySalesCard({super.key, required this.day});
 
   static String _rupees(num v) {
     final s = v.round().toString();
@@ -837,7 +850,13 @@ class _DaySalesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.watch<EcosystemProvider>().konar.dayTotals(day);
+    final konar = context.watch<EcosystemProvider>().konar;
+    final t = konar.dayTotals(day);
+    // Each scheme joining that day: who, which scheme, how much.
+    final joined = [
+      for (final s in konar.instantSchemes)
+        if (s.date.year == day.year && s.date.month == day.month && s.date.day == day.day) s,
+    ];
     return KitCard(
       key: const Key('daily_sales_card'),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -859,6 +878,22 @@ class _DaySalesCard extends StatelessWidget {
             key: const Key('daily_schemes_total'),
             style: kitBody(12.5),
           ),
+          for (final s in joined)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                key: Key('daily_scheme_${s.id}'),
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${s.handledByName.isEmpty ? '—' : s.handledByName} · ${s.scheme}',
+                      style: kitBody(13).copyWith(color: AppColors.textDark),
+                    ),
+                  ),
+                  Text(s.isDeposit ? '${s.grams.toStringAsFixed(3)} g' : _rupees(s.amount), style: kitBody(13)),
+                ],
+              ),
+            ),
           if (t.people.isNotEmpty) ...[
             const SizedBox(height: 8),
             for (final (name, n, v) in t.people)
@@ -873,7 +908,8 @@ class _DaySalesCard extends StatelessWidget {
               ),
           ],
           const SizedBox(height: 4),
-          Text('From Instant Sale and converted leads; the month adds these up.', style: kitBody(11)),
+          Text('From Instant Sale (sales and schemes) and converted leads; the month and Targets add these up.',
+              style: kitBody(11)),
         ],
       ),
     );
@@ -1040,7 +1076,7 @@ class _Circle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final i = item;
-    final col = i.count > i.target ? _blue : (i.met ? _green : _red);
+    final col = i.shown > i.target ? _blue : (i.met ? _green : _red);
     String two(int v) => v < 10 ? '0$v' : '$v';
     // The circle (done over the target), the item's name under it.
     return SizedBox(
@@ -1054,7 +1090,7 @@ class _Circle extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(two(i.count),
+                Text(two(i.shown),
                     style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: col, height: 1)),
                 Container(width: 30, height: 1.2, color: col, margin: const EdgeInsets.symmetric(vertical: 2)),
                 Text(two(i.target),

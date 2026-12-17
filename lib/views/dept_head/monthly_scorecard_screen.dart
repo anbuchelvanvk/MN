@@ -24,6 +24,8 @@ import '../../core/theme/app_colors.dart';
 import '../../services/firebase_employee_service.dart';
 import '../../core/widgets/online_only_gate.dart';
 import '../../providers/ecosystem_provider.dart';
+import '../shell/role_hub_widgets.dart';
+import 'scorecard_breakdown_screen.dart';
 
 /// The four member slots stay the same in storage (and on the PDF
 /// template); each belongs to a sales role, and the screen shows whoever
@@ -143,7 +145,9 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         await FirebaseFirestore.instance
             .collection('monthly_scorecards')
             .doc('${_selectedYear}_$_selectedMonth')
-            .set(_model.toJson(), SetOptions(merge: true));
+            // Each field replaced whole (an extra taken off stays off); the
+            // server's own fields (salesRecordedAt) are left as they are.
+            .set(_model.toJson(), SetOptions(mergeFields: _model.toJson().keys.toList()));
         saved = true;
       } catch (e) {
         // Shows the "Not saved" banner instead of failing quietly.
@@ -390,6 +394,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 'Schemes come from Instant Sale > Schemes: deposits in grams, monthly schemes in rupees.',
                 'Reels, stories, carousels and listings are never less than the app counted.',
                 'Tap Edit to type any number for the month; a typed number stays until "Use automatic numbers".',
+                'Tap a sales box or a circle to see how its number adds up.',
               ],
             ),
             const SizedBox(height: 14),
@@ -408,36 +413,42 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 _buildCircularMetric(
                   label: 'Content Reel',
                   actual: _model.instaContentReelActual,
+                  field: 'instaContentReel',
                   target: _model.instaContentReelTarget,
                   roleTag: 'VPE / OTM',
                 ),
                 _buildCircularMetric(
                   label: 'Product Reel',
                   actual: _model.instaProductReelActual,
+                  field: 'instaProductReel',
                   target: _model.instaProductReelTarget,
                   roleTag: 'Ass.VPE / OTM',
                 ),
                 _buildCircularMetric(
                   label: 'Stories',
                   actual: _model.instaStoriesActual,
+                  field: 'instaStories',
                   target: _model.instaStoriesTarget,
                   roleTag: 'OTM',
                 ),
                 _buildCircularMetric(
                   label: 'Carousel Post',
                   actual: _model.instaCarouselActual,
+                  field: 'instaCarousel',
                   target: _model.instaCarouselTarget,
                   roleTag: 'OTM',
                 ),
                 _buildCircularMetric(
                   label: 'Active Campaign',
                   actual: _model.instaCampaignActual,
+                  field: 'instaCampaign',
                   target: _model.instaCampaignTarget,
                   roleTag: 'OTM / AC',
                 ),
                 _buildCircularMetric(
                   label: 'Influencer',
                   actual: _model.instaInfluencerActual,
+                  field: 'instaInfluencer',
                   target: _model.instaInfluencerTarget,
                   roleTag: 'OTM / VPE',
                 ),
@@ -449,35 +460,57 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               title: 'Listing',
               percentage: '${_model.webPercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_website.png',
-              subtitle: 'Target/day: Website, Meta, Pinterest, Campaign',
+              subtitle: 'Target/day: Website, App, Meta, Pinterest, Google',
               metrics: [
                 _buildCircularMetric(
-                  label: 'MN Listing',
-                  actual: _model.webMnListingActual,
-                  target: _model.webMnListingTarget,
+                  label: 'Website Listing',
+                  actual: _model.websiteListingActual,
+                  field: 'websiteListing',
+                  target: _model.websiteListingTarget,
                   roleTag: 'OTM / ECE',
                 ),
                 _buildCircularMetric(
-                  label: 'Vadivam Listing',
-                  actual: _model.webVadivamListingActual,
-                  target: _model.webVadivamListingTarget,
+                  label: 'App Listing',
+                  actual: _model.appMnListingActual,
+                  field: 'appMnListing',
+                  target: _model.appMnListingTarget,
                   roleTag: 'OTM / ECE',
                 ),
                 _buildCircularMetric(
                   label: 'Meta Listing',
                   actual: _model.metaListingActual,
+                  field: 'metaListing',
                   target: _model.metaListingTarget,
                   roleTag: 'OTM / ECE',
                 ),
                 _buildCircularMetric(
                   label: 'Pinterest',
                   actual: _model.osmPinterestActual,
+                  field: 'osmPinterest',
                   target: _model.osmPinterestTarget,
                   roleTag: 'OTM',
                 ),
                 _buildCircularMetric(
+                  label: 'Google Listing',
+                  actual: _model.googleListingActual,
+                  field: 'googleListing',
+                  target: _model.googleListingTarget,
+                  roleTag: 'Ass.VPE / OTM / AC',
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            _buildCategorySection(
+              title: 'Website Campaign',
+              percentage: '${_model.webCampaignPercentage}%',
+              iconAsset: 'assets/scorecard_icons/icon_website.png',
+              subtitle: 'Campaigns for the website',
+              metrics: [
+                _buildCircularMetric(
                   label: 'Campaign',
                   actual: _model.webCampaignActual,
+                  field: 'webCampaign',
                   target: _model.webCampaignTarget,
                   roleTag: 'OTM / AC',
                 ),
@@ -494,24 +527,28 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 _buildCircularMetric(
                   label: 'Stories / Status',
                   actual: _model.waStoriesActual,
+                  field: 'waStories',
                   target: _model.waStoriesTarget,
                   roleTag: 'OTM / OSH',
                 ),
                 _buildCircularMetric(
                   label: 'Channels',
                   actual: _model.waChannelsActual,
+                  field: 'waChannels',
                   target: _model.waChannelsTarget,
                   roleTag: 'OTM / OS1',
                 ),
                 _buildCircularMetric(
                   label: 'Campaign',
                   actual: _model.waCampaignActual,
+                  field: 'waCampaign',
                   target: _model.waCampaignTarget,
                   roleTag: 'OTM / AC',
                 ),
                 _buildCircularMetric(
                   label: 'WhatsApp Broadcast',
                   actual: _model.waBroadcastActual,
+                  field: 'waBroadcast',
                   target: _model.waBroadcastTarget,
                   roleTag: 'OTM',
                 ),
@@ -523,31 +560,21 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               title: 'Mobile App',
               percentage: '${_model.appPercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_mobile_app.png',
-              subtitle: 'Target/day: Downloads, Listing, Notification, Review',
+              subtitle: 'Target/day: Campaign, Notification',
               metrics: [
-                _buildCircularMetric(
-                  label: 'MN Listing',
-                  actual: _model.appMnListingActual,
-                  target: _model.appMnListingTarget,
-                  roleTag: 'OTM / ECE',
-                ),
-                _buildCircularMetric(
-                  label: 'Vadivam Listing',
-                  actual: _model.appVadivamListingActual,
-                  target: _model.appVadivamListingTarget,
-                  roleTag: 'OTM / ECE',
-                ),
                 _buildCircularMetric(
                   label: 'Campaign',
                   actual: _model.appCampaignActual,
+                  field: 'appCampaign',
                   target: _model.appCampaignTarget,
                   roleTag: 'OTM / AC',
                 ),
                 _buildCircularMetric(
                   label: 'Notification',
                   actual: _model.appNotificationActual,
+                  field: 'appNotification',
                   target: _model.appNotificationTarget,
-                  roleTag: 'OTM / ECE',
+                  roleTag: 'OTM',
                 ),
               ],
             ),
@@ -557,24 +584,20 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               title: 'Google',
               percentage: '${_model.googlePercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_google.png',
-              subtitle: 'Target/day: Listing, Campaign',
+              subtitle: 'Blogs: 2 a week (8 a month) · Campaign',
               metrics: [
                 _buildCircularMetric(
                   label: 'Blogs',
                   actual: _model.googleBlogsActual,
+                  field: 'googleBlogs',
                   target: _model.googleBlogsTarget,
-                  roleTag: 'OTM / OSH',
+                  roleTag: 'OTM / AC',
                   isSpecialAmber: true,
-                ),
-                _buildCircularMetric(
-                  label: 'Listing',
-                  actual: _model.googleListingActual,
-                  target: _model.googleListingTarget,
-                  roleTag: 'Ass.VPE / OTM / AC',
                 ),
                 _buildCircularMetric(
                   label: 'Campaign',
                   actual: _model.googleCampaignActual,
+                  field: 'googleCampaign',
                   target: _model.googleCampaignTarget,
                   roleTag: 'OTM / AC',
                 ),
@@ -591,24 +614,28 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                 _buildCircularMetric(
                   label: 'Snapchat',
                   actual: _model.osmSnapchatActual,
+                  field: 'osmSnapchat',
                   target: _model.osmSnapchatTarget,
                   roleTag: 'OSH',
                 ),
                 _buildCircularMetric(
                   label: 'Shorts',
                   actual: _model.osmShortsActual,
+                  field: 'osmShorts',
                   target: _model.osmShortsTarget,
                   roleTag: 'OTM / VPE',
                 ),
                 _buildCircularMetric(
                   label: 'LinkedIn',
                   actual: _model.osmLinkedinActual,
+                  field: 'osmLinkedin',
                   target: _model.osmLinkedinTarget,
                   roleTag: 'OTM',
                 ),
                 _buildCircularMetric(
                   label: 'X Post',
                   actual: _model.osmXPostActual,
+                  field: 'osmXPost',
                   target: _model.osmXPostTarget,
                   roleTag: 'OTM',
                 ),
@@ -720,6 +747,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               Expanded(
                 child: _buildTopMetricCard(
                   title: 'Total Sales and Order',
+                  field: 'totalSales',
                   value: _formatCurrency(_model.totalSalesActual),
                   target:
                       '${_formatCurrency(_model.totalSalesTarget)}\n(${_formatCurrency(_model.totalSalesTarget / _model.daysInMonth)} Per Day)',
@@ -730,6 +758,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               Expanded(
                 child: _buildTopMetricCard(
                   title: 'Sales Order',
+                  field: 'salesOrders',
                   value: '${_model.salesOrdersActual}',
                   target:
                       '${_model.salesOrdersTarget} Conversion\n(${(_model.salesOrdersTarget / _model.daysInMonth).toStringAsFixed(0)} Per Day)',
@@ -747,6 +776,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               Expanded(
                 child: _buildTopMetricCard(
                   title: 'Scheme Conversions',
+                  field: 'schemeConversions',
                   value: '${_model.schemeConversionsActual.toStringAsFixed(3)}G',
                   target:
                       '${_model.schemeConversionsTarget.toStringAsFixed(3)}G Target\n(${(_model.schemeConversionsTarget / _model.daysInMonth).toStringAsFixed(3)}G Per Day)',
@@ -757,6 +787,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               Expanded(
                 child: _buildTopMetricCard(
                   title: 'Monthly Scheme',
+                  field: 'monthlyScheme',
                   value: _formatCurrency(_model.monthlySchemeActual),
                   target:
                       '${_formatCurrency(_model.monthlySchemeTarget)} Target\n(${_formatCurrency(_model.monthlySchemeTarget / _model.daysInMonth)} Per Day)',
@@ -770,23 +801,48 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
     );
   }
 
+  /// Opens what makes up one number of this month (sales, schemes or a
+  /// channel), with the month as it is shown here.
+  void _openBreakdown(String field, String title) {
+    openHubScreen(
+      context,
+      ScorecardBreakdownScreen(
+        field: field,
+        title: title,
+        year: _selectedYear,
+        month: _selectedMonth,
+        model: _model,
+        days: _days,
+      ),
+    );
+  }
+
   Widget _buildTopMetricCard({
     required String title,
+    required String field,
     required String value,
     required String target,
     required bool isAchieved,
   }) {
     final statusColor = isAchieved ? const Color(0xFF059669) : const Color(0xFFDC2626);
     final statusBg = isAchieved ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2);
+    final radius = BorderRadius.circular(14);
 
-    return Container(
-      padding: const EdgeInsets.all(12),
+    // Tap: how the number adds up (every bill, lead or scheme joining).
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: statusBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: statusColor, width: 1.5),
+        borderRadius: radius,
         boxShadow: [BoxShadow(color: statusColor.withOpacity(0.08), blurRadius: 8, offset: const Offset(0, 2))],
       ),
+      child: Material(
+        color: statusBg,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: statusColor, width: 1.5)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: Key('monthly_tile_$field'),
+          onTap: () => _openBreakdown(field, title),
+          child: Padding(
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -813,6 +869,9 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
               ),
+              const Spacer(),
+              // Tap for the breakdown.
+              Icon(Icons.chevron_right_rounded, size: 18, color: statusColor),
             ],
           ),
           const SizedBox(height: 6),
@@ -831,6 +890,9 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             ),
           ),
         ],
+      ),
+          ),
+        ),
       ),
     );
   }
@@ -919,6 +981,29 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   }
 
   Widget _buildCircularMetric({
+    required String label,
+    required num actual,
+    required num target,
+    String? field,
+    String? roleTag,
+    bool isSpecialAmber = false,
+  }) {
+    final circle = _circle(label: label, actual: actual, target: target, roleTag: roleTag, isSpecialAmber: isSpecialAmber);
+    if (field == null || !ScorecardSync.hasBreakdown(field)) return circle;
+    // Tap: the daily scorecards day by day and what the app counted.
+    return Semantics(
+      button: true,
+      label: '$label details',
+      child: GestureDetector(
+        key: Key('monthly_circle_$field'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openBreakdown(field, label),
+        child: circle,
+      ),
+    );
+  }
+
+  Widget _circle({
     required String label,
     required num actual,
     required num target,
@@ -1185,26 +1270,31 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               _buildCircularMetric(
                 label: 'MN App Downloads',
                 actual: _model.downloadsMnActual,
+                field: 'downloadsMn',
                 target: _model.downloadsMnTarget,
               ),
               _buildCircularMetric(
                 label: 'Vadivam App Downloads',
                 actual: _model.downloadsVadivamActual,
+                field: 'downloadsVadivam',
                 target: _model.downloadsVadivamTarget,
               ),
               _buildCircularMetric(
                 label: 'MN Followers',
                 actual: _model.followersMnActual,
+                field: 'followersMn',
                 target: _model.followersMnTarget,
               ),
               _buildCircularMetric(
                 label: 'Vadivam Followers',
                 actual: _model.followersVadivamActual,
+                field: 'followersVadivam',
                 target: _model.followersVadivamTarget,
               ),
               _buildCircularMetric(
                 label: 'Google Reviews',
                 actual: _model.googleReviewsActual,
+                field: 'googleReviews',
                 target: _model.googleReviewsTarget,
               ),
             ],
@@ -1425,6 +1515,13 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
   late TabController _tabController;
   late MonthlyScorecardModel _m;
   Set<String> _overrides = {};
+
+  /// Typed on top of the app's count (see MonthlyScorecardModel.appExtras).
+  Map<String, double> _extras = {};
+
+  bool _appFilled(String field) =>
+      (widget.salesFromApp && ScorecardSync.salesFields.contains(field)) ||
+      (widget.schemesFromApp && ScorecardSync.schemeFields.contains(field));
   Set<TextEditingController> _lockedActuals = {};
 
   // Controllers
@@ -1631,6 +1728,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     _ashaGold = TextEditingController(text: _m.ashaGold.toString());
     _topPerformer = _m.topPerformer;
     _overrides = {..._m.targetOverrides};
+    _extras = {..._m.appExtras};
     // Every number can be typed; what is changed here is kept for the
     // month (instead of the daily scorecards, Instant Sale and the app).
     _lockedActuals = {};
@@ -1816,6 +1914,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
       ashaGold: double.tryParse(_ashaGold.text) ?? _m.ashaGold,
       topPerformer: _topPerformer,
       targetOverrides: {..._overrides},
+      appExtras: {..._extras},
     );
 
     // A number changed here (actual or target) is kept for the month instead
@@ -1827,6 +1926,18 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
       if (e.value is! num) continue;
       final was = before[e.key];
       if (was is num && was.toDouble() == (e.value as num).toDouble()) continue;
+      // Sales and schemes the app counts: what was typed beyond the app's
+      // count is kept, so new sales and schemes still add to it.
+      if (_appFilled(e.key)) {
+        final appNow = (was is num ? was.toDouble() : 0) - (_extras[e.key] ?? 0);
+        final extra = (e.value as num).toDouble() - appNow;
+        if (extra.abs() > 1e-9) {
+          updated.appExtras[e.key] = extra;
+        } else {
+          updated.appExtras.remove(e.key);
+        }
+        continue;
+      }
       updated.targetOverrides.add(e.key);
     }
 
@@ -1866,7 +1977,11 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                     ),
                   ],
                 ),
-                if (widget.publishedDays > 0 || _overrides.isNotEmpty || widget.salesFromApp || widget.schemesFromApp)
+                if (widget.publishedDays > 0 ||
+                    _overrides.isNotEmpty ||
+                    _extras.isNotEmpty ||
+                    widget.salesFromApp ||
+                    widget.schemesFromApp)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 6),
@@ -1877,17 +1992,22 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         Expanded(
                           child: Text(
                             'Numbers fill in by themselves (daily scorecards, Instant Sale, the app). Type any number to '
-                            'set it for the month; it stays as typed.'
-                            '${_overrides.isEmpty ? '' : ' ${_overrides.length} typed for this month.'}',
+                            'set it for the month; it stays as typed. Sales and schemes keep counting: what you type '
+                            'beyond the app\'s count (e.g. outside the app) is added to every new sale and scheme.'
+                            '${_overrides.isEmpty && _extras.isEmpty ? '' : ' ${_overrides.length + _extras.length} '
+                                'typed for this month.'}',
                             key: const Key('monthly_edit_note'),
                             style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF1E3A8A)),
                           ),
                         ),
-                        if (_overrides.isNotEmpty)
+                        if (_overrides.isNotEmpty || _extras.isNotEmpty)
                           TextButton(
                             key: const Key('monthly_use_daily_targets'),
                             onPressed: () {
-                              setState(() => _overrides.clear());
+                              setState(() {
+                                _overrides.clear();
+                                _extras.clear();
+                              });
                               // The automatic numbers are put back on save.
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(

@@ -16,6 +16,7 @@ import 'core/services/push_notification_service.dart';
 import 'core/services/session_store.dart';
 import 'core/widgets/internet_connection_banner.dart';
 import 'core/widgets/app_notification_host.dart';
+import 'core/widgets/top_message_layer.dart';
 import 'core/widgets/app_update_notice.dart';
 import 'providers/ecosystem_provider.dart';
 import 'views/auth/login_screen.dart';
@@ -227,7 +228,7 @@ class _MnFamilyAppState extends State<MnFamilyApp> with WidgetsBindingObserver {
               if (nav != null) SessionManager.logout(nav);
             },
             // A due reminder rings over every page.
-            child: ReminderAlarmOverlay(child: child!),
+            child: ReminderAlarmOverlay(child: TopMessageLayer(child: child!)),
           ),
         ),
       ),

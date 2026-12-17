@@ -15,9 +15,60 @@
 // daily_scorecards/{yyyy-mm-dd}.sales (that day's sales, shown on the daily
 // scorecard).
 const { onDocumentWritten } = require('firebase-functions/v2/firestore');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldPath } = require('firebase-admin/firestore');
 
 const SLOTS = { gokul: 'OSH', kaaviya: 'OS1', nisha: 'OS2', asha: 'ECE' };
+
+// Monthly scorecard numbers the app counts. A number typed for one of them
+// is kept in appExtras (what was typed beyond the app's count) and added to
+// the app's count, so new sales and schemes keep adding up.
+const APP_FIELDS = [
+  'totalSalesActual', 'salesOrdersActual',
+  'schemeConversionsActual', 'monthlySchemeActual',
+  ...Object.keys(SLOTS).flatMap((s) => [`${s}Sales`, `${s}Schemes`, `${s}Gold`]),
+];
+
+/**
+ * A person's sales role (OSH, OS1, OS2, ECE or ''), as the app works it out
+ * (KonarTaskCatalog.resolveRoleCode): their roleCode, else a code in their
+ * title ("Online Sale Person 2 (OS2)"), else their title, email or id.
+ */
+function salesRoleOf(u) {
+  const code = String(u.roleCode || '').toUpperCase().trim();
+  if (code) return Object.values(SLOTS).includes(code) ? code : '';
+  const role = String(u.role || u.designation || '');
+  const r = role.toLowerCase();
+  const e = String(u.email || '').toLowerCase().trim();
+  const i = String(u.empId || u.id || '').toUpperCase().trim();
+  const stated = /\((OTM|OSH|OS1|OS2|ASS\.VPE|VPE|AC|OSS|DVP|CC|ECE)\)/i.exec(role);
+  if (stated) return Object.values(SLOTS).includes(stated[1].toUpperCase()) ? stated[1].toUpperCase() : '';
+  if (e.includes('gokul') || i === '6' || r.includes('sale head') || r.includes('sales head') || r === 'osh') return 'OSH';
+  if (e.includes('kaaviya') || i === '65' || r.includes('sales person 1') || r.includes('sale person 1') || r === 'os1') return 'OS1';
+  if (e.includes('nisha') || i === '67' || r.includes('sales person 2') || r.includes('sale person 2') || r === 'os2') return 'OS2';
+  if (/ece@/.test(e) || r.includes('e-commerce') || r.includes('ecommerce') || r === 'ece') return 'ECE';
+  return '';
+}
+
+/**
+ * The app's counts in [fields] plus what was typed on top (appExtras). A
+ * number typed before extras existed (listed in targetOverrides) becomes an
+ * extra: what was typed beyond today's count. Returns the extras to store
+ * and the overrides that stay.
+ */
+function addExtras(fields, stored, keep) {
+  const extras = { ...((stored && stored.appExtras) || {}) };
+  const left = new Set(keep);
+  for (const f of APP_FIELDS) {
+    if (!(f in fields)) continue;
+    if (left.delete(f) && !(f in extras)) {
+      const extra = num(stored[f]) - fields[f];
+      if (Math.abs(extra) > 1e-9) extras[f] = extra;
+    }
+    const v = fields[f] + num(extras[f]);
+    fields[f] = f === 'salesOrdersActual' ? Math.max(0, Math.round(v)) : Math.max(0, f.endsWith('Gold') || f === 'schemeConversionsActual' ? round3(v) : round2(v));
+  }
+  return { extras, keep: left };
+}
 
 // From this month (the first with Instant Sale) the app's numbers are the
 // scorecard's, zeros included (e.g. after an order is deleted); earlier
@@ -161,8 +212,56 @@ function dayFields(recs, key) {
 const AUTO_KEYS = [
   'instagram.contentReel', 'instagram.productReel', 'instagram.stories', 'instagram.carousel',
   'listing.website', 'listing.app', 'listing.meta', 'listing.google', 'listing.pinterest', 'listing.websiteVadivam',
-  'google.blog', 'whatsapp.stories', 'whatsapp.channels',
+  'google.blog', 'whatsapp.stories', 'whatsapp.channels', 'whatsapp.campaign',
+  'instagram.campaign', 'mobileApp.campaign', 'mobileApp.notification', 'google.campaign',
+  'otherSocial.snapchat', 'otherSocial.shorts', 'otherSocial.linkedin', 'otherSocial.xpost',
 ];
+
+// Connected to-do type -> the item one finished adds to
+// (KonarStore.channelTodoKeys in the app).
+const CHANNEL_TODOS = {
+  blog: 'google.blog',
+  insta_campaign: 'instagram.campaign',
+  wa_stories: 'whatsapp.stories',
+  wa_channels: 'whatsapp.channels',
+  wa_campaign: 'whatsapp.campaign',
+  app_campaign: 'mobileApp.campaign',
+  google_campaign: 'google.campaign',
+  snapchat: 'otherSocial.snapchat',
+  shorts: 'otherSocial.shorts',
+};
+
+// The OTM's daily duties that count (KonarStore.scoreDuties): their to-dos
+// are personal_todos "DUTY-<duty id>-<day>-<time>".
+const SCORE_DUTIES = {
+  'konar-push': 'mobileApp.notification',
+  'konar-linkedin': 'otherSocial.linkedin',
+  'konar-x': 'otherSocial.xpost',
+};
+
+/** A finished scorecard duty to-do as a counted entry (or null). */
+function dutyEntry(id, t) {
+  if (!t || t.status !== 'completed') return null;
+  for (const [duty, key] of Object.entries(SCORE_DUTIES)) {
+    if (!String(id).startsWith(`DUTY-${duty}-`)) continue;
+    const day = /^\d{4}-\d{2}-\d{2}/.exec(String(t.forDate || ''));
+    return day ? { kind: 'duty', key, at: `${day[0]}T12:00:00` } : null;
+  }
+  return null;
+}
+
+// Items that became connected to-dos (and the OTM's duties) later: from
+// that day the app's count plus what was typed
+// (DailyScorecardModel.appCountedLater in the app).
+const APP_ONLY_LATER_FROM = '2026-12-18';
+const APP_ONLY_LATER = new Set([
+  'instagram.campaign', 'whatsapp.stories', 'whatsapp.channels', 'whatsapp.campaign',
+  'mobileApp.campaign', 'mobileApp.notification', 'google.blog', 'google.campaign',
+  'otherSocial.snapchat', 'otherSocial.shorts', 'otherSocial.linkedin', 'otherSocial.xpost',
+]);
+
+// Blogs: 2 a week, 8 for the month (DailyScorecardModel.monthlyBlogTarget).
+const MONTHLY_BLOG_TARGET = 8;
 
 // From this day reels, stories, carousels and listings are the app's count
 // plus whatever was typed for work outside the app
@@ -187,7 +286,7 @@ function scoreKeysOf(w) {
         ...(w.brand === 'Vadivam' && platforms.includes('Website') ? ['listing.websiteVadivam'] : []),
       ];
     }
-    default: return [];
+    default: return CHANNEL_TODOS[w.templateKey] ? [CHANNEL_TODOS[w.templateKey]] : [];
   }
 }
 
@@ -238,6 +337,7 @@ function listingPlatforms(w) {
  * older one without numbers, and everything else, once when finished. */
 function scoreEntries(w) {
   if (!w || w.kind === 'order') return [];
+  if (w.kind === 'duty') return [{ key: w.key, n: 1, at: w.at }];
   const done = w.listingDone && typeof w.listingDone === 'object' ? w.listingDone : null;
   if (w.templateKey === 'website_listing' && done && Object.keys(done).length && w.listingAt) {
     const platforms = listingPlatforms(w);
@@ -277,6 +377,15 @@ const ITEM_FIELDS = {
   'google.blog': 'googleBlogs',
   'whatsapp.stories': 'waStories',
   'whatsapp.channels': 'waChannels',
+  'whatsapp.campaign': 'waCampaign',
+  'instagram.campaign': 'instaCampaign',
+  'mobileApp.campaign': 'appCampaign',
+  'mobileApp.notification': 'appNotification',
+  'google.campaign': 'googleCampaign',
+  'otherSocial.snapchat': 'osmSnapchat',
+  'otherSocial.shorts': 'osmShorts',
+  'otherSocial.linkedin': 'osmLinkedin',
+  'otherSocial.xpost': 'osmXPost',
 };
 
 /** The number typed on a stored daily scorecard for "channel.item" (Pinterest
@@ -310,7 +419,9 @@ function channelFields(workflows, days, stored, y, m) {
   }
   const dayCount = (d, item) => {
     const app = dayApp[d._key][item] || 0;
-    return APP_ONLY.has(item) && d._key >= APP_ONLY_FROM ? app + typed(d, item) : Math.max(typed(d, item), app);
+    const appOnly = (APP_ONLY.has(item) && d._key >= APP_ONLY_FROM) ||
+      (APP_ONLY_LATER.has(item) && d._key >= APP_ONLY_LATER_FROM);
+    return appOnly ? app + typed(d, item) : Math.max(typed(d, item), app);
   };
   const dailySum = (item) => published.reduce((s, d) => s + dayCount(d, item), 0);
   const out = {};
@@ -319,8 +430,10 @@ function channelFields(workflows, days, stored, y, m) {
     out[`${field}Actual`] = Math.max(base, app);
   };
   for (const [item, field] of Object.entries(ITEM_FIELDS)) put(field, dailySum(item), monthApp[item]);
-  put('webMnListing', dailySum('listing.website'), monthApp['listing.website'] - monthApp['listing.websiteVadivam']);
+  // Every website listing (both brands), as on the daily scorecard.
+  put('webMnListing', dailySum('listing.website'), monthApp['listing.website']);
   out.webVadivamListingActual = Math.max(num(stored.webVadivamListingActual), monthApp['listing.websiteVadivam']);
+  if (!(stored.targetOverrides || []).includes('googleBlogsTarget')) out.googleBlogsTarget = MONTHLY_BLOG_TARGET;
   return out;
 }
 
@@ -331,6 +444,7 @@ function touched(before, after, kind) {
     if (!r) continue;
     if (kind === 'sale') ats.push(r.billDate);
     else if (kind === 'scheme') ats.push(r.date);
+    else if (kind === 'duty') ats.push(r.at);
     else if (kind === 'workflow') {
       ats.push(workflowFinishedAt(r));
       if (r.listingAt) ats.push(String(r.listingAt));
@@ -350,15 +464,21 @@ function touched(before, after, kind) {
 
 async function recompute(db, months, days) {
   if (!months.length && !days.length) return;
-  const [sales, schemes, leads, users, konar, wfs] = await Promise.all([
+  const [sales, schemes, leads, users, konar, wfs, duties] = await Promise.all([
     db.collection('instant_sales').get(),
     db.collection('scheme_sales').get(),
     db.collection('leads').get(),
     db.collection('users').get(),
     db.collection('app_settings').doc('konar').get(),
     db.collection('workflows').get(),
+    // The OTM's scorecard duties' to-dos ("DUTY-konar-...").
+    db.collection('personal_todos')
+      .orderBy(FieldPath.documentId()).startAt('DUTY-konar-').endAt('DUTY-konar-\uf8ff').get(),
   ]);
-  const workflows = wfs.docs.map((d) => d.data());
+  const workflows = [
+    ...wfs.docs.map((d) => d.data()),
+    ...duties.docs.map((d) => dutyEntry(d.id, d.data())).filter(Boolean),
+  ];
   const recs = records(
     sales.docs.map((d) => d.data()),
     schemes.docs.map((d) => d.data()),
@@ -366,7 +486,7 @@ async function recompute(db, months, days) {
   );
   const slotOf = {};
   for (const u of users.docs) {
-    const code = String(u.get('roleCode') || '').toUpperCase();
+    const code = salesRoleOf({ ...u.data(), id: u.id });
     const empId = String(u.get('empId') || '');
     for (const [slot, role] of Object.entries(SLOTS)) if (code === role && empId && !slotOf[empId]) slotOf[empId] = slot;
   }
@@ -376,7 +496,9 @@ async function recompute(db, months, days) {
     if (!Object.keys(fields).length) continue;
     const ref = db.collection('monthly_scorecards').doc(`${y}_${m}`);
     const snap = await ref.get();
-    const keep = new Set((snap.exists && snap.get('targetOverrides')) || []);
+    const stored = snap.exists ? snap.data() : {};
+    const typed = addExtras(fields, stored, (snap.exists && snap.get('targetOverrides')) || []);
+    const keep = typed.keep;
     // Reels, stories, listings, blogs, WhatsApp sharing (app months only).
     if (isAppMonth(y, m)) {
       const days = await db.collection('daily_scorecards').where('year', '==', y).where('month', '==', m).get();
@@ -387,7 +509,16 @@ async function recompute(db, months, days) {
     if (!keep.has('salesOrdersTarget')) fields.salesOrdersTarget = num(targets.sales_orders ?? 100);
     // Numbers the team lead or the CEO typed for the month stay as typed.
     for (const k of keep) delete fields[k];
-    await ref.set({ month: m, year: y, ...fields, salesRecordedAt: new Date().toISOString() }, { merge: true });
+    await ref.set(
+      {
+        month: m, year: y, ...fields,
+        targetOverrides: [...keep].sort(),
+        salesRecordedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    );
+    // Replaced whole (not merged), so an extra taken off stays off.
+    await ref.update({ appExtras: typed.extras });
   }
   for (const key of days) {
     const [y, m, d] = key.split('-').map(Number);
@@ -427,6 +558,19 @@ exports.scorecardOnSale = trigger('instant_sales', 'sale');
 exports.scorecardOnScheme = trigger('scheme_sales', 'scheme');
 exports.scorecardOnLead = trigger('leads', 'lead');
 exports.scorecardOnWorkflow = trigger('workflows', 'workflow');
+// The OTM's push notification / LinkedIn / X duty to-dos, done or undone.
+exports.scorecardOnDuty = onDocumentWritten(
+  { document: 'personal_todos/{id}', region: 'asia-south1', maxInstances: 1 },
+  async (event) => {
+    const id = String(event.params.id || '');
+    if (!id.startsWith('DUTY-konar-')) return;
+    const before = event.data?.before?.exists ? dutyEntry(id, event.data.before.data()) : null;
+    const after = event.data?.after?.exists ? dutyEntry(id, event.data.after.data()) : null;
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    const { months, days } = touched(before, after, 'duty');
+    await recompute(getFirestore(), months, days);
+  },
+);
 // A day's scorecard saved by the team lead: the month adds its numbers up.
 exports.scorecardOnDay = onDocumentWritten(
   { document: 'daily_scorecards/{day}', region: 'asia-south1', maxInstances: 1 },
@@ -449,5 +593,5 @@ exports.recompute = recompute;
 exports._test = {
   records, monthFields, dayFields, touched, convertedAt, localParts, scoreKeysOf, workflowFinishedAt, workflowCounts,
   scoreEntries, channelFields,
-  channelFields, typed,
+  channelFields, typed, salesRoleOf, addExtras, APP_FIELDS, dutyEntry, CHANNEL_TODOS,
 };

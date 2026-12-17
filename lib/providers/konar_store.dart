@@ -72,6 +72,7 @@ class KonarStore extends ChangeNotifier {
     listen('recurring_duties', (rows) {
       _duties = [for (final r in rows) RecurringDuty.fromMap(r)]..sort((a, b) => a.name.compareTo(b.name));
       notifyListeners();
+      ensureScoreDuties();
       syncMyDutyTodos();
     });
     listen('design_requests', (rows) {
@@ -384,6 +385,13 @@ class KonarStore extends ChangeNotifier {
     if (name.trim().isEmpty) return 'Name the duty.';
     if (ownerIds.isEmpty) return 'Pick who does it.';
     if (times.isEmpty) return 'Add at least one time.';
+    if (id != null && isScoreDuty(id)) {
+      // A scorecard duty stays on: it can only be handed to someone on the
+      // online team (e.g. while the OTM is away).
+      if (!active) return 'This duty counts on the scorecards and stays on. Hand it to someone else instead.';
+      final outside = ownerIds.where((x) => !onlineTeamIds.contains(x));
+      if (outside.isNotEmpty) return 'Pick someone from the online team.';
+    }
     final existing = id == null ? null : _duties.where((d) => d.id == id).firstOrNull;
     final duty = existing?.copyWith(
           name: name.trim(),
@@ -395,7 +403,7 @@ class KonarStore extends ChangeNotifier {
           active: active,
         ) ??
         RecurringDuty(
-          id: _id('DUTY'),
+          id: id ?? _id('DUTY'),
           name: name.trim(),
           note: note.trim(),
           ownerIds: ownerIds,
@@ -413,11 +421,42 @@ class KonarStore extends ChangeNotifier {
   }
 
   void deleteDuty(String id) {
-    if (!canManage) return;
+    if (!canManage || isScoreDuty(id)) return;
     _duties.removeWhere((d) => d.id == id);
     notifyListeners();
     _svc.deleteDoc('recurring_duties', id, what: 'duty');
   }
+
+  /// Everyone on the online team (anyone with a Konar role: OTM, OSH, OS1,
+  /// OS2, ECE, VPE, Ass.VPE, AC, OSS, DVP, CC).
+  Set<String> get onlineTeamIds =>
+      eco.peopleWithRoles(['OTM', 'OSH', 'OS1', 'OS2', 'ECE', 'VPE', 'ASS.VPE', 'AC', 'OSS', 'DVP', 'CC']).toSet();
+
+  /// The OTM's daily scorecard duties (push notification, LinkedIn, X) are
+  /// always there: made by the OTM's or the CEO's phone the first time.
+  void ensureScoreDuties() {
+    if (!canManage) return;
+    final otm = eco.peopleWithRoles(['OTM']);
+    if (otm.isEmpty) return;
+    for (final e in scoreDuties.entries) {
+      if (_duties.any((d) => d.id == e.key) || !_scoreDutiesTried.add(e.key)) continue;
+      final duty = RecurringDuty(
+        id: e.key,
+        name: e.value.$1,
+        note: 'Every day. Counts on the daily and monthly scorecard.',
+        ownerIds: otm,
+        times: const ['11:00 AM'],
+        startDay: konarDayKey(DateTime.now()),
+      );
+      _duties = [..._duties, duty]..sort((a, b) => a.name.compareTo(b.name));
+      notifyListeners();
+      // Only if it is not on the server yet (never undoes a hand-over).
+      _svc.createDocIfMissing('recurring_duties', duty.id, duty.toMap(), what: 'duty');
+    }
+    syncMyDutyTodos();
+  }
+
+  final Set<String> _scoreDutiesTried = {};
 
   /// The duties from the Konar book (p22, p26, p33, p35), with owners by role.
   int addKonarDuties() {
@@ -456,6 +495,7 @@ class KonarStore extends ChangeNotifier {
           due: t,
           description: [if (d.note.isNotEmpty) d.note, if (d.needsProof) 'Photo needed as proof.'].join(' '),
           needsProof: d.needsProof,
+          locked: isScoreDuty(d.id),
         );
       }
     }
@@ -1086,6 +1126,30 @@ class KonarStore extends ChangeNotifier {
 
   /// Scheme joinings dated in [month].
   List<InstantScheme> schemesIn(DateTime month) => _schemes.where((s) => sameMonth(s.date, month)).toList();
+
+  /// Scheme conversions through the mobile app in [month]: scheme joinings
+  /// paid in the app (Instant Sale > Schemes) or finished "Mobile App
+  /// Scheme" workflows, whichever is more (one joining is often both).
+  int appSchemesIn(DateTime month) {
+    final joined = schemesIn(month).where((s) => s.payment == 'App').length;
+    final finished = _finished('app_scheme', month);
+    return joined > finished ? joined : finished;
+  }
+
+  /// Orders that came through the mobile app in [month]: leads from the app
+  /// converted that month and Instant Sale bills from the app (a bill made
+  /// for one of those leads counts once).
+  int appOrdersIn(DateTime month) {
+    final leads = {
+      for (final l in _leads)
+        if (l.source == 'Mobile App' && sameMonth(convertedAt(l), month)) l.id,
+    };
+    return {
+      for (final id in leads) 'lead|$id',
+      for (final s in salesIn(month))
+        if (s.platform == 'Mobile App' && !leads.contains(s.leadId)) s.billKey,
+    }.length;
+  }
   /// The first month the app records sales and schemes (Instant Sale). From
   /// then the app's numbers are the scorecard's, zeros included; earlier
   /// months keep what was typed from the sheet.
@@ -1186,6 +1250,44 @@ class KonarStore extends ChangeNotifier {
     }
     if (rest.isNotEmpty) parts.insert(0, rest);
     return '₹${parts.join(',')},$last3';
+  }
+
+  // ------------------------------------------------ scorecard breakdowns ---
+
+  /// Every order in [month]'s sales, newest first: each Instant Sale bill
+  /// (its products together) and each lead converted without one. Adds up
+  /// to exactly [salesValueIn] and [salesCountIn].
+  List<KonarSalesOrder> salesOrdersIn(DateTime month) {
+    final bills = <String, List<InstantSale>>{};
+    for (final s in salesIn(month)) {
+      bills.putIfAbsent(s.billKey, () => []).add(s);
+    }
+    final out = <KonarSalesOrder>[
+      for (final e in bills.entries) KonarSalesOrder.bill(e.key, e.value),
+      for (final l in _unbilledConversions(month)) KonarSalesOrder.lead(l, convertedAt(l) ?? l.updatedAt),
+    ];
+    out.sort((a, b) => b.date.compareTo(a.date));
+    return out;
+  }
+
+  /// What the app counted for scorecard item [key] ("channel.item") in
+  /// [month], one line per finished to-do, listing or duty, newest first.
+  /// Adds up to [monthCounts]' number for [key].
+  List<({String title, int count, DateTime at, String? workflowId})> itemEntriesIn(String key, DateTime month) {
+    final out = <({String title, int count, DateTime at, String? workflowId})>[];
+    for (final w in eco.workflows) {
+      for (final (k, n, at) in scoreEntriesOf(w)) {
+        if (k == key && n > 0 && sameMonth(at, month)) out.add((title: w.title, count: n, at: at, workflowId: w.id));
+      }
+    }
+    for (final t in eco.tasks) {
+      final day = DateTime.tryParse(t.forDate ?? '');
+      if (dutyScoreKeyOf(t.id) != key || day == null || !t.isCompleted) continue;
+      final at = DateTime(day.year, day.month, day.day, 12);
+      if (sameMonth(at, month)) out.add((title: t.title, count: 1, at: at, workflowId: null));
+    }
+    out.sort((a, b) => b.at.compareTo(a.at));
+    return out;
   }
 
   // --------------------------------------------------- one person's month ---
@@ -1321,8 +1423,13 @@ class KonarStore extends ChangeNotifier {
           area: 'Mobile app',
           label: 'App orders',
           target: t('app_orders'),
-          actual: convertedLeads.where((l) => l.source == 'Mobile App').length),
-      KonarMetric(key: 'schemes', area: 'Mobile app', label: 'Scheme conversions', target: t('schemes'), actual: _finished('app_scheme', month)),
+          actual: appOrdersIn(month)),
+      KonarMetric(
+          key: 'schemes',
+          area: 'Mobile app',
+          label: 'Scheme conversions',
+          target: t('schemes'),
+          actual: appSchemesIn(month)),
       KonarMetric(
           key: 'google_leads',
           area: 'Google',
@@ -1366,8 +1473,43 @@ class KonarStore extends ChangeNotifier {
           if (w.brand == 'Vadivam' && platforms.contains('Website')) 'listing.websiteVadivam',
         ];
     }
-    return const [];
+    final k = channelTodoKeys[w.templateKey];
+    return k == null ? const [] : [k];
   }
+
+  /// Connected to-do type -> the scorecard item one finished adds to (the
+  /// server's functions/scorecard_sales.js has the same list).
+  static const channelTodoKeys = {
+    'blog': 'google.blog',
+    'insta_campaign': 'instagram.campaign',
+    'wa_stories': 'whatsapp.stories',
+    'wa_channels': 'whatsapp.channels',
+    'wa_campaign': 'whatsapp.campaign',
+    'app_campaign': 'mobileApp.campaign',
+    'google_campaign': 'google.campaign',
+    'snapchat': 'otherSocial.snapchat',
+    'shorts': 'otherSocial.shorts',
+  };
+
+  /// The OTM's daily duties that count on the scorecards: duty id ->
+  /// (name, scorecard item). Each one's to-do finished adds 1 that day.
+  static const scoreDuties = {
+    'konar-push': ('Push Notification', 'mobileApp.notification'),
+    'konar-linkedin': ('LinkedIn Post', 'otherSocial.linkedin'),
+    'konar-x': ('X Post', 'otherSocial.xpost'),
+  };
+
+  /// The scorecard item a duty to-do counts for (by its id), if any.
+  static String? dutyScoreKeyOf(String todoId) {
+    for (final e in scoreDuties.entries) {
+      if (todoId.startsWith('DUTY-${e.key}-')) return e.value.$2;
+    }
+    return null;
+  }
+
+  /// A duty that counts on the scorecards (never deleted; the OTM or CEO
+  /// can hand it to someone else on the team).
+  static bool isScoreDuty(String dutyId) => scoreDuties.containsKey(dutyId);
 
   /// What [w] adds to the scorecards: (item, how many, on which day).
   static List<(String, int, DateTime)> scoreEntriesOf(Workflow w) {
@@ -1392,6 +1534,13 @@ class KonarStore extends ChangeNotifier {
         if (n <= 0 || !when(at)) continue;
         out[k] = (out[k] ?? 0) + n;
       }
+    }
+    // The OTM's daily duties (push notification, LinkedIn, X), finished.
+    for (final t in eco.tasks) {
+      final k = dutyScoreKeyOf(t.id);
+      final day = DateTime.tryParse(t.forDate ?? '');
+      if (k == null || day == null || !t.isCompleted || !when(DateTime(day.year, day.month, day.day, 12))) continue;
+      out[k] = (out[k] ?? 0) + 1;
     }
     return out;
   }
@@ -1443,6 +1592,7 @@ class KonarStore extends ChangeNotifier {
         sales: billsOf(sold),
         salesValue: sold.fold<num>(0, (s, x) => s + x.saleValue),
         earn: sold.fold<int>(0, (s, x) => s + x.earn),
+        schemes: schemesIn(month).where((s) => s.handledById == e.id).length,
       );
       if (c.total > 0) out.add(c);
     }
@@ -1467,4 +1617,46 @@ class KonarStore extends ChangeNotifier {
   /// For tests: today's to-dos made from duties for [empId].
   @visibleForTesting
   List<TaskItem> dutyTodosOf(String empId) => eco.tasks.where((t) => t.empId == empId && t.id.startsWith('DUTY-')).toList();
+}
+
+/// One order in a month's sales: an Instant Sale bill (all its products) or
+/// a lead converted without a bill.
+class KonarSalesOrder {
+  final String key;
+  final DateTime date;
+  final num value;
+
+  /// The bill's products (empty for a lead).
+  final List<InstantSale> products;
+  final KonarLead? lead;
+
+  /// Who sold it (names joined when a bill's products were sold by more
+  /// than one person).
+  final List<String> people;
+  final String platform;
+
+  const KonarSalesOrder._(this.key, this.date, this.value, this.products, this.lead, this.people, this.platform);
+
+  factory KonarSalesOrder.bill(String key, List<InstantSale> products) {
+    final ps = [...products]..sort((a, b) => a.lineNo.compareTo(b.lineNo));
+    return KonarSalesOrder._(
+      key,
+      ps.map((p) => p.billDate).reduce((a, b) => a.isBefore(b) ? a : b),
+      ps.fold<num>(0, (s, p) => s + p.saleValue),
+      ps,
+      null,
+      [for (final n in {for (final p in ps) p.handledByName}) n],
+      ps.first.platform,
+    );
+  }
+
+  factory KonarSalesOrder.lead(KonarLead l, DateTime at) =>
+      KonarSalesOrder._('lead|${l.id}', at, l.value, const [], l, [l.ownerName], l.source);
+
+  bool get isLead => lead != null;
+
+  /// "Bill 123 · MN Jewel Park", or the lead's customer.
+  String get title => isLead
+      ? lead!.customerName
+      : 'Bill ${products.first.billNo}${products.first.brand.isEmpty ? '' : ' · ${products.first.brand}'}';
 }

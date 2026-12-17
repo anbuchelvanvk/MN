@@ -198,19 +198,19 @@ class WorkflowTemplate {
             ['OTM', 'AC', 'OSS', 'OSH', 'OS1', 'OS2']),
       ],
     ),
-    // Blogs (Google structure in the Konar book).
+    // Blogs (Google, 2 a week): the OTM gives the topic and assets, the AC
+    // writes and publishes.
     WorkflowTemplate(
       key: 'blog',
-      name: 'Blog',
+      name: 'Google Blog',
       emoji: '✍️',
-      description: 'Write, finalise and publish a blog',
+      description: 'OTM gives the topic and assets; AC writes and publishes the blog (2 a week)',
       steps: [
-        WorkflowStepTemplate('Content Creation', ['Topic from occasion or festival', 'Blog written'], ['OTM', 'AC'],
-            needsPhoto: false),
-        WorkflowStepTemplate('Asset Master', ['Images and final copy ready'], ['OTM', 'AC', 'CC']),
-        WorkflowStepTemplate('Platforms Listing', ['Website, Quora, Reddit, Medium'], ['OTM', 'AC']),
+        WorkflowStepTemplate('Assets Ready', ['Topic from occasion or festival', 'Images and notes shared'], ['OTM']),
+        WorkflowStepTemplate('Blog Published', ['Blog written', 'Published: Website, Quora, Reddit, Medium'], ['AC']),
       ],
     ),
+    ...channelTodos,
     // Mobile app scheme (Konar p38-39): 8 steps, screenshot mandatory.
     WorkflowTemplate(
       key: 'app_scheme',
@@ -262,6 +262,93 @@ class WorkflowTemplate {
         WorkflowStepTemplate('Reviews', ['Review QR or link shared with happy customers'], ['OS1', 'OS2', 'OSH'],
             needsPhoto: false),
         WorkflowStepTemplate('AC Report', ['Traffic and leads noted on the AC scorecard'], ['AC'], needsPhoto: false),
+      ],
+    ),
+  ];
+
+  /// The scorecard's channel items as connected to-dos: the OTM gets the
+  /// assets ready, then the person who runs it does it (a screenshot as
+  /// proof). Each one finished adds 1 to its item on the daily and monthly
+  /// scorecards (KonarStore.channelTodoKeys).
+  static const List<WorkflowTemplate> channelTodos = [
+    WorkflowTemplate(
+      key: 'insta_campaign',
+      name: 'Instagram Active Campaign',
+      emoji: '📣',
+      description: 'OTM gives the assets; AC runs the Instagram campaign',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Creatives and copy shared', 'Budget and audience noted'], ['OTM']),
+        WorkflowStepTemplate('Campaign Live', ['Campaign set up and running'], ['AC']),
+      ],
+    ),
+    WorkflowTemplate(
+      key: 'wa_stories',
+      name: 'WhatsApp Stories',
+      emoji: '🟢',
+      description: 'OTM gives the assets; OSH posts the WhatsApp stories',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Story assets shared'], ['OTM']),
+        WorkflowStepTemplate('Stories Posted', ['Posted on WhatsApp status'], ['OSH']),
+      ],
+    ),
+    WorkflowTemplate(
+      key: 'wa_channels',
+      name: 'WhatsApp Channels',
+      emoji: '📢',
+      description: 'OTM gives the assets; OS1 posts on the WhatsApp channels',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Channel post assets shared'], ['OTM']),
+        WorkflowStepTemplate('Channel Post', ['Posted on the WhatsApp channels'], ['OS1']),
+      ],
+    ),
+    WorkflowTemplate(
+      key: 'wa_campaign',
+      name: 'WhatsApp Campaign',
+      emoji: '💬',
+      description: 'OTM gives the assets; AC runs the WhatsApp campaign',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Creatives and message shared'], ['OTM']),
+        WorkflowStepTemplate('Campaign Sent', ['Campaign set up and sent'], ['AC']),
+      ],
+    ),
+    WorkflowTemplate(
+      key: 'app_campaign',
+      name: 'Mobile App Campaign',
+      emoji: '📱',
+      description: 'OTM gives the assets; AC runs the mobile app campaign',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Banners and copy shared'], ['OTM']),
+        WorkflowStepTemplate('Campaign Live', ['Campaign live in the app'], ['AC']),
+      ],
+    ),
+    WorkflowTemplate(
+      key: 'google_campaign',
+      name: 'Google Campaign',
+      emoji: '🔎',
+      description: 'OTM gives the assets; AC runs the Google campaign',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Creatives, keywords and budget shared'], ['OTM']),
+        WorkflowStepTemplate('Campaign Live', ['Campaign set up and running'], ['AC']),
+      ],
+    ),
+    WorkflowTemplate(
+      key: 'snapchat',
+      name: 'Snapchat',
+      emoji: '👻',
+      description: 'OTM gives the assets; OSH posts on Snapchat',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Snap assets shared'], ['OTM']),
+        WorkflowStepTemplate('Posted', ['Posted on Snapchat'], ['OSH']),
+      ],
+    ),
+    WorkflowTemplate(
+      key: 'shorts',
+      name: 'YouTube Shorts',
+      emoji: '▶️',
+      description: 'OTM gives the assets; VPE makes and posts the Shorts',
+      steps: [
+        WorkflowStepTemplate('Assets Ready', ['Idea and assets shared'], ['OTM']),
+        WorkflowStepTemplate('Short Posted', ['Short edited and posted'], ['VPE']),
       ],
     ),
   ];
@@ -340,6 +427,14 @@ class WorkflowStep {
   /// empId -> the target date that person set for their part (yyyy-mm-dd).
   final Map<String, String> targets;
 
+  /// empId -> why that person asked the OTM to give their part to someone
+  /// else (waiting for the OTM's answer).
+  final Map<String, String> changeRequests;
+
+  /// empId -> why that person's part went past their target (seen by the
+  /// OTM and the CEO).
+  final Map<String, String> delayReasons;
+
   const WorkflowStep({
     required this.title,
     required this.items,
@@ -354,7 +449,13 @@ class WorkflowStep {
     this.dueAt,
     this.returnNote = '',
     this.targets = const {},
+    this.changeRequests = const {},
+    this.delayReasons = const {},
   }) : needsPhoto = needsPhoto ?? type == WorkflowStepType.work;
+
+  /// [empId] is late and has not said why yet.
+  bool needsDelayReason(String empId, [DateTime? now]) =>
+      isPersonLate(empId, now) && (delayReasons[empId] ?? '').trim().isEmpty;
 
   /// The target [empId] set for their part, if any (as stored).
   DateTime? targetOf(String empId) => DateTime.tryParse(targets[empId] ?? '');
@@ -417,6 +518,8 @@ class WorkflowStep {
     bool clearDue = false,
     String? returnNote,
     Map<String, String>? targets,
+    Map<String, String>? changeRequests,
+    Map<String, String>? delayReasons,
   }) =>
       WorkflowStep(
         title: title ?? this.title,
@@ -432,6 +535,8 @@ class WorkflowStep {
         dueAt: clearDue ? null : (dueAt ?? this.dueAt),
         returnNote: returnNote ?? this.returnNote,
         targets: targets ?? this.targets,
+        changeRequests: changeRequests ?? this.changeRequests,
+        delayReasons: delayReasons ?? this.delayReasons,
       );
 
   /// The step cleared of every tick (sent back to be done again).
@@ -445,6 +550,8 @@ class WorkflowStep {
         dueAt: dueAt,
         returnNote: note,
         targets: targets,
+        changeRequests: changeRequests,
+        delayReasons: delayReasons,
       );
 
   Map<String, dynamic> toMap() => {
@@ -461,6 +568,8 @@ class WorkflowStep {
         if (dueAt != null) 'dueAt': dueAt!.toIso8601String(),
         if (returnNote.isNotEmpty) 'returnNote': returnNote,
         if (targets.isNotEmpty) 'targets': targets,
+        if (changeRequests.isNotEmpty) 'changeRequests': changeRequests,
+        if (delayReasons.isNotEmpty) 'delayReasons': delayReasons,
       };
 
   static Map<String, String> _strMap(Object? v) =>
@@ -482,6 +591,8 @@ class WorkflowStep {
         dueAt: DateTime.tryParse('${m['dueAt'] ?? ''}'),
         returnNote: '${m['returnNote'] ?? ''}',
         targets: _strMap(m['targets']),
+        changeRequests: _strMap(m['changeRequests']),
+        delayReasons: _strMap(m['delayReasons']),
       );
 }
 
