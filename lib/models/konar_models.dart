@@ -561,6 +561,9 @@ class KonarContribution {
 
   /// Incentive earned on those sales (₹).
   final int earn;
+
+  /// Scheme joinings they handled this month (Instant Sale > Schemes).
+  final int schemes;
   const KonarContribution({
     required this.empId,
     required this.name,
@@ -573,15 +576,17 @@ class KonarContribution {
     this.sales = 0,
     this.salesValue = 0,
     this.earn = 0,
+    this.schemes = 0,
   });
 
-  int get total => stepsDone + leadsAdded + ordersDone + designsDelivered + dutiesDone + conversions + sales;
+  int get total =>
+      stepsDone + leadsAdded + ordersDone + designsDelivered + dutiesDone + conversions + sales + schemes;
 
   /// Ranks people by what they sold: conversions (with sales), then leads,
   /// then everything else.
   static int byResults(KonarContribution a, KonarContribution b) {
     int c(int x, int y) => y.compareTo(x);
-    final r = c(a.conversions + a.sales, b.conversions + b.sales);
+    final r = c(a.conversions + a.sales + a.schemes, b.conversions + b.sales + b.schemes);
     if (r != 0) return r;
     final v = b.salesValue.compareTo(a.salesValue);
     if (v != 0) return v;

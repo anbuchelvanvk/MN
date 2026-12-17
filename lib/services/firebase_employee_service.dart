@@ -36,6 +36,23 @@ class FirebaseEmployeeService {
   }
 
   // ---- Generic documents (media review, blockers, handovers, readiness, attendance overrides) ----
+  /// Writes [data] only if the document is not there yet (on the server), so
+  /// a phone with an old copy never overwrites it. True when written.
+  Future<bool> createDocIfMissing(String col, String id, Map<String, dynamic> data, {String? what}) async {
+    if (!isFirebaseAvailable) return false;
+    try {
+      final ref = _firestore.collection(col).doc(id);
+      return await _firestore.runTransaction((tx) async {
+        if ((await tx.get(ref)).exists) return false;
+        tx.set(ref, data);
+        return true;
+      });
+    } catch (e) {
+      reportWriteError(what ?? col, e);
+      return false;
+    }
+  }
+
   Future<void> saveDoc(String col, String id, Map<String, dynamic> data, {bool merge = false, String? what}) async {
     if (!isFirebaseAvailable) return;
     try {

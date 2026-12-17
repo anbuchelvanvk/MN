@@ -351,6 +351,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
                             [
                               if (p.sales > 0) '${p.sales} sale${p.sales == 1 ? '' : 's'} ${konarNumber(p.salesValue, unit: '₹')}',
                               if (p.conversions > 0) '${p.conversions} converted',
+                              if (p.schemes > 0) '${p.schemes} scheme${p.schemes == 1 ? '' : 's'}',
                               if (p.stepsDone > 0) '${p.stepsDone} steps',
                               if (p.leadsAdded > 0) '${p.leadsAdded} leads',
                               if (p.ordersDone > 0) '${p.ordersDone} orders',

@@ -1314,6 +1314,8 @@ class _RoadmapStep extends StatelessWidget {
                           ),
                         ),
                       ],
+                      // Late parts (the reason), and requests to change the person.
+                      if (!w.isOrder && !locked) _StepFollowUps(workflow: w, index: index, me: me),
                       // What each person wrote, with their photo.
                       for (final id in step.assignees)
                         if ((step.notes[id] ?? '').isNotEmpty || step.photoBy.contains(id))
@@ -1396,10 +1398,12 @@ class _RoadmapStep extends StatelessWidget {
                         else if (!iDid)
                           FilledButton.icon(
                             key: Key('wf_done_$index'),
-                            // Your target date comes first.
+                            // Your target date comes first; when late, the reason.
                             onPressed: askTarget && myTarget == null
                                 ? () => pickWorkflowTarget(context, w, index)
-                                : () => showMarkStepSheet(context, w, index),
+                                : (step.needsDelayReason(me)
+                                    ? () => askDelayReason(context, w, index)
+                                    : () => showMarkStepSheet(context, w, index)),
                             icon: Icon(askTarget && myTarget == null ? Icons.flag_rounded : Icons.check_rounded),
                             label: Text(askTarget && myTarget == null ? 'Set your target date first' : 'Mark my part done'),
                           )
@@ -2052,6 +2056,203 @@ Future<void> pickWorkflowTarget(BuildContext context, Workflow w, int index) asy
     SnackBar(
       content: Text(err ??
           'Target set: ${EcosystemProvider.workflowWhen(at)}. You will get an alarm 5 minutes before if it is not done.'),
+    ),
+  );
+}
+
+
+/// Under a step: the reason a late person gives (they are asked for it; the
+/// OTM and the CEO see it), and asking the OTM to give a part to someone
+/// else (the OTM accepts and picks who, or keeps the person on).
+class _StepFollowUps extends StatelessWidget {
+  final Workflow workflow;
+  final int index;
+  final String me;
+  const _StepFollowUps({required this.workflow, required this.index, required this.me});
+
+  static const _red = Color(0xFFB91C1C);
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.watch<EcosystemProvider>();
+    final w = workflow;
+    final step = w.steps[index];
+    final lead = eco.canStartWorkflows;
+    final mine = step.assignees.contains(me);
+    final open = mine && !step.isComplete && !step.isDoneBy(me);
+    String name(String id) => eco.allEmployees.where((e) => e.id == id).firstOrNull?.name.split(' ').first ?? id;
+    final reasons = [
+      for (final id in step.assignees)
+        if ((step.delayReasons[id] ?? '').isNotEmpty && (lead || id == me)) id,
+    ];
+    final requests = [
+      for (final e in step.changeRequests.entries)
+        if (step.assignees.contains(e.key) && (lead || e.key == me)) e,
+    ];
+    final children = <Widget>[
+      if (mine && step.needsDelayReason(me))
+        _box(
+          key: Key('wf_late_$index'),
+          color: const Color(0xFFFEF2F2),
+          border: const Color(0xFFFCA5A5),
+          child: Row(children: [
+            const Icon(Icons.timer_off_rounded, size: 16, color: _red),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('You are past your target. Write the actual reason for the delay.',
+                  style: kitBody(12).copyWith(color: _red, fontWeight: FontWeight.w700)),
+            ),
+            TextButton(
+              key: Key('wf_delay_reason_$index'),
+              onPressed: () => askDelayReason(context, w, index),
+              child: const Text('Give reason'),
+            ),
+          ]),
+        ),
+      for (final id in reasons)
+        _box(
+          key: Key('wf_delay_${index}_$id'),
+          color: const Color(0xFFFFF7ED),
+          border: const Color(0xFFFDBA74),
+          child: Text('⏰ ${id == me ? 'Your' : '${name(id)}\'s'} delay reason: ${step.delayReasons[id]}',
+              style: kitBody(12).copyWith(color: const Color(0xFF9A3412), fontWeight: FontWeight.w600)),
+        ),
+      for (final e in requests)
+        _box(
+          key: Key('wf_change_${index}_${e.key}'),
+          color: const Color(0xFFF5F3FF),
+          border: const Color(0xFFC4B5FD),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              e.key == me
+                  ? '🔁 You asked the OTM to give your part to someone else: ${e.value} · Waiting for the answer.'
+                  : '🔁 ${name(e.key)} asks to give their part to someone else: ${e.value}',
+              style: kitBody(12).copyWith(color: const Color(0xFF5B21B6), fontWeight: FontWeight.w600),
+            ),
+            if (lead)
+              Wrap(spacing: 8, children: [
+                TextButton(
+                  key: Key('wf_change_accept_${index}_${e.key}'),
+                  onPressed: () => _accept(context, eco, e.key),
+                  child: const Text('Accept and pick who'),
+                ),
+                TextButton(
+                  key: Key('wf_change_keep_${index}_${e.key}'),
+                  onPressed: () => _show(context, eco.answerWorkflowChange(w.id, index, e.key), 'Kept on the step.'),
+                  child: const Text('Keep them on'),
+                ),
+              ]),
+          ]),
+        ),
+      if (open && !step.changeRequests.containsKey(me))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: Key('wf_change_ask_$index'),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+            onPressed: () => _ask(context, eco),
+            icon: const Icon(Icons.swap_horiz_rounded, size: 16),
+            label: const Text('Ask the OTM to give this to someone else'),
+          ),
+        ),
+    ];
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+
+  Widget _box({required Key key, required Color color, required Color border, required Widget child}) => Container(
+        key: key,
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+        decoration: BoxDecoration(
+            color: color, borderRadius: BorderRadius.circular(10), border: Border.all(color: border)),
+        child: child,
+      );
+
+  static void _show(BuildContext context, String? err, String ok) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? ok)));
+  }
+
+  Future<void> _ask(BuildContext context, EcosystemProvider eco) async {
+    final why = await _reasonDialog(context,
+        title: 'Give this to someone else?',
+        hint: 'Why you cannot do it (the OTM reads this)',
+        action: 'Send request',
+        fieldKey: const Key('wf_change_reason'));
+    if (why == null || !context.mounted) return;
+    _show(context, eco.requestWorkflowChange(workflow.id, index, why), 'Request sent to the OTM.');
+  }
+
+  Future<void> _accept(BuildContext context, EcosystemProvider eco, String empId) async {
+    final step = workflow.steps[index];
+    final team = eco.konar.onlineTeamIds;
+    final people = eco.allEmployees
+        .where((e) => team.contains(e.id) && e.id != empId && !step.assignees.contains(e.id))
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    final pick = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Who does it instead?'),
+        children: [
+          if (people.isEmpty)
+            const Padding(padding: EdgeInsets.all(16), child: Text('No one else on the online team.')),
+          for (final e in people)
+            SimpleDialogOption(
+              key: Key('wf_change_pick_${e.id}'),
+              onPressed: () => Navigator.pop(ctx, e.id),
+              child: Text('${e.name} · ${e.role}'),
+            ),
+        ],
+      ),
+    );
+    if (pick == null || !context.mounted) return;
+    _show(context, eco.answerWorkflowChange(workflow.id, index, empId, replacementId: pick),
+        'Changed. Both of them have been told.');
+  }
+}
+
+/// Asks the signed-in person why their part is late, and saves it (the OTM
+/// is told).
+Future<void> askDelayReason(BuildContext context, Workflow w, int index) async {
+  final eco = context.read<EcosystemProvider>();
+  final why = await _reasonDialog(context,
+      title: 'Why is it late?',
+      hint: 'The actual reason for the delay (the OTM and the CEO see this)',
+      action: 'Save reason',
+      fieldKey: const Key('wf_delay_text'));
+  if (why == null || !context.mounted) return;
+  final err = eco.setWorkflowDelayReason(w.id, index, why);
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'Reason saved. The OTM has been told.')));
+}
+
+Future<String?> _reasonDialog(BuildContext context,
+    {required String title, required String hint, required String action, required Key fieldKey}) {
+  final ctrl = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        key: fieldKey,
+        controller: ctrl,
+        autofocus: true,
+        minLines: 2,
+        maxLines: 4,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(hintText: hint),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(
+          key: const Key('wf_reason_save'),
+          onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+          child: Text(action),
+        ),
+      ],
     ),
   );
 }

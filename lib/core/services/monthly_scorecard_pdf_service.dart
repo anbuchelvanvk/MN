@@ -105,6 +105,26 @@ class MonthlyScorecardPdfService {
       );
     }
 
+    // Hides a part of the template that is no longer on the scorecard.
+    pw.Widget cover(double left, double top, double width, double height) => pw.Positioned(
+          left: left,
+          top: top,
+          child: pw.Container(width: width, height: height, color: const PdfColor.fromInt(0xFFF9FAFA)),
+        );
+
+    // Writes a new name over the one printed inside a circle.
+    pw.Widget relabel(double cx, double top, String text) => pw.Positioned(
+          left: cx - 24,
+          top: top,
+          child: pw.Container(
+            width: 48,
+            height: 7,
+            color: PdfColors.white,
+            alignment: pw.Alignment.center,
+            child: pw.Text(text, style: const pw.TextStyle(fontSize: 5, color: PdfColors.grey700)),
+          ),
+        );
+
     pw.Widget buildPill(double left, double top, int percentage) {
       // Sector percentage colors:
       // >= 95% is Green, 50% to < 95% is Orange, < 50% is Red
@@ -221,7 +241,9 @@ class MonthlyScorecardPdfService {
               buildCircleActual(512, 498, model.instaInfluencerActual, model.instaInfluencerTarget),
 
               // 6. Website Metrics
-              buildCircleActual(195, 730, model.webMnListingActual, model.webMnListingTarget),
+              // (Every website listing, both brands, in the first circle.)
+              relabel(195.5, 769.5, 'Website Listing'),
+              buildCircleActual(195, 730, model.websiteListingActual, model.websiteListingTarget),
               buildCircleActual(304, 730, model.webVadivamListingActual, model.webVadivamListingTarget),
               buildCircleActual(412, 730, model.webCampaignActual, model.webCampaignTarget),
 
@@ -232,14 +254,17 @@ class MonthlyScorecardPdfService {
               buildCircleActual(463, 938, model.waBroadcastActual, model.waBroadcastTarget),
 
               // 8. Mobile App Metrics
-              buildCircleActual(147, 1142, model.appMnListingActual, model.appMnListingTarget),
-              buildCircleActual(256, 1142, model.appVadivamListingActual, model.appVadivamListingTarget),
+              // Mobile App: only Campaign and Notification now (App listings
+              // are under Listing).
+              cover(95, 1116, 217, 112),
               buildCircleActual(370, 1142, model.appCampaignActual, model.appCampaignTarget),
               buildCircleActual(484, 1142, model.appNotificationActual, model.appNotificationTarget),
 
               // 9. Google Metrics
               buildCircleActual(191, 1354, model.googleBlogsActual, model.googleBlogsTarget, isSpecialAmber: true),
-              buildCircleActual(319, 1354, model.googleListingActual, model.googleListingTarget),
+              // Google: Blogs (2 a week, 8 a month) and Campaign; Google
+              // listings are under Listing.
+              cover(252, 1328, 138, 114),
               buildCircleActual(442, 1354, model.googleCampaignActual, model.googleCampaignTarget),
 
               // 10. Other Social Media Metrics

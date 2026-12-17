@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../providers/konar_store.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/pillar_kit.dart';
@@ -294,7 +295,7 @@ Future<void> showDutyEditor(BuildContext context, {RecurringDuty? duty}) {
                 onChanged: (v) => set(() => proof = v),
                 title: const Text('Photo needed as proof'),
               ),
-              if (duty != null)
+              if (duty != null && !KonarStore.isScoreDuty(duty.id))
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: active,
@@ -304,7 +305,7 @@ Future<void> showDutyEditor(BuildContext context, {RecurringDuty? duty}) {
               if (error != null) Text(error!, style: const TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
               const SizedBox(height: 10),
               Row(children: [
-                if (duty != null)
+                if (duty != null && !KonarStore.isScoreDuty(duty.id))
                   TextButton(
                     onPressed: () {
                       eco.konar.deleteDuty(duty.id);

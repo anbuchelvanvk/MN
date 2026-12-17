@@ -91,7 +91,8 @@ void main() {
   group('Finished connected to-dos fill the scorecards by themselves', () {
     test('each kind counts on its item, only once finished', () async {
       final eco = await as(otm);
-      // WhatsApp, blogs and Google are typed on the daily scorecard now.
+      // WhatsApp assets and Google listings are typed on the daily scorecard;
+      // a finished Google Blog to-do counts again (v1.5.46).
       for (final k in ['content_reel', 'product_reel', 'product_reel', 'stories', 'carousel', 'blog', 'whatsapp_assets',
         'google_listing']) {
         finish(eco, k);
@@ -103,7 +104,7 @@ void main() {
       expect(c['instagram.productReel'], 2);
       expect(c['instagram.stories'], 1);
       expect(c['instagram.carousel'], 1);
-      expect(c['google.blog'], isNull);
+      expect(c['google.blog'], 1);
       expect(c['whatsapp.stories'], isNull);
       expect(c['whatsapp.channels'], isNull);
       expect(c['listing.google'], isNull);
@@ -112,7 +113,7 @@ void main() {
       // The monthly scorecard: never less than the app counted.
       final mo = ScorecardSync.applyApp(MonthlyScorecardModel(month: today.month, year: today.year), eco.konar);
       expect(mo.instaProductReelActual, 2);
-      expect(mo.googleBlogsActual, 0);
+      expect(mo.googleBlogsActual, 1, reason: 'a finished blog to-do counts (v1.5.46)');
       expect(mo.waStoriesActual, 0);
       expect(mo.googleListingActual, 0);
     });

@@ -195,7 +195,9 @@ void main() {
           comment: 'Listed', listingCounts: {'Website': 17, 'App': 17, 'Meta': 17, 'Google': 17});
       final mo = ScorecardSync.applyApp(MonthlyScorecardModel(month: today.month, year: today.year), eco.konar);
       expect(mo.webVadivamListingActual, 17);
-      expect(mo.webMnListingActual, 0);
+      // v1.5.46: the Website circle counts every website listing, both brands.
+      expect(mo.webMnListingActual, 17);
+      expect(mo.websiteListingActual, 17);
       expect(mo.metaListingActual, 17);
     });
 
@@ -332,7 +334,12 @@ void main() {
       expect(out.waStoriesActual, 40);
       expect(out.totalSalesActual, 900000);
       expect(out.instaCampaignActual, 2, reason: 'the rest still follows the days');
-      expect(MonthlyScorecardModel.fromJson(out.toJson()).targetOverrides, containsAll(['waStoriesActual', 'totalSalesActual']));
+      final back = MonthlyScorecardModel.fromJson(out.toJson());
+      expect(back.targetOverrides, contains('waStoriesActual'));
+      // Sales the app counts keep counting: what was typed is kept as the
+      // part beyond the app's count (v1.5.46).
+      expect(back.targetOverrides, isNot(contains('totalSalesActual')));
+      expect(back.appExtras['totalSalesActual'], 900000 - eco.konar.salesValueIn(DateTime(2026, 12)));
     });
   });
 

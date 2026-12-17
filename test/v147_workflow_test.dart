@@ -196,8 +196,9 @@ void main() {
     await tester.tap(find.byKey(const Key('wf_create')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('wf_error')), findsOneWidget, reason: 'people not picked yet');
-    for (var i = 0; i < 3; i++) {
-      final chip = find.byKey(Key('wf_pick_${i}_EXT-AC'));
+    // Google Blog: the OTM gives the assets, the AC writes and publishes.
+    for (final (i, who) in [(0, eco.currentEmployee.id), (1, 'EXT-AC')]) {
+      final chip = find.byKey(Key('wf_pick_${i}_$who'));
       await tester.ensureVisible(chip);
       await tester.tap(chip);
       await tester.pump();

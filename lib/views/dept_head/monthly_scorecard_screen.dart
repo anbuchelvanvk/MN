@@ -143,7 +143,9 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         await FirebaseFirestore.instance
             .collection('monthly_scorecards')
             .doc('${_selectedYear}_$_selectedMonth')
-            .set(_model.toJson(), SetOptions(merge: true));
+            // Each field replaced whole (an extra taken off stays off); the
+            // server's own fields (salesRecordedAt) are left as they are.
+            .set(_model.toJson(), SetOptions(mergeFields: _model.toJson().keys.toList()));
         saved = true;
       } catch (e) {
         // Shows the "Not saved" banner instead of failing quietly.
@@ -449,18 +451,18 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               title: 'Listing',
               percentage: '${_model.webPercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_website.png',
-              subtitle: 'Target/day: Website, Meta, Pinterest, Campaign',
+              subtitle: 'Target/day: Website, App, Meta, Pinterest, Google',
               metrics: [
                 _buildCircularMetric(
-                  label: 'MN Listing',
-                  actual: _model.webMnListingActual,
-                  target: _model.webMnListingTarget,
+                  label: 'Website Listing',
+                  actual: _model.websiteListingActual,
+                  target: _model.websiteListingTarget,
                   roleTag: 'OTM / ECE',
                 ),
                 _buildCircularMetric(
-                  label: 'Vadivam Listing',
-                  actual: _model.webVadivamListingActual,
-                  target: _model.webVadivamListingTarget,
+                  label: 'App Listing',
+                  actual: _model.appMnListingActual,
+                  target: _model.appMnListingTarget,
                   roleTag: 'OTM / ECE',
                 ),
                 _buildCircularMetric(
@@ -475,6 +477,22 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   target: _model.osmPinterestTarget,
                   roleTag: 'OTM',
                 ),
+                _buildCircularMetric(
+                  label: 'Google Listing',
+                  actual: _model.googleListingActual,
+                  target: _model.googleListingTarget,
+                  roleTag: 'Ass.VPE / OTM / AC',
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            _buildCategorySection(
+              title: 'Website Campaign',
+              percentage: '${_model.webCampaignPercentage}%',
+              iconAsset: 'assets/scorecard_icons/icon_website.png',
+              subtitle: 'Campaigns for the website',
+              metrics: [
                 _buildCircularMetric(
                   label: 'Campaign',
                   actual: _model.webCampaignActual,
@@ -523,20 +541,8 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               title: 'Mobile App',
               percentage: '${_model.appPercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_mobile_app.png',
-              subtitle: 'Target/day: Downloads, Listing, Notification, Review',
+              subtitle: 'Target/day: Campaign, Notification',
               metrics: [
-                _buildCircularMetric(
-                  label: 'MN Listing',
-                  actual: _model.appMnListingActual,
-                  target: _model.appMnListingTarget,
-                  roleTag: 'OTM / ECE',
-                ),
-                _buildCircularMetric(
-                  label: 'Vadivam Listing',
-                  actual: _model.appVadivamListingActual,
-                  target: _model.appVadivamListingTarget,
-                  roleTag: 'OTM / ECE',
-                ),
                 _buildCircularMetric(
                   label: 'Campaign',
                   actual: _model.appCampaignActual,
@@ -547,7 +553,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   label: 'Notification',
                   actual: _model.appNotificationActual,
                   target: _model.appNotificationTarget,
-                  roleTag: 'OTM / ECE',
+                  roleTag: 'OTM',
                 ),
               ],
             ),
@@ -557,20 +563,14 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               title: 'Google',
               percentage: '${_model.googlePercentage}%',
               iconAsset: 'assets/scorecard_icons/icon_google.png',
-              subtitle: 'Target/day: Listing, Campaign',
+              subtitle: 'Blogs: 2 a week (8 a month) · Campaign',
               metrics: [
                 _buildCircularMetric(
                   label: 'Blogs',
                   actual: _model.googleBlogsActual,
                   target: _model.googleBlogsTarget,
-                  roleTag: 'OTM / OSH',
+                  roleTag: 'OTM / AC',
                   isSpecialAmber: true,
-                ),
-                _buildCircularMetric(
-                  label: 'Listing',
-                  actual: _model.googleListingActual,
-                  target: _model.googleListingTarget,
-                  roleTag: 'Ass.VPE / OTM / AC',
                 ),
                 _buildCircularMetric(
                   label: 'Campaign',
@@ -1425,6 +1425,13 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
   late TabController _tabController;
   late MonthlyScorecardModel _m;
   Set<String> _overrides = {};
+
+  /// Typed on top of the app's count (see MonthlyScorecardModel.appExtras).
+  Map<String, double> _extras = {};
+
+  bool _appFilled(String field) =>
+      (widget.salesFromApp && ScorecardSync.salesFields.contains(field)) ||
+      (widget.schemesFromApp && ScorecardSync.schemeFields.contains(field));
   Set<TextEditingController> _lockedActuals = {};
 
   // Controllers
@@ -1631,6 +1638,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     _ashaGold = TextEditingController(text: _m.ashaGold.toString());
     _topPerformer = _m.topPerformer;
     _overrides = {..._m.targetOverrides};
+    _extras = {..._m.appExtras};
     // Every number can be typed; what is changed here is kept for the
     // month (instead of the daily scorecards, Instant Sale and the app).
     _lockedActuals = {};
@@ -1816,6 +1824,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
       ashaGold: double.tryParse(_ashaGold.text) ?? _m.ashaGold,
       topPerformer: _topPerformer,
       targetOverrides: {..._overrides},
+      appExtras: {..._extras},
     );
 
     // A number changed here (actual or target) is kept for the month instead
@@ -1827,6 +1836,18 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
       if (e.value is! num) continue;
       final was = before[e.key];
       if (was is num && was.toDouble() == (e.value as num).toDouble()) continue;
+      // Sales and schemes the app counts: what was typed beyond the app's
+      // count is kept, so new sales and schemes still add to it.
+      if (_appFilled(e.key)) {
+        final appNow = (was is num ? was.toDouble() : 0) - (_extras[e.key] ?? 0);
+        final extra = (e.value as num).toDouble() - appNow;
+        if (extra.abs() > 1e-9) {
+          updated.appExtras[e.key] = extra;
+        } else {
+          updated.appExtras.remove(e.key);
+        }
+        continue;
+      }
       updated.targetOverrides.add(e.key);
     }
 
@@ -1866,7 +1887,11 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                     ),
                   ],
                 ),
-                if (widget.publishedDays > 0 || _overrides.isNotEmpty || widget.salesFromApp || widget.schemesFromApp)
+                if (widget.publishedDays > 0 ||
+                    _overrides.isNotEmpty ||
+                    _extras.isNotEmpty ||
+                    widget.salesFromApp ||
+                    widget.schemesFromApp)
                   Container(
                     width: double.infinity,
                     margin: const EdgeInsets.only(bottom: 6),
@@ -1877,17 +1902,22 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         Expanded(
                           child: Text(
                             'Numbers fill in by themselves (daily scorecards, Instant Sale, the app). Type any number to '
-                            'set it for the month; it stays as typed.'
-                            '${_overrides.isEmpty ? '' : ' ${_overrides.length} typed for this month.'}',
+                            'set it for the month; it stays as typed. Sales and schemes keep counting: what you type '
+                            'beyond the app\'s count (e.g. outside the app) is added to every new sale and scheme.'
+                            '${_overrides.isEmpty && _extras.isEmpty ? '' : ' ${_overrides.length + _extras.length} '
+                                'typed for this month.'}',
                             key: const Key('monthly_edit_note'),
                             style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF1E3A8A)),
                           ),
                         ),
-                        if (_overrides.isNotEmpty)
+                        if (_overrides.isNotEmpty || _extras.isNotEmpty)
                           TextButton(
                             key: const Key('monthly_use_daily_targets'),
                             onPressed: () {
-                              setState(() => _overrides.clear());
+                              setState(() {
+                                _overrides.clear();
+                                _extras.clear();
+                              });
                               // The automatic numbers are put back on save.
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
