@@ -2429,6 +2429,26 @@ class FirebaseEmployeeService {
     }
   }
 
+  /// Saves a new to-do only if the server has none with its id yet. Used
+  /// for to-dos every phone makes with the same id (today's Konar duties):
+  /// a plain save would write "pending" over one already marked done.
+  /// Returns false when one was there already (or the save failed).
+  Future<bool> createPersonalTodoIfAbsent(TaskItem task) async {
+    if (!isFirebaseAvailable) return false;
+    try {
+      final ref = _todosCollection.doc(task.id);
+      return await _firestore.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        if (snap.exists) return false;
+        tx.set(ref, task.toMap());
+        return true;
+      });
+    } catch (e) {
+      debugPrint('Firestore createPersonalTodoIfAbsent note: $e');
+      return false;
+    }
+  }
+
   /// Delete a personal To-Do from Cloud Firestore
   Future<void> deletePersonalTodo(String taskId) async {
     if (!isFirebaseAvailable) return;

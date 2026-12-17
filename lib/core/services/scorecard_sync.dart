@@ -8,6 +8,7 @@ import '../../models/konar_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../providers/konar_store.dart';
 import '../../services/firebase_employee_service.dart';
+import '../models/daily_scorecard_model.dart';
 import '../models/monthly_scorecard_model.dart';
 import 'daily_scorecard_service.dart';
 
@@ -229,10 +230,47 @@ class ScorecardSync {
 
   /// The month as the monthly scorecard shows it: stored numbers, the
   /// published daily scorecards and the app's counts.
-  static Future<MonthlyScorecardModel> load(int year, int month, KonarStore k) async {
+  static Future<MonthlyScorecardModel> load(int year, int month, KonarStore k) async =>
+      applyApp(await loadWithDays(year, month), k);
+
+  /// The stored month with the published daily scorecards applied, before
+  /// the app's counts: pass it to [applyApp] on every rebuild so the numbers
+  /// follow new sales and finished to-dos at once.
+  static Future<MonthlyScorecardModel> loadWithDays(int year, int month) async => (await loadMonth(year, month)).$1;
+
+  /// [loadWithDays] and the published daily scorecards it used.
+  static Future<(MonthlyScorecardModel, List<DailyScorecardModel>)> loadMonth(int year, int month) async {
     final mo = await loadStored(year, month);
     final days = await DailyScorecardService.publishedForMonth(year, month);
     DailyScorecardService.applyToMonthly(mo, days);
-    return applyApp(mo, k);
+    return (mo, days);
   }
+
+  /// The four sales numbers at the top of the monthly scorecard (field ->
+  /// title), each with its own breakdown page.
+  static const salesBreakdowns = {
+    'totalSales': 'Total Sales and Order',
+    'salesOrders': 'Sales Order',
+    'schemeConversions': 'Scheme Conversions',
+    'monthlyScheme': 'Monthly Scheme',
+  };
+
+  /// The daily scorecard item ("channel.item") a monthly field adds up, or
+  /// null when the month has no daily item for it.
+  static String? channelItemOf(String field) {
+    if (field == 'webMnListing') return 'listing.website';
+    for (final e in itemFields.entries) {
+      if (e.value == field) return e.key;
+    }
+    return null;
+  }
+
+  /// Whether a monthly scorecard number has a breakdown page.
+  static bool hasBreakdown(String field) => salesBreakdowns.containsKey(field) || channelItemOf(field) != null;
+
+  /// The Targets metrics for [month] exactly as the Targets page and the
+  /// monthly scorecard show them ([withDays] from [loadWithDays]; null while
+  /// it loads: the app's own counts).
+  static List<KonarMetric> metrics(KonarStore k, DateTime month, MonthlyScorecardModel? withDays) =>
+      overlay(k.metricsFor(month), withDays == null ? null : applyApp(withDays, k));
 }

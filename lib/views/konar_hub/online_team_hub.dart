@@ -10,6 +10,8 @@ import '../../core/widgets/pillar_kit.dart';
 import '../../models/konar_models.dart';
 import '../../models/workflow_model.dart';
 import '../../providers/ecosystem_provider.dart';
+import '../dept_head/monthly_scorecard_screen.dart';
+import '../dept_head/scorecard_breakdown_screen.dart';
 import '../shell/role_hub_widgets.dart';
 import '../workflows/workflow_screens.dart';
 import 'assets_duties.dart';
@@ -50,15 +52,45 @@ String konarWhen(DateTime d) {
 
 /// The online team's home for the Konar processes: what needs attention,
 /// this month's targets, and every tool.
-class OnlineTeamHubScreen extends StatelessWidget {
+class OnlineTeamHubScreen extends StatefulWidget {
   const OnlineTeamHubScreen({super.key});
+
+  @override
+  State<OnlineTeamHubScreen> createState() => _OnlineTeamHubScreenState();
+}
+
+class _OnlineTeamHubScreenState extends State<OnlineTeamHubScreen> {
+  /// This month's scorecard (stored numbers and published daily
+  /// scorecards), so the targets card shows what the Targets page and the
+  /// monthly scorecard show (content reels typed on the daily scorecards
+  /// included), not only what the app counted.
+  MonthlyScorecardModel? _scorecard;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final n = DateTime.now();
+    final mo = await ScorecardSync.loadWithDays(n.year, n.month);
+    if (mounted) setState(() => _scorecard = mo);
+  }
+
+  /// Opens a page and, on the way back, reloads the scorecard (a daily
+  /// scorecard may have been published meanwhile).
+  Future<void> _open(Widget screen) async {
+    await openHubScreen(context, screen);
+    if (mounted) await _load();
+  }
 
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
     final k = eco.konar;
     final now = DateTime.now();
-    final metrics = k.metricsFor(now);
+    final metrics = ScorecardSync.metrics(k, now, _scorecard);
     final followUps = k.dueFollowUps;
     final toAssign = k.canAssignLeads ? k.adLeadsToAssign : const <KonarLead>[];
     final low = k.lowStock;
@@ -75,7 +107,7 @@ class OnlineTeamHubScreen extends StatelessWidget {
             () => openHubScreen(context, const InstantSaleScreen()),
             badge: k.instantSales.where((s) => s.sheetFailed).length),
       HubTool(Icons.track_changes_rounded, 'Targets', '$met of ${metrics.length} met', const Color(0xFF2563EB),
-          () => openHubScreen(context, const KonarTargetsScreen())),
+          () => _open(const KonarTargetsScreen())),
       HubTool(Icons.person_search_rounded, 'Lead Board', '${k.leads.where((l) => !l.isClosed && !l.isConverted).length} open',
           const Color(0xFFDB2777), () => openHubScreen(context, const LeadBoardScreen()),
           badge: followUps.length + toAssign.length),
@@ -161,7 +193,7 @@ class OnlineTeamHubScreen extends StatelessWidget {
           ],
           KitCard(
             key: const Key('konar_targets_card'),
-            onTap: () => openHubScreen(context, const KonarTargetsScreen()),
+            onTap: () => _open(const KonarTargetsScreen()),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,7 +208,7 @@ class OnlineTeamHubScreen extends StatelessWidget {
                 for (final m in metrics.where((m) => const {'sales_value', 'content_reels', 'online_orders', 'conversions'}.contains(m.key)))
                   _MetricRow(metric: m, compact: true),
                 const SizedBox(height: 4),
-                Text('Counted by the app from workflows, orders, leads and designs. Tap for all.', style: kitBody(11.5)),
+                Text('The same numbers as the Monthly Scorecard. Tap for all.', style: kitBody(11.5)),
               ],
             ),
           ),
@@ -190,13 +222,68 @@ class OnlineTeamHubScreen extends StatelessWidget {
   }
 }
 
+/// Opens where a target's number comes from: its breakdown (sales, schemes
+/// and the scorecard's channel numbers, for the online department and the
+/// CEO), or else the page whose records it counts.
+void openTargetSource(BuildContext context, KonarMetric m, DateTime month) {
+  final eco = context.read<EcosystemProvider>();
+  final field = switch (m.key) {
+    'listings_mn' || 'listings_vadivam' => 'webMnListing',
+    _ => ScorecardSync.metricFields[m.key],
+  };
+  if (field != null && eco.canSeeOnlineReviews) {
+    openHubScreen(
+      context,
+      ScorecardBreakdownScreen(
+        field: field,
+        title: field == 'webMnListing' ? 'Website listings' : m.label,
+        year: month.year,
+        month: month.month,
+      ),
+    );
+    return;
+  }
+  final Widget? page = switch (m.key) {
+    'conversions' => const LeadBoardScreen(initialFilter: 'converted'),
+    'conversations' || 'whatsapp_leads' || 'google_leads' => const LeadBoardScreen(initialFilter: 'all'),
+    'happy_customers' || 'online_orders' => const OnlineOrdersHandlerScreen(),
+    'sales_value' || 'sales_orders' || 'app_orders' || 'schemes' => const InstantSaleScreen(),
+    'design_hours' => const DesignDeskScreen(),
+    'ac_reports' => const AcReportScreen(),
+    _ => null,
+  };
+  if (page != null) openHubScreen(context, page);
+}
+
+/// Whether a target row opens anything (see [openTargetSource]).
+bool targetHasSource(String key, {required bool canSeeScorecard}) {
+  if (canSeeScorecard && (key.startsWith('listings_') || ScorecardSync.metricFields.containsKey(key))) return true;
+  return const {
+    'sales_value', 'sales_orders', 'conversions', 'conversations', 'whatsapp_leads', 'google_leads',
+    'happy_customers', 'online_orders', 'app_orders', 'schemes', 'design_hours', 'ac_reports',
+  }.contains(key);
+}
+
 class _MetricRow extends StatelessWidget {
   final KonarMetric metric;
   final bool compact;
-  const _MetricRow({required this.metric, this.compact = false});
+
+  /// Tapped: where the number comes from (null: not tappable).
+  final VoidCallback? onTap;
+  const _MetricRow({required this.metric, this.compact = false, this.onTap});
 
   @override
   Widget build(BuildContext context) {
+    final row = _row();
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      label: '${metric.label} details',
+      child: GestureDetector(key: Key('metric_open_${metric.key}'), behavior: HitTestBehavior.opaque, onTap: onTap, child: row),
+    );
+  }
+
+  Widget _row() {
     final m = metric;
     final color = m.met ? const Color(0xFF059669) : (m.progress >= 0.5 ? const Color(0xFFD97706) : const Color(0xFFDC2626));
     return Padding(
@@ -214,6 +301,7 @@ class _MetricRow extends StatelessWidget {
                     : '${konarNumber(m.actual, unit: m.unit)} / ${konarNumber(m.target, unit: m.unit)}',
                 style: GoogleFonts.outfit(fontSize: compact ? 13 : 14, fontWeight: FontWeight.w700, color: color),
               ),
+              if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textMuted),
             ],
           ),
           const SizedBox(height: 4),
@@ -249,7 +337,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
 
   Future<void> _loadScorecard() async {
     final month = _month;
-    final mo = await ScorecardSync.load(month.year, month.month, context.read<EcosystemProvider>().konar);
+    final mo = await ScorecardSync.loadWithDays(month.year, month.month);
     if (!mounted || month != _month) return;
     setState(() => _scorecard = mo);
   }
@@ -265,11 +353,7 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
   @override
   Widget build(BuildContext context) {
     final eco = context.watch<EcosystemProvider>();
-    final sc = _scorecard;
-    final metrics = ScorecardSync.overlay(
-      eco.konar.metricsFor(_month),
-      sc == null ? null : ScorecardSync.applyApp(sc, eco.konar),
-    );
+    final metrics = ScorecardSync.metrics(eco.konar, _month, _scorecard);
     final people = eco.konar.contributions(_month);
     final areas = <String, List<KonarMetric>>{};
     for (final m in metrics) {
@@ -304,11 +388,27 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
             ],
           ),
           Text(
-            'The same numbers as the Monthly Scorecard.',
+            'The same numbers as the Monthly Scorecard. Tap a row to see where it comes from.',
             key: const Key('targets_synced_note'),
             textAlign: TextAlign.center,
             style: kitBody(11.5),
           ),
+          if (eco.canSeeOnlineReviews && isThisMonth) ...[
+            const SizedBox(height: 8),
+            KitCard(
+              key: const Key('targets_open_monthly'),
+              onTap: () => openHubScreen(context, const MonthlyScorecardScreen()),
+              padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.assessment_rounded, color: AppColors.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Open the Monthly Scorecard', style: kitTitle(14))),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           for (final e in areas.entries) ...[
             KitCard(
@@ -320,7 +420,13 @@ class _KonarTargetsScreenState extends State<KonarTargetsScreen> {
                       style: GoogleFonts.outfit(
                           fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: AppColors.primary)),
                   const SizedBox(height: 8),
-                  for (final m in e.value) _MetricRow(metric: m),
+                  for (final m in e.value)
+                    _MetricRow(
+                      metric: m,
+                      onTap: targetHasSource(m.key, canSeeScorecard: eco.canSeeOnlineReviews)
+                          ? () => openTargetSource(context, m, _month)
+                          : null,
+                    ),
                 ],
               ),
             ),

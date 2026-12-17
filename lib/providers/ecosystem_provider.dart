@@ -3360,6 +3360,10 @@ class EcosystemProvider extends ChangeNotifier {
     bool locked = false,
   }) {
     if (_tasks.any((t) => t.id == id)) return;
+    // The saved to-dos are not in yet (the duties list can arrive first when
+    // the app opens): today's duty may already be marked done on the server.
+    // Wait; the to-dos arriving run this again.
+    if (FirebaseEmployeeService.isFirebaseAvailable && !_todosLoadedFromServer) return;
     final t = TaskItem(
       id: id,
       empId: currentEmployee.id,
@@ -3378,7 +3382,9 @@ class EcosystemProvider extends ChangeNotifier {
     );
     _tasks.insert(0, t);
     notifyListeners();
-    _firebaseEmployeeService.savePersonalTodo(t).catchError((e) => debugPrint('Duty to-do note: $e'));
+    // Only if the server has none yet: never "pending" over a done one (the
+    // list here may be a cached copy, or another phone made it first).
+    _firebaseEmployeeService.createPersonalTodoIfAbsent(t);
   }
 
   // ---- Connected to-dos (workflows) ----

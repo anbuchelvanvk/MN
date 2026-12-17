@@ -1252,6 +1252,44 @@ class KonarStore extends ChangeNotifier {
     return '₹${parts.join(',')},$last3';
   }
 
+  // ------------------------------------------------ scorecard breakdowns ---
+
+  /// Every order in [month]'s sales, newest first: each Instant Sale bill
+  /// (its products together) and each lead converted without one. Adds up
+  /// to exactly [salesValueIn] and [salesCountIn].
+  List<KonarSalesOrder> salesOrdersIn(DateTime month) {
+    final bills = <String, List<InstantSale>>{};
+    for (final s in salesIn(month)) {
+      bills.putIfAbsent(s.billKey, () => []).add(s);
+    }
+    final out = <KonarSalesOrder>[
+      for (final e in bills.entries) KonarSalesOrder.bill(e.key, e.value),
+      for (final l in _unbilledConversions(month)) KonarSalesOrder.lead(l, convertedAt(l) ?? l.updatedAt),
+    ];
+    out.sort((a, b) => b.date.compareTo(a.date));
+    return out;
+  }
+
+  /// What the app counted for scorecard item [key] ("channel.item") in
+  /// [month], one line per finished to-do, listing or duty, newest first.
+  /// Adds up to [monthCounts]' number for [key].
+  List<({String title, int count, DateTime at, String? workflowId})> itemEntriesIn(String key, DateTime month) {
+    final out = <({String title, int count, DateTime at, String? workflowId})>[];
+    for (final w in eco.workflows) {
+      for (final (k, n, at) in scoreEntriesOf(w)) {
+        if (k == key && n > 0 && sameMonth(at, month)) out.add((title: w.title, count: n, at: at, workflowId: w.id));
+      }
+    }
+    for (final t in eco.tasks) {
+      final day = DateTime.tryParse(t.forDate ?? '');
+      if (dutyScoreKeyOf(t.id) != key || day == null || !t.isCompleted) continue;
+      final at = DateTime(day.year, day.month, day.day, 12);
+      if (sameMonth(at, month)) out.add((title: t.title, count: 1, at: at, workflowId: null));
+    }
+    out.sort((a, b) => b.at.compareTo(a.at));
+    return out;
+  }
+
   // --------------------------------------------------- one person's month ---
 
   /// The workflow steps [empId] finished (or checked) in [month], newest first.
@@ -1579,4 +1617,46 @@ class KonarStore extends ChangeNotifier {
   /// For tests: today's to-dos made from duties for [empId].
   @visibleForTesting
   List<TaskItem> dutyTodosOf(String empId) => eco.tasks.where((t) => t.empId == empId && t.id.startsWith('DUTY-')).toList();
+}
+
+/// One order in a month's sales: an Instant Sale bill (all its products) or
+/// a lead converted without a bill.
+class KonarSalesOrder {
+  final String key;
+  final DateTime date;
+  final num value;
+
+  /// The bill's products (empty for a lead).
+  final List<InstantSale> products;
+  final KonarLead? lead;
+
+  /// Who sold it (names joined when a bill's products were sold by more
+  /// than one person).
+  final List<String> people;
+  final String platform;
+
+  const KonarSalesOrder._(this.key, this.date, this.value, this.products, this.lead, this.people, this.platform);
+
+  factory KonarSalesOrder.bill(String key, List<InstantSale> products) {
+    final ps = [...products]..sort((a, b) => a.lineNo.compareTo(b.lineNo));
+    return KonarSalesOrder._(
+      key,
+      ps.map((p) => p.billDate).reduce((a, b) => a.isBefore(b) ? a : b),
+      ps.fold<num>(0, (s, p) => s + p.saleValue),
+      ps,
+      null,
+      [for (final n in {for (final p in ps) p.handledByName}) n],
+      ps.first.platform,
+    );
+  }
+
+  factory KonarSalesOrder.lead(KonarLead l, DateTime at) =>
+      KonarSalesOrder._('lead|${l.id}', at, l.value, const [], l, [l.ownerName], l.source);
+
+  bool get isLead => lead != null;
+
+  /// "Bill 123 · MN Jewel Park", or the lead's customer.
+  String get title => isLead
+      ? lead!.customerName
+      : 'Bill ${products.first.billNo}${products.first.brand.isEmpty ? '' : ' · ${products.first.brand}'}';
 }

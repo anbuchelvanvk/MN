@@ -10,9 +10,10 @@ import '../../providers/ecosystem_provider.dart';
 
 /// Shared building blocks for the role tabs (CEO Suite, HR Desk, My Team).
 
-void openHubScreen(BuildContext context, Widget screen) {
+/// Opens [screen] with the same app data; completes when it is closed.
+Future<void> openHubScreen(BuildContext context, Widget screen) {
   final eco = context.read<EcosystemProvider>();
-  Navigator.push(
+  return Navigator.push<void>(
     context,
     MaterialPageRoute(
       builder: (_) => ChangeNotifierProvider<EcosystemProvider>.value(value: eco, child: screen),
