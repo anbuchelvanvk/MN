@@ -3602,7 +3602,9 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// The alarms this phone should ring for the signed-in person: 5 minutes
   /// before each of their target times on a connected to-do that they have
-  /// not finished, and (for whoever started it) before the overall due time.
+  /// not finished, and 5 minutes before the overall due time when the step it
+  /// is at is waiting on them (their part, or their check). Only the people
+  /// who still have to act are woken, not whoever started it.
   List<WorkflowAlarm> workflowAlarmsFor({DateTime? now}) {
     final me = currentEmployee.id;
     if (!_isLoggedIn || me.isEmpty) return const [];
@@ -3633,16 +3635,24 @@ class EcosystemProvider extends ChangeNotifier {
         ));
       }
       final due = w.dueAt;
-      if (w.createdBy == me && due != null && w.hasDueTime) {
-        final a = w.activeIndex;
-        out.add(WorkflowAlarm(
-          key: 'wfdue:${w.id}',
-          workflowId: w.id,
-          dueAt: due,
-          title: '⏰ Due in 5 minutes: ${w.title}',
-          body: '$dear, the connected to-do "${w.title}" is due at ${time(due)} ${day(due)} and is not finished yet. '
-              'It is at step ${a + 1} of ${w.steps.length}, "${w.steps[a].title}". Please follow up with the people on it.',
-        ));
+      final a = w.activeIndex;
+      if (due != null && w.hasDueTime && a >= 0 && a < w.steps.length) {
+        final s = w.steps[a];
+        final myPart = s.assignees.contains(me) && !s.isDoneBy(me);
+        final myCheck = s.checkers.contains(me) && !s.checkedBy.containsKey(me) && s.everyoneDone && s.photoOk;
+        // Their own target alarm already rings at the same time.
+        final sameAsTarget = myPart && s.targetAt(me) == due;
+        if ((myPart || myCheck) && !sameAsTarget) {
+          out.add(WorkflowAlarm(
+            key: 'wfdue:${w.id}:$me',
+            workflowId: w.id,
+            dueAt: due,
+            title: '⏰ Due in 5 minutes: ${w.title}',
+            body: '$dear, the connected to-do "${w.title}" is due at ${time(due)} ${day(due)} and is waiting on you: '
+                'step ${a + 1} of ${w.steps.length}, "${s.title}", ${myCheck ? 'needs your check' : 'is not marked done by you yet'}. '
+                'Please ${myCheck ? 'check it' : 'complete your part'} in MN Family.',
+          ));
+        }
       }
     }
     // Blocker tickets you must answer that have no answer yet.

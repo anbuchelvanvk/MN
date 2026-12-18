@@ -1,12 +1,12 @@
 /// The app's version as shown to people (keep in step with `version:` in
 /// pubspec.yaml; a test checks they match).
-const appVersion = '1.5.47';
+const appVersion = '1.5.48';
 
 /// What changed in this version, shown once after the update ("What's new").
 /// Plain words, a few lines, for staff - not for developers.
 const releaseNotes = <String>[
+  'Connected to-dos: the "due in 5 minutes" alarm now rings for the people the step is waiting on.',
   'Monthly Scorecard: tap a sales box or a circle to see how its number adds up, bill by bill.',
-  'Online Team: the targets card now shows the same numbers as the Monthly Scorecard.',
   'Konar duties you mark done stay done.',
   'Messages now show on top of pop-ups, so you can always read them.',
 ];
