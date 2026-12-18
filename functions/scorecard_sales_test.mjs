@@ -168,7 +168,7 @@ console.log('scorecard_sales ok');
   assert.deepStrictEqual(scoreKeysOf({ templateKey: 'wa_campaign' }), ['whatsapp.campaign']);
   const done = { status: 'completed', forDate: '2026-12-18' };
   assert.deepStrictEqual(dutyEntry('DUTY-konar-push-2026-12-18-1100AM', done),
-    { kind: 'duty', key: 'mobileApp.notification', at: '2026-12-18T12:00:00' });
+    { kind: 'duty', key: 'mobileApp.notification', n: 1, at: '2026-12-18T12:00:00' });
   assert.equal(dutyEntry('DUTY-konar-x-2026-12-18-1100AM', { ...done, status: 'pending' }), null, 'not done yet');
   assert.equal(dutyEntry('DUTY-abc-2026-12-18-1100AM', done), null, 'other duties do not count');
   const counts = workflowCounts(
@@ -178,6 +178,27 @@ console.log('scorecard_sales ok');
   assert.equal(counts['otherSocial.xpost'], 1);
   assert.deepStrictEqual(touched(null, dutyEntry('DUTY-konar-x-2026-12-18-1100AM', done), 'duty'),
     { months: [{ y: 2026, m: 12 }], days: ['2026-12-18'] });
+  // v1.5.49: every online duty counts its number (push 3 a day, and past it),
+  // campaigns too; the connected to-do types they replaced stop counting from 19 Dec.
+  {
+    const SCORE_DUTIES = _test.SCORE_DUTIES;
+    assert.equal(Object.keys(SCORE_DUTIES).length, 16);
+    const push = dutyEntry('DUTY-konar-push-2026-12-19-1100AM', { status: 'completed', doneCount: 4, forDate: '2026-12-19' });
+    assert.equal(push.n, 4, 'past the target counts too');
+    assert.equal(dutyEntry('DUTY-konar-insta-story-2026-12-19-1100AM', { status: 'pending', doneCount: 2, forDate: '2026-12-19' }).n, 2,
+      'part of the target counts');
+    assert.equal(dutyEntry('DUTY-konar-wa-story-2026-12-19-1100AM', { status: 'pending', forDate: '2026-12-19' }), null);
+    assert.equal(dutyEntry('DUTY-konar-web-campaign-2026-12-19-1100AM', { status: 'completed', doneCount: 1, forDate: '2026-12-19' }).key,
+      'website.campaign');
+    const story = (at) => ({ templateKey: 'stories', createdAt: at, steps: [{ assignees: ['1'], doneBy: { 1: at }, needsPhoto: false }] });
+    const g = channelFields([push, story('2026-12-10T10:00:00'), story('2026-12-19T10:00:00')], [], {}, 2026, 12);
+    assert.equal(g.appNotificationActual, 4);
+    assert.equal(g.instaStoriesActual, 1, 'a story to-do finished from 19 Dec no longer counts');
+    const w = channelFields([dutyEntry('DUTY-konar-web-campaign-2026-12-19-1100AM', { status: 'completed', forDate: '2026-12-19' })],
+      [], {}, 2026, 12);
+    assert.equal(w.webCampaignActual, 1);
+    console.log('online duties ok');
+  }
   // From 18 Dec a day counts the app's to-dos plus what was typed; blogs are 8 a month.
   const day = { status: 'published', day: 18, channels: [{ key: 'otherSocial', items: [{ key: 'xpost', done: 1 }] }] };
   const f = channelFields(

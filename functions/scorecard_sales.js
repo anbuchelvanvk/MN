@@ -215,6 +215,7 @@ const AUTO_KEYS = [
   'google.blog', 'whatsapp.stories', 'whatsapp.channels', 'whatsapp.campaign',
   'instagram.campaign', 'mobileApp.campaign', 'mobileApp.notification', 'google.campaign',
   'otherSocial.snapchat', 'otherSocial.shorts', 'otherSocial.linkedin', 'otherSocial.xpost',
+  'website.campaign',
 ];
 
 // Connected to-do type -> the item one finished adds to
@@ -231,24 +232,50 @@ const CHANNEL_TODOS = {
   shorts: 'otherSocial.shorts',
 };
 
-// The OTM's daily duties that count (KonarStore.scoreDuties): their to-dos
-// are personal_todos "DUTY-<duty id>-<day>-<time>".
+// The online team's daily duties that count (KonarStore.scoreDuties): their
+// to-dos are personal_todos "DUTY-<duty id>-<day>-<time>". Each adds its
+// count (doneCount; 1 when simply marked done) to its item that day.
 const SCORE_DUTIES = {
+  'konar-product-reel': 'instagram.productReel',
+  'konar-insta-story': 'instagram.stories',
+  'konar-carousel': 'instagram.carousel',
+  'konar-insta-campaign': 'instagram.campaign',
+  'konar-web-campaign': 'website.campaign',
+  'konar-wa-story': 'whatsapp.stories',
+  'konar-wa-channel': 'whatsapp.channels',
+  'konar-wa-campaign': 'whatsapp.campaign',
+  'konar-app-campaign': 'mobileApp.campaign',
   'konar-push': 'mobileApp.notification',
+  'konar-blog': 'google.blog',
+  'konar-google-campaign': 'google.campaign',
+  'konar-snapchat': 'otherSocial.snapchat',
+  'konar-shorts': 'otherSocial.shorts',
   'konar-linkedin': 'otherSocial.linkedin',
   'konar-x': 'otherSocial.xpost',
 };
 
-/** A finished scorecard duty to-do as a counted entry (or null). */
+/** A scorecard duty to-do with a count as a counted entry (or null). */
 function dutyEntry(id, t) {
-  if (!t || t.status !== 'completed') return null;
-  for (const [duty, key] of Object.entries(SCORE_DUTIES)) {
+  if (!t) return null;
+  const count = num(t.doneCount) > 0 ? Math.round(num(t.doneCount)) : (t.status === 'completed' ? 1 : 0);
+  if (count <= 0) return null;
+  // The longest id first ("konar-x" must not take "konar-x..." of another).
+  const duties = Object.entries(SCORE_DUTIES).sort((a, b) => b[0].length - a[0].length);
+  for (const [duty, key] of duties) {
     if (!String(id).startsWith(`DUTY-${duty}-`)) continue;
     const day = /^\d{4}-\d{2}-\d{2}/.exec(String(t.forDate || ''));
-    return day ? { kind: 'duty', key, at: `${day[0]}T12:00:00` } : null;
+    return day ? { kind: 'duty', key, n: count, at: `${day[0]}T12:00:00` } : null;
   }
   return null;
 }
+
+// Connected to-do types that became the duties above (WorkflowTemplate.
+// nowDailyDuties in the app): one finished from this day no longer counts.
+const TAKEN_OVER = new Set([
+  'product_reel', 'stories', 'carousel', 'insta_campaign', 'wa_stories', 'wa_channels',
+  'wa_campaign', 'app_campaign', 'google_campaign', 'blog', 'snapchat', 'shorts',
+]);
+const TAKEN_OVER_FROM = '2026-12-19';
 
 // Items that became connected to-dos (and the OTM's duties) later: from
 // that day the app's count plus what was typed
@@ -258,6 +285,7 @@ const APP_ONLY_LATER = new Set([
   'instagram.campaign', 'whatsapp.stories', 'whatsapp.channels', 'whatsapp.campaign',
   'mobileApp.campaign', 'mobileApp.notification', 'google.blog', 'google.campaign',
   'otherSocial.snapchat', 'otherSocial.shorts', 'otherSocial.linkedin', 'otherSocial.xpost',
+  'website.campaign',
 ]);
 
 // Blogs: 2 a week, 8 for the month (DailyScorecardModel.monthlyBlogTarget).
@@ -337,7 +365,7 @@ function listingPlatforms(w) {
  * older one without numbers, and everything else, once when finished. */
 function scoreEntries(w) {
   if (!w || w.kind === 'order') return [];
-  if (w.kind === 'duty') return [{ key: w.key, n: 1, at: w.at }];
+  if (w.kind === 'duty') return [{ key: w.key, n: w.n || 1, at: w.at }];
   const done = w.listingDone && typeof w.listingDone === 'object' ? w.listingDone : null;
   if (w.templateKey === 'website_listing' && done && Object.keys(done).length && w.listingAt) {
     const platforms = listingPlatforms(w);
@@ -349,6 +377,10 @@ function scoreEntries(w) {
     ];
   }
   const at = workflowFinishedAt(w);
+  if (at && TAKEN_OVER.has(w.templateKey)) {
+    const p = localParts(at);
+    if (p && dayKey(p) >= TAKEN_OVER_FROM) return [];
+  }
   return at ? scoreKeysOf(w).map((key) => ({ key, n: 1, at })) : [];
 }
 
@@ -386,6 +418,7 @@ const ITEM_FIELDS = {
   'otherSocial.shorts': 'osmShorts',
   'otherSocial.linkedin': 'osmLinkedin',
   'otherSocial.xpost': 'osmXPost',
+  'website.campaign': 'webCampaign',
 };
 
 /** The number typed on a stored daily scorecard for "channel.item" (Pinterest
@@ -593,5 +626,5 @@ exports.recompute = recompute;
 exports._test = {
   records, monthFields, dayFields, touched, convertedAt, localParts, scoreKeysOf, workflowFinishedAt, workflowCounts,
   scoreEntries, channelFields,
-  channelFields, typed, salesRoleOf, addExtras, APP_FIELDS, dutyEntry, CHANNEL_TODOS,
+  channelFields, typed, salesRoleOf, addExtras, APP_FIELDS, dutyEntry, CHANNEL_TODOS, SCORE_DUTIES,
 };

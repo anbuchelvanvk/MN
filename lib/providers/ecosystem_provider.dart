@@ -11762,9 +11762,73 @@ class EcosystemProvider extends ChangeNotifier {
     return changed;
   }
 
+  /// Saves how many of a scorecard duty were done today ([count]: push
+  /// notifications sent, stories posted ...), and for a campaign today's
+  /// [spend] and [leads]. It is done once [count] reaches the day's target
+  /// and can go past it. The first count needs a photo when the duty asks
+  /// for one. Returns null, or why not.
+  String? recordScoreDuty(
+    String taskId, {
+    required int count,
+    String note = '',
+    String? photoUrl,
+    num? spend,
+    int? leads,
+  }) {
+    final idx = _myTaskIndex(taskId);
+    final duty = KonarStore.scoreDutyOf(taskId);
+    if (idx == -1 || duty == null) return 'To-do not found.';
+    final t = _tasks[idx];
+    if (count < 0) return 'The count cannot be below 0.';
+    if (count > 99) return 'That count looks too high.';
+    if (duty.campaign && count > 0 && (spend == null || leads == null)) {
+      return "Write today's spend and the leads it brought.";
+    }
+    if (spend != null && spend < 0) return 'Spend cannot be below 0.';
+    if (leads != null && leads < 0) return 'Leads cannot be below 0.';
+    final hasPhoto = (photoUrl ?? '').isNotEmpty || (t.proof?.photoUrl ?? '').isNotEmpty;
+    if (count > 0 && t.needsPhotoProof && !hasPhoto) return 'Add a photo as proof.';
+    final now = DateTime.now();
+    final timeStr =
+        '${now.hour % 12 == 0 ? 12 : now.hour % 12}:${now.minute.toString().padLeft(2, '0')} ${now.hour >= 12 ? 'PM' : 'AM'}';
+    t.doneCount = count;
+    t.spend = duty.campaign ? spend : null;
+    t.leads = duty.campaign ? leads : null;
+    if (count <= 0) {
+      t.status = 'pending';
+      t.proof = null;
+      t.lastCompletedDate = null;
+    } else {
+      final text = note.trim().isNotEmpty ? note.trim() : '$count done';
+      t.proof = TaskProof(
+        type: 'photo',
+        content: text,
+        photoUrl: (photoUrl ?? '').isNotEmpty ? photoUrl! : (t.proof?.photoUrl ?? ''),
+        timestamp: timeStr,
+      );
+      if (count >= duty.target) {
+        t.status = 'completed';
+        t.lastCompletedDate = TaskItem.dayKey(now);
+      } else {
+        t.status = 'pending';
+        t.lastCompletedDate = null;
+      }
+    }
+    HapticFeedback.lightImpact();
+    _firebaseEmployeeService.savePersonalTodo(t).catchError((err) {
+      debugPrint('Firestore score duty note: $err');
+    });
+    notifyListeners();
+    saveDaySummaryNow();
+    return null;
+  }
+
   void revertTask(String taskId) {
     final idx = _myTaskIndex(taskId);
     if (idx != -1) {
+      _tasks[idx].doneCount = 0;
+      _tasks[idx].spend = null;
+      _tasks[idx].leads = null;
       _tasks[idx].status = 'pending';
       _tasks[idx].proof = null;
       _tasks[idx].lastCompletedDate = null;

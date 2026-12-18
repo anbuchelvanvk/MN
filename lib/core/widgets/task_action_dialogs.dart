@@ -7,6 +7,8 @@ import '../../models/task_model.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../services/image_optimization_service.dart';
 import 'assign_tasks_to_others_modal.dart';
+import 'score_duty_sheet.dart';
+import '../../providers/konar_store.dart';
 import '../../views/orders/online_orders_handler_screen.dart';
 
 /// Unified To-Do Task Completion & Reversion Controller for All Roles
@@ -348,6 +350,12 @@ class TaskActionDialogs {
       return;
     }
 
+    // A scorecard duty (stories, push notifications, campaigns ...) opens
+    // its counter: add each one done, even past the day's target.
+    if (isOwnTask && KonarStore.scoreDutyOf(task.id) != null) {
+      showScoreDutySheet(context, eco, task);
+      return;
+    }
     if (task.isCompleted) {
       showRevertDialog(context, eco, task);
     } else if (task.isWaitingPostponed && task.misses.isNotEmpty) {

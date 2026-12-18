@@ -543,7 +543,7 @@ class _DailyScorecardScreenState extends State<DailyScorecardScreen> {
   }
 
   Future<void> _editChannelScore(ScoreChannel c) async {
-    if (!_canEdit) return;
+    if (!_canEdit || c.weight <= 0) return;
     var v = c.score;
     final res = await showDialog<int?>(
       context: context,
@@ -993,6 +993,7 @@ class _ChannelBlock extends StatelessWidget {
   static const _icons = {
     'instagram': 'assets/scorecard/instagram.png',
     'listing': 'assets/scorecard/listing.png',
+    'website': 'assets/scorecard/listing.png',
     'whatsapp': 'assets/scorecard/whatsapp.png',
     'mobileApp': 'assets/scorecard/mobile_app.png',
     'google': 'assets/scorecard/google.png',
@@ -1032,13 +1033,17 @@ class _ChannelBlock extends StatelessWidget {
                         spacing: 5,
                         children: [
                           Text(c.name, style: GoogleFonts.outfit(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.textDark)),
-                          InkWell(
-                            key: Key('score_${c.key}'),
-                            onTap: onScore,
-                            child: pill('${c.score.toString().padLeft(2, '0')}%', full ? _green : _red),
-                          ),
-                          Text('Out of', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700)),
-                          pill('${c.weight}%', _green),
+                          // A line with no weight (Website) is counted, not scored.
+                          if (c.weight > 0) ...[
+                            InkWell(
+                              key: Key('score_${c.key}'),
+                              onTap: onScore,
+                              child: pill('${c.score.toString().padLeft(2, '0')}%', full ? _green : _red),
+                            ),
+                            Text('Out of', style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700)),
+                            pill('${c.weight}%', _green),
+                          ] else
+                            Text('Counted on the monthly scorecard', style: kitBody(11)),
                         ],
                       ),
                       Text('Target/day: ${c.targetText}', style: kitBody(11)),

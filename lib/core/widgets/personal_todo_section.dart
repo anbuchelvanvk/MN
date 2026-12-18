@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'carry_note.dart';
 import 'add_todo_dialog.dart';
 import 'task_action_dialogs.dart';
+import 'score_duty_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_colors.dart';
@@ -323,6 +324,8 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                         children: [
                           if (due.isNotEmpty) _meta(Icons.schedule_rounded, due, AppColors.textSecondary),
                           _meta(Icons.flag_rounded, priorityLabel, priorityColor),
+                          if (scoreDutyProgress(task) case final p?)
+                            _meta(Icons.add_task_rounded, p, AppColors.ragGreen, maxWidth: 230),
                           if (task.category.trim().isNotEmpty)
                             _meta(Icons.label_outline_rounded, task.category, AppColors.textMuted, maxWidth: 150),
                         ],

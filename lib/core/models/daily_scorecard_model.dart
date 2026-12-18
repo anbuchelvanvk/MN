@@ -180,6 +180,7 @@ class DailyScorecardModel {
       'otherSocial.shorts',
       'otherSocial.linkedin',
       'otherSocial.xpost',
+      'website.campaign',
     ])
       k: DateTime(2026, 12, 18),
   };
@@ -280,6 +281,15 @@ class DailyScorecardModel {
             ],
           ),
           ScoreChannel(
+            key: 'website',
+            name: 'Website',
+            weight: 0,
+            targetText: 'Active Campaign',
+            items: [
+              ScoreItem(key: 'campaign', label: 'Active Campaign', target: 1),
+            ],
+          ),
+          ScoreChannel(
             key: 'mobileApp',
             name: 'Mobile App',
             weight: 10,
@@ -357,6 +367,12 @@ class DailyScorecardModel {
         if (i != -1) moved = c.items.removeAt(i);
       }
       listing.items.add(moved ?? ScoreItem(key: 'pinterest', label: 'Pinterest', target: 1));
+    }
+    // The Website line (Active Campaign, v1.5.49) on days saved before it.
+    if (!channels.any((c) => c.key == 'website')) {
+      final web = blank.channels.firstWhere((c) => c.key == 'website');
+      final at = channels.indexWhere((c) => c.key == 'mobileApp');
+      channels.insert(at == -1 ? channels.length : at, web);
     }
     // What the app counted that day ("channel.item" -> number).
     final auto = j['auto'];
