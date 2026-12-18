@@ -132,14 +132,34 @@ void main() {
       expect(WorkflowAlarmService.debugScheduled, isNot(contains(key)), reason: 'not repeated');
     });
 
-    test('whoever started it is warned 5 minutes before the overall due time', () async {
+    test('the people the step waits on are warned before the overall due time, not whoever started it', () async {
       final now = DateTime.now().add(const Duration(days: 1));
       final due = DateTime(now.year, now.month, now.day, 17, 0);
       final (eco, w) = await start(due);
       await settle();
-      expect(WorkflowAlarmService.debugScheduled['wfdue:${w.id}'], DateTime(now.year, now.month, now.day, 16, 55));
-      final a = eco.workflowAlarmsFor().firstWhere((a) => a.key == 'wfdue:${w.id}');
+      // The OTM started it but is not on step 1: no alarm for them.
+      expect(eco.workflowAlarmsFor().where((a) => a.key.startsWith('wfdue:')), isEmpty);
+      expect(WorkflowAlarmService.debugScheduled.keys.where((k) => k.startsWith('wfdue:')), isEmpty);
+
+      // Mithra (33) is on step 1 and has not done her part: she is warned.
+      await eco.loginWithFirebase(email: 'mithraassvpe@mnj.com', password: 'x');
+      eco.syncWorkflowAlarms();
+      await settle();
+      expect(WorkflowAlarmService.debugScheduled['wfdue:${w.id}:33'], DateTime(now.year, now.month, now.day, 16, 55));
+      final a = eco.workflowAlarmsFor().firstWhere((a) => a.key == 'wfdue:${w.id}:33');
       expect(a.body, contains('is due at 5:00 PM'));
+      expect(a.body, contains('waiting on you'));
+      expect(a.body, contains('"${w.steps[0].title}"'));
+
+      // Kaaviya (65) is on step 2, which has not started: no alarm yet.
+      await eco.loginWithFirebase(email: 'kaaviyaos1@mnj.com', password: 'x');
+      expect(eco.workflowAlarmsFor().where((a) => a.key.startsWith('wfdue:')), isEmpty);
+
+      // Mithra's part done: her alarm goes.
+      final s0 = eco.workflows.first.steps[0];
+      eco.debugAddWorkflow(eco.workflows.first.copyWithStep(0, s0.copyWith(doneBy: {...s0.doneBy, '33': now.toIso8601String()})));
+      await eco.loginWithFirebase(email: 'mithraassvpe@mnj.com', password: 'x');
+      expect(eco.workflowAlarmsFor().where((a) => a.key.startsWith('wfdue:')), isEmpty);
     });
   });
 }
