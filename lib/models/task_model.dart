@@ -88,6 +88,19 @@ class TaskItem {
   /// one department. Empty = their main department.
   final String? dept;
 
+  /// A scorecard duty: how many were done that day (push notifications
+  /// sent, stories posted ...). Done once it reaches the day's target; it can
+  /// go past it.
+  int doneCount;
+
+  /// A campaign duty: what was spent today (rupees) and the leads it brought.
+  num? spend;
+  int? leads;
+
+  /// What this to-do adds to the scorecard: its count, or 1 when it was
+  /// simply marked done.
+  int get scoreCount => doneCount > 0 ? doneCount : (isCompleted ? 1 : 0);
+
   /// Postponed and waiting for its day: it cannot be completed until it is
   /// brought back ("prepone to today").
   bool get isWaitingPostponed => status == 'postponed';
@@ -143,6 +156,9 @@ class TaskItem {
     this.copyOf,
     this.groupIds = const [],
     this.dept,
+    this.doneCount = 0,
+    this.spend,
+    this.leads,
   });
 
   TaskItem copyWith({
@@ -166,6 +182,9 @@ class TaskItem {
     String? copyOf,
     List<String>? groupIds,
     String? dept,
+    int? doneCount,
+    num? spend,
+    int? leads,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -188,6 +207,9 @@ class TaskItem {
       copyOf: copyOf ?? this.copyOf,
       groupIds: groupIds ?? this.groupIds,
       dept: dept ?? this.dept,
+      doneCount: doneCount ?? this.doneCount,
+      spend: spend ?? this.spend,
+      leads: leads ?? this.leads,
     );
   }
 
@@ -291,6 +313,9 @@ class TaskItem {
     if (copyOf != null) 'copyOf': copyOf,
     if (groupIds.isNotEmpty) 'groupIds': groupIds,
     if ((dept ?? '').isNotEmpty) 'dept': dept,
+    if (doneCount > 0) 'doneCount': doneCount,
+    if (spend != null) 'spend': spend,
+    if (leads != null) 'leads': leads,
   };
 
   factory TaskItem.fromMap(Map<String, dynamic> map) => TaskItem(
@@ -319,5 +344,8 @@ class TaskItem {
     copyOf: map['copyOf']?.toString(),
     groupIds: map['groupIds'] is List ? [for (final x in map['groupIds'] as List) '$x'] : const [],
     dept: (map['dept'] ?? '').toString().trim().isEmpty ? null : map['dept'].toString(),
+    doneCount: (map['doneCount'] as num?)?.toInt() ?? 0,
+    spend: map['spend'] as num?,
+    leads: (map['leads'] as num?)?.toInt(),
   );
 }

@@ -578,7 +578,7 @@ class _AssignTasksToOthersModalState extends State<AssignTasksToOthersModal> {
                     children: [
                       Text('Connected to-do: ',
                           style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textSecondary)),
-                      for (final t in WorkflowTemplate.all)
+                      for (final t in WorkflowTemplate.pickable)
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: ActionChip(

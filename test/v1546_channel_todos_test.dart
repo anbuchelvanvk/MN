@@ -150,10 +150,11 @@ void main() {
       final eco = await as(otmEmail);
       final k = eco.konar;
       k.ensureScoreDuties();
-      for (final id in KonarStore.scoreDuties.keys) {
-        final d = k.duties.firstWhere((d) => d.id == id);
-        expect(d.ownerIds, contains(eco.currentEmployee.id));
+      for (final e in KonarStore.scoreDuties.entries) {
+        final d = k.duties.firstWhere((d) => d.id == e.key);
+        expect(d.ownerIds, eco.peopleWithRoles(e.value.roles), reason: '${e.key} for ${e.value.roles}');
       }
+      expect(k.duties.firstWhere((d) => d.id == 'konar-push').ownerIds, contains(eco.currentEmployee.id));
       k.deleteDuty('konar-push');
       expect(k.duties.any((d) => d.id == 'konar-push'), isTrue, reason: 'cannot be deleted');
       final push = k.duties.firstWhere((d) => d.id == 'konar-push');

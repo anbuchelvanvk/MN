@@ -359,6 +359,17 @@ class WorkflowTemplate {
   /// Every template to pick from: built in, then saved.
   static List<WorkflowTemplate> get all => [...builtIn, ...savedTemplates.values];
 
+  /// Types that are now daily personal to-dos of the online team (product
+  /// reels, stories, carousels, campaigns, blogs, Snapchat, Shorts): not
+  /// offered for new connected to-dos. Older ones still open.
+  static const nowDailyDuties = {
+    'product_reel', 'stories', 'carousel', 'insta_campaign', 'wa_stories', 'wa_channels', //
+    'wa_campaign', 'app_campaign', 'google_campaign', 'blog', 'snapchat', 'shorts',
+  };
+
+  /// The templates to start a new connected to-do from.
+  static List<WorkflowTemplate> get pickable => [for (final t in all) if (!nowDailyDuties.contains(t.key)) t];
+
   static WorkflowTemplate? byKey(String key) {
     if (key == customKey) return custom;
     for (final t in builtIn) {

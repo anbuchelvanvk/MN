@@ -63,6 +63,8 @@ class ScorecardSync {
     'otherSocial.shorts': 'osmShorts',
     'otherSocial.linkedin': 'osmLinkedin',
     'otherSocial.xpost': 'osmXPost',
+    // v1.5.49: the AC's website campaign duty.
+    'website.campaign': 'webCampaign',
   };
 
   /// Monthly scorecard fields the app fills (locked in its edit sheet while

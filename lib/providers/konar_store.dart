@@ -432,20 +432,24 @@ class KonarStore extends ChangeNotifier {
   Set<String> get onlineTeamIds =>
       eco.peopleWithRoles(['OTM', 'OSH', 'OS1', 'OS2', 'ECE', 'VPE', 'ASS.VPE', 'AC', 'OSS', 'DVP', 'CC']).toSet();
 
-  /// The OTM's daily scorecard duties (push notification, LinkedIn, X) are
-  /// always there: made by the OTM's or the CEO's phone the first time.
+  /// The online team's scorecard duties (reels, stories, campaigns, push
+  /// notifications ...) are always there, each with the role that does it:
+  /// made by the OTM's or the CEO's phone the first time.
   void ensureScoreDuties() {
     if (!canManage) return;
-    final otm = eco.peopleWithRoles(['OTM']);
-    if (otm.isEmpty) return;
     for (final e in scoreDuties.entries) {
-      if (_duties.any((d) => d.id == e.key) || !_scoreDutiesTried.add(e.key)) continue;
+      if (_duties.any((d) => d.id == e.key) || _scoreDutiesTried.contains(e.key)) continue;
+      final owners = eco.peopleWithRoles(e.value.roles);
+      if (owners.isEmpty) continue; // nobody in that role yet: try again later
+      _scoreDutiesTried.add(e.key);
+      final sd = e.value;
       final duty = RecurringDuty(
         id: e.key,
-        name: e.value.$1,
-        note: 'Every day. Counts on the daily and monthly scorecard.',
-        ownerIds: otm,
-        times: const ['11:00 AM'],
+        name: sd.name,
+        note: sd.note,
+        ownerIds: owners,
+        times: [sd.time],
+        everyDays: sd.everyDays,
         startDay: konarDayKey(DateTime.now()),
       );
       _duties = [..._duties, duty]..sort((a, b) => a.name.compareTo(b.name));
@@ -1282,9 +1286,14 @@ class KonarStore extends ChangeNotifier {
     }
     for (final t in eco.tasks) {
       final day = DateTime.tryParse(t.forDate ?? '');
-      if (dutyScoreKeyOf(t.id) != key || day == null || !t.isCompleted) continue;
+      if (dutyScoreKeyOf(t.id) != key || day == null || t.scoreCount <= 0) continue;
       final at = DateTime(day.year, day.month, day.day, 12);
-      if (sameMonth(at, month)) out.add((title: t.title, count: 1, at: at, workflowId: null));
+      final extra = [
+        if (t.spend != null) '₹${t.spend} spent',
+        if (t.leads != null) '${t.leads} leads',
+      ];
+      final title = extra.isEmpty ? t.title : '${t.title} · ${extra.join(' · ')}';
+      if (sameMonth(at, month)) out.add((title: title, count: t.scoreCount, at: at, workflowId: null));
     }
     out.sort((a, b) => b.at.compareTo(a.at));
     return out;
@@ -1491,21 +1500,46 @@ class KonarStore extends ChangeNotifier {
     'shorts': 'otherSocial.shorts',
   };
 
-  /// The OTM's daily duties that count on the scorecards: duty id ->
-  /// (name, scorecard item). Each one's to-do finished adds 1 that day.
-  static const scoreDuties = {
-    'konar-push': ('Push Notification', 'mobileApp.notification'),
-    'konar-linkedin': ('LinkedIn Post', 'otherSocial.linkedin'),
-    'konar-x': ('X Post', 'otherSocial.xpost'),
+  /// The online team's daily duties that count on the scorecards: duty id
+  /// -> what it is, its scorecard item and the role that does it. Each one
+  /// is a personal to-do every day; its count (how many were done) adds to
+  /// that day's item. The server (functions/scorecard_sales.js
+  /// SCORE_DUTIES) has the same list.
+  static const scoreDuties = <String, ScoreDuty>{
+    'konar-product-reel': ScoreDuty('Instagram Product Reel', 'instagram.productReel', ['OTM']),
+    'konar-insta-story': ScoreDuty('Instagram Story', 'instagram.stories', ['OTM'], target: 3),
+    'konar-carousel': ScoreDuty('Instagram Carousel Post', 'instagram.carousel', ['OTM']),
+    'konar-insta-campaign':
+        ScoreDuty('Instagram Active Campaign', 'instagram.campaign', ['AC'], target: 2, campaign: true),
+    'konar-web-campaign': ScoreDuty('Website Active Campaign', 'website.campaign', ['AC'], campaign: true),
+    'konar-wa-story': ScoreDuty('WhatsApp Story', 'whatsapp.stories', ['OSH'], target: 3),
+    'konar-wa-channel': ScoreDuty('WhatsApp Channel Post', 'whatsapp.channels', ['OS1'], target: 2),
+    'konar-wa-campaign': ScoreDuty('WhatsApp Active Campaign', 'whatsapp.campaign', ['AC'], campaign: true),
+    'konar-app-campaign': ScoreDuty('Mobile App Active Campaign', 'mobileApp.campaign', ['AC'], campaign: true),
+    'konar-push': ScoreDuty('Push Notification', 'mobileApp.notification', ['OTM'], target: 3),
+    'konar-blog': ScoreDuty('Google Blog', 'google.blog', ['AC'], everyDays: 3),
+    'konar-google-campaign': ScoreDuty('Google Active Campaign', 'google.campaign', ['AC'], campaign: true),
+    'konar-snapchat': ScoreDuty('Snapchat', 'otherSocial.snapchat', ['OSH'], target: 2),
+    'konar-shorts': ScoreDuty('YouTube Shorts', 'otherSocial.shorts', ['OTM'], target: 2),
+    'konar-linkedin': ScoreDuty('LinkedIn Post', 'otherSocial.linkedin', ['OTM']),
+    'konar-x': ScoreDuty('X Post', 'otherSocial.xpost', ['OTM']),
   };
 
-  /// The scorecard item a duty to-do counts for (by its id), if any.
-  static String? dutyScoreKeyOf(String todoId) {
+  /// The scorecard duty a to-do belongs to (by its id), if any.
+  static ScoreDuty? scoreDutyOf(String todoId) {
     for (final e in scoreDuties.entries) {
-      if (todoId.startsWith('DUTY-${e.key}-')) return e.value.$2;
+      if (todoId.startsWith('DUTY-${e.key}-')) return e.value;
     }
     return null;
   }
+
+  /// The scorecard item a duty to-do counts for (by its id), if any.
+  static String? dutyScoreKeyOf(String todoId) => scoreDutyOf(todoId)?.key;
+
+  /// Connected to-do types that became the duties above: one finished from
+  /// [dutiesTakeOverFrom] no longer counts (the duty's to-do does).
+  static const takenOverByDuties = WorkflowTemplate.nowDailyDuties;
+  static final dutiesTakeOverFrom = DateTime(2026, 12, 19);
 
   /// A duty that counts on the scorecards (never deleted; the OTM or CEO
   /// can hand it to someone else on the team).
@@ -1524,6 +1558,7 @@ class KonarStore extends ChangeNotifier {
     }
     final f = w.finishedAt;
     if (f == null) return const [];
+    if (takenOverByDuties.contains(w.templateKey) && !f.isBefore(dutiesTakeOverFrom)) return const [];
     return [for (final k in scoreKeysOf(w)) (k, 1, f)];
   }
 
@@ -1535,12 +1570,12 @@ class KonarStore extends ChangeNotifier {
         out[k] = (out[k] ?? 0) + n;
       }
     }
-    // The OTM's daily duties (push notification, LinkedIn, X), finished.
+    // The online team's scorecard duties: how many each one's to-do counted.
     for (final t in eco.tasks) {
       final k = dutyScoreKeyOf(t.id);
       final day = DateTime.tryParse(t.forDate ?? '');
-      if (k == null || day == null || !t.isCompleted || !when(DateTime(day.year, day.month, day.day, 12))) continue;
-      out[k] = (out[k] ?? 0) + 1;
+      if (k == null || day == null || t.scoreCount <= 0 || !when(DateTime(day.year, day.month, day.day, 12))) continue;
+      out[k] = (out[k] ?? 0) + t.scoreCount;
     }
     return out;
   }
@@ -1614,6 +1649,10 @@ class KonarStore extends ChangeNotifier {
     return d == null ? key : '${d.day} ${_m[d.month - 1]}';
   }
 
+  /// For tests: the duties as if they came from the server.
+  @visibleForTesting
+  void debugSetDuties(List<RecurringDuty> duties) => _duties = [...duties];
+
   /// For tests: today's to-dos made from duties for [empId].
   @visibleForTesting
   List<TaskItem> dutyTodosOf(String empId) => eco.tasks.where((t) => t.empId == empId && t.id.startsWith('DUTY-')).toList();
@@ -1659,4 +1698,43 @@ class KonarSalesOrder {
   String get title => isLead
       ? lead!.customerName
       : 'Bill ${products.first.billNo}${products.first.brand.isEmpty ? '' : ' · ${products.first.brand}'}';
+}
+
+/// A daily duty that counts on the scorecards ([KonarStore.scoreDuties]).
+class ScoreDuty {
+  /// The to-do's title.
+  final String name;
+
+  /// The scorecard item ("channel.item") its count adds to.
+  final String key;
+
+  /// The Konar roles that do it.
+  final List<String> roles;
+
+  /// How many make the day's target (the to-do is done at this count).
+  final int target;
+
+  /// Every day, or every few days (blogs: 2 a week).
+  final int everyDays;
+
+  /// An active campaign: today's spend and leads are noted too.
+  final bool campaign;
+
+  final String time;
+
+  const ScoreDuty(
+    this.name,
+    this.key,
+    this.roles, {
+    this.target = 1,
+    this.everyDays = 1,
+    this.campaign = false,
+    this.time = '11:00 AM',
+  });
+
+  String get note => [
+        target > 1 ? '$target a day; tap to add each one (you can go past $target).' : 'Every day.',
+        if (campaign) "Note today's spend and the leads it brought.",
+        'Counts on the daily and monthly scorecard.',
+      ].join(' ');
 }
