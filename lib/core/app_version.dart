@@ -1,14 +1,14 @@
 /// The app's version as shown to people (keep in step with `version:` in
 /// pubspec.yaml; a test checks they match).
-const appVersion = '1.5.49';
+const appVersion = '1.5.50';
 
 /// What changed in this version, shown once after the update ("What's new").
 /// Plain words, a few lines, for staff - not for developers.
 const releaseNotes = <String>[
-  'Online team: stories, product reels, campaigns, push notifications and more are now daily to-dos for the person who does them.',
-  'Tap one to count each you do (push notifications: 3 a day, and you can go past 3). Every one counts on the scorecards.',
-  "Active campaigns ask for today's spend and leads.",
-  'The "due in 5 minutes" alarm rings for the people the step is waiting on.',
+  'Daily Reports: the 9 PM to-do reports have their own page.',
+  'You see your own team\'s reports only; the CEO sees everyone\'s.',
+  'Search a person to see their to-do reports, and filter by day.',
+  'The CEO and team leads can pick several reports and delete them.',
 ];
 
 /// -1 when [a] is older than [b], 0 when the same, 1 when newer.

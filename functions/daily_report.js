@@ -218,18 +218,45 @@ async function postDailyReports(now = new Date()) {
   return { date: today.key, posted: staff.length, present, absent };
 }
 
+/** Everyone's role (empId -> roleType), the CEO included. */
+async function rolesById() {
+  const roles = new Map([['MN-CEO01', 'ceo']]);
+  const cols = (await db.listCollections()).filter((c) => c.id.endsWith('_employees'));
+  for (const c of cols) {
+    for (const doc of (await c.get()).docs) {
+      const e = doc.data() || {};
+      const id = String(e.id || doc.id).trim();
+      if (id && !roles.has(id)) roles.set(id, String(e.roleType || '').toLowerCase());
+    }
+  }
+  return roles;
+}
+
+/** The 9 PM alert's words for someone with [role]: the CEO and HR get the
+ * whole company's numbers; everyone else only sees their team's reports. */
+function alertBody(role, today, count, present, absent) {
+  if (role === 'ceo' || role === 'hr') return `${today.label}: ${count} reports are in · ${present} working, ${absent} absent`;
+  return `${today.label}: your team's to-do reports are in.`;
+}
+
 /** One push for the whole batch (not one per person), skipping people who muted the group. */
 async function notifyGroup(today, count, present, absent) {
   if (!count) return;
-  const tokens = [];
+  const roles = await rolesById();
+  const byBody = new Map();
   for (const d of (await db.collection('push_tokens').get()).docs) {
     const muted = d.get('muted') || [];
     if (muted.includes(GROUP)) continue;
-    for (const t of d.get('tokens') || []) if (t) tokens.push(t);
+    const body = alertBody(roles.get(d.id) || '', today, count, present, absent);
+    if (!byBody.has(body)) byBody.set(body, []);
+    for (const t of d.get('tokens') || []) if (t) byBody.get(body).push(t);
   }
+  for (const [body, tokens] of byBody) await sendAlert(tokens, body);
+}
+
+async function sendAlert(tokens, body) {
   if (!tokens.length) return;
   const title = `📋 ${GROUP_NAME}`;
-  const body = `${today.label}: ${count} reports are in · ${present} working, ${absent} absent`;
   for (let i = 0; i < tokens.length; i += 500) {
     await getMessaging().sendEachForMulticast({
       tokens: tokens.slice(i, i + 500),
@@ -270,4 +297,4 @@ exports.postDailyReportsNow = onCall({ region: 'asia-south1' }, async (req) => {
   return postDailyReports();
 });
 
-exports._test = { buildReport, serverTasksFor, indiaToday };
+exports._test = { buildReport, serverTasksFor, indiaToday, alertBody };

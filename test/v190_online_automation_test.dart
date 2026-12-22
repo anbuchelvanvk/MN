@@ -57,9 +57,11 @@ void main() {
       eco.createWorkflow(templateKey: 'carousel', title: 'Open one', steps: [step('Do it', ['MN-TL1002'])]);
       final c = eco.konar.dayCounts(today);
       expect(c['instagram.contentReel'], 1);
-      expect(c['instagram.productReel'], 1);
-      expect(c['instagram.stories'], 2);
-      expect(c['instagram.carousel'], 1);
+      // From 19 Dec 2026 these are the online team's daily to-dos (v1.5.49).
+      final takenOver = !today.isBefore(KonarStore.dutiesTakeOverFrom);
+      expect(c['instagram.productReel'], takenOver ? isNull : 1);
+      expect(c['instagram.stories'], takenOver ? isNull : 2);
+      expect(c['instagram.carousel'], takenOver ? isNull : 1);
     });
 
     test('from 15 Dec 2026 those circles are the app count plus anything typed; the rest stay typed', () {

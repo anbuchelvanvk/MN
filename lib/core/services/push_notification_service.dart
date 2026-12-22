@@ -1,3 +1,4 @@
+import '../../views/chat/daily_reports_screen.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -207,6 +208,11 @@ class PushNotificationService {
       final isGroup = parts.length > 3 ? parts[3] == 'true' : peerId == 'ALL_HANDS';
       final initials = peerName.trim().split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join().toUpperCase();
 
+      // The 9 PM reports open their own page (search, pick and delete).
+      if (peerId == 'DAILY_REPORTS') {
+        navState.push(MaterialPageRoute(builder: (_) => const DailyReportsScreen()));
+        return;
+      }
       navState.push(
         MaterialPageRoute(
           builder: (_) => ChatConversationScreen(

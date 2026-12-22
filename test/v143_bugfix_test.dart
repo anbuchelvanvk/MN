@@ -33,7 +33,8 @@ void main() {
 
   test('2. the 9 PM batch gives one alert, not one per person', () async {
     final eco = EcosystemProvider();
-    await eco.loginWithFirebase(email: 'praveenkumarotm@mnj.com', password: 'x');
+    // The CEO gets every report (v1.5.50: others get only their team's).
+    await eco.loginWithFirebase(email: 'ceoofmn@mnjpark.com', password: 'x');
     eco.debugReceiveChats([]); // first load: nothing is alerted
     PushNotificationService.clearTestLogs();
     eco.debugReceiveChats([
