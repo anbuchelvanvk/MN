@@ -101,19 +101,23 @@ void main() {
       eco.createWorkflow(templateKey: 'product_reel', title: 'Open', steps: [step('Do it', ['MN-TL1002'])]);
       final c = eco.konar.dayCounts(today);
       expect(c['instagram.contentReel'], 1);
-      expect(c['instagram.productReel'], 2);
-      expect(c['instagram.stories'], 1);
-      expect(c['instagram.carousel'], 1);
-      expect(c['google.blog'], 1);
+      // From 19 Dec 2026 product reels, stories, carousels and blogs are the
+      // online team's daily to-dos (v1.5.49): finished connected ones of
+      // those kinds no longer count.
+      final takenOver = !today.isBefore(KonarStore.dutiesTakeOverFrom);
+      expect(c['instagram.productReel'], takenOver ? isNull : 2);
+      expect(c['instagram.stories'], takenOver ? isNull : 1);
+      expect(c['instagram.carousel'], takenOver ? isNull : 1);
+      expect(c['google.blog'], takenOver ? isNull : 1);
       expect(c['whatsapp.stories'], isNull);
       expect(c['whatsapp.channels'], isNull);
       expect(c['listing.google'], isNull);
-      expect(eco.konar.monthCounts(today)['instagram.productReel'], 2);
+      expect(eco.konar.monthCounts(today)['instagram.contentReel'], 1);
 
       // The monthly scorecard: never less than the app counted.
       final mo = ScorecardSync.applyApp(MonthlyScorecardModel(month: today.month, year: today.year), eco.konar);
-      expect(mo.instaProductReelActual, 2);
-      expect(mo.googleBlogsActual, 1, reason: 'a finished blog to-do counts (v1.5.46)');
+      expect(mo.instaContentReelActual, 1);
+      expect(mo.instaProductReelActual, takenOver ? 0 : 2);
       expect(mo.waStoriesActual, 0);
       expect(mo.googleListingActual, 0);
     });
@@ -170,14 +174,14 @@ void main() {
       phone(tester);
       late EcosystemProvider eco;
       await tester.runAsync(() async => eco = await as(otm));
-      finish(eco, 'product_reel');
+      finish(eco, 'content_reel');
       await tester.pumpWidget(ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: DailyScorecardScreen())));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('scorecard_fill_from_app')), findsNothing);
       expect(find.byKey(const Key('scorecard_auto_note')), findsOneWidget);
       final s = tester.state(find.byType(DailyScorecardScreen)) as dynamic;
       final m = s.debugModel as DailyScorecardModel;
-      expect(m.item('instagram', 'productReel')!.count, 1);
+      expect(m.item('instagram', 'contentReel')!.count, 1);
       expect(tester.takeException(), isNull);
     });
   });

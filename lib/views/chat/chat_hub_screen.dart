@@ -1,3 +1,4 @@
+import 'daily_reports_screen.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/person_avatar.dart';
 import 'package:flutter/material.dart';
@@ -269,15 +270,7 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
       key: const Key('open_daily_report_group'),
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => const ChatConversationScreen(
-            peerId: id,
-            peerName: EcosystemProvider.dailyReportsGroupName,
-            peerRole: 'Automatic report • 9:00 PM daily',
-            peerInitials: 'DR',
-            isGroup: true,
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => const DailyReportsScreen()),
       ),
       borderRadius: BorderRadius.circular(16),
       child: Container(

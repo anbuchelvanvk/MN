@@ -23,6 +23,11 @@ class ChatMessage {
   /// so they can be toggled atomically with arrayUnion / arrayRemove.
   final List<String> reactions;
 
+  /// An automatic 9 PM report: whose to-dos it is, and for which day
+  /// ('YYYY-MM-DD').
+  final String? reportFor;
+  final String? reportDate;
+
   /// Quick-reaction set offered on every message.
   static const List<String> reactionChoices = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -47,6 +52,8 @@ class ChatMessage {
     this.pinnedBy,
     this.pinnedAt,
     this.reactions = const [],
+    this.reportFor,
+    this.reportDate,
   });
 
   /// emoji -> number of people who reacted with it (in first-seen order).
@@ -149,6 +156,8 @@ class ChatMessage {
       pinnedBy: pinnedBy ?? this.pinnedBy,
       pinnedAt: pinnedAt ?? this.pinnedAt,
       reactions: reactions ?? this.reactions,
+      reportFor: reportFor,
+      reportDate: reportDate,
     );
   }
 
@@ -173,6 +182,8 @@ class ChatMessage {
     'pinnedBy': pinnedBy,
     'pinnedAt': pinnedAt?.toIso8601String(),
     'reactions': reactions,
+    if (reportFor != null) 'reportFor': reportFor,
+    if (reportDate != null) 'reportDate': reportDate,
   };
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -204,6 +215,8 @@ class ChatMessage {
           : null,
       // Tolerant: a message written in another shape must never break the chat.
       reactions: json['reactions'] is List ? (json['reactions'] as List).map((e) => e.toString()).toList() : [],
+      reportFor: json['reportFor']?.toString(),
+      reportDate: json['reportDate']?.toString(),
     );
   }
 }

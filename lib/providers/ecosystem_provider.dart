@@ -3189,6 +3189,12 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Test hook: what the to-do stream would deliver (e.g. on reopening).
   @visibleForTesting
+  void debugAddEmployee(Employee e) {
+    _employees = [..._employees.where((x) => x.id != e.id), e];
+    notifyListeners();
+  }
+
+  @visibleForTesting
   void debugReceivePersonalTodos(List<TaskItem> todos) => _onRemoteTodos(todos);
 
   /// Test hook: today's saved tick of [taskId] for [empId].
@@ -4508,8 +4514,10 @@ class EcosystemProvider extends ChangeNotifier {
   /// The signed-in team lead's team (used by the TL portal, Team Directory
   /// and Absentees screens so they always agree). The Online Team Manager
   /// leads the whole online/operations team; other leads see their department.
-  List<Employee> get myTeamMembers {
-    final me = currentEmployee;
+  List<Employee> get myTeamMembers => teamMembersOf(currentEmployee);
+
+  /// The team [me] leads (see [myTeamMembers]).
+  List<Employee> teamMembersOf(Employee me) {
     final curDept = me.dept.trim().toLowerCase();
     final wholeOnlineTeam =
         me.isOtm || me.roleCode == 'OTM' || curDept.contains('online') || curDept.contains('operation');
@@ -5510,7 +5518,7 @@ class EcosystemProvider extends ChangeNotifier {
           _notifiedChatMessageIds.add(m.id);
           // The 9 PM reports come as a batch: count them, alert once below.
           if (m.isDailyReport) {
-            newReports++;
+            if (_reportShown(m)) newReports++;
             continue;
           }
           final isForMe = m.isGroupChat || m.receiverId.toLowerCase() == _activeEmpId.toLowerCase();
@@ -10582,10 +10590,132 @@ class EcosystemProvider extends ChangeNotifier {
 
   List<ChatMessage> get chatMessages => _chatMessages;
 
+  // ---- The automatic 9 PM to-do reports ----
+
+  /// Whose 9 PM report the signed-in person gets: the CEO (and HR)
+  /// everyone's; a team lead their own and their team's (with the outside
+  /// support they lead); anyone else their own and their team's (their
+  /// teammates and team lead), never another team's or outside staff's.
+  bool canSeeReportFor(String? empId) {
+    if (_iAmCeo || isHr) return true;
+    final id = (empId ?? '').trim().toLowerCase();
+    if (id.isEmpty) return false;
+    if (id == _activeEmpId.trim().toLowerCase()) return true;
+    return reportTeamIds.contains(id);
+  }
+
+  /// The people (ids, lower case) whose reports the signed-in person gets
+  /// besides their own (see [canSeeReportFor]). A team lead: the team they
+  /// lead. Anyone else: the team of their team lead (the lead and the
+  /// teammates), without the outside support staff.
+  Set<String> get reportTeamIds {
+    final key = '$_activeEmpId|$_activeRole|${identityHashCode(_employees)}|${_employees.length}';
+    if (_reportTeamKey == key) return _reportTeam;
+    final me = currentEmployee;
+    final myId = me.id.trim().toLowerCase();
+    final out = <String>{};
+    if (isTeamLead) {
+      out.addAll(myTeamMembers.map((e) => e.id.trim().toLowerCase()));
+    } else {
+      for (final lead in _employees) {
+        if (lead.isCeo || lead.isHr || !lead.isTeamLead || lead.id == me.id) continue;
+        final team = teamMembersOf(lead);
+        if (!team.any((e) => e.id.trim().toLowerCase() == myId)) continue;
+        out.add(lead.id.trim().toLowerCase());
+        for (final e in team) {
+          if (!e.isExternalSupport || me.isExternalSupport) out.add(e.id.trim().toLowerCase());
+        }
+      }
+    }
+    out.remove(myId);
+    _reportTeamKey = key;
+    _reportTeam = out;
+    return out;
+  }
+
+  String? _reportTeamKey;
+  Set<String> _reportTeam = const {};
+
+  /// A message is shown unless it is a report this person may not see or
+  /// removed from their list.
+  bool _reportShown(ChatMessage m) =>
+      !m.isDailyReport || (canSeeReportFor(m.reportFor) && !_hiddenReports.contains(m.id));
+
+  /// The CEO and team leads can remove reports they do not need.
+  bool get canDeleteReports => _iAmCeo || isTeamLead;
+
+  /// The CEO's delete removes a report for everyone; a team lead's only from
+  /// their own list.
+  bool get deletesReportsForEveryone => _iAmCeo;
+
+  /// Reports a team lead removed from their own list (kept on this phone).
+  final Set<String> _hiddenReports = {};
+  String? _hiddenReportsFor;
+  String get _hiddenReportsKey => 'hidden_reports_${_activeEmpId.trim().toLowerCase()}';
+
+  Future<void> _loadHiddenReports() async {
+    final who = _activeEmpId;
+    if (_hiddenReportsFor == who) return;
+    _hiddenReportsFor = who;
+    _hiddenReports.clear();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_activeEmpId != who) return;
+      _hiddenReports.addAll(prefs.getStringList(_hiddenReportsKey) ?? const []);
+      if (_hiddenReports.isNotEmpty) notifyListeners();
+    } catch (e) {
+      debugPrint('Hidden reports note: $e');
+    }
+  }
+
+  /// The 9 PM reports this person gets, newest day first (people in
+  /// alphabetical order inside a day).
+  List<ChatMessage> get dailyReports {
+    _loadHiddenReports();
+    final out = _chatMessages.where((m) => m.isDailyReport && _reportShown(m)).toList();
+    out.sort((a, b) {
+      final d = (b.reportDate ?? '').compareTo(a.reportDate ?? '');
+      return d != 0 ? d : a.timestamp.compareTo(b.timestamp);
+    });
+    return out;
+  }
+
+  /// Removes the chosen reports: for everyone when the CEO does it, from
+  /// their own list when a team lead does. Returns how many were removed.
+  int deleteDailyReports(Iterable<String> ids) {
+    if (!canDeleteReports) return 0;
+    _loadHiddenReports();
+    final chosen = ids.toSet();
+    final mine = _chatMessages.where((m) => m.isDailyReport && chosen.contains(m.id) && _reportShown(m)).toList();
+    if (mine.isEmpty) return 0;
+    if (deletesReportsForEveryone) {
+      final gone = mine.map((m) => m.id).toSet();
+      _chatMessages = _chatMessages.where((m) => !gone.contains(m.id)).toList();
+      for (final id in gone) {
+        _firebaseEmployeeService.deleteDoc('mn_team_chats', id, what: 'report');
+      }
+    } else {
+      _hiddenReports.addAll(mine.map((m) => m.id));
+      // Only the latest few thousand are kept.
+      final key = _hiddenReportsKey;
+      final add = mine.map((m) => m.id).toList();
+      SharedPreferences.getInstance().then((p) {
+        // Merged with what is stored (the stored list may still be loading).
+        final keep = {...?p.getStringList(key), ...add}.toList()..sort();
+        return p.setStringList(key, keep.length > 3000 ? keep.sublist(keep.length - 3000) : keep);
+      }).catchError((Object e) {
+        debugPrint('Hidden reports save note: $e');
+        return false;
+      });
+    }
+    notifyListeners();
+    return mine.length;
+  }
+
   /// Returns messages for a specific conversation thread (either 'ALL_HANDS' or a peer empId)
   List<ChatMessage> getConversation(String peerId) {
     if (ChatMessage.isGroupId(peerId)) {
-      final msgs = _chatMessages.where((m) => m.receiverId == peerId).toList();
+      final msgs = _chatMessages.where((m) => m.receiverId == peerId && _reportShown(m)).toList();
       msgs.sort((a, b) => a.timestamp.compareTo(b.timestamp));
       return msgs;
     }
@@ -10616,6 +10746,7 @@ class EcosystemProvider extends ChangeNotifier {
           .where(
             (m) =>
                 m.receiverId == peerId &&
+                _reportShown(m) &&
                 m.senderId.toLowerCase() != cleanActive &&
                 !m.isReadBy(_activeEmpId) &&
                 !_isBeforeMyJoin(m.timestamp),
@@ -10713,7 +10844,7 @@ class EcosystemProvider extends ChangeNotifier {
     for (int i = 0; i < _chatMessages.length; i++) {
       final m = _chatMessages[i];
       final isTarget = ChatMessage.isGroupId(peerId)
-          ? (m.receiverId == peerId && m.senderId.toLowerCase() != cleanActive)
+          ? (m.receiverId == peerId && m.senderId.toLowerCase() != cleanActive && _reportShown(m))
           : (m.senderId.toLowerCase() == cleanPeer && m.receiverId.toLowerCase() == cleanActive);
 
       if (isTarget && !m.isReadBy(_activeEmpId)) {
