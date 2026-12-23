@@ -17,6 +17,10 @@
         "destination": "/legal/terms.html"
       },
       {
+        "source": "/data-deletion",
+        "destination": "/legal/data-deletion.html"
+      },
+      {
         "source": "/policy",
         "destination": "/legal/privacy.html"
       },
