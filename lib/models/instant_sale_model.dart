@@ -1,3 +1,33 @@
+/// One change made to a saved sale or scheme: who, when and what
+/// ("Value: ₹10000 → ₹12000").
+class SaleEdit {
+  final String by;
+  final DateTime at;
+  final String what;
+  const SaleEdit({required this.by, required this.at, required this.what});
+
+  Map<String, dynamic> toMap() => {'by': by, 'at': at.toIso8601String(), 'what': what};
+
+  static List<SaleEdit> listFrom(Object? v) => [
+        for (final x in (v is List ? v : const []))
+          if (x is Map)
+            SaleEdit(
+              by: '${x['by'] ?? ''}',
+              at: DateTime.tryParse('${x['at'] ?? ''}') ?? DateTime.now(),
+              what: '${x['what'] ?? ''}',
+            ),
+      ];
+
+  /// What differs between two records' [before] and [after] facts
+  /// (label -> text), as one line; '' when nothing does.
+  static String describe(Map<String, String> before, Map<String, String> after) => [
+        for (final k in {...before.keys, ...after.keys})
+          if ((before[k] ?? '').trim() != (after[k] ?? '').trim())
+            '$k: ${(before[k] ?? '').trim().isEmpty ? '-' : before[k]!.trim()} → '
+                '${(after[k] ?? '').trim().isEmpty ? '-' : after[k]!.trim()}',
+      ].join('; ');
+}
+
 /// One sale typed on the Instant Sale page. It is saved in the app
 /// (`instant_sales`) and a server function adds it as a row on the
 /// "Team Score" tab of the online team's sale sheet.
@@ -145,6 +175,9 @@ class InstantSale {
   final int billPhotoStart;
   final int productPhotoStart;
 
+  /// The changes made after it was saved, oldest first.
+  final List<SaleEdit> edits;
+
   /// '' / 'pending' (waiting for the server), 'retry', 'sending', 'added'
   /// or 'failed'.
   final String sheetStatus;
@@ -204,7 +237,36 @@ class InstantSale {
     this.lineNo = 1,
     this.billPhotoStart = 1,
     this.productPhotoStart = 1,
+    this.edits = const [],
   });
+
+  /// What the person typed, in words (label -> text): two of these are
+  /// compared to say what an edit changed.
+  Map<String, String> get facts => {
+        'Bill number': billNo,
+        'Bill date': '${_dm(billDate)}/${billDate.year}',
+        'Brand': brand,
+        'Handled by': handledByName,
+        'Payment': paymentText,
+        'Platform': platform,
+        'Scheme member': schemeText,
+        if (isScheme && lineNo == 1) 'Scheme value': '₹$schemeValue',
+        'Product': productCell,
+        'Metal': metal,
+        'Silver type': silverTypes[silverType] ?? '',
+        'Kind of sale': kinds[saleKind] ?? saleKind,
+        'Value': '₹$saleValue',
+        'Stock': detail,
+        'Weight': totalGrams > 0 ? gramsText(totalGrams) : '',
+        'Actual VA': actualVa.trim(),
+        isGold ? 'VA on the bill' : 'MC on the bill': making.trim(),
+        'Full / fixed price': fixedPrice > 0 ? '₹$fixedPrice' : '',
+        'Offer time': priceOffer ? 'Yes' : '',
+        'Sale type': saleType,
+        'Notes': notes,
+        ...answers,
+        'Incentive': isScheme ? '' : '$incentiveText = ₹$earn',
+      };
 
   /// The bill this product is on (bill numbers are per brand).
   String get billKey => billKeyOf(brand, billNo);
@@ -596,6 +658,7 @@ class InstantSale {
         'billKey': billKey,
         'billPhotoStart': billPhotoStart,
         'productPhotoStart': productPhotoStart,
+        'edits': [for (final e in edits) e.toMap()],
       };
 
   static num _n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
@@ -655,6 +718,7 @@ class InstantSale {
         lineNo: _n(m['lineNo']).toInt() < 1 ? 1 : _n(m['lineNo']).toInt(),
         billPhotoStart: _n(m['billPhotoStart']).toInt() < 1 ? 1 : _n(m['billPhotoStart']).toInt(),
         productPhotoStart: _n(m['productPhotoStart']).toInt() < 1 ? 1 : _n(m['productPhotoStart']).toInt(),
+        edits: SaleEdit.listFrom(m['edits']),
       );
 }
 
@@ -699,6 +763,9 @@ class InstantScheme {
   /// One-time deposit: its rupee value (the incentive is worked out on it).
   final num depositValue;
 
+  /// The changes made after it was saved, oldest first.
+  final List<SaleEdit> edits;
+
   const InstantScheme({
     required this.id,
     required this.billNo,
@@ -721,7 +788,25 @@ class InstantScheme {
     this.answers = const {},
     this.firstTime = false,
     this.depositValue = 0,
+    this.edits = const [],
   });
+
+  /// What the person typed, in words (see [InstantSale.facts]).
+  Map<String, String> get facts => {
+        'Bill / receipt number': billNo,
+        'Date': _dmy(date),
+        'Scheme': scheme,
+        'Gold deposited': isDeposit ? '${grams.toStringAsFixed(3)} g' : '',
+        'Deposit value': isDeposit ? '₹$depositValue' : '',
+        'Scheme amount': isDeposit ? '' : '₹$amount',
+        'First time in a scheme': firstTime ? 'Yes' : 'No',
+        'Handled by': handledByName,
+        'Payment': payment,
+        'Platform': platform,
+        'Notes': notes,
+        ...answers,
+        'Incentive': '${InstantSale.pctText(incentivePct)} = ₹$earn',
+      };
 
   /// The rupee value the incentive is on: the monthly amount, or the
   /// deposit's value.
@@ -780,6 +865,7 @@ class InstantScheme {
         'answers': answers,
         'firstTime': firstTime,
         'depositValue': depositValue,
+        'edits': [for (final e in edits) e.toMap()],
         'incentivePct': incentivePct,
         'earn': earn,
         'sheetStatus': sheetStatus,
@@ -812,5 +898,6 @@ class InstantScheme {
         answers: {for (final e in ((m['answers'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'},
         firstTime: m['firstTime'] == true,
         depositValue: InstantSale._n(m['depositValue']),
+        edits: SaleEdit.listFrom(m['edits']),
       );
 }

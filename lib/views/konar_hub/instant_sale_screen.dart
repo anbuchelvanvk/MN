@@ -6,11 +6,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../../models/instant_sale_model.dart';
+import '../../models/instant_sale_options.dart';
 import '../../models/konar_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../providers/konar_store.dart';
 import '../shell/role_hub_widgets.dart';
 import 'instant_sale_detail_screen.dart';
+import 'instant_scheme_detail_screen.dart';
 import 'instant_sale_settings_screen.dart';
 import 'instant_sale_widgets.dart';
 import 'online_team_hub.dart';
@@ -296,11 +298,12 @@ class _InstantSaleScreenState extends State<InstantSaleScreen> {
               _RecordCard(
                 id: s.id,
                 kind: 'scheme',
+                onTap: () => openHubScreen(context, InstantSchemeDetailScreen(s.id)),
                 title: s.scheme,
                 value: s.isDeposit ? '${s.grams.toStringAsFixed(3)} g' : konarNumber(s.amount, unit: '₹'),
-                line:
-                    '${s.billNo} · ${s.date.day} ${konarMonths[s.date.month - 1]} · ${s.handledByName}'
+                line: '${s.billNo} · ${s.date.day} ${konarMonths[s.date.month - 1]} · ${s.handledByName}'
                     ' · ${s.payment} · ${s.platform}',
+                earn: '${InstantSale.pctText(s.incentivePct)} = ₹${s.earn}',
                 status: s.sheetStatus,
                 tab: s.sheetTab,
                 row: s.sheetRow,
@@ -357,9 +360,9 @@ class _RecordCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
       'added' => (
-        'On the sheet${tab.isEmpty ? '' : ' · $tab'}${row == null ? '' : ' · row $row'}',
-        const Color(0xFF059669),
-      ),
+          'On the sheet${tab.isEmpty ? '' : ' · $tab'}${row == null ? '' : ' · row $row'}',
+          const Color(0xFF059669),
+        ),
       'failed' => ('Not on the sheet', const Color(0xFFDC2626)),
       _ => ('Sending to the sheet…', const Color(0xFFD97706)),
     };
@@ -386,7 +389,8 @@ class _RecordCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Row(children: [
-                  Text('View details', style: kitBody(12).copyWith(color: AppColors.primary, fontWeight: FontWeight.w700)),
+                  Text('View details',
+                      style: kitBody(12).copyWith(color: AppColors.primary, fontWeight: FontWeight.w700)),
                   const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.primary),
                 ]),
               ),
@@ -397,7 +401,8 @@ class _RecordCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (earn.isNotEmpty)
-                  KitPill(earn, earnBad ? const Color(0xFFDC2626) : const Color(0xFF7C3AED), key: Key('${kind}_earn_$id')),
+                  KitPill(earn, earnBad ? const Color(0xFFDC2626) : const Color(0xFF7C3AED),
+                      key: Key('${kind}_earn_$id')),
                 KitPill(label, color, key: Key('${kind}_status_$id')),
                 if (status == 'failed' && error.isNotEmpty)
                   Text(error, style: kitBody(11.5).copyWith(color: const Color(0xFFDC2626))),
@@ -587,6 +592,22 @@ class _BillPickerState extends State<_BillPicker> {
   }
 }
 
+/// A saved number as it is typed in a box ('' for none, "4.5", "10000").
+String _boxText(num v) => v <= 0 ? '' : (v == v.roundToDouble() ? '${v.toInt()}' : '$v');
+
+/// [options] with the [saved] choice too, when it was taken off the list
+/// since (an edit must not change it by itself).
+List<String> _withSaved(List<String> options, String? saved) =>
+    saved == null || saved.isEmpty || options.contains(saved) ? options : [...options, saved];
+
+/// The earliest day a date picker offers: last year, or [d] when older.
+DateTime _firstDay(DateTime d) {
+  final from = DateTime(DateTime.now().year - 1);
+  return d.isBefore(from) ? DateTime(d.year, d.month, d.day) : from;
+}
+
+DateTime _lastDay(DateTime d) => d.isAfter(DateTime.now()) ? d : DateTime.now();
+
 /// One product on the bill being typed: its own answers and photos.
 class _Line {
   final product = TextEditingController();
@@ -626,6 +647,25 @@ class _Line {
     ..vaLevel = o.vaLevel
     ..weightMode = o.weightMode;
 
+  /// A saved product, to change it.
+  factory _Line.of(InstantSale s) => _Line(detail: s.detail)
+    ..product.text = s.product
+    ..value.text = _boxText(s.saleValue)
+    ..making.text = s.making.replaceAll('%', '').trim()
+    ..actualVa.text = s.actualVa.replaceAll('%', '').trim()
+    ..grams.text = _boxText(s.grams)
+    ..gramsEach.text = _boxText(s.gramsEach)
+    ..qty.text = '${s.quantity}'
+    ..fixedPrice.text = _boxText(s.fixedPrice)
+    ..metal = s.metal
+    ..kind = s.saleKind
+    ..priceOffer = s.priceOffer
+    ..silverType = s.silverType.isEmpty ? 'jewellery' : s.silverType
+    ..weightMode = s.weightMode
+    ..saleType = s.saleType
+    ..vaLevel = s.vaLevel
+    ..coinTag = s.coinTag;
+
   List<TextEditingController> get controllers => [product, value, making, grams, gramsEach, qty, actualVa, fixedPrice];
 
   void dispose() {
@@ -640,11 +680,14 @@ class _Line {
 /// it ("Add another product") has its own answers, photos and incentive,
 /// and becomes its own row on the sheet with the same Bill No. With
 /// [existingBill] (a saved bill's first product) the products are added to
-/// that bill. Choices are tapped (not typed) wherever the sheet has a fixed
+/// that bill. With [edit] (a saved sale) the same questions, filled in,
+/// change that sale; its bill's details change on every product of the
+/// bill. Choices are tapped (not typed) wherever the sheet has a fixed
 /// set, and the incentive is worked out from the sheet's rules as you go.
 class InstantSaleFormScreen extends StatefulWidget {
   final InstantSale? existingBill;
-  const InstantSaleFormScreen({super.key, this.existingBill});
+  final InstantSale? edit;
+  const InstantSaleFormScreen({super.key, this.existingBill, this.edit});
 
   @override
   State<InstantSaleFormScreen> createState() => _InstantSaleFormScreenState();
@@ -671,6 +714,11 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
   bool _scheme = false;
 
   InstantSale? get _existing => widget.existingBill;
+  InstantSale? get _edit => widget.edit;
+
+  /// Whether an optional question is asked. Editing shows them all: what
+  /// was saved can always be seen and changed.
+  bool _asks(InstantSaleOptions o, String q) => _edit != null ? q != 'lead' : o.asks(q);
 
   @override
   void initState() {
@@ -683,7 +731,8 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
     _brand = o.list('brands').first;
     _payment = o.list('payments').first;
     if (!o.list('platforms').contains(_platform)) _platform = o.list('platforms').first;
-    final b = _existing;
+    final e = _edit;
+    final b = _existing ?? e;
     if (b != null) {
       // The bill's details stay as saved.
       _bill.text = b.billNo;
@@ -697,6 +746,11 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
       _schemeName.text = b.schemeName;
       _answers.addAll(b.answers);
     }
+    if (e != null) {
+      _notes.text = e.notes;
+      // The scheme amount is kept on the bill's first product.
+      _schemeValue.text = _boxText(k.billLines(e.brand, e.billNo).firstOrNull?.schemeValue ?? e.schemeValue);
+    }
     _bill.addListener(() => setState(() {}));
     _schemeValue.addListener(() => setState(() {}));
     _addLine(first: true);
@@ -704,7 +758,12 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
 
   void _addLine({bool first = false}) {
     final o = context.read<EcosystemProvider>().konar.saleOptions;
-    final l = _lines.isEmpty ? _Line(detail: o.list('details').first) : _Line.after(_lines.last);
+    final e = _edit;
+    final l = _lines.isNotEmpty
+        ? _Line.after(_lines.last)
+        : e != null
+            ? _Line.of(e)
+            : _Line(detail: o.list('details').first);
     final b = _existing;
     if (_lines.isEmpty && b != null) {
       l
@@ -780,52 +839,64 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
   }
 
   InstantSale _draft(EcosystemProvider eco, _Line l) => InstantSale(
-    id: '',
-    billNo: _bill.text.trim(),
-    billDate: DateTime(_date.year, _date.month, _date.day),
-    brand: _brand,
-    saleValue: _num(l.value),
-    metal: l.metal,
-    isCoin: l.coin,
-    product: l.product.text.trim(),
-    detail: l.detail,
-    payment: _payment,
-    oldGold: _oldGold,
-    making: l.making.text.trim(),
-    isOffer: l.offer,
-    platform: _platform,
-    handledById: _handler,
-    handledByName: eco.allEmployees.where((e) => e.id == _handler).firstOrNull?.name ?? '',
-    saleType: l.saleType,
-    vaLevel: l.vaLevel,
-    coinTag: l.coinTag,
-    actualVa: l.metal == 'Gold' && l.kind == 'regular' && eco.konar.saleOptions.asks('making')
-        ? l.actualVa.text.trim()
-        : '',
-    kind: l.kind,
-    fixedPrice: l.kind == 'price' || l.metal == 'Silver' ? _num(l.fixedPrice) : 0,
-    silverType: l.metal == 'Silver' ? l.silverType : '',
-    priceOffer: l.kind == 'price' && l.priceOffer,
-    isScheme: _scheme,
-    schemeName: _schemeName.text.trim(),
-    schemeValue: _num(_schemeValue),
-    leadId: _existing == null ? _leadId : '',
-    notes: _notes.text.trim(),
-    createdBy: eco.currentEmployee.id,
-    createdByName: eco.currentEmployee.name,
-    createdAt: DateTime.now(),
-    weightMode: eco.konar.saleOptions.asks('weight') ? l.weightMode : 'grams',
-    grams: l.weightMode == 'grams' ? _num(l.grams) : 0,
-    quantity: l.weightMode == 'quantity' ? _num(l.qty).toInt() : 1,
-    gramsEach: l.weightMode == 'quantity' ? _num(l.gramsEach) : 0,
-    answers: {
-      for (final q in eco.konar.saleOptions.questionsFor('sale'))
-        if ((_answers[q.label] ?? '').trim().isNotEmpty) q.label: _answers[q.label]!.trim(),
-    },
-  );
+        id: '',
+        billNo: _bill.text.trim(),
+        billDate: DateTime(_date.year, _date.month, _date.day),
+        brand: _brand,
+        saleValue: _num(l.value),
+        metal: l.metal,
+        isCoin: l.coin,
+        product: l.product.text.trim(),
+        detail: l.detail,
+        payment: _payment,
+        oldGold: _oldGold,
+        making: l.making.text.trim(),
+        isOffer: l.offer,
+        platform: _platform,
+        handledById: _handler,
+        handledByName: eco.allEmployees.where((e) => e.id == _handler).firstOrNull?.name ?? '',
+        saleType: l.saleType,
+        vaLevel: l.vaLevel,
+        coinTag: l.coinTag,
+        actualVa: l.metal == 'Gold' && l.kind == 'regular' && _asks(eco.konar.saleOptions, 'making')
+            ? l.actualVa.text.trim()
+            : '',
+        kind: l.kind,
+        fixedPrice: l.kind == 'price' || l.metal == 'Silver' ? _num(l.fixedPrice) : 0,
+        silverType: l.metal == 'Silver' ? l.silverType : '',
+        priceOffer: l.kind == 'price' && l.priceOffer,
+        isScheme: _scheme,
+        schemeName: _schemeName.text.trim(),
+        schemeValue: _num(_schemeValue),
+        leadId: _existing == null ? _leadId : '',
+        notes: _notes.text.trim(),
+        createdBy: eco.currentEmployee.id,
+        createdByName: eco.currentEmployee.name,
+        createdAt: DateTime.now(),
+        weightMode: _asks(eco.konar.saleOptions, 'weight') ? l.weightMode : 'grams',
+        grams: l.weightMode == 'grams' ? _num(l.grams) : 0,
+        quantity: l.weightMode == 'quantity' ? _num(l.qty).toInt() : 1,
+        gramsEach: l.weightMode == 'quantity' ? _num(l.gramsEach) : 0,
+        answers: {
+          for (final q in eco.konar.saleOptions.questionsFor('sale'))
+            if ((_answers[q.label] ?? '').trim().isNotEmpty) q.label: _answers[q.label]!.trim(),
+        },
+      );
 
   void _submit() {
     final eco = context.read<EcosystemProvider>();
+    final e = _edit;
+    if (e != null) {
+      final err = eco.konar.editInstantSale(e.id, _draft(eco, _lines.first));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: Key(err == null ? 'instant_sale_edited' : 'instant_sale_error'),
+          content: Text(err ?? 'Changes saved. Updating the sheet now.'),
+        ),
+      );
+      if (err == null) Navigator.pop(context);
+      return;
+    }
     final err = eco.konar.addInstantBill(
       [for (final l in _lines) (_draft(eco, l), l.photos)],
       billPhotos: _billPhotos,
@@ -848,17 +919,17 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
   }
 
   Widget _q(String label, Widget child, {Key? key}) => Padding(
-    key: key,
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: kitTitle(13)),
-        const SizedBox(height: 6),
-        child,
-      ],
-    ),
-  );
+        key: key,
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: kitTitle(13)),
+            const SizedBox(height: 6),
+            child,
+          ],
+        ),
+      );
 
   Widget _chips(
     String keyPrefix,
@@ -866,28 +937,29 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
     String selected,
     ValueChanged<String> onPick, {
     Map<String, String>? labels,
-  }) => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      for (final o in options)
-        ChoiceChip(
-          key: Key('${keyPrefix}_$o'),
-          label: Text(labels?[o] ?? o),
-          selected: selected == o,
-          onSelected: (_) => setState(() => onPick(o)),
-        ),
-    ],
-  );
+  }) =>
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final o in options)
+            ChoiceChip(
+              key: Key('${keyPrefix}_$o'),
+              label: Text(labels?[o] ?? o),
+              selected: selected == o,
+              onSelected: (_) => setState(() => onPick(o)),
+            ),
+        ],
+      );
 
   InputDecoration _box(String hint, {String? prefix}) => InputDecoration(
-    hintText: hint,
-    prefixText: prefix,
-    isDense: true,
-    filled: true,
-    fillColor: Colors.white,
-    border: const OutlineInputBorder(),
-  );
+        hintText: hint,
+        prefixText: prefix,
+        isDense: true,
+        filled: true,
+        fillColor: Colors.white,
+        border: const OutlineInputBorder(),
+      );
 
   /// What this product's kind works out to, as the person types.
   static String _ruleText(InstantSale d, {required bool askVa}) {
@@ -952,7 +1024,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
     final d = _draft(eco, l);
     final p = d.incentivePct;
     final nums = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
-    final details = o.list('details');
+    final details = _withSaved(o.list('details'), _edit?.detail);
     final picks = o.list(l.metal == 'Gold' ? 'productsGold' : 'productsSilver');
     final bill = _bill.text.trim().isEmpty ? '[Bill No]' : _bill.text.trim();
     return [
@@ -985,7 +1057,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
             _k(i, 'sale_kind'),
             [
               for (final k in InstantSale.kinds.keys)
-                if ((k != 'offer' || o.asks('offer')) &&
+                if ((k != 'offer' || _asks(o, 'offer')) &&
                     !(k == 'coin' && l.metal == 'Silver' && l.silverType == 'articles'))
                   k,
             ],
@@ -1024,7 +1096,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           ],
         ),
       ),
-      if (o.asks('weight'))
+      if (_asks(o, 'weight'))
         _q(
           'Weight',
           Column(
@@ -1087,7 +1159,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
             ],
           ),
         ),
-      if (o.asks('detail'))
+      if (_asks(o, 'detail'))
         _q(
           'Details',
           _chips(
@@ -1108,7 +1180,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           decoration: _box('Value on the bill', prefix: '₹ '),
         ),
       ),
-      if (o.asks('making') && l.metal == 'Gold' && l.kind == 'regular')
+      if (_asks(o, 'making') && l.metal == 'Gold' && l.kind == 'regular')
         _q(
           'Actual VA for the product (on the tag, %)',
           TextField(
@@ -1154,7 +1226,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
           ),
         ),
       ],
-      if (o.asks('making') && !(l.kind == 'price' || l.kind == 'reference') || (_scheme && o.asks('making')))
+      if (_asks(o, 'making') && !(l.kind == 'price' || l.kind == 'reference') || (_scheme && _asks(o, 'making')))
         _q(
           l.metal == 'Gold' ? 'VA on the bill (%)' : 'MC on the bill (Rs per gram)',
           TextField(
@@ -1185,30 +1257,32 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            _ruleText(d, askVa: o.asks('making')),
+            _ruleText(d, askVa: _asks(o, 'making')),
             key: Key(_k(i, 'sale_va_level')),
             style: kitBody(13).copyWith(color: AppColors.textDark),
           ),
         ),
       ],
-      SalePhotoSection(
-        title: 'Product photos',
-        keyPrefix: _k(i, 'sale_product_photos'),
-        photos: l.photos,
-        min: 1,
-        max: KonarStore.maxProductPhotos,
-        onChanged: (v) => setState(() => l.photos = v),
-      ),
-      const SizedBox(height: 4),
-      Text('Saved in the Drive folder as ${bill}_ProductImage.', style: kitBody(11.5)),
+      if (_edit == null) ...[
+        SalePhotoSection(
+          title: 'Product photos',
+          keyPrefix: _k(i, 'sale_product_photos'),
+          photos: l.photos,
+          min: 1,
+          max: KonarStore.maxProductPhotos,
+          onChanged: (v) => setState(() => l.photos = v),
+        ),
+        const SizedBox(height: 4),
+        Text('Saved in the Drive folder as ${bill}_ProductImage.', style: kitBody(11.5)),
+      ],
       const SizedBox(height: 10),
       Text(
         p == null && d.perGramRate == null
             ? 'Scheme member: no incentive.'
             : d.perGramRate != null
-            ? 'Incentive ${d.incentiveText} × ${InstantSale.gramsText(d.totalGrams)} · earns ₹${d.earn}'
-            : 'Incentive ${d.incentiveText} · without GST ${konarNumber(d.withoutGst, unit: '₹')}'
-                  ' · earns ₹${d.earn}',
+                ? 'Incentive ${d.incentiveText} × ${InstantSale.gramsText(d.totalGrams)} · earns ₹${d.earn}'
+                : 'Incentive ${d.incentiveText} · without GST ${konarNumber(d.withoutGst, unit: '₹')}'
+                    ' · earns ₹${d.earn}',
         key: Key(_k(i, 'sale_incentive')),
         style: kitBody(13).copyWith(color: AppColors.textDark),
       ),
@@ -1223,10 +1297,12 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
     final leads = _leadsFor(k);
     final nums = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
     final o = k.saleOptions;
-    final brands = o.list('brands');
-    final payments = o.list('payments');
-    final platforms = o.list('platforms');
+    final e = _edit;
+    final brands = _withSaved(o.list('brands'), e?.brand);
+    final payments = _withSaved(o.list('payments'), e?.payment);
+    final platforms = _withSaved(o.list('platforms'), e?.platform);
     final b = _existing;
+    final onBill = e == null ? 1 : k.billLines(e.brand, e.billNo).length;
     final saved = b == null ? const <InstantSale>[] : k.billLines(b.brand, b.billNo);
     final drafts = [for (final l in _lines) _draft(eco, l)];
     final total = drafts.fold<num>(0, (s, d) => s + d.saleValue);
@@ -1235,16 +1311,32 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: MnAppBar(
-        title: b == null ? 'New bill' : 'Add to bill ${b.billNo}',
-        subtitle: b == null
-            ? 'Fill it in, then Update'
-            : '${b.brand} · ${saved.length} product${saved.length == 1 ? '' : 's'} saved',
+        title: e != null
+            ? 'Edit bill ${e.billNo}'
+            : b == null
+                ? 'New bill'
+                : 'Add to bill ${b.billNo}',
+        subtitle: e != null
+            ? 'Change what is wrong, then Save'
+            : b == null
+                ? 'Fill it in, then Update'
+                : '${b.brand} · ${saved.length} product${saved.length == 1 ? '' : 's'} saved',
       ),
       body: ListView(
         key: const Key('instant_sale_form'),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
           const IncentiveRulesButton(),
+          if (onBill > 1)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(
+                'This bill has $onBill products. The bill details (down to the notes) change on all of them; the '
+                'product details below change only on this one.',
+                key: const Key('sale_edit_bill_note'),
+                style: kitBody(12.5),
+              ),
+            ),
           if (b != null)
             KitCard(
               key: const Key('sale_existing_bill_card'),
@@ -1275,12 +1367,14 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
               'Handled by',
               DropdownButtonFormField<String>(
                 key: const Key('sale_handler'),
-                value: handlers.any((e) => e.id == _handler) ? _handler : null,
+                value: handlers.any((e) => e.id == _handler) || e?.handledById == _handler ? _handler : null,
                 isExpanded: true,
                 decoration: _box('Who sold it'),
                 items: [
                   for (final e in handlers)
                     DropdownMenuItem(value: e.id, child: Text('${e.name} · ${EcosystemProvider.workflowRoleOf(e)}')),
+                  if (e != null && !handlers.any((x) => x.id == e.handledById))
+                    DropdownMenuItem(value: e.handledById, child: Text(e.handledByName)),
                 ],
                 onChanged: (v) => setState(() {
                   _handler = v ?? '';
@@ -1288,7 +1382,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                 }),
               ),
             ),
-            if (leads.isNotEmpty && o.asks('lead'))
+            if (leads.isNotEmpty && _asks(o, 'lead'))
               _q(
                 'Did this sale close a lead? (fills in the brand, platform and value)',
                 DropdownButtonFormField<String>(
@@ -1317,7 +1411,11 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                 Expanded(
                   child: _q(
                     'Bill No',
-                    TextField(textInputAction: TextInputAction.next, key: const Key('sale_bill'), controller: _bill, decoration: _box('e.g. 1935')),
+                    TextField(
+                        textInputAction: TextInputAction.next,
+                        key: const Key('sale_bill'),
+                        controller: _bill,
+                        decoration: _box('e.g. 1935')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1331,12 +1429,11 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                         backgroundColor: Colors.white,
                       ),
                       onPressed: () async {
-                        final now = DateTime.now();
                         final picked = await showDatePicker(
                           context: context,
                           initialDate: _date,
-                          firstDate: DateTime(now.year - 1),
-                          lastDate: now,
+                          firstDate: _firstDay(_date),
+                          lastDate: _lastDay(_date),
                         );
                         if (picked != null) setState(() => _date = picked);
                       },
@@ -1347,7 +1444,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                 ),
               ],
             ),
-            if (o.asks('scheme'))
+            if (_asks(o, 'scheme'))
               _q(
                 'Scheme member?',
                 Column(
@@ -1383,13 +1480,13 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                   ],
                 ),
               ),
-            if (o.asks('payment') || o.asks('oldGold'))
+            if (_asks(o, 'payment') || _asks(o, 'oldGold'))
               _q(
                 'Mode of payment',
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (o.asks('payment'))
+                    if (_asks(o, 'payment'))
                       _chips(
                         'sale_payment',
                         payments,
@@ -1397,7 +1494,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                         (v) => _payment = v,
                       ),
                     const SizedBox(height: 4),
-                    if (o.asks('oldGold'))
+                    if (_asks(o, 'oldGold'))
                       FilterChip(
                         key: const Key('sale_oldgold'),
                         label: const Text('Old gold exchanged'),
@@ -1407,7 +1504,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                   ],
                 ),
               ),
-            if (o.asks('platform'))
+            if (_asks(o, 'platform'))
               _q(
                 'Which platform',
                 _chips(
@@ -1423,7 +1520,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
               controllers: _extraCtrls,
               onAnswer: (label, v) => setState(() => _answers[label] = v),
             ),
-            if (o.asks('notes'))
+            if (_asks(o, 'notes'))
               _q(
                 'Notes (not on the sheet)',
                 TextField(
@@ -1434,28 +1531,35 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                 ),
               ),
           ],
-          KitCard(
-            key: const Key('sale_photos'),
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SalePhotoSection(
-                  title: b == null ? 'Bill photo' : 'More bill photos (optional)',
-                  keyPrefix: 'sale_bill_photos',
-                  photos: _billPhotos,
-                  min: b == null ? 1 : 0,
-                  max: KonarStore.maxBillPhotos,
-                  onChanged: (v) => setState(() => _billPhotos = v),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Saved in the Drive folder as ${_bill.text.trim().isEmpty ? '[Bill No]' : _bill.text.trim()}_Bill.',
-                  style: kitBody(11.5),
-                ),
-              ],
+          if (e != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child:
+                  Text('The photos stay as they are.', key: const Key('sale_edit_photos_note'), style: kitBody(12.5)),
+            )
+          else
+            KitCard(
+              key: const Key('sale_photos'),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SalePhotoSection(
+                    title: b == null ? 'Bill photo' : 'More bill photos (optional)',
+                    keyPrefix: 'sale_bill_photos',
+                    photos: _billPhotos,
+                    min: b == null ? 1 : 0,
+                    max: KonarStore.maxBillPhotos,
+                    onChanged: (v) => setState(() => _billPhotos = v),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Saved in the Drive folder as ${_bill.text.trim().isEmpty ? '[Bill No]' : _bill.text.trim()}_Bill.',
+                    style: kitBody(11.5),
+                  ),
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 14),
           for (var i = 0; i < _lines.length; i++) ...[
             KitCard(
@@ -1468,7 +1572,7 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Product ${saved.length + i + 1}${b == null && _lines.length == 1 ? '' : ' on this bill'}',
+                          'Product ${e?.lineNo ?? saved.length + i + 1}${b == null && _lines.length == 1 ? '' : ' on this bill'}',
                           style: kitTitle(15),
                         ),
                       ),
@@ -1488,13 +1592,14 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          OutlinedButton.icon(
-            key: const Key('sale_add_product'),
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: Colors.white),
-            onPressed: _addLine,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add another product to this bill'),
-          ),
+          if (e == null)
+            OutlinedButton.icon(
+              key: const Key('sale_add_product'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: Colors.white),
+              onPressed: _addLine,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add another product to this bill'),
+            ),
           const SizedBox(height: 14),
           KitCard(
             key: const Key('sale_preview'),
@@ -1518,8 +1623,8 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
             key: const Key('sale_update'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             onPressed: _submit,
-            icon: const Icon(Icons.cloud_upload_rounded),
-            label: const Text('Update'),
+            icon: Icon(e == null ? Icons.cloud_upload_rounded : Icons.check_rounded),
+            label: Text(e == null ? 'Update' : 'Save changes'),
           ),
         ],
       ),
@@ -1527,9 +1632,11 @@ class _InstantSaleFormScreenState extends State<InstantSaleFormScreen> {
   }
 }
 
-/// The questions for one scheme joining (the team's scheme sheet).
+/// The questions for one scheme joining (the team's scheme sheet); with
+/// [edit] (a saved one) they are filled in, to change it.
 class InstantSchemeFormScreen extends StatefulWidget {
-  const InstantSchemeFormScreen({super.key});
+  final InstantScheme? edit;
+  const InstantSchemeFormScreen({super.key, this.edit});
 
   @override
   State<InstantSchemeFormScreen> createState() => _InstantSchemeFormScreenState();
@@ -1559,8 +1666,24 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
     final o = eco.konar.saleOptions;
     _payment = o.list('schemePayments').first;
     if (!o.list('platforms').contains(_platform)) _platform = o.list('platforms').first;
+    final e = _edit;
+    if (e != null) {
+      _bill.text = e.billNo;
+      _date = e.date;
+      _scheme = e.scheme;
+      _value.text = _boxText(e.isDeposit ? e.grams : e.amount);
+      _depositValue.text = _boxText(e.depositValue);
+      _firstTime = e.firstTime;
+      _payment = e.payment;
+      _platform = e.platform;
+      _handler = e.handledById;
+      _notes.text = e.notes;
+      _answers.addAll(e.answers);
+    }
     _value.addListener(() => setState(() {}));
   }
+
+  InstantScheme? get _edit => widget.edit;
 
   @override
   void dispose() {
@@ -1575,84 +1698,91 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
   void _submit() {
     final eco = context.read<EcosystemProvider>();
     final v = num.tryParse(_value.text.replaceAll(',', '').trim()) ?? 0;
-    final err = eco.konar.addSchemeSale(
-      InstantScheme(
-        id: '',
-        billNo: _bill.text.trim(),
-        date: DateTime(_date.year, _date.month, _date.day),
-        scheme: _scheme,
-        grams: _deposit ? v : 0,
-        amount: _deposit ? 0 : v,
-        firstTime: _firstTime,
-        depositValue: _deposit ? (num.tryParse(_depositValue.text.replaceAll(',', '').trim()) ?? 0) : 0,
-        payment: _payment,
-        platform: _platform,
-        handledById: _handler,
-        handledByName: '',
-        notes: _notes.text.trim(),
-        createdBy: eco.currentEmployee.id,
-        createdByName: eco.currentEmployee.name,
-        createdAt: DateTime.now(),
-        answers: {
-          for (final q in eco.konar.saleOptions.questionsFor('scheme'))
-            if ((_answers[q.label] ?? '').trim().isNotEmpty) q.label: _answers[q.label]!.trim(),
-        },
-      ),
+    final draft = InstantScheme(
+      id: '',
+      billNo: _bill.text.trim(),
+      date: DateTime(_date.year, _date.month, _date.day),
+      scheme: _scheme,
+      grams: _deposit ? v : 0,
+      amount: _deposit ? 0 : v,
+      firstTime: _firstTime,
+      depositValue: _deposit ? (num.tryParse(_depositValue.text.replaceAll(',', '').trim()) ?? 0) : 0,
+      payment: _payment,
+      platform: _platform,
+      handledById: _handler,
+      handledByName: '',
+      notes: _notes.text.trim(),
+      createdBy: eco.currentEmployee.id,
+      createdByName: eco.currentEmployee.name,
+      createdAt: DateTime.now(),
+      answers: {
+        for (final q in eco.konar.saleOptions.questionsFor('scheme'))
+          if ((_answers[q.label] ?? '').trim().isNotEmpty) q.label: _answers[q.label]!.trim(),
+      },
     );
+    final e = _edit;
+    final err = e == null ? eco.konar.addSchemeSale(draft) : eco.konar.editSchemeSale(e.id, draft);
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err), key: const Key('instant_scheme_error')));
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved. Adding it to the sheet now.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text(e == null ? 'Saved. Adding it to the sheet now.' : 'Changes saved. Updating the sheet now.')),
+    );
     Navigator.pop(context);
   }
 
   Widget _q(String label, Widget child) => Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: kitTitle(13)),
-        const SizedBox(height: 6),
-        child,
-      ],
-    ),
-  );
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: kitTitle(13)),
+            const SizedBox(height: 6),
+            child,
+          ],
+        ),
+      );
 
   Widget _chips(String keyPrefix, List<String> options, String selected, ValueChanged<String> onPick) => Wrap(
-    spacing: 6,
-    runSpacing: 6,
-    children: [
-      for (final o in options)
-        ChoiceChip(
-          key: Key('${keyPrefix}_$o'),
-          label: Text(o),
-          selected: selected == o,
-          onSelected: (_) => setState(() => onPick(o)),
-        ),
-    ],
-  );
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final o in options)
+            ChoiceChip(
+              key: Key('${keyPrefix}_$o'),
+              label: Text(o),
+              selected: selected == o,
+              onSelected: (_) => setState(() => onPick(o)),
+            ),
+        ],
+      );
 
   InputDecoration _box(String hint, {String? prefix, String? suffix}) => InputDecoration(
-    hintText: hint,
-    prefixText: prefix,
-    suffixText: suffix,
-    isDense: true,
-    filled: true,
-    fillColor: Colors.white,
-    border: const OutlineInputBorder(),
-  );
+        hintText: hint,
+        prefixText: prefix,
+        suffixText: suffix,
+        isDense: true,
+        filled: true,
+        fillColor: Colors.white,
+        border: const OutlineInputBorder(),
+      );
 
   @override
   Widget build(BuildContext context) {
     final k = context.watch<EcosystemProvider>().konar;
     final handlers = k.saleHandlers;
     final o = k.saleOptions;
-    final payments = o.list('schemePayments');
-    final platforms = o.list('platforms');
+    final e = _edit;
+    final payments = _withSaved(o.list('schemePayments'), e?.payment);
+    final platforms = _withSaved(o.list('platforms'), e?.platform);
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'New scheme', subtitle: 'Fill it in, then Update'),
+      appBar: MnAppBar(
+        title: e == null ? 'New scheme' : 'Edit scheme ${e.billNo}',
+        subtitle: e == null ? 'Fill it in, then Update' : 'Change what is wrong, then Save',
+      ),
       body: ListView(
         key: const Key('instant_scheme_form'),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
@@ -1662,12 +1792,14 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
             'Handled by',
             DropdownButtonFormField<String>(
               key: const Key('scheme_handler'),
-              value: handlers.any((e) => e.id == _handler) ? _handler : null,
+              value: handlers.any((e) => e.id == _handler) || e?.handledById == _handler ? _handler : null,
               isExpanded: true,
               decoration: _box('Who brought them in'),
               items: [
                 for (final e in handlers)
                   DropdownMenuItem(value: e.id, child: Text('${e.name} · ${EcosystemProvider.workflowRoleOf(e)}')),
+                if (e != null && !handlers.any((x) => x.id == e.handledById))
+                  DropdownMenuItem(value: e.handledById, child: Text(e.handledByName)),
               ],
               onChanged: (v) => setState(() => _handler = v ?? ''),
             ),
@@ -1679,7 +1811,11 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
               Expanded(
                 child: _q(
                   'Bill / receipt No',
-                  TextField(textInputAction: TextInputAction.next, key: const Key('scheme_bill'), controller: _bill, decoration: _box('e.g. OGE - 179')),
+                  TextField(
+                      textInputAction: TextInputAction.next,
+                      key: const Key('scheme_bill'),
+                      controller: _bill,
+                      decoration: _box('e.g. OGE - 179')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1693,12 +1829,11 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
                       backgroundColor: Colors.white,
                     ),
                     onPressed: () async {
-                      final now = DateTime.now();
                       final picked = await showDatePicker(
                         context: context,
                         initialDate: _date,
-                        firstDate: DateTime(now.year - 1),
-                        lastDate: now,
+                        firstDate: _firstDay(_date),
+                        lastDate: _lastDay(_date),
                       );
                       if (picked != null) setState(() => _date = picked);
                     },
@@ -1799,8 +1934,8 @@ class _InstantSchemeFormScreenState extends State<InstantSchemeFormScreen> {
             key: const Key('scheme_update'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
             onPressed: _submit,
-            icon: const Icon(Icons.cloud_upload_rounded),
-            label: const Text('Update'),
+            icon: Icon(e == null ? Icons.cloud_upload_rounded : Icons.check_rounded),
+            label: Text(e == null ? 'Update' : 'Save changes'),
           ),
         ],
       ),
@@ -1938,12 +2073,12 @@ class IncentiveRulesButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-    alignment: Alignment.centerLeft,
-    child: TextButton.icon(
-      key: const Key('sale_rules'),
-      onPressed: () => openHubScreen(context, const IncentiveRulesScreen()),
-      icon: const Icon(Icons.help_outline_rounded, size: 18),
-      label: const Text('How incentives work'),
-    ),
-  );
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const Key('sale_rules'),
+          onPressed: () => openHubScreen(context, const IncentiveRulesScreen()),
+          icon: const Icon(Icons.help_outline_rounded, size: 18),
+          label: const Text('How incentives work'),
+        ),
+      );
 }

@@ -172,6 +172,11 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
       appBar: AppBar(
         backgroundColor: _selecting ? const Color(0xFF334155) : const Color(0xFF047857),
         foregroundColor: Colors.white,
+        // The app's theme has dark titles and icons (for white bars), which
+        // win over foregroundColor: white is set here for each.
+        iconTheme: const IconThemeData(color: Colors.white),
+        actionsIconTheme: const IconThemeData(color: Colors.white),
+        titleTextStyle: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
         leading: _selecting
             ? IconButton(
                 key: const Key('reports_clear_selection'),
@@ -185,9 +190,10 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Daily Reports', style: GoogleFonts.outfit(fontWeight: FontWeight.w800)),
+                  Text('Daily Reports',
+                      style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
                   Text('$scope · every day at 9:00 PM',
-                      style: GoogleFonts.outfit(fontSize: 12.5, color: Colors.white70)),
+                      style: GoogleFonts.outfit(fontSize: 12.5, color: Colors.white)),
                 ],
               ),
         actions: [

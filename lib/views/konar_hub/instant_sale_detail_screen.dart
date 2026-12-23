@@ -7,6 +7,7 @@ import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../../models/instant_sale_model.dart';
 import '../../providers/ecosystem_provider.dart';
+import '../shell/role_hub_widgets.dart';
 import 'instant_sale_screen.dart';
 import 'online_team_hub.dart';
 
@@ -18,11 +19,11 @@ class InstantSaleDetailScreen extends StatelessWidget {
   final String saleId;
   const InstantSaleDetailScreen(this.saleId, {super.key});
 
-  static String _d(DateTime d) => '${d.day} ${konarMonths[d.month - 1]} ${d.year}';
+  static String dayText(DateTime d) => '${d.day} ${konarMonths[d.month - 1]} ${d.year}';
 
-  static String _dt(DateTime d) {
+  static String timeText(DateTime d) {
     final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-    return '${_d(d)}, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
+    return '${dayText(d)}, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
   }
 
   static String _pct(String v) {
@@ -55,8 +56,15 @@ class InstantSaleDetailScreen extends StatelessWidget {
       backgroundColor: AppColors.canvas,
       appBar: MnAppBar(
         title: 'Bill ${s.billNo}${s.lineNo > 1 ? ' · product ${s.lineNo}' : ''}',
-        subtitle: '${s.brand} · ${_d(s.billDate)}',
+        subtitle: '${s.brand} · ${dayText(s.billDate)}',
         actions: [
+          if (k.canFixSaleVa(s))
+            IconButton(
+              key: const Key('sale_edit'),
+              tooltip: 'Edit this sale',
+              icon: const Icon(Icons.edit_rounded, color: Colors.white),
+              onPressed: () => openHubScreen(context, InstantSaleFormScreen(edit: s)),
+            ),
           if (k.canManage)
             IconButton(
               key: const Key('sale_delete'),
@@ -109,16 +117,16 @@ class InstantSaleDetailScreen extends StatelessWidget {
               onPressed: () => fixSaleVa(context, k, s),
             ),
           ],
-          _Section('Bill', [
+          SaleSection('Bill', [
             ('Bill number', s.billNo),
-            ('Bill date', _d(s.billDate)),
+            ('Bill date', dayText(s.billDate)),
             ('Brand', s.brand),
             if (others.isNotEmpty)
               ('Bill total (${others.length + 1} products)',
                   konarNumber(others.fold<num>(s.saleValue, (t, o) => t + o.saleValue), unit: '₹')),
           ]),
           if (others.isNotEmpty) _OtherProducts(others),
-          _Section('Product', [
+          SaleSection('Product', [
             ('Metal', s.metal),
             ('Kind of sale', kind),
             ('Product', s.productCell),
@@ -130,7 +138,7 @@ class InstantSaleDetailScreen extends StatelessWidget {
             ],
             if (s.totalGrams > 0) ('Total grams', InstantSale.gramsText(s.totalGrams)),
           ]),
-          _Section('Price and VA', [
+          SaleSection('Price and VA', [
             ('Value on the bill', konarNumber(s.saleValue, unit: '₹')),
             ('Before GST', konarNumber(s.withoutGst, unit: '₹')),
             if (s.isGold && s.actualVa.trim().isNotEmpty) ('Actual VA on the tag', _pct(s.actualVa)),
@@ -142,7 +150,7 @@ class InstantSaleDetailScreen extends StatelessWidget {
             if (s.priceOffer) ('Offer time', 'Yes'),
             if (s.isOffer) ('Offer sale', 'Yes'),
           ]),
-          _Section('Sale', [
+          SaleSection('Sale', [
             ('Handled by', s.handledByName),
             ('Platform', s.platform),
             if (!s.isScheme) ('Sale type', s.saleTypeText),
@@ -150,11 +158,11 @@ class InstantSaleDetailScreen extends StatelessWidget {
             ('Scheme member', s.schemeText),
             if (s.isScheme && s.schemeValue > 0) ('Scheme value', konarNumber(s.schemeValue, unit: '₹')),
             if (s.detail != 'Ready Stock' && s.saleType == 'Direct Sale')
-              ('Customer received it', s.delivered ? 'Yes${s.deliveredAt.isEmpty ? '' : ' (${_d(DateTime.parse(s.deliveredAt))})'}' : 'Not yet'),
+              ('Customer received it', s.delivered ? 'Yes${s.deliveredAt.isEmpty ? '' : ' (${dayText(DateTime.parse(s.deliveredAt))})'}' : 'Not yet'),
             if (s.notes.trim().isNotEmpty) ('Notes', s.notes.trim()),
           ]),
           if (!s.isScheme)
-            _Section('Incentive', [
+            SaleSection('Incentive', [
               ('Rate', s.incentiveText),
               if (s.isGold && s.saleKind == 'regular' && s.saleType == 'One to one') ('Level', level),
               ('Earned', '₹${s.earn}'),
@@ -163,20 +171,31 @@ class InstantSaleDetailScreen extends StatelessWidget {
                   : '${konarNumber(s.withoutGst, unit: '₹')} (before GST)'),
             ]),
           if (s.answers.values.any((v) => v.trim().isNotEmpty))
-            _Section('Other answers', [
+            SaleSection('Other answers', [
               for (final e in s.answers.entries)
                 if (e.value.trim().isNotEmpty) (e.key, e.value.trim()),
             ]),
           _photos(context, s),
-          _Section('Record', [
+          SaleSection('Record', [
             ('Entered by', s.createdByName),
-            ('Entered on', _dt(s.createdAt)),
+            ('Entered on', timeText(s.createdAt)),
             ('Sheet', switch (s.sheetStatus) {
               'added' => 'On the sheet${s.sheetTab.isEmpty ? '' : ' · ${s.sheetTab}'}${s.sheetRow == null ? '' : ' · row ${s.sheetRow}'}',
               'failed' => 'Not on the sheet${s.sheetError.isEmpty ? '' : ': ${s.sheetError}'}',
               _ => 'Sending to the sheet…',
             }),
           ]),
+          SaleChanges(s.edits),
+          if (k.canFixSaleVa(s)) ...[
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              key: const Key('sale_edit_button'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              icon: const Icon(Icons.edit_rounded, size: 18),
+              label: const Text('Edit this sale'),
+              onPressed: () => openHubScreen(context, InstantSaleFormScreen(edit: s)),
+            ),
+          ],
         ],
       ),
     );
@@ -294,12 +313,40 @@ class _OtherProducts extends StatelessWidget {
   }
 }
 
+/// The changes made to a saved sale or scheme, newest first: what, who and
+/// when.
+class SaleChanges extends StatelessWidget {
+  final List<SaleEdit> edits;
+  const SaleChanges(this.edits, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (edits.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: KitCard(
+        key: const Key('sale_changes'),
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Changes made', style: kitTitle(14.5)),
+          for (final e in edits.reversed) ...[
+            const SizedBox(height: 8),
+            for (final line in e.what.split('; '))
+              Text(line, style: kitBody(13).copyWith(color: AppColors.textDark)),
+            Text('${e.by} · ${InstantSaleDetailScreen.timeText(e.at)}', style: kitBody(12)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
 /// A titled card of label: value rows (rows with an empty value are left
 /// out).
-class _Section extends StatelessWidget {
+class SaleSection extends StatelessWidget {
   final String title;
   final List<(String, String)> rows;
-  const _Section(this.title, this.rows);
+  const SaleSection(this.title, this.rows, {super.key});
 
   @override
   Widget build(BuildContext context) {

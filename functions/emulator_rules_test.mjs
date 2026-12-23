@@ -155,5 +155,22 @@ ok(!(await read(null, 'app_settings/release')), 'a signed-out phone cannot read 
 ok(!(await update(T.E1, 'app_settings/release', { apkUrl: 'https://evil/a.apk' })), 'staff cannot change the download link');
 ok(!(await update(T['50'], 'app_settings/release', { latest: '9.9.9' })), 'HR cannot announce a version');
 
+// 15. Changing a saved sale or scheme
+const typed = { sheetStatus: 'added', createdBy: 'E1', handledById: 'E3', leadId: '', billNo: '10' };
+await db.doc('instant_sales/S1').set({ ...typed, saleValue: 100, photoLinks: [] });
+await db.doc('scheme_sales/C1').set({ ...typed, amount: 100 });
+for (const [path, field] of [['instant_sales/S1', 'saleValue'], ['scheme_sales/C1', 'amount']]) {
+  const what = path.split('/')[0];
+  const edit = (n) => ({ [field]: n, billNo: '11', edits: [{ by: 'x', at: 'y', what: 'z' }], sheetOn: { cells: ['10'], heads: [] }, sheetStatus: 'update' });
+  ok(!(await update(T.E2, path, edit(1))), `${what}: a colleague who did not add or handle it cannot change it`);
+  ok(!(await update(null, path, edit(1))), `${what}: a signed-out phone cannot change it`);
+  ok(await update(T.E1, path, edit(2)), `${what}: who added it changes it`);
+  ok(await update(T.E3, path, edit(3)), `${what}: who handled it changes it`);
+  ok(await update(T.L2, path, edit(4)), `${what}: a lead changes it`);
+  ok(!(await update(T.E1, path, { ...edit(5), createdBy: 'E2' })), `${what}: who added it cannot be changed`);
+  ok(!(await update(T.E1, path, { ...edit(5), sheetRow: 1 })), `${what}: the sheet row number is the server's`);
+  ok(!(await update(T.E1, path, { ...edit(5), sheetStatus: 'added' })), `${what}: a change always goes to the sheet`);
+}
+
 console.log(failures ? `${failures} rule check(s) failed` : 'All rule checks passed');
 process.exit(failures ? 1 : 0);

@@ -1279,12 +1279,21 @@ class EcosystemProvider extends ChangeNotifier {
   // Company Universal Notification Feed (Birthdays, Milestones, Social Deeds, Management Broadcasts, SOP To-Dos)
   List<CompanyNotification> _companyNotifications = [];
   List<CompanyNotification> get companyNotifications => _companyNotifications;
+
+  /// Notices each person cleared one by one on this device (staff id ->
+  /// notice ids). Today's celebrations are added to the list by the app
+  /// itself, so they have no saved notice to mark as cleared.
+  final Map<String, List<String>> _clearedNoticeIds = {};
+  static const _maxClearedNotices = 500;
+
   List<CompanyNotification> get activeCompanyNotifications {
     final now = DateTime.now();
+    final cleared = {...?_clearedNoticeIds[_activeEmpId]};
     final list = _companyNotifications.where((n) {
       if (!n.isValid ||
           _isStaleOverdueNotice(n) ||
           n.isDismissedBy(_activeEmpId) ||
+          cleared.contains(n.id) ||
           !n.isTargetedFor(_activeEmpId) ||
           _isBeforeMyJoin(n.timestamp)) {
         return false;
@@ -1306,7 +1315,7 @@ class EcosystemProvider extends ChangeNotifier {
           ? 'NOTIF-MYCELEB-${event.type}-${event.employeeId}-${now.year}_${now.month}_${now.day}'
           : 'NOTIF-CELEB-${event.type}-${event.employeeId}-${now.year}_${now.month}_${now.day}';
 
-      if (!list.any((n) => n.id == notifId)) {
+      if (!cleared.contains(notifId) && !list.any((n) => n.id == notifId)) {
         list.insert(
           0,
           CompanyNotification(
@@ -10319,7 +10328,13 @@ class EcosystemProvider extends ChangeNotifier {
     }
   }
 
+  /// Clears one notice for the signed-in person only; everyone else keeps
+  /// it.
   void dismissNotification(String id) {
+    final mine = _clearedNoticeIds.putIfAbsent(_activeEmpId, () => []);
+    if (!mine.contains(id)) mine.add(id);
+    if (mine.length > _maxClearedNotices) mine.removeRange(0, mine.length - _maxClearedNotices);
+    _saveClearedNotices();
     final idx = _companyNotifications.indexWhere((n) => n.id == id);
     if (idx != -1) {
       final updatedDismissed = List<String>.from(_companyNotifications[idx].dismissedByStaffIds);
@@ -10330,6 +10345,8 @@ class EcosystemProvider extends ChangeNotifier {
       notifyListeners();
       _saveDismissedNotificationsToLocal();
       _firebaseEmployeeService.markNotificationDismissed(id, _activeEmpId);
+    } else {
+      notifyListeners();
     }
   }
 
@@ -11048,9 +11065,27 @@ class EcosystemProvider extends ChangeNotifier {
   static const String _personalNotesStorageKey = 'mn_personal_notes_storage_v1';
   static const String _dismissedNotifsStorageKey = 'mn_dismissed_notifs_storage_v1';
 
+  static const String _clearedNoticesStorageKey = 'mn_cleared_notices_v1';
+
+  Future<void> _saveClearedNotices() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_clearedNoticesStorageKey, jsonEncode(_clearedNoticeIds));
+    } catch (e) {
+      debugPrint('Error saving cleared notices: $e');
+    }
+  }
+
   Future<void> _loadLocalPersonalNotesAndDismissed() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final clearedRaw = prefs.getString(_clearedNoticesStorageKey);
+      if (clearedRaw != null && clearedRaw.isNotEmpty) {
+        for (final e in (jsonDecode(clearedRaw) as Map).entries) {
+          final now = _clearedNoticeIds['${e.key}'] ?? const <String>[];
+          _clearedNoticeIds['${e.key}'] = {for (final x in e.value as List) '$x', ...now}.toList();
+        }
+      }
       final notesRaw = prefs.getString(_personalNotesStorageKey);
       if (notesRaw != null && notesRaw.isNotEmpty) {
         final decoded = jsonDecode(notesRaw) as List?;
