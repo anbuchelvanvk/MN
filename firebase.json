@@ -13,6 +13,14 @@
     ],
     "rewrites": [
       {
+        "source": "/terms",
+        "destination": "/legal/terms.html"
+      },
+      {
+        "source": "/policy",
+        "destination": "/legal/privacy.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
