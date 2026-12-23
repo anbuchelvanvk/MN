@@ -379,7 +379,7 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
       },
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
         decoration: BoxDecoration(
           color: AppColors.pureWhite,
           borderRadius: BorderRadius.circular(14),
@@ -657,6 +657,16 @@ class _CompanyNotificationSheetState extends State<CompanyNotificationSheet> {
                   ],
                 ],
               ),
+            ),
+            // Clears this one only, for the signed-in person.
+            IconButton(
+              key: Key('notice_clear_${notif.id}'),
+              tooltip: 'Clear this notification',
+              icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF64748B)),
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              onPressed: () => eco.dismissNotification(notif.id),
             ),
           ],
         ),

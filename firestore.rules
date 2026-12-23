@@ -333,16 +333,30 @@ service cloud.firestore {
     }
 
     // Instant Sale: staff add a sale in their own name; the server adds it to
-    // the sale sheet and records how that went. Staff may only ask it to try
-    // again; the OTM / CEO / HR may remove one.
+    // the sale sheet and records how that went. Whoever added or handled
+    // one, the OTM, a lead and the CEO may change what was typed (the server
+    // works the incentive out again); others may only ask it to try the
+    // sheet again. The OTM / CEO / HR may remove one.
+    function canChangeSale() {
+      return isOTM() || isCEO() || isLead() || resource.data.createdBy == myEmpId()
+        || resource.data.get('handledById', '') == myEmpId();
+    }
+
     match /scheme_sales/{id} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.createdBy == myEmpId()
         && request.resource.data.sheetStatus == 'pending';
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sheetStatus', 'sheetError'])
-        && request.resource.data.sheetStatus == 'retry'
-        && resource.data.sheetStatus == 'failed';
+      allow update: if signedIn() && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sheetStatus', 'sheetError'])
+          && request.resource.data.sheetStatus == 'retry'
+          && resource.data.sheetStatus == 'failed')
+        || (canChangeSale()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['billNo', 'date', 'scheme', 'grams',
+               'amount', 'payment', 'platform', 'handledById', 'handledByName', 'notes', 'answers', 'firstTime',
+               'depositValue', 'edits', 'incentivePct', 'earn', 'sheetCells', 'extraCells', 'sheetOn', 'sheetStatus',
+               'sheetError'])
+          && request.resource.data.sheetStatus in ['update', 'retry', 'pending'])
+      );
       allow delete: if isAdmin() || isLead();
     }
 
@@ -357,12 +371,16 @@ service cloud.firestore {
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photosStatus', 'photosError'])
           && request.resource.data.photosStatus == 'retry'
           && resource.data.photosStatus in ['failed', 'waiting'])
-        // "Correct the VA" and "Customer received it": the incentive and
-        // the sheet row are worked out again.
-        || ((isOTM() || isCEO() || isLead() || resource.data.createdBy == myEmpId()
-              || resource.data.get('handledById', '') == myEmpId())
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actualVa', 'making', 'delivered',
-               'deliveredAt', 'incentivePct', 'earn', 'sheetCells', 'extraCells', 'sheetStatus', 'sheetError'])
+        // Editing, "Correct the VA" and "Customer received it": the
+        // incentive and the sheet row are worked out again. Who added it,
+        // the lead it closed and its photos stay.
+        || (canChangeSale()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['billNo', 'billDate', 'brand', 'billKey',
+               'payment', 'oldGold', 'platform', 'handledById', 'handledByName', 'isScheme', 'schemeName', 'schemeValue',
+               'answers', 'saleValue', 'metal', 'isCoin', 'product', 'detail', 'making', 'isOffer', 'saleType', 'vaLevel',
+               'coinTag', 'actualVa', 'kind', 'fixedPrice', 'priceOffer', 'silverType', 'notes', 'weightMode', 'grams',
+               'quantity', 'gramsEach', 'totalGrams', 'delivered', 'deliveredAt', 'edits', 'incentivePct', 'earn',
+               'sheetCells', 'extraCells', 'sheetOn', 'sheetStatus', 'sheetError'])
           && request.resource.data.sheetStatus in ['update', 'retry', 'pending'])
       );
       allow delete: if isAdmin() || isLead() || isOTM() || isCEO();

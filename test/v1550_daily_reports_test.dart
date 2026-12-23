@@ -3,9 +3,11 @@
 // another team or outside support). Search by person; the CEO and team
 // leads pick several and delete them.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mn_family_app/core/theme/app_theme.dart';
 import 'package:mn_family_app/models/chat_message_model.dart';
 import 'package:mn_family_app/models/employee_model.dart';
 import 'package:mn_family_app/providers/ecosystem_provider.dart';
@@ -108,6 +110,39 @@ void main() {
     expect(boss.deleteDailyReports(['DR-${today()}-SR-9']), 1);
     expect(who(boss), isNot(contains('SR-9')));
     expect(who(boss), contains('65'), reason: "the lead's delete did not touch the CEO");
+  });
+
+  testWidgets("the header is white on the green bar, with the app's own theme", (tester) async {
+    final eco = (await tester.runAsync(() => as(ceo)))!;
+    eco.debugReceiveChats(all());
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+      value: eco,
+      child: MaterialApp(
+        theme: AppThemes.whiteMagentaTheme,
+        home: Builder(
+          builder: (c) => TextButton(
+            onPressed: () => Navigator.push(c, MaterialPageRoute<void>(builder: (_) => const DailyReportsScreen())),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    Color? colorOf(Finder icon) => tester
+        .widget<RichText>(find.descendant(of: icon, matching: find.byType(RichText)).first)
+        .text
+        .style
+        ?.color;
+    Color? textColor(String t) => tester.renderObject<RenderParagraph>(find.text(t)).text.style?.color;
+    expect(textColor('Daily Reports'), Colors.white);
+    expect(colorOf(find.descendant(of: find.byType(BackButton), matching: find.byType(Icon))), Colors.white);
+    expect(colorOf(find.byIcon(Icons.checklist_rounded)), Colors.white);
+    await tester.tap(find.byKey(const Key('reports_select')));
+    await tester.pumpAndSettle();
+    expect(textColor('1 selected'), Colors.white);
+    expect(colorOf(find.byIcon(Icons.close_rounded)), Colors.white);
+    expect(colorOf(find.byIcon(Icons.delete_outline_rounded)), Colors.white);
   });
 
   testWidgets('search one person, long-press to pick several, delete', (tester) async {

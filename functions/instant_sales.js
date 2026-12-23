@@ -147,6 +147,38 @@ function placeUnderBill(rows, header, cells) {
   return { insertAt: last + 1, sno: Number.isFinite(sno) && sno > 0 ? sno : '' };
 }
 
+/**
+ * The row (index) a changed record is on, or -1. [on] is the row as it was
+ * last written ({cells, heads}; without it, the new [cells] are looked for):
+ * the saved [rowNo] when it still is that row (or at least that bill of
+ * that brand / that scheme), otherwise wherever that row is now. Cells are
+ * read under their headings (the team adds and moves columns).
+ */
+function findRow(rows, kind, cells, on, rowNo) {
+  const { header, total } = placeRow(rows);
+  const cols = cellColumns(kind, rows[header] || []);
+  const was = Array.isArray(on?.cells) && on.cells.length === KINDS[kind].cells ? on.cells : cells;
+  const same = (r, i) => cols[i] >= 0 && clean((r || [])[cols[i]]) === clean(was[i]);
+  // Sale: bill, brand (and product, value). Scheme: receipt, scheme.
+  const bill = (r) => clean(was[0]) !== '' && same(r, 0) && same(r, 2);
+  const exact = (r) => bill(r) && (kind !== 'sale' || (same(r, 6) && num((r || [])[cols[3]]) === num(was[3])));
+  const at = rowNo ? rowNo - 1 : -1;
+  const inTable = (i) => i > header && (total === -1 || i < total);
+  if (inTable(at) && exact(rows[at])) return at;
+  const hits = rows.map((r, i) => (inTable(i) && exact(r) ? i : -1)).filter((i) => i >= 0);
+  if (hits.length) return hits[0];
+  return inTable(at) && bill(rows[at]) ? at : -1;
+}
+
+/** Added columns (indexes) a changed record filled before and does not any
+ * more ([before]: their headings): to be emptied. */
+function emptiedColumns(kind, headerRow, before, extras) {
+  const now = new Set((extras || []).filter((x) => String(x?.value ?? '').trim() !== '').map((x) => norm(x.header)));
+  const own = new Set(cellColumns(kind, headerRow));
+  const gone = new Set((before || []).map(norm).filter((h) => h && !now.has(h)));
+  return (headerRow || []).map((h, i) => (gone.has(norm(h)) && !own.has(i) ? i : -1)).filter((i) => i >= 0);
+}
+
 const col = (i) => String.fromCharCode(65 + i);
 
 /**
@@ -643,9 +675,10 @@ async function appendRow(kind, rec) {
 }
 
 /**
- * Rewrites a sale's row that is already on the sheet (after "Customer
- * received it"): found by bill, brand, product and value (rows may have
- * moved), its S.No kept.
+ * Rewrites a record's row that is already on the sheet (after "Customer
+ * received it" or an edit), its S.No kept. A changed bill number, product
+ * or value is found by the row as it was (rec.sheetOn); a record dated in
+ * another month now moves to that month's tab.
  */
 async function updateRow(kind, rec) {
   const k = KINDS[kind];
@@ -654,9 +687,18 @@ async function updateRow(kind, rec) {
   const title = rec.sheetTab;
   if (!title) return appendRow(kind, rec);
   const c = await client();
+  const when = new Date(rec.billDate || rec.date || Date.now());
+  const month = await monthTab(c, kind, when.getMonth(), when.getFullYear());
+  if (clean(month.title) !== clean(title)) {
+    // On the new month's tab first: if that fails the old row is still there.
+    const moved = await appendRow(kind, rec);
+    await removeRow(c, kind, title, rec);
+    return moved;
+  }
   const rows = await getRows(c, title, WIDE);
-  let at = rec.sheetRow ? rec.sheetRow - 1 : -1;
-  if (at < 0 || !k.sameRow(rows[at] || [], cells)) at = alreadyOnSheet(rows, kind, cells, rec._sameBefore || 0);
+  let at = findRow(rows, kind, cells, rec.sheetOn, rec.sheetRow);
+  // Rewritten before, but not recorded (a time-out): the row is the new one.
+  if (at === -1) at = findRow(rows, kind, cells, null, rec.sheetRow);
   if (at === -1) return appendRow(kind, rec); // not there (any more): add it
   const rowNo = at + 1;
   const headerRow = rows[placeRow(rows).header] || [];
@@ -667,8 +709,32 @@ async function updateRow(kind, rec) {
     const t = (meta.data.sheets || []).map((x) => x.properties).find((x) => x.title === title);
     if (t) await moneyFormat(c, t.sheetId, rowNo, cols);
   }
-  await writeExtras(c, kind, title, rowNo, recordExtras(kind, rec, headerRow, Array.isArray(rec.extraCells) ? rec.extraCells : []));
+  const extras = recordExtras(kind, rec, headerRow, Array.isArray(rec.extraCells) ? rec.extraCells : []);
+  await setCells(c, title, Object.fromEntries(
+    emptiedColumns(kind, headerRow, rec.sheetOn?.heads, extras).map((i) => [`${colName(i)}${rowNo}`, ''])));
+  await writeExtras(c, kind, title, rowNo, extras);
   return { tab: title, row: rowNo };
+}
+
+/** Takes a record's row off the tab it moved away from (nothing when it is
+ * not there). The tab's last row is emptied instead, so its formulas keep
+ * a row to cover. */
+async function removeRow(c, kind, title, rec) {
+  const meta = await c.request({ url: `${API}?fields=sheets.properties` });
+  const tab = (meta.data.sheets || []).map((x) => x.properties).find((x) => x.title === title);
+  if (!tab) return;
+  const rows = await getRows(c, title, WIDE);
+  const at = findRow(rows, kind, rec.sheetCells, rec.sheetOn, rec.sheetRow);
+  if (at === -1) return;
+  const { header, total, insertAt } = placeRow(rows);
+  if ((total === -1 ? insertAt : total) - header - 1 <= 1) {
+    await clearRow(kind, title, at + 1);
+    return;
+  }
+  await batch(c, [{
+    deleteDimension: { range: { sheetId: tab.sheetId, dimension: 'ROWS', startIndex: at, endIndex: at + 1 } },
+  }]);
+  if (rec._removed) await rec._removed(title, at + 1);
 }
 
 async function clearRow(kind, title, row) {
@@ -694,19 +760,19 @@ function trigger(collection, kind) {
     async (event) => {
       const after = event.data?.after;
       if (!after?.exists) return;
-      const rec = after.data();
-      const status = rec.sheetStatus || 'pending';
-      if (status !== 'pending' && status !== 'retry' && status !== 'update') return;
+      const waits = (s) => ['pending', 'retry', 'update'].includes(s || 'pending');
+      if (!waits(after.data().sheetStatus)) return;
       const ref = after.ref;
       // Claim it so a second run does not add it twice.
       const claimed = await getFirestore().runTransaction(async (tx) => {
-        const snap = await tx.get(ref);
-        const s = snap.data()?.sheetStatus || 'pending';
-        if (s !== 'pending' && s !== 'retry' && s !== 'update') return false;
+        const now = (await tx.get(ref)).data();
+        if (!now || !waits(now.sheetStatus)) return null;
         tx.update(ref, { sheetStatus: 'sending' });
-        return true;
+        return now;
       });
       if (!claimed) return;
+      // The record as it is now: it may have changed since this event.
+      const rec = claimed;
       // The incentive is always the server's: a figure changed on a phone
       // never reaches the sheet (functions/incentive.js).
       const checked = withServerIncentive(kind, rec);
@@ -725,7 +791,7 @@ function trigger(collection, kind) {
         }
         // Rows put between others push the rows under them down by one:
         // move the rows saved on those records too (photo links use them).
-        rec._shifted = async (tab, row) => {
+        const shift = async (tab, row, by) => {
           const db = getFirestore();
           const on = await db.collection(collection).where('sheetTab', '==', tab).get();
           const w = db.batch();
@@ -733,21 +799,32 @@ function trigger(collection, kind) {
           for (const d of on.docs) {
             const x = d.data();
             if (d.id !== after.id && typeof x.sheetRow === 'number' && x.sheetRow >= row) {
-              w.update(d.ref, { sheetRow: x.sheetRow + 1 });
+              w.update(d.ref, { sheetRow: x.sheetRow + by });
               n++;
             }
           }
           if (n) await w.commit();
         };
-        const { tab, row } = status === 'update' || (status === 'retry' && rec.sheetTab) ? await updateRow(kind, rec) : await appendRow(kind, rec);
+        rec._shifted = (tab, row) => shift(tab, row, 1);
+        // A row taken off a tab (the record moved to another month).
+        rec._removed = (tab, row) => shift(tab, row, -1);
+        const { tab, row } = rec.sheetTab ? await updateRow(kind, rec) : await appendRow(kind, rec);
         // A check from tools/instant_sale_smoke.mjs: empty the row again (the
         // next real entry fills the blank row).
         if (rec.smokeTest === true) await clearRow(kind, tab, row);
-        await ref.update({
-          sheetStatus: 'added', sheetTab: tab, sheetRow: row, sheetError: '', sheetAddedAt: new Date().toISOString(),
+        const now = await getFirestore().runTransaction(async (tx) => {
+          const x = (await tx.get(ref)).data();
+          if (!x) return {}; // removed meanwhile
+          tx.update(ref, {
+            // Changed again while this ran: the row is written once more.
+            sheetStatus: x.sheetStatus === 'sending' ? 'added' : 'update',
+            sheetTab: tab, sheetRow: row, sheetError: '', sheetAddedAt: new Date().toISOString(),
+            // The row as it is on the sheet, to find it after the next edit.
+            sheetOn: { cells: rec.sheetCells, heads: (rec.extraCells || []).map((e) => String(e?.header ?? '')) },
+          });
+          return x;
         });
         // Photos that reached Drive while the row was being added.
-        const now = (await ref.get()).data() || {};
         if (rec.smokeTest !== true && (now.photoLinks || []).length && !(rec.photoLinks || []).length) {
           await writeExtras(await client(), kind, tab, row, photoCells(now.photoLinks));
         }
@@ -765,5 +842,5 @@ exports.schemeSaleToSheet = trigger('scheme_sales', 'scheme');
 exports.writePhotoLinks = async (title, row, links) => writeExtras(await client(), 'sale', title, row, photoCells(links));
 exports._test = {
   placeRow, placeUnderBill, alreadyOnSheet, reason, rowFor, summaryCells, titleCells, schemeLinkCells, extraColumns, photoCells, colName,
-  cellColumns, rowWrites, recordExtras, dropdownName, handlerName, styleRequests, linkCell,
+  cellColumns, rowWrites, recordExtras, findRow, emptiedColumns, appendRow, updateRow, dropdownName, handlerName, styleRequests, linkCell,
 };

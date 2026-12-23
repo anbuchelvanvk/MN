@@ -795,6 +795,43 @@ class KonarStore extends ChangeNotifier {
     return first.values.toList()..sort(_newestSale);
   }
 
+  /// What is missing or wrong in one product's answers, or null.
+  String? _lineProblem(InstantSale d, String which) {
+    if (d.product.trim().isEmpty) return '${which}Write the product.';
+    if (d.saleValue <= 0) return '${which}Write the sale value.';
+    if (_saleOptions.asks('weight')) {
+      if (d.byQuantity) {
+        if (d.quantity < 1) return '${which}Write how many pieces.';
+        if (d.gramsEach <= 0) return '${which}Write the grams of one piece.';
+      } else if (d.grams <= 0) {
+        return '${which}Write the total grams.';
+      }
+    }
+    if (!d.isScheme && d.saleKind == 'price' && d.fixedPrice <= 0) return '${which}Write the fixed price.';
+    if (!d.isGold && !d.isScheme && d.saleKind != 'price') {
+      if (!InstantSale.silverTypes.containsKey(d.silverType)) return '${which}Pick Silver Jewellery or Silver Articles.';
+      if (d.fixedPrice <= 0) return '${which}Write the full price before any discount.';
+      if (d.silverType == 'jewellery' && d.totalGrams <= 0) return '${which}Write the grams (silver jewellery is paid per gram).';
+    }
+    if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'coin' && d.making.trim().isEmpty) {
+      return '${which}Write the VA on the bill.';
+    }
+    if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'regular' &&
+        d.saleType == 'One to one') {
+      if (InstantSale.vaNotPct(d.actualVa)) {
+        return '${which}The actual VA is the % on the tag (e.g. 18), not the rupee value.';
+      }
+      if (InstantSale.vaNotPct(d.making)) return '${which}The VA on the bill is a % (e.g. 16), not the rupee value.';
+      if (InstantSale.goldLevel(d.actualVa, '0') == null) return '${which}Write the actual VA on the tag of the product.';
+      if (InstantSale.goldLevel(d.actualVa, d.making) == null) return '${which}Write the VA on the bill.';
+      if (InstantSale.billVaAboveTag(d.actualVa, d.making)) {
+        return '${which}The VA on the bill (${d.making.replaceAll('%', '').trim()}%) is more than on the tag '
+            '(${d.actualVa.replaceAll('%', '').trim()}%). Check both numbers.';
+      }
+    }
+    return null;
+  }
+
   /// Saves one bill: one or more products ([lines]: each product with its
   /// photos), as a new bill, or added to a bill already saved
   /// ([toExistingBill]: same bill number and brand). Each product is its
@@ -824,38 +861,8 @@ class KonarStore extends ChangeNotifier {
     for (var n = 0; n < lines.length; n++) {
       final (d, photos) = lines[n];
       final which = lines.length > 1 ? 'Product ${n + 1}: ' : '';
-      if (d.product.trim().isEmpty) return '${which}Write the product.';
-      if (d.saleValue <= 0) return '${which}Write the sale value.';
-      if (_saleOptions.asks('weight')) {
-        if (d.byQuantity) {
-          if (d.quantity < 1) return '${which}Write how many pieces.';
-          if (d.gramsEach <= 0) return '${which}Write the grams of one piece.';
-        } else if (d.grams <= 0) {
-          return '${which}Write the total grams.';
-        }
-      }
-      if (!d.isScheme && d.saleKind == 'price' && d.fixedPrice <= 0) return '${which}Write the fixed price.';
-      if (!d.isGold && !d.isScheme && d.saleKind != 'price') {
-        if (!InstantSale.silverTypes.containsKey(d.silverType)) return '${which}Pick Silver Jewellery or Silver Articles.';
-        if (d.fixedPrice <= 0) return '${which}Write the full price before any discount.';
-        if (d.silverType == 'jewellery' && d.totalGrams <= 0) return '${which}Write the grams (silver jewellery is paid per gram).';
-      }
-      if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'coin' && d.making.trim().isEmpty) {
-        return '${which}Write the VA on the bill.';
-      }
-      if (_saleOptions.asks('making') && d.isGold && !d.isScheme && d.saleKind == 'regular' &&
-          d.saleType == 'One to one') {
-        if (InstantSale.vaNotPct(d.actualVa)) {
-          return '${which}The actual VA is the % on the tag (e.g. 18), not the rupee value.';
-        }
-        if (InstantSale.vaNotPct(d.making)) return '${which}The VA on the bill is a % (e.g. 16), not the rupee value.';
-        if (InstantSale.goldLevel(d.actualVa, '0') == null) return '${which}Write the actual VA on the tag of the product.';
-        if (InstantSale.goldLevel(d.actualVa, d.making) == null) return '${which}Write the VA on the bill.';
-        if (InstantSale.billVaAboveTag(d.actualVa, d.making)) {
-          return '${which}The VA on the bill (${d.making.replaceAll('%', '').trim()}%) is more than on the tag '
-              '(${d.actualVa.replaceAll('%', '').trim()}%). Check both numbers.';
-        }
-      }
+      final wrong = _lineProblem(d, which);
+      if (wrong != null) return wrong;
       if (photos.isEmpty) return '${which}Add at least one photo of the product.';
       if (photos.length > maxProductPhotos) return '${which}Up to $maxProductPhotos product photos.';
     }
@@ -965,7 +972,7 @@ class KonarStore extends ChangeNotifier {
     final s = _sales[i];
     if (!s.awaitsDelivery) return 'This sale is not waiting for delivery.';
     final next = InstantSale.fromMap({...s.toMap(), 'delivered': true, 'deliveredAt': _nowIso});
-    final status = s.onSheet ? 'update' : (s.sheetStatus == 'failed' ? 'retry' : s.sheetStatus);
+    final status = _sheetStatusAfterEdit(s.sheetStatus, s.sheetTab);
     final saved = InstantSale.fromMap({...next.toMap(), 'sheetStatus': status, 'sheetError': ''});
     _sales[i] = saved;
     notifyListeners();
@@ -1022,9 +1029,10 @@ class KonarStore extends ChangeNotifier {
     if (InstantSale.billVaAboveTag(a, b)) {
       return 'The VA on the bill ($b%) is more than on the tag ($a%). Check both numbers.';
     }
-    final status = s.onSheet ? 'update' : (s.sheetStatus == 'failed' ? 'retry' : s.sheetStatus);
+    final status = _sheetStatusAfterEdit(s.sheetStatus, s.sheetTab);
     final saved = InstantSale.fromMap({...s.toMap(), 'actualVa': a, 'making': b, 'sheetStatus': status, 'sheetError': ''});
-    _sales[i] = saved;
+    final edits = _withEdit(s.edits, s.facts, saved.facts);
+    _sales[i] = InstantSale.fromMap({...saved.toMap(), 'edits': edits});
     notifyListeners();
     _svc.saveDoc(
         'instant_sales',
@@ -1032,6 +1040,7 @@ class KonarStore extends ChangeNotifier {
         {
           'actualVa': a,
           'making': b,
+          'edits': edits,
           'incentivePct': saved.incentivePct,
           'earn': saved.earn,
           'sheetCells': saved.sheetCells,
@@ -1041,6 +1050,210 @@ class KonarStore extends ChangeNotifier {
         },
         merge: true,
         what: 'sale');
+    return null;
+  }
+
+  // ------------------------------------------ editing a sale or scheme ---
+
+  /// How the server is asked to bring the sheet row up to date: rewrite the
+  /// row that is there, or add it when it never got there.
+  static String _sheetStatusAfterEdit(String status, String tab) => switch (status) {
+        'failed' || 'retry' => 'retry',
+        _ => tab.isEmpty ? 'pending' : 'update',
+      };
+
+  static const _maxEdits = 30;
+
+  /// [edits] with one more: what differs between [before] and [after].
+  List<Map<String, dynamic>> _withEdit(List<SaleEdit> edits, Map<String, String> before, Map<String, String> after) {
+    final all = [...edits, SaleEdit(by: _me.name, at: DateTime.now(), what: SaleEdit.describe(before, after))];
+    return [for (final e in all.skip(all.length > _maxEdits ? all.length - _maxEdits : 0)) e.toMap()];
+  }
+
+  /// The saved answers with the ones on the form now: an emptied answer
+  /// stays as '' (the saved ones are merged), and answers to questions no
+  /// longer asked are kept.
+  Map<String, String> _editedAnswers(String form, Map<String, String> saved, Map<String, String> typed) => {
+        ...saved,
+        for (final q in _saleOptions.questionsFor(form))
+          if (typed.containsKey(q.label) || saved.containsKey(q.label)) q.label: typed[q.label] ?? '',
+      };
+
+  /// The fields of [after] that differ from [before], out of [keys].
+  static Map<String, dynamic> _changed(Map<String, dynamic> before, Map<String, dynamic> after, List<String> keys) => {
+        for (final k in keys)
+          if (jsonEncode(before[k]) != jsonEncode(after[k])) k: after[k],
+      };
+
+  /// The bill's details, the same on every product of the bill.
+  static const _billFields = [
+    'billNo', 'billDate', 'brand', 'billKey', 'payment', 'oldGold', 'platform', 'handledById', 'handledByName',
+    'isScheme', 'schemeName', 'schemeValue', 'answers', //
+  ];
+
+  /// One product's own details.
+  static const _productFields = [
+    'saleValue', 'metal', 'isCoin', 'product', 'detail', 'making', 'isOffer', 'saleType', 'vaLevel', 'coinTag',
+    'actualVa', 'kind', 'fixedPrice', 'priceOffer', 'silverType', 'notes', 'weightMode', 'grams', 'quantity',
+    'gramsEach', 'totalGrams', //
+  ];
+
+  static const _schemeFields = [
+    'billNo', 'date', 'scheme', 'grams', 'amount', 'payment', 'platform', 'handledById', 'handledByName', 'notes',
+    'answers', 'firstTime', 'depositValue', //
+  ];
+
+  /// What the server needs to find the row on the sheet once the details
+  /// it is found by (bill number, product, value) have changed.
+  static Map<String, dynamic> _rowNow(List<Object> cells, List<Map<String, Object>> extras) => {
+        'cells': cells,
+        'heads': [for (final x in extras) x['header']],
+      };
+
+  void _tellHandlers(Set<String> ids, String title, String content) {
+    final to = [for (final id in ids) if (id.isNotEmpty && id != _me.id) id];
+    if (to.isEmpty) return;
+    eco.postBroadcastNotification(
+      title: title,
+      content: content,
+      senderName: _me.name,
+      senderRole: _me.role,
+      targetEmpIds: to,
+    );
+  }
+
+  /// Changes a saved sale (one product of a bill): the OTM or CEO, or
+  /// whoever added or handled it. The bill's details (number, date, brand,
+  /// who handled it, payment, platform, scheme, added questions) change on
+  /// every product of the bill. The incentive is worked out again, the
+  /// server rewrites the sheet row, and what changed is kept on the sale.
+  /// Photos and the lead it closed stay as they are.
+  String? editInstantSale(String id, InstantSale draft) {
+    final s = _sales.where((x) => x.id == id).firstOrNull;
+    if (s == null) return 'Sale not found.';
+    if (!canFixSaleVa(s)) return 'Only the OTM, the CEO or who added or handled the sale can change it.';
+    final billNo = draft.billNo.trim();
+    if (billNo.isEmpty) return 'Write the bill number.';
+    if (draft.handledById.isEmpty) return 'Pick who handled the sale.';
+    if (draft.billDate.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The bill date cannot be in the future.';
+    if (InstantSale.billKeyOf(draft.brand, billNo) != s.billKey && billLines(draft.brand, billNo).isNotEmpty) {
+      return 'Bill $billNo of ${draft.brand} is already added. Check the bill number.';
+    }
+    if (draft.isScheme && draft.schemeValue <= 0) return 'Write the scheme amount used.';
+    final wrong = _lineProblem(draft, '') ?? _missingAnswer('sale', draft.answers);
+    if (wrong != null) return wrong;
+
+    final lines = billLines(s.brand, s.billNo);
+    final typed = draft.toMap();
+    final updates = <(InstantSale, InstantSale, Map<String, dynamic>)>[];
+    for (final l in lines) {
+      final before = l.toMap();
+      final next = InstantSale.fromMap({
+        ...before,
+        if (l.id == id)
+          for (final f in _productFields) f: typed[f],
+        for (final f in _billFields) f: typed[f],
+        'billNo': billNo,
+        'product': (l.id == id ? draft.product : l.product).trim(),
+        'handledByName': draft.handledById == l.handledById ? l.handledByName : _nameOf(draft.handledById),
+        // The scheme amount belongs to the bill's first product.
+        'schemeValue': l.id == lines.first.id && draft.isScheme ? draft.schemeValue : 0,
+        'schemeName': draft.isScheme ? draft.schemeName.trim() : '',
+        'answers': _editedAnswers('sale', l.answers, draft.answers),
+      });
+      final changed = _changed(before, next.toMap(), [..._billFields, ..._productFields]);
+      if (changed.isEmpty) continue;
+      if (!canFixSaleVa(l)) {
+        return 'This bill has a product added by ${l.createdByName}. Ask them, the OTM or the CEO to change the bill\'s details.';
+      }
+      final status = _sheetStatusAfterEdit(l.sheetStatus, l.sheetTab);
+      final edits = _withEdit(l.edits, l.facts, next.facts);
+      updates.add((
+        l,
+        InstantSale.fromMap({...next.toMap(), 'edits': edits, 'sheetStatus': status, 'sheetError': ''}),
+        {
+          ...changed,
+          'incentivePct': next.incentivePct,
+          'earn': next.earn,
+          'sheetCells': next.sheetCells,
+          'extraCells': next.extraCells,
+          'edits': edits,
+          if (l.onSheet) 'sheetOn': _rowNow(l.sheetCells, l.extraCells),
+          'sheetStatus': status,
+          'sheetError': '',
+        },
+      ));
+    }
+    if (updates.isEmpty) return 'Nothing was changed.';
+    final saved = {for (final (_, next, _) in updates) next.id: next};
+    _sales = [for (final x in _sales) saved[x.id] ?? x]..sort(_newestSale);
+    notifyListeners();
+    for (final (_, next, fields) in updates) {
+      _svc.saveDoc('instant_sales', next.id, fields, merge: true, what: 'sale');
+    }
+    final shown = updates.firstWhere((u) => u.$1.id == id, orElse: () => updates.first).$2;
+    _tellHandlers({s.handledById, shown.handledById}, '✏️ Sale changed: bill ${shown.billNo}',
+        '${shown.edits.last.what} · changed by ${_me.name}');
+    HapticFeedback.mediumImpact();
+    return null;
+  }
+
+  /// Whether I can change [s]: the OTM or CEO, or whoever added or handled it.
+  bool canEditScheme(InstantScheme s) => canManage || s.createdBy == _me.id || s.handledById == _me.id;
+
+  /// Changes a saved scheme joining; the server rewrites its sheet row.
+  String? editSchemeSale(String id, InstantScheme draft) {
+    final s = _schemes.where((x) => x.id == id).firstOrNull;
+    if (s == null) return 'Scheme not found.';
+    if (!canEditScheme(s)) return 'Only the OTM, the CEO or who added or handled the scheme can change it.';
+    final wrong = _schemeProblem(draft, exceptId: id);
+    if (wrong != null) return wrong;
+    final before = s.toMap();
+    final typed = draft.toMap();
+    final next = InstantScheme.fromMap({
+      ...before,
+      for (final f in _schemeFields) f: typed[f],
+      'billNo': draft.billNo.trim(),
+      'handledByName': draft.handledById == s.handledById ? s.handledByName : _nameOf(draft.handledById),
+      'answers': _editedAnswers('scheme', s.answers, draft.answers),
+    });
+    final changed = _changed(before, next.toMap(), _schemeFields);
+    if (changed.isEmpty) return 'Nothing was changed.';
+    final status = _sheetStatusAfterEdit(s.sheetStatus, s.sheetTab);
+    final edits = _withEdit(s.edits, s.facts, next.facts);
+    final saved = InstantScheme.fromMap({...next.toMap(), 'edits': edits, 'sheetStatus': status, 'sheetError': ''});
+    _schemes = [for (final x in _schemes) x.id == id ? saved : x]..sort(_newestScheme);
+    notifyListeners();
+    _svc.saveDoc(
+        'scheme_sales',
+        id,
+        {
+          ...changed,
+          'incentivePct': saved.incentivePct,
+          'earn': saved.earn,
+          'sheetCells': saved.sheetCells,
+          'extraCells': saved.extraCells,
+          'edits': edits,
+          if (s.onSheet) 'sheetOn': _rowNow(s.sheetCells, s.extraCells),
+          'sheetStatus': status,
+          'sheetError': '',
+        },
+        merge: true,
+        what: 'scheme');
+    _tellHandlers({s.handledById, saved.handledById}, '✏️ Scheme changed: ${saved.billNo}',
+        '${saved.edits.last.what} · changed by ${_me.name}');
+    HapticFeedback.mediumImpact();
+    return null;
+  }
+
+  /// The OTM or the CEO removes a scheme (entered by mistake). Its row on
+  /// the sheet is not touched.
+  String? deleteSchemeSale(String id) {
+    if (!canManage) return 'Only the OTM or the CEO removes a scheme.';
+    if (!_schemes.any((s) => s.id == id)) return 'Scheme not found.';
+    _schemes = _schemes.where((s) => s.id != id).toList();
+    notifyListeners();
+    _svc.deleteDoc('scheme_sales', id, what: 'scheme');
     return null;
   }
 
@@ -1073,10 +1286,8 @@ class KonarStore extends ChangeNotifier {
     return d != 0 ? d : b.createdAt.compareTo(a.createdAt);
   }
 
-  /// Saves a scheme joining; the server then adds it to the month's scheme
-  /// tab.
-  String? addSchemeSale(InstantScheme draft) {
-    if (!canAddInstantSale) return 'Only the sales team, the OTM or the CEO add schemes.';
+  /// What is missing or wrong in a scheme's answers, or null.
+  String? _schemeProblem(InstantScheme draft, {String exceptId = ''}) {
     if (draft.billNo.trim().isEmpty) return 'Write the bill or receipt number.';
     if (!InstantScheme.schemes.contains(draft.scheme)) return 'Pick the scheme.';
     if (draft.isDeposit && draft.grams <= 0) return 'Write the grams deposited.';
@@ -1086,8 +1297,17 @@ class KonarStore extends ChangeNotifier {
     if (draft.date.isAfter(DateTime.now().add(const Duration(days: 1)))) return 'The date cannot be in the future.';
     final missing = _missingAnswer('scheme', draft.answers);
     if (missing != null) return missing;
-    final dup = _schemes.where((s) => s.billNo.trim().toLowerCase() == draft.billNo.trim().toLowerCase() && s.scheme == draft.scheme);
+    final dup = _schemes.where((s) => s.id != exceptId && s.billNo.trim().toLowerCase() == draft.billNo.trim().toLowerCase() && s.scheme == draft.scheme);
     if (dup.isNotEmpty) return '${draft.billNo.trim()} (${draft.scheme}) is already added.';
+    return null;
+  }
+
+  /// Saves a scheme joining; the server then adds it to the month's scheme
+  /// tab.
+  String? addSchemeSale(InstantScheme draft) {
+    if (!canAddInstantSale) return 'Only the sales team, the OTM or the CEO add schemes.';
+    final wrong = _schemeProblem(draft);
+    if (wrong != null) return wrong;
     final rec = InstantScheme.fromMap({
       ...draft.toMap(),
       'id': _id('SCHEME'),

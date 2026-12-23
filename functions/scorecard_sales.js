@@ -574,7 +574,9 @@ function trigger(collection, kind) {
     // Only changes that move a number (not the sheet status, photo links ...).
     if (kind === 'sale' && before && after &&
       before.saleValue === after.saleValue && before.billDate === after.billDate &&
-      before.handledById === after.handledById && before.leadId === after.leadId) return;
+      before.handledById === after.handledById && before.leadId === after.leadId &&
+      // Orders are counted by bill.
+      before.billNo === after.billNo && before.brand === after.brand) return;
     if (kind === 'scheme' && before && after &&
       before.grams === after.grams && before.amount === after.amount && before.date === after.date &&
       before.handledById === after.handledById && before.scheme === after.scheme) return;
