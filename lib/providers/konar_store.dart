@@ -1819,6 +1819,29 @@ class KonarStore extends ChangeNotifier {
     return out;
   }
 
+  /// What the app counted on each day of [month] (day of the month ->
+  /// scorecard item -> number), read once.
+  Map<int, Map<String, int>> dayCountsIn(DateTime month) {
+    final out = <int, Map<String, int>>{};
+    void add(String k, int n, DateTime at) {
+      if (n <= 0 || !sameMonth(at, month)) return;
+      final day = out.putIfAbsent(at.day, () => {});
+      day[k] = (day[k] ?? 0) + n;
+    }
+
+    for (final w in eco.workflows) {
+      for (final (k, n, at) in scoreEntriesOf(w)) {
+        add(k, n, at);
+      }
+    }
+    for (final t in eco.tasks) {
+      final k = dutyScoreKeyOf(t.id);
+      final day = DateTime.tryParse(t.forDate ?? '');
+      if (k != null && day != null) add(k, t.scoreCount, day);
+    }
+    return out;
+  }
+
   /// What the app counted for one day, by scorecard item ("channel.item").
   Map<String, int> dayCounts(DateTime day) => _counts((f) => konarDayKey(f) == konarDayKey(day));
 

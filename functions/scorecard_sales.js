@@ -28,6 +28,9 @@ const APP_FIELDS = [
   ...Object.keys(SLOTS).flatMap((s) => [`${s}Sales`, `${s}Schemes`, `${s}Gold`]),
 ];
 
+const RUPEE_FIELDS = new Set(APP_FIELDS.filter((f) => /(Sales|Schemes)$/.test(f))
+  .concat('totalSalesActual', 'monthlySchemeActual'));
+
 /**
  * A person's sales role (OSH, OS1, OS2, ECE or ''), as the app works it out
  * (KonarTaskCatalog.resolveRoleCode): their roleCode, else a code in their
@@ -58,14 +61,24 @@ function salesRoleOf(u) {
 function addExtras(fields, stored, keep) {
   const extras = { ...((stored && stored.appExtras) || {}) };
   const left = new Set(keep);
-  for (const f of APP_FIELDS) {
+  for (const f of [...APP_FIELDS, ...CHANNEL_ACTUALS]) {
     if (!(f in fields)) continue;
-    if (left.delete(f) && !(f in extras)) {
+    const channel = CHANNEL_ACTUALS.includes(f);
+    if (left.delete(f)) {
       const extra = num(stored[f]) - fields[f];
-      if (Math.abs(extra) > 1e-9) extras[f] = extra;
+      if (channel) {
+        // A whole number typed for the month: what it has beyond the count.
+        // Once the count is past it, the count is the number.
+        if (extra > 0) extras[f] = extra;
+        else delete extras[f];
+      } else if (!(f in extras) && Math.abs(extra) > 1e-9) extras[f] = extra;
     }
+    // Less than a rupee was never typed: the edit form used to round.
+    if (RUPEE_FIELDS.has(f) && Math.abs(num(extras[f])) < 1) delete extras[f];
     const v = fields[f] + num(extras[f]);
-    fields[f] = f === 'salesOrdersActual' ? Math.max(0, Math.round(v)) : Math.max(0, f.endsWith('Gold') || f === 'schemeConversionsActual' ? round3(v) : round2(v));
+    const whole = channel || f === 'salesOrdersActual';
+    const grams = f.endsWith('Gold') || f === 'schemeConversionsActual';
+    fields[f] = Math.max(0, whole ? Math.round(v) : grams ? round3(v) : round2(v));
   }
   return { extras, keep: left };
 }
@@ -421,6 +434,10 @@ const ITEM_FIELDS = {
   'website.campaign': 'webCampaign',
 };
 
+// The channel numbers of the month. One typed for the month is kept in
+// appExtras too (on top of the count), so it never stands still.
+const CHANNEL_ACTUALS = [...Object.values(ITEM_FIELDS), 'webMnListing', 'webVadivamListing'].map((f) => `${f}Actual`);
+
 /** The number typed on a stored daily scorecard for "channel.item" (Pinterest
  * may still be under Other Social Media on older days). */
 function typed(day, key) {
@@ -435,37 +452,30 @@ function typed(day, key) {
 }
 
 /**
- * The monthly channel numbers: each published day counts what was typed or
- * what the app counted that day, whichever is more; the month is never less
- * than the app counted in it. With no published day, never less than what
- * is stored. [days] = the month's stored daily scorecards, [stored] = the
- * monthly scorecard.
+ * The monthly channel numbers: everything the app counted in the month (on
+ * days not published yet too), plus what the published days add: from the
+ * app-counted dates all that was typed, before them what was typed beyond the
+ * app's count. A draft's typed numbers do not count. [days] = the month's
+ * stored daily scorecards, [stored] = the monthly scorecard.
  */
 function channelFields(workflows, days, stored, y, m) {
-  const published = days.filter((d) => d.status === 'published');
   const monthApp = workflowCounts(workflows, (at) => inMonth(at, y, m));
-  const dayApp = {};
-  for (const d of published) {
-    const key = `${y}-${String(m).padStart(2, '0')}-${String(d.day).padStart(2, '0')}`;
-    dayApp[key] = workflowCounts(workflows, (at) => onDay(at, key));
-    d._key = key;
-  }
-  const dayCount = (d, item) => {
-    const app = dayApp[d._key][item] || 0;
-    const appOnly = (APP_ONLY.has(item) && d._key >= APP_ONLY_FROM) ||
-      (APP_ONLY_LATER.has(item) && d._key >= APP_ONLY_LATER_FROM);
-    return appOnly ? app + typed(d, item) : Math.max(typed(d, item), app);
+  const published = days.filter((d) => d.status === 'published').map((day) => {
+    const key = `${y}-${String(m).padStart(2, '0')}-${String(day.day).padStart(2, '0')}`;
+    return { day, key, app: workflowCounts(workflows, (at) => onDay(at, key)) };
+  });
+  const added = (d, item) => {
+    const appOnly = (APP_ONLY.has(item) && d.key >= APP_ONLY_FROM) ||
+      (APP_ONLY_LATER.has(item) && d.key >= APP_ONLY_LATER_FROM);
+    const n = typed(d.day, item);
+    return appOnly ? n : Math.max(0, n - (d.app[item] || 0));
   };
-  const dailySum = (item) => published.reduce((s, d) => s + dayCount(d, item), 0);
+  const total = (item) => published.reduce((s, d) => s + added(d, item), monthApp[item] || 0);
   const out = {};
-  const put = (field, daily, app) => {
-    const base = published.length ? daily : num(stored[`${field}Actual`]);
-    out[`${field}Actual`] = Math.max(base, app);
-  };
-  for (const [item, field] of Object.entries(ITEM_FIELDS)) put(field, dailySum(item), monthApp[item]);
+  for (const [item, field] of Object.entries(ITEM_FIELDS)) out[`${field}Actual`] = total(item);
   // Every website listing (both brands), as on the daily scorecard.
-  put('webMnListing', dailySum('listing.website'), monthApp['listing.website']);
-  out.webVadivamListingActual = Math.max(num(stored.webVadivamListingActual), monthApp['listing.websiteVadivam']);
+  out.webMnListingActual = total('listing.website');
+  out.webVadivamListingActual = monthApp['listing.websiteVadivam'] || 0;
   if (!(stored.targetOverrides || []).includes('googleBlogsTarget')) out.googleBlogsTarget = MONTHLY_BLOG_TARGET;
   return out;
 }
@@ -530,13 +540,13 @@ async function recompute(db, months, days) {
     const ref = db.collection('monthly_scorecards').doc(`${y}_${m}`);
     const snap = await ref.get();
     const stored = snap.exists ? snap.data() : {};
-    const typed = addExtras(fields, stored, (snap.exists && snap.get('targetOverrides')) || []);
-    const keep = typed.keep;
     // Reels, stories, listings, blogs, WhatsApp sharing (app months only).
     if (isAppMonth(y, m)) {
       const days = await db.collection('daily_scorecards').where('year', '==', y).where('month', '==', m).get();
-      Object.assign(fields, channelFields(workflows, days.docs.map((d) => d.data()), snap.exists ? snap.data() : {}, y, m));
+      Object.assign(fields, channelFields(workflows, days.docs.map((d) => d.data()), stored, y, m));
     }
+    const typed = addExtras(fields, stored, stored.targetOverrides || []);
+    const keep = typed.keep;
     // The Targets page's numbers (the app's defaults until changed).
     if (!keep.has('totalSalesTarget')) fields.totalSalesTarget = num(targets.sales_value ?? 5000000);
     if (!keep.has('salesOrdersTarget')) fields.salesOrdersTarget = num(targets.sales_orders ?? 100);
@@ -627,6 +637,5 @@ exports.scorecardOnDay = onDocumentWritten(
 exports.recompute = recompute;
 exports._test = {
   records, monthFields, dayFields, touched, convertedAt, localParts, scoreKeysOf, workflowFinishedAt, workflowCounts,
-  scoreEntries, channelFields,
-  channelFields, typed, salesRoleOf, addExtras, APP_FIELDS, dutyEntry, CHANNEL_TODOS, SCORE_DUTIES,
+  scoreEntries, channelFields, typed, salesRoleOf, addExtras, APP_FIELDS, dutyEntry, CHANNEL_TODOS, SCORE_DUTIES,
 };

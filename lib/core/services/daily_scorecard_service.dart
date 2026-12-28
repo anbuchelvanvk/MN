@@ -64,8 +64,15 @@ class DailyScorecardService {
   }
 
   /// Published days of a month (drafts never count).
-  static Future<List<DailyScorecardModel>> publishedForMonth(int year, int month) async {
-    final days = <String, DailyScorecardModel>{};
+  static Future<List<DailyScorecardModel>> publishedForMonth(int year, int month) async =>
+      [for (final d in await daysForMonth(year, month) ?? const <DailyScorecardModel>[]) if (d.isPublished) d];
+
+  /// Every stored day of a month, drafts too: the server's, so every phone
+  /// adds up the same days; this phone's copies only when the server cannot
+  /// be reached (null when there are none).
+  static Future<List<DailyScorecardModel>?> daysForMonth(int year, int month) async {
+    List<DailyScorecardModel> sorted(Iterable<DailyScorecardModel> l) =>
+        l.toList()..sort((a, b) => a.date.compareTo(b.date));
     if (FirebaseEmployeeService.isFirebaseAvailable) {
       try {
         final snap = await FirebaseFirestore.instance
@@ -74,34 +81,43 @@ class DailyScorecardService {
             .where('month', isEqualTo: month)
             .get()
             .timeout(const Duration(seconds: 10));
-        for (final d in snap.docs) {
-          final m = DailyScorecardModel.fromJson(d.data());
-          if (m.isPublished) days[m.id] = m;
+        // An empty answer from the phone's own copy means it is offline.
+        if (snap.docs.isNotEmpty || !snap.metadata.isFromCache) {
+          return sorted(snap.docs.map((d) => DailyScorecardModel.fromJson(d.data())));
         }
       } catch (e) {
         debugPrint('Load month of daily scorecards: $e');
       }
     }
+    final days = <DailyScorecardModel>[];
     try {
       final prefs = await SharedPreferences.getInstance();
-      for (final k in prefs.getKeys().where((k) => k.startsWith('daily_scorecard_$year-${month.toString().padLeft(2, '0')}'))) {
-        final m = DailyScorecardModel.fromJson(jsonDecode(prefs.getString(k)!) as Map<String, dynamic>);
-        if (m.isPublished) days.putIfAbsent(m.id, () => m);
+      final start = 'daily_scorecard_$year-${month.toString().padLeft(2, '0')}';
+      for (final k in prefs.getKeys().where((k) => k.startsWith(start))) {
+        days.add(DailyScorecardModel.fromJson(jsonDecode(prefs.getString(k)!) as Map<String, dynamic>));
       }
     } catch (_) {}
-    final list = days.values.toList()..sort((a, b) => a.date.compareTo(b.date));
-    return list;
+    return days.isEmpty ? null : sorted(days);
   }
 
-  /// Fills the monthly scorecard's channel numbers from the published days,
-  /// one day at a time: actual = sum of each day's "done", target = sum of
-  /// each day's target. A target the team lead typed in for the month (see
-  /// [MonthlyScorecardModel.targetOverrides]) is kept as typed. With no
-  /// published day yet, the stored monthly numbers are left as they are.
-  static void applyToMonthly(MonthlyScorecardModel mo, List<DailyScorecardModel> days) {
+  /// Fills the monthly scorecard's channel numbers from its days: actual =
+  /// each published day's count plus what the app counted on days not
+  /// published yet, target = the targets of those same days. A target the
+  /// team lead typed in for the month (see
+  /// [MonthlyScorecardModel.targetOverrides]) is kept as typed. With no day
+  /// to add up, the stored monthly numbers are left as they are.
+  /// (ScorecardSync.applyApp then adds what this phone knows is finished and
+  /// what was typed for the month.)
+  static void applyToMonthly(MonthlyScorecardModel mo, List<DailyScorecardModel>? all) {
+    mo.days = all;
+    final days = [for (final d in all ?? const <DailyScorecardModel>[]) if (d.inMonth) d];
     if (days.isEmpty) return;
-    int done(String c, String i) => days.fold(0, (s, d) => s + (d.item(c, i)?.count ?? 0));
-    int target(String c, String i) => days.fold(0, (s, d) => s + (d.item(c, i)?.target ?? 0));
+    int done(String c, String i) =>
+        days.fold(0, (s, d) => s + ((d.isPublished ? d.item(c, i)?.count : d.item(c, i)?.auto) ?? 0));
+    int target(String c, String i) => days.fold(0, (s, d) {
+          final x = d.item(c, i);
+          return s + (x != null && x.asked ? x.target : 0);
+        });
     final keep = mo.targetOverrides;
 
     void sync(String field, String c, String i, void Function(int) setActual, void Function(int) setTarget) {
@@ -122,6 +138,8 @@ class DailyScorecardService {
     sync('appMnListing', 'listing', 'app', (v) => mo.appMnListingActual = v, (v) => mo.appMnListingTarget = v);
     sync('googleListing', 'listing', 'google', (v) => mo.googleListingActual = v, (v) => mo.googleListingTarget = v);
 
+    sync('webCampaign', 'website', 'campaign', (v) => mo.webCampaignActual = v, (v) => mo.webCampaignTarget = v);
+
     sync('waStories', 'whatsapp', 'stories', (v) => mo.waStoriesActual = v, (v) => mo.waStoriesTarget = v);
     sync('waChannels', 'whatsapp', 'channels', (v) => mo.waChannelsActual = v, (v) => mo.waChannelsTarget = v);
     sync('waCampaign', 'whatsapp', 'campaign', (v) => mo.waCampaignActual = v, (v) => mo.waCampaignTarget = v);
@@ -139,9 +157,16 @@ class DailyScorecardService {
     sync('osmLinkedin', 'otherSocial', 'linkedin', (v) => mo.osmLinkedinActual = v, (v) => mo.osmLinkedinTarget = v);
     sync('osmXPost', 'otherSocial', 'xpost', (v) => mo.osmXPostActual = v, (v) => mo.osmXPostTarget = v);
 
-    if (!keep.contains('designResponse')) mo.designResponse = days.fold(0, (s, d) => s + d.feedbackResponses);
+    final published = days.where((d) => d.isPublished).toList();
+    if (published.isEmpty) return;
+    final responses = published.fold(0, (s, d) => s + d.feedbackResponses);
+    if (!keep.contains('designResponse')) mo.designResponse = responses;
     if (!keep.contains('designFeedbackRating')) {
-      mo.designFeedbackRating = (days.fold(0, (s, d) => s + d.feedbackRating) / days.length).round();
+      // Each response counts once; a day without any does not pull the
+      // rating up or down.
+      mo.designFeedbackRating = responses > 0
+          ? (published.fold(0, (s, d) => s + d.feedbackRating * d.feedbackResponses) / responses).round()
+          : (published.fold(0, (s, d) => s + d.feedbackRating) / published.length).round();
     }
   }
 }

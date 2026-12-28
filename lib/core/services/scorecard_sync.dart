@@ -19,9 +19,11 @@ import 'daily_scorecard_service.dart';
 ///  * each sales person's sales come from their sales; scheme joinings
 ///    (Instant Sale > Schemes) fill one-time deposits (g), monthly scheme
 ///    value and each person's schemes (₹) and gold (g);
-///  * reels, stories, carousels, listings and blogs are the larger of what
-///    the published daily scorecards say and what the app counted from
-///    finished connected to-dos (so neither page shows less than the other).
+///  * reels, stories, carousels, listings, blogs and the other channel
+///    numbers are everything the app counted this month plus what was typed
+///    on the published daily scorecards;
+///  * a number typed for the month is kept as the part beyond the count, so
+///    it keeps moving with new work.
 class ScorecardSync {
   ScorecardSync._();
 
@@ -97,6 +99,67 @@ class ScorecardSync {
   /// app's count ([MonthlyScorecardModel.appExtras]), so it keeps moving.
   static final appFields = {...salesFields, ...schemeFields};
 
+  /// Monthly scorecard field (without Actual) -> daily item, for every
+  /// channel number the app counts.
+  static final channelFields = <String, String>{
+    for (final e in itemFields.entries) e.value: e.key,
+    // Every website listing (both brands), as on the daily scorecard.
+    'webMnListing': 'listing.website',
+    'webVadivamListing': 'listing.websiteVadivam',
+  };
+
+  /// The fields in rupees: less than ₹1 typed on top is only the edit form's
+  /// old rounding.
+  static bool _isRupees(String f) =>
+      f == 'totalSalesActual' || f == 'monthlySchemeActual' || f.endsWith('Sales') || f.endsWith('Schemes');
+
+  /// How the channel number [item] of the month adds up, one line per day
+  /// with anything to show, oldest first: a published day counts what the
+  /// day counts; a day not published yet, only what the app counted.
+  static List<({DateTime date, int count, int target, bool published})> dayRows(
+      List<DailyScorecardModel> days, KonarStore k, DateTime month, String item,
+      {Map<int, Map<String, int>>? counts}) {
+    final live = counts ?? k.dayCountsIn(month);
+    final dot = item.indexOf('.');
+    final stored = {for (final d in days) d.date.day: d};
+    final out = <({DateTime date, int count, int target, bool published})>[];
+    for (var n = 1; n <= DateTime(month.year, month.month + 1, 0).day; n++) {
+      final d = stored[n];
+      final x = d?.item(item.substring(0, dot), item.substring(dot + 1));
+      final now = live[n]?[item] ?? 0;
+      // The server's count of the day, or this phone's when it knows more.
+      final app = x != null && x.auto > now ? x.auto : now;
+      final published = d?.isPublished ?? false;
+      final typed = published ? (x?.done ?? 0) : 0;
+      final count = (x?.appOnly ?? false) ? app + typed : (typed > app ? typed : app);
+      final target = x != null && x.asked && d!.inMonth ? x.target : 0;
+      if (count > 0 || (published && target > 0)) {
+        out.add((date: DateTime(month.year, month.month, n), count: count, target: target, published: published));
+      }
+    }
+    return out;
+  }
+
+  /// What the people outside the four sales slots (e.g. the team lead) sold:
+  /// in the month's totals, but in nobody's box on the scorecard.
+  static ({num sales, num schemes, num grams}) othersIn(KonarStore k, DateTime month) {
+    num sales = k.salesValueIn(month);
+    var (grams, schemes) = k.schemeTotalsIn(month);
+    for (final role in slotRoles.values) {
+      final who = _personOf(k, role);
+      if (who == null) continue;
+      final (g, a) = k.schemeTotalsIn(month, empId: who);
+      sales -= k.personSales(who, month).$1;
+      grams -= g;
+      schemes -= a;
+    }
+    num clean(num v) => v.abs() < 0.0005 ? 0 : v;
+    return (sales: clean(sales), schemes: clean(schemes), grams: clean(grams));
+  }
+
+  static String? _personOf(KonarStore k, String role) =>
+      k.eco.allEmployees.where((x) => EcosystemProvider.workflowRoleOf(x) == role).firstOrNull?.id;
+
   /// Monthly scorecard performance slot -> role.
   static const slotRoles = {'gokul': 'OSH', 'kaaviya': 'OS1', 'nisha': 'OS2', 'asha': 'ECE'};
 
@@ -113,13 +176,11 @@ class ScorecardSync {
 
     // Sales: from the app once it has any sale this month (older months keep
     // what was typed).
-    String? slotPerson(String role) =>
-        k.eco.allEmployees.where((x) => EcosystemProvider.workflowRoleOf(x) == role).firstOrNull?.id;
     if (k.hasSalesIn(month)) {
       appCount['totalSalesActual'] = k.salesValueIn(month).toDouble();
       appCount['salesOrdersActual'] = k.salesCountIn(month).toDouble();
       for (final e in slotRoles.entries) {
-        final who = slotPerson(e.value);
+        final who = _personOf(k, e.value);
         if (who == null) continue;
         final (sales, _) = k.personSales(who, month);
         appCount['${e.key}Sales'] = sales.toDouble();
@@ -130,7 +191,7 @@ class ScorecardSync {
       appCount['schemeConversionsActual'] = grams.toDouble();
       appCount['monthlySchemeActual'] = amount.toDouble();
       for (final e in slotRoles.entries) {
-        final who = slotPerson(e.value);
+        final who = _personOf(k, e.value);
         if (who == null) continue;
         final (g, a) = k.schemeTotalsIn(month, empId: who);
         appCount['${e.key}Schemes'] = a.toDouble();
@@ -145,33 +206,65 @@ class ScorecardSync {
         final extra = ((m[f] as num?) ?? 0).toDouble() - e.value;
         if (extra.abs() > 1e-9) extras[f] = extra;
       }
+      if (_isRupees(f) && (extras[f] ?? 0).abs() < 1) extras.remove(f);
       final v = e.value + (extras[f] ?? 0);
       m[f] = f == 'salesOrdersActual' ? v.round().clamp(0, 1 << 31) : (v < 0 ? 0.0 : v);
     }
     if (!keep.contains('totalSalesTarget')) m['totalSalesTarget'] = (metrics['sales_value']?.target ?? 0).toDouble();
     if (!keep.contains('salesOrdersTarget')) m['salesOrdersTarget'] = (metrics['sales_orders']?.target ?? 0).toInt();
 
-    // Channels: never less than the app counted from finished connected
-    // to-dos this month.
-    final counts = k.monthCounts(month);
-    int c(String key) => counts[key] ?? 0;
-    final app = <String, int>{
-      for (final e in itemFields.entries) e.value: c(e.key),
-      // Every website listing (both brands), as on the daily scorecard.
-      'webMnListing': c('listing.website'),
-      'webVadivamListing': c('listing.websiteVadivam'),
-    };
-    for (final e in app.entries) {
+    // Channels: every day's count (see [dayRows]) plus what was typed for
+    // the month beyond it.
+    final days = mo.days;
+    final live = k.dayCountsIn(month);
+    final monthApp = k.monthCounts(month);
+    for (final e in channelFields.entries) {
       final f = '${e.key}Actual';
       final now = (m[f] as num?)?.toInt() ?? 0;
-      if (e.value > now) m[f] = e.value;
+      final app = monthApp[e.value] ?? 0;
+      if (KonarStore.isAppMonth(month) && days != null) {
+        final count = dayRows(days, k, month, e.value, counts: live).fold<int>(0, (s, d) => s + d.count);
+        if (keep.remove(f)) {
+          // The whole number was typed: what it has beyond the count. Once
+          // the count is past it, the count is the number.
+          if (now > count) {
+            extras[f] = (now - count).toDouble();
+          } else {
+            extras.remove(f);
+          }
+        }
+        final v = count + (extras[f] ?? 0).round();
+        m[f] = v < 0 ? 0 : v;
+      } else if (!keep.contains(f)) {
+        // The days could not be loaded, or a month from before the app
+        // counted: the stored number, never less than the app counted.
+        final extra = (extras[f] ?? 0).round();
+        final base = now - extra;
+        final v = (app > base ? app : base) + extra;
+        m[f] = v < 0 ? 0 : v;
+      }
+    }
+
+    // The top performer: the highest sales (then schemes), unless picked by
+    // hand; with nothing sold yet, the stored one.
+    if (KonarStore.isAppMonth(month) && !keep.contains('topPerformer')) {
+      num of(String slot, String what) => (m['$slot$what'] as num?) ?? 0;
+      final ranked = slotRoles.keys.where((s) => of(s, 'Sales') > 0 || of(s, 'Schemes') > 0 || of(s, 'Gold') > 0).toList()
+        ..sort((a, b) {
+          for (final what in const ['Sales', 'Schemes', 'Gold']) {
+            final c = of(b, what).compareTo(of(a, what));
+            if (c != 0) return c;
+          }
+          return 0;
+        });
+      if (ranked.isNotEmpty) m['topPerformer'] = ranked.first[0].toUpperCase() + ranked.first.substring(1);
     }
     // Numbers typed for the month (actuals too) stay as typed.
     final typed = mo.toJson();
     for (final k in keep) {
       if (typed.containsKey(k)) m[k] = typed[k];
     }
-    final out = MonthlyScorecardModel.fromJson(m);
+    final out = MonthlyScorecardModel.fromJson(m)..days = days;
     out.targetOverrides
       ..clear()
       ..addAll(keep);
@@ -195,7 +288,7 @@ class ScorecardSync {
             area: x.area,
             label: x.label,
             target: ((m['${f}Target'] as num?) ?? 0) > 0 ? (m['${f}Target'] as num) : x.target,
-            actual: ((m['${f}Actual'] as num?) ?? 0) > x.actual ? (m['${f}Actual'] as num) : x.actual,
+            actual: (m['${f}Actual'] as num?) ?? x.actual,
             unit: x.unit,
             lowerIsBetter: x.lowerIsBetter,
             hasData: x.hasData,
@@ -240,12 +333,12 @@ class ScorecardSync {
   /// follow new sales and finished to-dos at once.
   static Future<MonthlyScorecardModel> loadWithDays(int year, int month) async => (await loadMonth(year, month)).$1;
 
-  /// [loadWithDays] and the published daily scorecards it used.
+  /// [loadWithDays] and the daily scorecards it used (drafts too).
   static Future<(MonthlyScorecardModel, List<DailyScorecardModel>)> loadMonth(int year, int month) async {
     final mo = await loadStored(year, month);
-    final days = await DailyScorecardService.publishedForMonth(year, month);
+    final days = await DailyScorecardService.daysForMonth(year, month);
     DailyScorecardService.applyToMonthly(mo, days);
-    return (mo, days);
+    return (mo, days ?? const []);
   }
 
   /// The four sales numbers at the top of the monthly scorecard (field ->

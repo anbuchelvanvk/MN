@@ -24,8 +24,8 @@ import 'daily_scorecard_screen.dart';
 /// What makes up one number of the monthly scorecard (online department):
 ///  * Total Sales and Order / Sales Order: every bill and converted lead;
 ///  * Scheme Conversions (g) / Monthly Scheme (₹): every scheme joining;
-///  * a channel number (content reels and the like): the published daily
-///    scorecards day by day and what the app counted from finished to-dos.
+///  * a channel number (content reels and the like): the days that add up to
+///    it and what the app counted from finished to-dos.
 /// Each line opens its sale, lead, person, to-do or day. Whatever was typed
 /// by hand on the scorecard is shown as its own line, so the parts always
 /// add up to the number on the scorecard.
@@ -512,23 +512,18 @@ class _ScorecardBreakdownScreenState extends State<ScorecardBreakdownScreen> {
             icon: Icons.edit_note_rounded, title: 'Typed on the scorecard', message: 'This number is not counted by the app.'),
       ];
     }
-    final dot = itemKey.indexOf('.');
-    final channel = itemKey.substring(0, dot), item = itemKey.substring(dot + 1);
-    final days = [
-      for (final d in _days)
-        if (d.item(channel, item) case final it? when it.count > 0 || it.target > 0) (d.date, it.count, it.target),
-    ];
-    final dailyTotal = days.fold<int>(0, (s, d) => s + d.$2);
+    final rows = ScorecardSync.dayRows(_days, k, _monthDate, itemKey);
+    final published = _days.where((d) => d.isPublished).length;
+    int sum(bool pub) => rows.where((d) => d.published == pub).fold<int>(0, (s, d) => s + d.count);
+    final waiting = rows.where((d) => !d.published).length;
     final entries = k.itemEntriesIn(itemKey, _monthDate);
     final appTotal = entries.fold<int>(0, (s, e) => s + e.count);
-    // The scorecard takes the larger of the two (the daily scorecards
-    // already include what the app counted on those days).
-    final counted = dailyTotal > appTotal ? dailyTotal : appTotal;
+    final counted = sum(true) + sum(false);
     final parts = <(String, num)>[
-      ('Daily scorecards (${_days.length} published day${_days.length == 1 ? '' : 's'})', dailyTotal),
-      ('Finished in the app', appTotal),
+      ('Published daily scorecards ($published day${published == 1 ? '' : 's'})', sum(true)),
+      if (waiting > 0) ('Counted by the app on $waiting day${waiting == 1 ? '' : 's'} not published yet', sum(false)),
     ];
-    final hand = typedWhole ? _handLine(shown, counted, true) : null;
+    final hand = _handLine(shown, counted, typedWhole);
     return [
       _summary(shown, target, [...parts, ?hand]),
       const SizedBox(height: 8),
@@ -537,19 +532,19 @@ class _ScorecardBreakdownScreenState extends State<ScorecardBreakdownScreen> {
         child: Text(
           typedWhole
               ? 'A number was typed for the whole month, so it is shown instead.'
-              : 'The scorecard shows the larger of the two, ${_fmt(counted)}. The daily scorecards already include '
-                  'what the app counted on those days, so nothing is counted twice.',
+              : 'Each day already includes what the app counted on it, so nothing is counted twice. A day not published '
+                  'yet adds only what the app counted.',
           key: const Key('breakdown_rule'),
           style: kitBody(12),
         ),
       ),
       const SizedBox(height: 14),
-      KitSectionHeader('Day by day', subtitle: 'From the published daily scorecards. Tap a day to open it.'),
+      KitSectionHeader('Day by day', subtitle: 'The days that add up to the number. Tap a day to open it.'),
       const SizedBox(height: 6),
-      if (days.isEmpty)
-        const KitEmptyState(icon: Icons.calendar_month_rounded, title: 'No published days yet', message: '')
+      if (rows.isEmpty)
+        const KitEmptyState(icon: Icons.calendar_month_rounded, title: 'Nothing counted yet', message: '')
       else
-        for (final (date, count, dayTarget) in (days.toList()..sort((a, b) => b.$1.compareTo(a.$1))))
+        for (final (:date, :count, target: dayTarget, published: isPublished) in rows.reversed)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: KitCard(
@@ -558,7 +553,15 @@ class _ScorecardBreakdownScreenState extends State<ScorecardBreakdownScreen> {
               padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
               child: Row(
                 children: [
-                  Expanded(child: Text(dayHeading(date), style: kitTitle(13.5))),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(dayHeading(date), style: kitTitle(13.5)),
+                        if (!isPublished) Text('Not published yet: the app\'s count', style: kitBody(12)),
+                      ],
+                    ),
+                  ),
                   Text(dayTarget > 0 ? '$count / $dayTarget' : '$count',
                       style: kitTitle(13.5).copyWith(
                           color: dayTarget > 0 && count >= dayTarget ? const Color(0xFF059669) : AppColors.primary)),

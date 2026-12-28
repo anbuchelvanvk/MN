@@ -98,6 +98,9 @@ void main() {
     expect(back.totalScore, 100);
 
     final month = MonthlyScorecardModel(month: 11, year: 2026);
+    for (final d in [d1, d2]) {
+      d.status = 'published';
+    }
     DailyScorecardService.applyToMonthly(month, [d1, d2]);
     final storyTarget = d1.item('instagram', 'stories')!.target * 2;
     expect(month.instaStoriesTarget, storyTarget);
