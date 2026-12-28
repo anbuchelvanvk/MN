@@ -1,3 +1,5 @@
+import 'package:mn_family_app/core/role_names.dart';
+
 class KonarSection {
   final String id;
   final String title;
@@ -26,8 +28,8 @@ class KonarSection {
       id: json['id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       subtitle: json['subtitle']?.toString() ?? '',
-      content: json['content']?.toString() ?? '',
-      keyRules: (json['keyRules'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      content: roleText(json['content']?.toString() ?? ''),
+      keyRules: (json['keyRules'] as List?)?.map((e) => roleText(e.toString())).toList() ?? [],
     );
   }
 }
@@ -246,11 +248,11 @@ class KonarBookModel {
           subtitle: 'Monthly Cadence, Budget Allocations, Retargeting & Rating Matrices',
           content: 'Continuous accountability mechanisms, SLA enforcement, advertising budget governance, and customer satisfaction audits.',
           keyRules: [
-            'Instagram System: Daily ad budget monitoring, lead conversion tracking, and monthly review reports submitted by AC to CEO.',
+            'Instagram System: Daily ad budget monitoring, lead conversion tracking, and monthly review reports submitted by GTM Engineer to CEO.',
             'Website Cadence: 400 new asset listings/month for MN Jewel Park + 200 for Vadivam; 4 retargeting ad campaigns/month; bi-daily gold rate updates (10:30 AM & 4:00 PM).',
             'WhatsApp Metrics: 1,000 new contacts, 25,000 broadcast reach, 90 channel updates, and min 2 monthly automated broadcast campaigns.',
             'Mobile App System: 400 MN assets + 200 Vadivam assets/month, 90 push notifications, and 2 active scheme acquisition campaigns.',
-            'Google System: 30 new Google/GMB listings/month, 500 qualified leads/month, weekly performance scorecards submitted by AC.',
+            'Google System: 30 new Google/GMB listings/month, 500 qualified leads/month, weekly performance scorecards submitted by GTM Engineer.',
             'Designing Rating System: 5-star customer rating and 5-star concerned team rating (On-Time Delivery, Communication, Design Perfection); no new design initiated without previous rating.',
           ],
         ),

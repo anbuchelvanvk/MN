@@ -557,9 +557,10 @@ class PushNotificationService {
     required String senderName,
     required String message,
     required bool isGroup,
+    String? groupName,
     String? payload,
   }) async {
-    final title = isGroup ? '💬 $senderName (MN All-Hands)' : '💬 $senderName';
+    final title = isGroup ? '💬 $senderName (${groupName ?? 'MN All-Hands'})' : '💬 $senderName';
     await showNotification(
       id: id,
       title: title,

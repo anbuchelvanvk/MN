@@ -63,6 +63,10 @@ async function create(token, path, fields) {
   });
   return r.status === 200;
 }
+async function remove(token, path) {
+  const r = await fetch(`${FS}/${path}`, { method: 'DELETE', headers: headers(token) });
+  return r.status === 200;
+}
 async function read(token, path) {
   const r = await fetch(`${FS}/${path}`, { headers: headers(token) });
   return r.status === 200;
@@ -171,6 +175,94 @@ for (const [path, field] of [['instant_sales/S1', 'saleValue'], ['scheme_sales/C
   ok(!(await update(T.E1, path, { ...edit(5), sheetRow: 1 })), `${what}: the sheet row number is the server's`);
   ok(!(await update(T.E1, path, { ...edit(5), sheetStatus: 'added' })), `${what}: a change always goes to the sheet`);
 }
+
+// 17. Password requests: HR and the CEO see the queue, staff do not
+await db.doc('users/realceo@test.com').set({ empId: 'MN-CEO01', roleType: 'ceo', dept: 'All', collection: ONLINE });
+await getAuth().createUser({ email: 'realceo@test.com', password: 'pass1234' });
+await db.doc('password_reset_queue/Q1').set({ name: 'E1', status: 'pending' });
+const ceo = await signIn('realceo@test.com');
+ok(await read(ceo, 'password_reset_queue/Q1'), 'the CEO sees password requests');
+ok(await read(T['50'], 'password_reset_queue/Q1'), 'HR sees password requests');
+ok(!(await read(T.L2, 'password_reset_queue/Q1')), 'a team lead does not');
+
+// 16. Editing a chat message; deleting to-dos
+await db.doc('mn_team_chats/M1').set({ senderId: 'E1', receiverId: 'ALL_HANDS', text: 'old', timestamp: 't', readBy: [] });
+await db.doc('mn_team_chats/R1').set({ senderId: 'MN_DAILY_REPORT', receiverId: 'DAILY_REPORTS', text: 'report', timestamp: 't' });
+ok(await update(T.E1, 'mn_team_chats/M1', { text: 'new', editedAt: 'now' }), 'the sender edits their message');
+ok(!(await update(T.E2, 'mn_team_chats/M1', { text: 'hack', editedAt: 'now' })), 'nobody else edits it');
+ok(!(await update(T['50'], 'mn_team_chats/M1', { text: 'hack', editedAt: 'now' })), 'HR cannot edit it either');
+ok(!(await update(T.E1, 'mn_team_chats/M1', { text: 'quiet' }, ['text', 'editedAt'])), 'an edit is always marked as edited');
+ok(!(await update(T.E1, 'mn_team_chats/M1', { text: 'x', editedAt: 'now', timestamp: 'z' })), 'an edit cannot change the time it was sent');
+ok(!(await update(T.E2, 'mn_team_chats/M1', { editedAt: 'later' })), 'nobody else marks it as edited');
+ok(await update(T.E2, 'mn_team_chats/M1', { readBy: ['E2'] }), 'reading it still works');
+ok(!(await update(T.E1, 'mn_team_chats/R1', { text: 'x', editedAt: 'now' })), 'a daily report cannot be edited');
+await db.doc('personal_todos/DUTY-konar-push-2026-12-28-1100').set({ empId: 'E1', title: 'Push' });
+await db.doc('personal_todos/TODO-1').set({ empId: 'E1', title: 'Call' });
+ok(!(await remove(T.E1, 'personal_todos/DUTY-konar-push-2026-12-28-1100')), 'a scorecard duty cannot be deleted by its owner');
+ok(!(await remove(T.L2, 'personal_todos/DUTY-konar-push-2026-12-28-1100')), 'nor by a lead');
+ok(!(await remove(T.E2, 'personal_todos/TODO-1')), 'a colleague cannot delete someone\'s to-do');
+ok(await remove(T.E1, 'personal_todos/TODO-1'), 'the owner deletes their own to-do');
+
+// 17. Groups the CEO makes: people join only by accepting themselves
+const GRP = 'chat_groups/GRP-1';
+const newGroup = { id: 'GRP-1', name: 'Diwali', createdBy: 'MN-CEO01', members: ['MN-CEO01'], invited: ['E1', 'E2', 'L1'], declined: [], joinedAt: {} };
+ok(!(await create(T['50'], GRP, { ...newGroup, createdBy: '50', members: ['50'] })), 'HR cannot make a group');
+ok(!(await create(T.L2, GRP, { ...newGroup, createdBy: 'L2', members: ['L2'] })), 'nor can a team lead');
+ok(!(await create(ceo, GRP, { ...newGroup, members: ['MN-CEO01', 'E1'] })), 'the CEO cannot put someone straight in');
+ok(await create(ceo, GRP, newGroup), 'the CEO makes a group with invitations');
+ok(await read(T.E1, GRP), 'an invited person sees the invitation');
+ok(!(await read(T.E3, GRP)), 'others do not see the group');
+await db.doc(`${GRP}/messages/GRP-1~M1`).set({ senderId: 'MN-CEO01', receiverId: 'GRP-1', text: 'hello', timestamp: 't', readBy: [] });
+ok(!(await read(T.E1, `${GRP}/messages/GRP-1~M1`)), 'an invited person cannot read before accepting');
+ok(!(await update(ceo, GRP, { members: ['MN-CEO01', 'E1'], invited: ['E2', 'L1'] })), 'the CEO cannot accept for someone');
+ok(!(await update(T.E3, GRP, { members: ['MN-CEO01', 'E3'] })), 'someone not invited cannot join');
+ok(!(await update(T.E1, GRP, { members: ['MN-CEO01', 'E1', 'E2'], invited: ['L1'] })), 'nobody accepts for a colleague');
+ok(!(await update(T.E1, GRP, { members: ['MN-CEO01', 'E1'], invited: ['E2', 'L1'], name: 'Mine' })), 'accepting changes nothing else');
+ok(await update(T.E1, GRP, { members: ['MN-CEO01', 'E1'], invited: ['E2', 'L1'], joinedAt: { E1: 'now' } }), 'an invited person accepts');
+ok(await update(T.E2, GRP, { invited: ['L1'], declined: ['E2'] }), 'another declines');
+ok(!(await read(T.E2, GRP)), 'and no longer sees the group');
+ok(await read(T.E1, `${GRP}/messages/GRP-1~M1`), 'a member reads the messages');
+ok(!(await read(T.E2, `${GRP}/messages/GRP-1~M1`)) && !(await read(T.L1, `${GRP}/messages/GRP-1~M1`)) && !(await read(T['50'], `${GRP}/messages/GRP-1~M1`)), 'nobody outside reads them, HR included');
+const inGroup = (from) => ({ senderId: from, receiverId: 'GRP-1', text: 'hi', timestamp: 't', readBy: [] });
+ok(await create(T.E1, `${GRP}/messages/GRP-1~M2`, inGroup('E1')), 'a member writes');
+ok(!(await create(T.E1, `${GRP}/messages/GRP-1~M3`, inGroup('L2'))), 'not in someone else\'s name');
+ok(!(await create(T.L1, `${GRP}/messages/GRP-1~M4`, inGroup('L1'))), 'an invited person cannot write yet');
+ok(await update(T.E1, `${GRP}/messages/GRP-1~M1`, { readBy: ['E1'] }), 'a member marks it read');
+ok(!(await update(T.E1, `${GRP}/messages/GRP-1~M1`, { text: 'hack', editedAt: 'now' })), 'but cannot change its words');
+ok(await update(T.E1, `${GRP}/messages/GRP-1~M2`, { text: 'hi all', editedAt: 'now' }), 'the sender edits their own');
+/** The same searches the app makes. */
+async function search(token, parent, collection, field, op, value) {
+  const r = await fetch(`${FS}${parent}:runQuery`, {
+    method: 'POST', headers: headers(token),
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: collection }],
+      ...(field ? { where: { fieldFilter: { field: { fieldPath: field }, op, value: enc(value) } } } : {}),
+    } }),
+  });
+  const j = await r.json();
+  return r.status === 200 ? j.filter((x) => x.document).length : -1;
+}
+ok((await search(T.E1, '', 'chat_groups', 'members', 'ARRAY_CONTAINS', 'E1')) === 1, 'the app finds my groups');
+ok((await search(T.L1, '', 'chat_groups', 'invited', 'ARRAY_CONTAINS', 'L1')) === 1, 'the app finds my invitations');
+ok((await search(T.E3, '', 'chat_groups', 'members', 'ARRAY_CONTAINS', 'E3')) === 0, 'an empty search is fine');
+ok((await search(T.E3, '', 'chat_groups', 'members', 'ARRAY_CONTAINS', 'E1')) === -1, 'nobody searches for someone else\'s groups');
+ok((await search(T.E3, '', 'chat_groups')) === -1, 'nobody lists all groups');
+ok((await search(T.E1, `/${GRP}`, 'messages')) === 2, 'a member loads the conversation');
+ok((await search(T.E3, `/${GRP}`, 'messages')) === -1, 'others cannot');
+ok(await update(ceo, GRP, { invited: ['L1', 'E2', 'E3'], declined: [], name: 'Diwali 2026' }), 'the CEO renames and invites more');
+ok(!(await update(T.E1, GRP, { name: 'Mine' })), 'a member cannot rename');
+ok(await update(T.E1, GRP, { members: ['MN-CEO01'], declined: ['E1'] }), 'a member leaves');
+ok(!(await read(T.E1, `${GRP}/messages/GRP-1~M1`)), 'and can no longer read it');
+ok(!(await update(T.E1, GRP, { members: ['MN-CEO01', 'E1'], declined: [] })), 'nor come back without an invitation');
+ok(!(await remove(T.E3, GRP)), 'staff cannot delete a group');
+ok(await remove(ceo, `${GRP}/messages/GRP-1~M1`) && await remove(ceo, GRP), 'the CEO deletes it with its messages');
+
+// 18. Who is in the Daily Reports group
+await db.doc('app_settings/daily_report_people').set({ removed: ['EXT-CC'] });
+ok(await update(ceo, 'app_settings/daily_report_people', { removed: [] }), 'the CEO changes the Daily Reports people');
+ok(await update(T['50'], 'app_settings/daily_report_people', { removed: ['E1'] }), 'so does HR');
+ok(!(await update(T.L2, 'app_settings/daily_report_people', { removed: [] })), 'a team lead does not');
+ok(await read(T.E1, 'app_settings/daily_report_people'), 'every phone reads the list');
 
 console.log(failures ? `${failures} rule check(s) failed` : 'All rule checks passed');
 process.exit(failures ? 1 : 0);

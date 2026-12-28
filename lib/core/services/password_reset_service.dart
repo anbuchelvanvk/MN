@@ -66,7 +66,7 @@ class PasswordResetService {
     }
   }
 
-  /// Staff: start a reset and get the 5-character code to give HR.
+  /// Staff: start a reset and get the 5-character code to give HR or the CEO.
   static Future<PendingPasswordReset> request(String email) async {
     final d = await _call('requestPasswordReset', {'email': email.trim()});
     final pending = PendingPasswordReset(

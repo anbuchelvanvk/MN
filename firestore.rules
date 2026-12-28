@@ -217,8 +217,77 @@ service cloud.firestore {
       // Read receipts, likes and pins by participants; content stays immutable.
       allow update: if signedIn() && isParticipant(resource.data)
         && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['senderId', 'receiverId', 'text', 'timestamp', 'attachmentUrl', 'attachmentType']);
+              .hasAny(['senderId', 'receiverId', 'text', 'editedAt', 'timestamp', 'attachmentUrl', 'attachmentType']);
+      // The sender can change their own words (marked "edited"), nothing else.
+      allow update: if signedIn() && resource.data.senderId == myEmpId()
+        && request.resource.data.text is string && request.resource.data.text.size() > 0
+        && request.resource.data.editedAt is string
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt']);
       allow delete: if signedIn() && (resource.data.senderId == myEmpId() || isAdmin());
+    }
+
+    // ------------------------------------------------- groups the CEO makes
+    // The CEO makes a group and invites people. Nobody can put someone else
+    // in: a person joins only by accepting from their own account.
+    match /chat_groups/{groupId} {
+      function groupPeople(d) { return d.members.toSet(); }
+      // Only the person's own name moves out of [from] and into [to].
+      function iMove(from, to) {
+        let b = resource.data;
+        let a = request.resource.data;
+        let mine = [myEmpId()].toSet();
+        return myEmpId() in b[from]
+          && a[from].toSet() == b[from].toSet().difference(mine)
+          && a[to].toSet() == b[to].toSet().union(mine);
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      allow read: if signedIn() && (myEmpId() in resource.data.members || myEmpId() in resource.data.invited);
+      allow create: if isCEO() && groupId.matches('GRP-[0-9]+')
+        && request.resource.data.createdBy == myEmpId()
+        && request.resource.data.members == [myEmpId()]
+        && request.resource.data.invited is list && request.resource.data.declined is list
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      // The CEO renames, invites and removes, but cannot add a member.
+      allow update: if isCEO()
+        && changed().hasOnly(['name', 'members', 'invited', 'declined'])
+        && groupPeople(resource.data).hasAll(groupPeople(request.resource.data))
+        && resource.data.createdBy in request.resource.data.members;
+      // Accepting an invitation.
+      allow update: if signedIn() && changed().hasOnly(['members', 'invited', 'joinedAt'])
+        && iMove('invited', 'members')
+        && request.resource.data.joinedAt.diff(resource.data.joinedAt).affectedKeys().hasOnly([myEmpId()]);
+      // Declining it, or leaving later.
+      allow update: if signedIn() && changed().hasOnly(['invited', 'declined']) && iMove('invited', 'declined');
+      allow update: if signedIn() && changed().hasOnly(['members', 'declined']) && iMove('members', 'declined')
+        && resource.data.createdBy != myEmpId();
+      allow delete: if isCEO();
+
+      match /messages/{msgId} {
+        function inThisGroup() {
+          return signedIn()
+            && myEmpId() in get(/databases/$(database)/documents/chat_groups/$(groupId)).data.members;
+        }
+        allow read: if inThisGroup();
+        allow create: if inThisGroup() && request.resource.data.senderId == myEmpId()
+          && request.resource.data.receiverId == groupId;
+        // Read marks, likes and pins by members; the words only by the sender.
+        allow update: if inThisGroup()
+          && !request.resource.data.diff(resource.data).affectedKeys()
+                .hasAny(['senderId', 'receiverId', 'text', 'editedAt', 'timestamp', 'attachmentUrl', 'attachmentType']);
+        allow update: if inThisGroup() && resource.data.senderId == myEmpId()
+          && request.resource.data.text is string && request.resource.data.text.size() > 0
+          && request.resource.data.editedAt is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt']);
+        allow delete: if isCEO() || (inThisGroup() && resource.data.senderId == myEmpId());
+      }
+    }
+
+    // Who is not in the Daily Reports group: the CEO and HR choose.
+    match /app_settings/daily_report_people {
+      allow read: if signedIn();
+      allow write: if isAdmin();
     }
 
     // ------------------------------------------- personal notes (owner only)
@@ -245,7 +314,8 @@ service cloud.firestore {
         isAdmin() || isLead()
         || (resource.data.empId == myEmpId() && request.resource.data.empId == myEmpId())
       );
-      allow delete: if signedIn() && (
+      // Konar duties count on the scorecard: nobody deletes one.
+      allow delete: if signedIn() && !taskId.matches('DUTY-.*') && (
         isAdmin() || isLead() || resource.data.empId == myEmpId()
       );
     }

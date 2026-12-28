@@ -114,7 +114,7 @@ class _CeoRolesPrivilegesScreenState extends State<CeoRolesPrivilegesScreen> {
       'E-Commerce Executive (ECE)',
       'Online Sale Person 1 (OS1)',
       'Online Sale Person 2 (OS2)',
-      'Online Analytical Consultant (AC)',
+      'GTM Engineer',
       'Online Support & Strategist (OSS)',
       'Platform Developer (DVP)',
       'Content Creator & Scriptwriter (CC)',

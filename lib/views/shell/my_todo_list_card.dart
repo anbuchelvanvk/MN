@@ -10,6 +10,7 @@ import '../../core/widgets/carry_note.dart';
 import '../../core/widgets/pillar_kit.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../core/widgets/task_action_dialogs.dart';
+import '../../core/widgets/todo_actions.dart';
 
 /// The signed-in person's whole to-do list (every task, with its time),
 /// shown on the Work page and on every role's own tab.
@@ -121,6 +122,7 @@ class MyTodoListCard extends StatelessWidget {
                                 ),
                               ),
                               TodoMetaLine(task, fontSize: 12),
+                              TodoCreatedLine(task),
                               TaskDescription(task, fontSize: 13, maxLines: 3),
                               CarryNote(task, fontSize: 12),
                               MissNote(task, fontSize: 12),

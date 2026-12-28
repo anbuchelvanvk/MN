@@ -38,7 +38,7 @@ void main() {
         // Excluded from showroom biometric attendance and grooming
         expect(staff.hasAttendanceAndGrooming, isFalse);
         // Clean straight-cut role
-        expect(staff.straightCutRole, spec.roleCode);
+        expect(staff.straightCutRole, spec.roleCode == 'AC' ? 'GTM Engineer' : spec.roleCode);
         // Not counted as absent
         expect(eco.isEmployeeAbsent(staff.id), isFalse);
 

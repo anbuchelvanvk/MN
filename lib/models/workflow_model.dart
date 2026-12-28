@@ -1,3 +1,5 @@
+import 'package:mn_family_app/core/role_names.dart';
+
 // Connected to-dos ("workflows"): a piece of work split into steps that
 // unlock one after another, like the Konar "Achieve the goal" process.
 //
@@ -56,7 +58,7 @@ class WorkflowStepTemplate {
 
   factory WorkflowStepTemplate.fromMap(Map<String, dynamic> m) => WorkflowStepTemplate(
         '${m['title'] ?? ''}',
-        [for (final x in (m['items'] as List? ?? const [])) '$x'],
+        [for (final x in (m['items'] as List? ?? const [])) roleText('$x')],
         [for (final x in (m['roles'] as List? ?? const [])) '$x'],
         type: '${m['type'] ?? WorkflowStepType.work}',
         needsPhoto: m['needsPhoto'] is bool ? m['needsPhoto'] as bool : null,
@@ -134,7 +136,7 @@ class WorkflowTemplate {
     ),
     WorkflowStepTemplate(
       'Content Publishing',
-      ['Shared to all platforms', 'Ad campaign (if planned)', 'AC: report submitted'],
+      ['Shared to all platforms', 'Ad campaign (if planned)', 'GTM Engineer: report submitted'],
       ['OSS', 'AC', 'CC', 'OTM'],
     ),
     WorkflowStepTemplate(
@@ -204,7 +206,7 @@ class WorkflowTemplate {
       key: 'blog',
       name: 'Google Blog',
       emoji: '✍️',
-      description: 'OTM gives the topic and assets; AC writes and publishes the blog (2 a week)',
+      description: 'OTM gives the topic and assets; GTM Engineer writes and publishes the blog (2 a week)',
       steps: [
         WorkflowStepTemplate('Assets Ready', ['Topic from occasion or festival', 'Images and notes shared'], ['OTM']),
         WorkflowStepTemplate('Blog Published', ['Blog written', 'Published: Website, Quora, Reddit, Medium'], ['AC']),
@@ -261,7 +263,7 @@ class WorkflowTemplate {
         WorkflowStepTemplate('Business Profile', ['Photos and post updated on the Business Profile'], ['AC', 'OTM']),
         WorkflowStepTemplate('Reviews', ['Review QR or link shared with happy customers'], ['OS1', 'OS2', 'OSH'],
             needsPhoto: false),
-        WorkflowStepTemplate('AC Report', ['Traffic and leads noted on the AC scorecard'], ['AC'], needsPhoto: false),
+        WorkflowStepTemplate('GTM Engineer Report', ['Traffic and leads noted on the GTM Engineer scorecard'], ['AC'], needsPhoto: false),
       ],
     ),
   ];
@@ -275,7 +277,7 @@ class WorkflowTemplate {
       key: 'insta_campaign',
       name: 'Instagram Active Campaign',
       emoji: '📣',
-      description: 'OTM gives the assets; AC runs the Instagram campaign',
+      description: 'OTM gives the assets; GTM Engineer runs the Instagram campaign',
       steps: [
         WorkflowStepTemplate('Assets Ready', ['Creatives and copy shared', 'Budget and audience noted'], ['OTM']),
         WorkflowStepTemplate('Campaign Live', ['Campaign set up and running'], ['AC']),
@@ -305,7 +307,7 @@ class WorkflowTemplate {
       key: 'wa_campaign',
       name: 'WhatsApp Campaign',
       emoji: '💬',
-      description: 'OTM gives the assets; AC runs the WhatsApp campaign',
+      description: 'OTM gives the assets; GTM Engineer runs the WhatsApp campaign',
       steps: [
         WorkflowStepTemplate('Assets Ready', ['Creatives and message shared'], ['OTM']),
         WorkflowStepTemplate('Campaign Sent', ['Campaign set up and sent'], ['AC']),
@@ -315,7 +317,7 @@ class WorkflowTemplate {
       key: 'app_campaign',
       name: 'Mobile App Campaign',
       emoji: '📱',
-      description: 'OTM gives the assets; AC runs the mobile app campaign',
+      description: 'OTM gives the assets; GTM Engineer runs the mobile app campaign',
       steps: [
         WorkflowStepTemplate('Assets Ready', ['Banners and copy shared'], ['OTM']),
         WorkflowStepTemplate('Campaign Live', ['Campaign live in the app'], ['AC']),
@@ -325,7 +327,7 @@ class WorkflowTemplate {
       key: 'google_campaign',
       name: 'Google Campaign',
       emoji: '🔎',
-      description: 'OTM gives the assets; AC runs the Google campaign',
+      description: 'OTM gives the assets; GTM Engineer runs the Google campaign',
       steps: [
         WorkflowStepTemplate('Assets Ready', ['Creatives, keywords and budget shared'], ['OTM']),
         WorkflowStepTemplate('Campaign Live', ['Campaign set up and running'], ['AC']),
@@ -588,7 +590,7 @@ class WorkflowStep {
 
   factory WorkflowStep.fromMap(Map<String, dynamic> m) => WorkflowStep(
         title: '${m['title'] ?? ''}',
-        items: (m['items'] is List) ? (m['items'] as List).map((e) => '$e').toList() : const [],
+        items: (m['items'] is List) ? (m['items'] as List).map((e) => roleText('$e')).toList() : const [],
         assignees: (m['assignees'] is List) ? (m['assignees'] as List).map((e) => '$e').toList() : const [],
         type: '${m['type'] ?? WorkflowStepType.work}',
         needsPhoto: m['needsPhoto'] is bool ? m['needsPhoto'] as bool : null,

@@ -341,7 +341,7 @@ class _AcReportScreenState extends State<AcReportScreen> {
     final maxLeads = reports.isEmpty ? 1 : reports.map((r) => r.leads).fold<int>(1, (a, b) => a > b ? a : b);
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'AC Weekly Report', subtitle: 'Ad budget, leads and conversions to the CEO'),
+      appBar: const MnAppBar(title: 'GTM Engineer Weekly Report', subtitle: 'Ad budget, leads and conversions to the CEO'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
@@ -441,7 +441,7 @@ class _AcReportScreenState extends State<AcReportScreen> {
           ] else
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('The AC fills this in every week.', style: kitBody(12)),
+              child: Text('The GTM Engineer fills this in every week.', style: kitBody(12)),
             ),
           const SizedBox(height: 18),
           const KitSectionHeader('History and trend', subtitle: 'Leads per week, with spend and conversion'),

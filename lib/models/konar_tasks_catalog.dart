@@ -577,7 +577,7 @@ class KonarTaskCatalog {
           ),
         ];
 
-      case 'AC': // Online Analytical Consultant (Mr. J. Midhun Kumar)
+      case 'AC': // GTM Engineer (saved under the code AC; Mr. J. Midhun Kumar)
         return [
           TaskItem(
             id: 'KONAR-AC-1',
@@ -622,7 +622,7 @@ class KonarTaskCatalog {
           TaskItem(
             id: 'KONAR-OSS-2',
             empId: empId,
-            title: 'Hold Campaign Review Meeting with AC for Vadivam Marketing Roadmap',
+            title: 'Hold Campaign Review Meeting with GTM Engineer for Vadivam Marketing Roadmap',
             category: 'Marketing Strategy',
             isDefaultSop: true,
             assignedByRole: 'system',
@@ -974,9 +974,10 @@ class KonarTaskCatalog {
       return 'OS2';
     }
 
-    // 9. AC (Analytical Consultant - Midhun)
+    // 9. AC: the GTM Engineer (Midhun)
     if (e.contains('midhun') ||
         i == 'EXT-AC' ||
+        r.contains('gtm') ||
         r.contains('analytical consultant') ||
         r == 'ac') {
       return 'AC';

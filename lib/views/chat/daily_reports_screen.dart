@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../models/chat_message_model.dart';
 import '../../providers/ecosystem_provider.dart';
+import 'chat_group_screens.dart';
 
 /// The automatic 9 PM to-do reports. The CEO (and HR) see everyone's, a
 /// team lead their team's, anyone else their own. Search finds one person's
@@ -211,13 +212,23 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
               tooltip: 'Delete',
               onPressed: () => _delete(eco),
             ),
-          ] else if (canDelete && shown.isNotEmpty)
-            IconButton(
-              key: const Key('reports_select'),
-              icon: const Icon(Icons.checklist_rounded),
-              tooltip: 'Select reports to delete',
-              onPressed: () => setState(() => _selected.add(shown.first.id)),
-            ),
+          ] else ...[
+            if (canDelete && shown.isNotEmpty)
+              IconButton(
+                key: const Key('reports_select'),
+                icon: const Icon(Icons.checklist_rounded),
+                tooltip: 'Select reports to delete',
+                onPressed: () => setState(() => _selected.add(shown.first.id)),
+              ),
+            if (eco.canChooseReportPeople)
+              IconButton(
+                key: const Key('reports_people'),
+                icon: const Icon(Icons.manage_accounts_rounded),
+                tooltip: 'Add or remove people',
+                onPressed: () =>
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportPeopleScreen())),
+              ),
+          ],
         ],
       ),
       body: Column(
@@ -298,7 +309,9 @@ class _DailyReportsScreenState extends State<DailyReportsScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(32),
                       child: Text(
-                        _query.isNotEmpty
+                        !eco.iAmInDailyReports
+                            ? 'You are not in the Daily Reports group.'
+                            : _query.isNotEmpty
                             ? 'No reports for "$_query"${_day == _Day.all ? '' : ' on this day'}.'
                             : 'No reports yet. They come in every day at 9:00 PM.',
                         key: const Key('reports_empty'),

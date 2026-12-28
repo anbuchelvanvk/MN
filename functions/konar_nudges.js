@@ -129,7 +129,7 @@ function buildNudges({ workflows, leads, designs, acReports, otmIds, acIds, desi
   if (istNow.getUTCDay() === 1 && slot === 'am') {
     const lastMonday = dayKeyIST(new Date(now.getTime() - 7 * 24 * 3600 * 1000));
     if (!acReports.some((r) => r.id === lastMonday)) {
-      const n = notice(`NUDGE-AC-${lastMonday}`, '📊 AC weekly report due',
+      const n = notice(`NUDGE-AC-${lastMonday}`, '📊 GTM Engineer weekly report due',
         `Please submit the report for the week of ${lastMonday}.`, acIds);
       if (n) out.push(n);
     }

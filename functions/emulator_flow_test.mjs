@@ -40,9 +40,11 @@ async function signIn(email, password) {
 // Seed: a staff member, HR, and another employee
 await db.doc('users/staff@test.com').set({ empId: 'E1', roleType: 'employee', name: 'Test Staff' });
 await db.doc('users/hr@mnj.com').set({ empId: 'HR1', roleType: 'hr', name: 'HR Person' });
+await db.doc('users/ceoofmn@mnjpark.com').set({ empId: 'MN-CEO01', roleType: 'ceo', name: 'The CEO' });
 await db.doc('users/peer@test.com').set({ empId: 'E2', roleType: 'employee', name: 'Peer' });
 await getAuth().createUser({ email: 'staff@test.com', password: 'oldpass1' });
 await getAuth().createUser({ email: 'hr@mnj.com', password: 'hrpass1' });
+await getAuth().createUser({ email: 'ceoofmn@mnjpark.com', password: 'ceopass1' });
 await getAuth().createUser({ email: 'peer@test.com', password: 'peerpass1' });
 const hrToken = (await signIn('hr@mnj.com', 'hrpass1')).idToken;
 const peerToken = (await signIn('peer@test.com', 'peerpass1')).idToken;
@@ -101,12 +103,31 @@ ok(!(await signIn('staff@test.com', 'oldpass1')).idToken, 'old password no longe
 ok((await call('completePasswordReset', { requestId: req.requestId, token: req.token, newPassword: 'again11' })).error?.status === 'FAILED_PRECONDITION', 'request cannot be reused');
 ok((await db.doc(`password_reset_queue/${req.requestId}`).get()).data().status === 'completed', 'queue marked completed');
 
+// The CEO verifies too: here HR's own forgotten password
+const ceoToken = (await signIn('ceoofmn@mnjpark.com', 'ceopass1')).idToken;
+const hrReq = await call('requestPasswordReset', { email: 'hr@mnj.com' });
+const byCeo = await call('hrVerifyPasswordReset', { requestId: hrReq.requestId, code: hrReq.code }, ceoToken);
+ok(byCeo.ok === true && byCeo.name === 'HR Person', 'the CEO verifies with the correct code');
+ok((await call('completePasswordReset', { requestId: hrReq.requestId, token: hrReq.token, newPassword: 'hrpass2' })).ok === true, 'password set after the CEO approves');
+// ... and HR verifies the CEO's
+const ceoReq = await call('requestPasswordReset', { email: 'ceoofmn@mnjpark.com' });
+const hrToken2 = (await signIn('hr@mnj.com', 'hrpass2')).idToken;
+ok((await call('hrVerifyPasswordReset', { requestId: ceoReq.requestId, code: ceoReq.code }, hrToken2)).ok === true, "HR verifies the CEO's request");
+
 // Lock after 5 wrong attempts
 await db.doc(`password_resets/${req.requestId}`).update({ createdAt: 0 });
 const r2 = await call('requestPasswordReset', { email: 'peer@test.com' });
 for (let i = 0; i < 5; i++) await call('hrVerifyPasswordReset', { requestId: r2.requestId, code: 'ZZZZZ' === r2.code ? 'YYYYY' : 'ZZZZZ' }, hrToken);
 ok((await call('getPasswordResetStatus', { requestId: r2.requestId, token: r2.token })).status === 'locked', 'locked after 5 wrong codes');
 ok((await call('hrVerifyPasswordReset', { requestId: r2.requestId, code: r2.code }, hrToken)).error?.status === 'FAILED_PRECONDITION', 'locked request cannot be approved even with right code');
+
+// Relieving takes someone out of the CEO's chat groups too
+await db.doc('chat_groups/GRP-1').set({ name: 'A', createdBy: 'MN-CEO01', members: ['MN-CEO01', 'E2'], invited: ['E1'], declined: [] });
+await db.doc('chat_groups/GRP-2').set({ name: 'B', createdBy: 'MN-CEO01', members: ['MN-CEO01'], invited: ['E2'], declined: [] });
+ok((await call('disableStaffLogin', { email: 'peer@test.com' }, hrToken2)).ok === true, 'a person is relieved');
+const [g1, g2] = await Promise.all(['GRP-1', 'GRP-2'].map((g) => db.doc(`chat_groups/${g}`).get()));
+ok(g1.get('members').join() === 'MN-CEO01' && g1.get('invited').join() === 'E1', 'and is out of their groups, the others stay');
+ok(g2.get('invited').length === 0, 'and their open invitation is gone');
 
 console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
 process.exit(failures ? 1 : 0);

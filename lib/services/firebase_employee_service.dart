@@ -12,6 +12,7 @@ import '../models/social_cause_models.dart';
 import '../models/company_notification_models.dart';
 import '../models/task_model.dart';
 import '../models/online_order_model.dart';
+import '../models/chat_group_model.dart';
 import '../models/chat_message_model.dart';
 import '../models/konar_book_model.dart';
 import '../providers/ecosystem_provider.dart';
@@ -256,6 +257,18 @@ class FirebaseEmployeeService {
 
   CollectionReference<Map<String, dynamic>> get _chatsCollection =>
       _firestore.collection('mn_team_chats');
+
+  CollectionReference<Map<String, dynamic>> get _groupsCollection => _firestore.collection('chat_groups');
+
+  /// Where a chat message is kept. A message in one of the CEO's groups has
+  /// the id `GRP-1~MSG-2` and is kept inside that group, so only
+  /// its members can read it.
+  DocumentReference<Map<String, dynamic>> _chatRef(String messageId) {
+    final i = messageId.indexOf('~');
+    return i > 0 && ChatGroup.isId(messageId)
+        ? _groupsCollection.doc(messageId.substring(0, i)).collection('messages').doc(messageId)
+        : _chatsCollection.doc(messageId);
+  }
 
   CollectionReference<Map<String, dynamic>> get _konarBooksCollection =>
       _firestore.collection('konar_books');
@@ -695,7 +708,7 @@ class FirebaseEmployeeService {
           'empNo': '',
           'name': 'Midhun Kumar',
           'email': 'midhunkumar@mnj.com',
-          'role': 'Online Analytical Consultant (AC)',
+          'role': 'GTM Engineer',
           'roleType': 'external_support',
           'dept': 'External Support Staff [Online]',
           'phone': '+91 94420 11011',
@@ -845,7 +858,7 @@ class FirebaseEmployeeService {
         '65': {'email': 'kaaviyaos1@mnj.com', 'name': 'Kaaviya', 'role': 'Online Sale Person 1', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OS1'},
         '67': {'email': 'nishaos2@mnj.com', 'name': 'Nisha', 'role': 'Online Sale Person 2', 'roleType': 'employee', 'dept': 'Sales', 'roleCode': 'OS2'},
         'EXT-VPE': {'email': 'aravindasamyvpe@mnj.com', 'name': 'Aravinda Samy', 'role': 'Chief Photographer & Video Editor', 'roleType': 'external_support', 'dept': 'Media', 'roleCode': 'VPE'},
-        'EXT-AC': {'email': 'midhunkumarac@mnj.com', 'name': 'Midhun Kumar', 'role': 'Online Analytical Consultant', 'roleType': 'external_support', 'dept': 'Accounts', 'roleCode': 'AC'},
+        'EXT-AC': {'email': 'midhunkumarac@mnj.com', 'name': 'Midhun Kumar', 'role': 'GTM Engineer', 'roleType': 'external_support', 'dept': 'Accounts', 'roleCode': 'AC'},
         'EXT-OSS': {'email': 'subashoss@mnj.com', 'name': 'Subash', 'role': 'Online Support & Strategist', 'roleType': 'external_support', 'dept': 'Operations', 'roleCode': 'OSS'},
         'EXT-DVP': {'email': 'eshwardvp@mnj.com', 'name': 'K B Eshwar', 'role': 'Developer', 'roleType': 'external_support', 'dept': 'Technology', 'roleCode': 'DVP'},
         'EXT-CC': {'email': 'samroycc@mnj.com', 'name': 'Sam Roy', 'role': 'Content Creator', 'roleType': 'external_support', 'dept': 'Media', 'roleCode': 'CC'},
@@ -2610,18 +2623,128 @@ class FirebaseEmployeeService {
     return controller.stream;
   }
 
+  /// The groups [empId] is in or is invited to.
+  Stream<List<ChatGroup>> streamChatGroups(String empId) {
+    final me = empId.trim();
+    if (!isFirebaseAvailable || me.isEmpty) return const Stream.empty();
+    late StreamController<List<ChatGroup>> controller;
+    final subs = <StreamSubscription>[];
+    final latest = <String, List<ChatGroup>>{};
+
+    void listen(String field) {
+      subs.add(_groupsCollection
+          .where(field, arrayContains: me)
+          // A group's messages open only once the server has the change, so
+          // it matters whether a change is still on its way.
+          .snapshots(includeMetadataChanges: true)
+          .listen((snap) {
+        latest[field] = [
+          for (final d in snap.docs)
+            ChatGroup.fromMap({...d.data(), 'id': d.id}, pending: d.metadata.hasPendingWrites),
+        ];
+        if (latest.length < 2) return;
+        controller.add({
+          for (final g in [...latest['invited']!, ...latest['members']!]) g.id: g,
+        }.values.toList());
+      }, onError: controller.addError));
+    }
+
+    controller = StreamController<List<ChatGroup>>(
+      onListen: () {
+        listen('members');
+        listen('invited');
+      },
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+      },
+    );
+    return controller.stream;
+  }
+
+  /// The messages of one group (only its members may read them).
+  Stream<List<ChatMessage>> streamGroupMessages(String groupId) {
+    if (!isFirebaseAvailable) return const Stream.empty();
+    return _groupsCollection.doc(groupId).collection('messages').snapshots().map((snap) {
+      final out = <ChatMessage>[];
+      for (final d in snap.docs) {
+        try {
+          out.add(ChatMessage.fromJson(d.data()));
+        } catch (e) {
+          debugPrint('Skipping unreadable group message ${d.id}: $e');
+        }
+      }
+      return out;
+    });
+  }
+
+  Future<void> createChatGroup(ChatGroup g) => saveDoc('chat_groups', g.id, g.toMap(), what: 'create group');
+
+  /// Adds and removes people in a group's lists without touching anyone
+  /// else's answer given at the same moment.
+  Future<void> changeChatGroup(
+    String groupId, {
+    String? name,
+    Map<String, List<String>> add = const {},
+    Map<String, List<String>> remove = const {},
+    String? joined,
+  }) async {
+    if (!isFirebaseAvailable) return;
+    try {
+      await _groupsCollection.doc(groupId).update({
+        if (name != null) FieldPath(const ['name']): name,
+        for (final e in add.entries) FieldPath([e.key]): FieldValue.arrayUnion(e.value),
+        for (final e in remove.entries) FieldPath([e.key]): FieldValue.arrayRemove(e.value),
+        if (joined != null) FieldPath(['joinedAt', joined]): DateTime.now().toUtc().toIso8601String(),
+      });
+    } catch (e) {
+      reportWriteError('group', e);
+    }
+  }
+
+  /// Deletes a group and its messages (the messages first: they cannot be
+  /// found any more once the group is gone).
+  Future<void> deleteChatGroup(String groupId) async {
+    if (!isFirebaseAvailable) return;
+    try {
+      final ref = _groupsCollection.doc(groupId);
+      while (true) {
+        final some = await ref.collection('messages').limit(400).get();
+        if (some.docs.isEmpty) break;
+        final batch = _firestore.batch();
+        for (final d in some.docs) {
+          batch.delete(d.reference);
+        }
+        await batch.commit();
+      }
+      await ref.delete();
+    } catch (e) {
+      reportWriteError('delete group', e);
+    }
+  }
+
   /// Save a chat message to Cloud Firestore
   Future<void> saveChatMessage(ChatMessage message) async {
     if (!isFirebaseAvailable) return;
     final hasContent = message.text.trim().isNotEmpty || (message.attachmentUrl != null && message.attachmentUrl!.isNotEmpty);
     if (!isFirebaseAvailable || !hasContent) return;
     try {
-      await _chatsCollection
-          .doc(message.id)
-          .set(message.toJson());
+      await _chatRef(message.id).set(message.toJson());
     } catch (e) {
       reportWriteError('saveChatMessage', e);
       debugPrint('Firestore saveChatMessage error: $e');
+    }
+  }
+
+  /// The sender changed a message's words (nothing else about it).
+  Future<void> editChatMessage(String messageId, String text, DateTime at) async {
+    if (!isFirebaseAvailable || messageId.isEmpty) return;
+    try {
+      await _chatRef(messageId).update({'text': text, 'editedAt': at.toUtc().toIso8601String()});
+    } catch (e) {
+      reportWriteError('editChatMessage', e);
+      debugPrint('Firestore editChatMessage error: $e');
     }
   }
 
@@ -2629,7 +2752,7 @@ class FirebaseEmployeeService {
   Future<void> markChatMessageRead(String messageId, String empId) async {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return;
     try {
-      await _chatsCollection.doc(messageId).set({
+      await _chatRef(messageId).set({
         'isRead': true,
         'readBy': FieldValue.arrayUnion([empId.trim()]),
       }, SetOptions(merge: true));
@@ -2643,7 +2766,7 @@ class FirebaseEmployeeService {
   Future<void> toggleChatMessageLike(String messageId, String empId) async {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return;
     try {
-      final docRef = _chatsCollection.doc(messageId);
+      final docRef = _chatRef(messageId);
       final docSnap = await docRef.get();
       if (!docSnap.exists) return;
       final currentLikes = (docSnap.data()?['likedBy'] as List?)
@@ -2670,7 +2793,7 @@ class FirebaseEmployeeService {
     if (!isFirebaseAvailable || empId.trim().isEmpty) return;
     final entry = '${empId.trim()}|$emoji';
     try {
-      await _chatsCollection.doc(messageId).update({
+      await _chatRef(messageId).update({
         'reactions': add ? FieldValue.arrayUnion([entry]) : FieldValue.arrayRemove([entry]),
       });
     } catch (e) {
@@ -2687,7 +2810,7 @@ class FirebaseEmployeeService {
   }) async {
     if (!isFirebaseAvailable || messageId.isEmpty) return;
     try {
-      await _chatsCollection.doc(messageId).set({
+      await _chatRef(messageId).set({
         'isPinned': true,
         'pinnedUntil': until?.toIso8601String(),
         'pinnedBy': pinnedBy,
@@ -2703,7 +2826,7 @@ class FirebaseEmployeeService {
   Future<void> unpinChatMessage(String messageId) async {
     if (!isFirebaseAvailable || messageId.isEmpty) return;
     try {
-      await _chatsCollection.doc(messageId).set({
+      await _chatRef(messageId).set({
         'isPinned': false,
         'pinnedUntil': null,
         'pinnedBy': null,

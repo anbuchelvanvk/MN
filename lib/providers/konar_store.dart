@@ -676,7 +676,7 @@ class KonarStore extends ChangeNotifier {
   bool get acDueThisWeek => isAc && reportForWeek(konarWeekKey(DateTime.now())) == null;
 
   String? submitAcReport({required String week, required List<AcChannelRow> rows, String note = ''}) {
-    if (!canSubmitAc) return 'Only the AC (or the OTM / CEO) submits this report.';
+    if (!canSubmitAc) return 'Only the GTM Engineer (or the OTM / CEO) submits this report.';
     if (rows.every((r) => r.allocated == 0 && r.used == 0 && r.leads == 0)) return 'Fill in at least one channel.';
     for (final r in rows) {
       if (r.used > r.allocated && r.allocated > 0) return '${r.channel}: used is more than allocated.';
@@ -692,9 +692,9 @@ class KonarStore extends ChangeNotifier {
     );
     _acReports = [..._acReports.where((r) => r.id != week), rep]..sort((a, b) => b.id.compareTo(a.id));
     notifyListeners();
-    _svc.saveDoc('ac_reports', week, rep.toMap(), what: 'AC report');
+    _svc.saveDoc('ac_reports', week, rep.toMap(), what: 'GTM Engineer report');
     eco.postBroadcastNotification(
-      title: '📊 AC weekly report: week of ${_fmtDay(week)}',
+      title: '📊 GTM Engineer weekly report: week of ${_fmtDay(week)}',
       content: 'Budget ₹${rep.used} of ₹${rep.allocated} · ${rep.leads} leads · ${rep.conversions} conversions',
       senderName: _me.name,
       senderRole: _me.role,
@@ -711,6 +711,25 @@ class KonarStore extends ChangeNotifier {
     notifyListeners();
     _svc.saveDoc('app_settings', 'konar', s.toMap(), what: 'Konar targets');
     return null;
+  }
+
+  /// The CEO or OTM sets one person's own monthly targets (0 clears one).
+  String? setPersonTargets(String empId, Map<String, num> targets) {
+    final all = {..._settings.targets};
+    for (final e in targets.entries) {
+      final key = KonarSettings.personKey(empId, e.key);
+      if (e.value > 0) {
+        all[key] = e.value;
+      } else {
+        all.remove(key);
+      }
+    }
+    return saveSettings(KonarSettings(
+      targets: all,
+      minimums: _settings.minimums,
+      googleReviewLink: _settings.googleReviewLink,
+      whatsappReply: _settings.whatsappReply,
+    ));
   }
 
   // -------------------------------------------------------- instant sale ---
@@ -1675,7 +1694,7 @@ class KonarStore extends ChangeNotifier {
           unit: 'h',
           lowerIsBetter: true,
           hasData: delivered.isNotEmpty),
-      KonarMetric(key: 'ac_reports', area: 'Reports', label: 'AC weekly reports', target: t('ac_reports'), actual: acWeeks),
+      KonarMetric(key: 'ac_reports', area: 'Reports', label: 'GTM Engineer weekly reports', target: t('ac_reports'), actual: acWeeks),
     ];
   }
 

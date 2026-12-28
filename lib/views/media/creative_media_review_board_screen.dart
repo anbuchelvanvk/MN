@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/creative_media_asset_model.dart';
 import '../../core/widgets/online_only_gate.dart';
 import '../../providers/ecosystem_provider.dart';
+import 'package:mn_family_app/core/role_names.dart';
 
 class CreativeMediaReviewBoardScreen extends StatefulWidget {
   const CreativeMediaReviewBoardScreen({super.key});
@@ -525,7 +526,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        asset.creatorRole.isEmpty ? asset.creatorName : '${asset.creatorName} (${asset.creatorRole})',
+                        asset.creatorRole.isEmpty ? asset.creatorName : '${asset.creatorName} (${roleText(asset.creatorRole)})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.outfit(
@@ -666,7 +667,7 @@ class _CreativeMediaReviewBoardScreenState extends State<CreativeMediaReviewBoar
                               text: TextSpan(
                                 children: [
                                   TextSpan(
-                                    text: '${comment.authorName} (${comment.authorRole}): ',
+                                    text: '${comment.authorName} (${roleText(comment.authorRole)}): ',
                                     style: GoogleFonts.outfit(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.bold,

@@ -1,4 +1,4 @@
-import 'undo_snack.dart';
+import 'todo_actions.dart';
 import '../../views/workflows/workflow_screens.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'carry_note.dart';
@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_colors.dart';
 import '../../models/task_model.dart';
-import '../../providers/konar_store.dart';
 import '../../providers/ecosystem_provider.dart';
 
 class PersonalTodoSectionWidget extends StatefulWidget {
@@ -29,7 +28,7 @@ class PersonalTodoSectionWidget extends StatefulWidget {
 }
 
 class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
-  String _filter = 'all'; // 'all', 'pending', 'completed'
+  String _filter = 'pending'; // 'all', 'pending', 'completed'
   String _selectedCategory = 'All';
 
   @override
@@ -128,9 +127,9 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                 ),
                 child: Row(
                   children: [
-                    _segment('all', 'All', total),
                     _segment('pending', 'To do', pendingCount),
                     _segment('completed', 'Done', completedCount),
+                    _segment('all', 'All', total),
                   ],
                 ),
               ),
@@ -313,6 +312,7 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                           decorationColor: AppColors.ragGreen,
                         ),
                       ),
+                      TodoCreatedLine(task),
                       TaskDescription(task, fontSize: 12.5),
                       CarryNote(task),
                       MissNote(task),
@@ -334,12 +334,12 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
                   ),
                 ),
                 // A scorecard duty (push notification, LinkedIn, X) stays.
-                if (KonarStore.dutyScoreKeyOf(task.id) == null)
+                if (eco.todoDeleteBlock(task) == null)
                   IconButton(
                     icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Color(0xFFB9A3AF)),
                     tooltip: 'Delete To-Do',
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => _confirmDeleteDialog(context, eco, task),
+                    onPressed: () => confirmDeleteTodo(context, eco, task),
                   ),
               ],
             ),
@@ -369,45 +369,6 @@ class _PersonalTodoSectionWidgetState extends State<PersonalTodoSectionWidget> {
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w600, color: color),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmDeleteDialog(BuildContext context, EcosystemProvider eco, TaskItem task) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.burgundyCard,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.sandGold, width: 1.2),
-        ),
-        title: const Text('Delete Personal To-Do?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textDark)),
-        content: Text(
-          'Remove "${task.title}" from your checklist? You can undo this for a few seconds.',
-          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF94A3B8))),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.ragRed,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () {
-              final removed = eco.deletePersonalTodo(task.id);
-              Navigator.pop(ctx);
-              if (removed) {
-                showUndoSnack(context, 'To-do removed', eco.restoreLastDeletedTodo);
-              }
-            },
-            child: const Text('Delete', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),

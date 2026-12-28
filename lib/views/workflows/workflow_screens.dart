@@ -10,8 +10,10 @@ import '../../core/widgets/person_avatar.dart';
 import '../../core/widgets/pillar_kit.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../services/image_optimization_service.dart';
+import '../../models/task_model.dart';
 import '../../models/workflow_model.dart';
 import '../../providers/ecosystem_provider.dart';
+import 'package:mn_family_app/core/role_names.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String _d(DateTime d) => '${d.day} ${_months[d.month - 1]}';
@@ -617,7 +619,7 @@ class _StepsEditorState extends State<_StepsEditor> {
                       child: Text(
                         d.roles == null
                             ? 'Anyone can be picked'
-                            : (d.showAll ? 'Showing everyone' : 'Roles: ${d.roles!.join(', ')}'),
+                            : (d.showAll ? 'Showing everyone' : 'Roles: ${d.roles!.map(roleCodeName).join(', ')}'),
                         style: kitBody(11.5).copyWith(color: AppColors.textMuted),
                       ),
                     ),
@@ -1990,6 +1992,7 @@ class MyConnectedTodos extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: kitBody(11.5),
                             ),
+                            Text('Created ${TaskItem.dayLabel(w.createdAt)}', style: kitBody(11.5)),
                           ],
                         ),
                       ),

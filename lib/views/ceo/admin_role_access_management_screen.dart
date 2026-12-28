@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/employee_model.dart';
 import '../../providers/ecosystem_provider.dart';
 import 'ceo_subpages.dart';
+import 'package:mn_family_app/core/role_names.dart';
 
 /// Enterprise Role-Based Access Control (RBAC) & Feature Permission Management
 /// Allows CEO & Executive Board to manage role assignments and granular module/pillar permissions.
@@ -46,6 +47,7 @@ class _AdminRoleAccessManagementScreenState
                 emp.name.toLowerCase().contains(query) ||
                 emp.role.toLowerCase().contains(query) ||
                 emp.roleCode.toLowerCase().contains(query) ||
+                roleCodeName(emp.roleCode).toLowerCase().contains(query) ||
                 emp.email.toLowerCase().contains(query) ||
                 emp.displayEmpId.toLowerCase().contains(query) ||
                 emp.id.toLowerCase().contains(query);
@@ -494,7 +496,7 @@ class _AdminRoleAccessManagementScreenState
                                 ),
                                 child: Text(
                                   emp.roleCode.isNotEmpty
-                                      ? emp.roleCode
+                                      ? roleCodeName(emp.roleCode)
                                       : emp.straightCutRole,
                                   style: GoogleFonts.outfit(
                                     fontSize: 12.5,
@@ -1082,7 +1084,7 @@ class _AccessEditorSheetState extends State<_AccessEditorSheet> {
                       items: _commonRoleCodes.map((code) {
                         return DropdownMenuItem<String>(
                           value: code,
-                          child: Text(code),
+                          child: Text(roleCodeName(code)),
                         );
                       }).toList(),
                       onChanged: (newCode) {

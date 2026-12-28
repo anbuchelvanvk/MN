@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../theme/app_colors.dart';
 import '../../models/company_notification_models.dart';
 import '../../providers/ecosystem_provider.dart';
+import 'package:mn_family_app/core/role_names.dart';
 
 class NotificationCommentsSheet extends StatefulWidget {
   final CompanyNotification notification;
@@ -293,7 +294,7 @@ class _NotificationCommentsSheetState extends State<NotificationCommentsSheet> {
                                           borderRadius: BorderRadius.circular(6),
                                         ),
                                         child: Text(
-                                          comment.authorRole,
+                                          roleText(comment.authorRole),
                                           style: const TextStyle(
                                             fontSize: 12,
                                             color: Color(0xFF475569),
