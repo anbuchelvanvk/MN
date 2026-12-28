@@ -56,6 +56,7 @@ void main() {
     expect(find.text('Mark Completed'), findsOneWidget);
 
     // 3. Tapping 'Mark Completed' without words in comment box should be blocked (Required field)
+    await tester.ensureVisible(find.text('Mark Completed'));
     await tester.tap(find.text('Mark Completed'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Completion comment is required'), findsWidgets);
@@ -63,6 +64,7 @@ void main() {
 
     // 4. Enter words in the required comment box and submit
     await tester.enterText(find.byType(TextField), 'Audit batch purity verified at 91.6% with laboratory spectrophotometer');
+    await tester.ensureVisible(find.text('Mark Completed'));
     await tester.tap(find.text('Mark Completed'));
     await tester.pumpAndSettle();
 
@@ -70,6 +72,10 @@ void main() {
     final completedTask = eco.tasks.firstWhere((t) => t.id == 'TEST-TODO-001');
     expect(completedTask.isCompleted, isTrue);
     expect(completedTask.proof?.content, 'Audit batch purity verified at 91.6% with laboratory spectrophotometer');
+    // The list opens on what is left to do, so a finished one is under All.
+    expect(find.text('Audit gold purity batch #99'), findsNothing);
+    await tester.tap(find.textContaining('All ('));
+    await tester.pumpAndSettle();
     final completedText = tester.widget<Text>(find.text('Audit gold purity batch #99'));
     expect(completedText.style?.decoration, equals(TextDecoration.lineThrough));
     expect(find.byIcon(Icons.check_rounded), findsOneWidget); // green tick

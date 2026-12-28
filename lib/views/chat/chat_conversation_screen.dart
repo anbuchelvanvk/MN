@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import '../../core/widgets/person_avatar.dart';
 import 'dart:io';
@@ -13,10 +14,13 @@ import 'package:share_plus/share_plus.dart';
 import 'package:printing/printing.dart';
 import 'package:http/http.dart' as http;
 import '../../core/theme/app_colors.dart';
+import '../../models/chat_group_model.dart';
 import '../../models/chat_message_model.dart';
 import '../../models/employee_model.dart';
 import '../../providers/ecosystem_provider.dart';
+import 'chat_group_screens.dart';
 import '../../core/utils/file_saver.dart';
+import 'package:mn_family_app/core/role_names.dart';
 
 /// Custom TextEditingController that dynamically styles mentioned names in signature Magenta
 class MentionTextEditingController extends TextEditingController {
@@ -121,6 +125,32 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   /// The automatic 9 PM report group: read-only, nobody types here.
   bool get _isReportGroup => widget.peerId == ChatMessage.dailyReportsId;
 
+  /// One of the groups the CEO made (only its members write and read).
+  bool get _isMadeGroup => ChatGroup.isId(widget.peerId);
+
+  /// People who can be mentioned here.
+  List<Employee> _peopleHere(EcosystemProvider eco) {
+    final g = eco.chatGroup(widget.peerId);
+    return g == null ? eco.allEmployees : eco.allEmployees.where((e) => g.isMember(e.id)).toList();
+  }
+
+  void _openGroupInfo(BuildContext context, EcosystemProvider eco) {
+    if (!_isMadeGroup) return _showGroupRecipientsSheet(context, eco);
+    Navigator.push(context, MaterialPageRoute(builder: (_) => ChatGroupInfoScreen(groupId: widget.peerId)));
+  }
+
+  Widget _buildNotInGroupBar() => Container(
+        key: const Key('not_in_group'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Text('You are not in this group.',
+              textAlign: TextAlign.center, style: GoogleFonts.outfit(fontSize: 13, color: const Color(0xFF64748B))),
+        ),
+      );
+
   Widget _buildReadOnlyReportBar() => Container(
         key: const Key('report_group_readonly'),
         width: double.infinity,
@@ -196,6 +226,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
   @override
   void dispose() {
+    _highlightTimer?.cancel();
     _textController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
@@ -220,7 +251,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       if (!query.contains('\n') && !query.contains('  ')) {
         final eco = Provider.of<EcosystemProvider>(context, listen: false);
         final q = query.trim().toLowerCase();
-        final matches = eco.allEmployees.where((e) {
+        final matches = _peopleHere(eco).where((e) {
           if (q.isEmpty) return true; // Show all on bare @
           return e.name.toLowerCase().contains(q) ||
               e.straightCutRole.toLowerCase().contains(q);
@@ -321,6 +352,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 
   Future<void> _sendMessage(EcosystemProvider eco, [String? presetText]) async {
+    if (_editing != null && presetText == null) return _saveEdit(eco);
     final text = presetText ?? _textController.text.trim();
     if (text.isEmpty || _isSending) return;
 
@@ -1473,16 +1505,103 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     return RichText(text: TextSpan(children: spans));
   }
 
-  void _scrollToMessage(String messageId, List<ChatMessage> messages) {
+  /// The rows on screen now, so a message can be found and scrolled to.
+  final Map<String, GlobalKey> _rowKeys = {};
+  GlobalKey _rowKey(String id) => _rowKeys.putIfAbsent(id, GlobalKey.new);
+
+  /// The message just jumped to (tinted for a moment).
+  String? _highlightId;
+  Timer? _highlightTimer;
+
+  /// Goes to a message and tints it. Messages differ in height and only the
+  /// ones near the screen are laid out, so it moves towards the message by
+  /// the average height of those until the message itself is laid out.
+  Future<void> _scrollToMessage(String messageId, List<ChatMessage> messages) async {
     final index = messages.indexWhere((m) => m.id == messageId);
-    if (index != -1 && _scrollController.hasClients) {
-      final target = (index * 68.0).clamp(0.0, _scrollController.position.maxScrollExtent);
-      _scrollController.animateTo(
-        target,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOut,
-      );
+    if (index == -1) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('The original message is no longer here.')));
+      return;
     }
+    if (!_scrollController.hasClients) return;
+    _userScrolled = true; // stop following the latest message
+    for (var tries = 0; tries < 60; tries++) {
+      final target = _rowKeys[messageId]?.currentContext;
+      if (target != null && target.mounted) {
+        await Scrollable.ensureVisible(
+          target,
+          alignment: 0.3,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+        break;
+      }
+      int? first, last;
+      var height = 0.0;
+      for (var i = 0; i < messages.length; i++) {
+        final size = _rowKeys[messages[i].id]?.currentContext?.size;
+        if (size == null) continue;
+        first ??= i;
+        last = i;
+        height += size.height + 8;
+      }
+      if (first == null || last == null) return;
+      final pos = _scrollController.position;
+      final average = height / (last - first + 1);
+      final rows = index < first ? index - first : index - last;
+      final to = (pos.pixels + rows * average).clamp(pos.minScrollExtent, pos.maxScrollExtent);
+      if ((to - pos.pixels).abs() < 1) return;
+      pos.jumpTo(to);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_scrollController.hasClients) return;
+    }
+    if (!mounted) return;
+    _highlightTimer?.cancel();
+    setState(() => _highlightId = messageId);
+    _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _highlightId = null);
+    });
+  }
+
+  // ---- Changing a sent message ----
+  ChatMessage? _editing;
+  String _draft = '';
+
+  void _startReply(ChatMessage msg) {
+    if (_editing != null) _endEdit();
+    setState(() => _replyingTo = msg);
+  }
+
+  void _startEdit(ChatMessage msg) {
+    setState(() {
+      // What was being typed comes back after the edit.
+      if (_editing == null) _draft = _textController.text;
+      _editing = msg;
+      _replyingTo = null;
+      _showMentionSuggestions = false;
+    });
+    final text = msg.text == ChatMessage.photoText && (msg.attachmentUrl ?? '').isNotEmpty ? '' : msg.text;
+    _textController.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    _focusNode.requestFocus();
+  }
+
+  void _endEdit() {
+    setState(() {
+      _editing = null;
+      _showMentionSuggestions = false;
+    });
+    _textController.value = TextEditingValue(text: _draft, selection: TextSelection.collapsed(offset: _draft.length));
+    _draft = '';
+  }
+
+  void _saveEdit(EcosystemProvider eco) {
+    final err = eco.editChatMessage(_editing!.id, _textController.text);
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      return;
+    }
+    _endEdit();
   }
 
   Widget _buildPinnedMessageBanner(
@@ -1682,13 +1801,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1791,6 +1911,16 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     }
                   },
                 )),
+                if (msg.canEdit(eco.activeEmpId))
+                  Material(type: MaterialType.transparency, child: ListTile(
+                    key: const Key('chat_action_edit'),
+                    leading: const Icon(Icons.edit_outlined, color: Color(0xFF2563EB)),
+                    title: const Text('Edit', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _startEdit(msg);
+                    },
+                  )),
                 Material(type: MaterialType.transparency, child: ListTile(
                   leading: const Icon(Icons.reply_rounded, color: AppColors.magentaPrimary),
                   title: const Text('Reply', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
@@ -1799,7 +1929,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     final wasNearBottom = _scrollController.hasClients &&
                         (_scrollController.position.maxScrollExtent - _scrollController.offset) < 100;
                     final prevOffset = _scrollController.hasClients ? _scrollController.offset : null;
-                    setState(() => _replyingTo = msg);
+                    _startReply(msg);
                     _focusNode.requestFocus();
                     WidgetsBinding.instance.addPostFrameCallback((_) {
                       if (_scrollController.hasClients) {
@@ -2043,7 +2173,13 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       (e) => e.id == widget.peerId || e.name.toLowerCase() == widget.peerName.toLowerCase(),
       orElse: () => Employee.simple(id: widget.peerId, name: widget.peerName, role: widget.peerRole, roleType: 'employee'),
     );
-    final roleAcronym = widget.isGroup ? 'All Employees' : peerEmp.roleAcronym;
+    final madeGroup = eco.chatGroup(widget.peerId);
+    final title = madeGroup?.name ?? widget.peerName;
+    final roleAcronym = _isMadeGroup
+        ? '${madeGroup?.members.length ?? 0} in the group'
+        : widget.isGroup
+            ? 'All Employees'
+            : peerEmp.roleAcronym;
     final pinnedMsg = eco.getActivePinnedMessage(widget.peerId);
 
     return Scaffold(
@@ -2070,7 +2206,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         title: InkWell(
           onTap: () {
             if (widget.isGroup) {
-              _showGroupRecipientsSheet(context, eco);
+              _openGroupInfo(context, eco);
             } else {
               _showPeerInfoSheet(context, eco);
             }
@@ -2115,7 +2251,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.peerName,
+                      title,
                       style: GoogleFonts.outfit(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -2184,7 +2320,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             tooltip: widget.isGroup ? 'Group Recipients' : 'Candidate Info',
             onPressed: () {
               if (widget.isGroup) {
-                _showGroupRecipientsSheet(context, eco);
+                _openGroupInfo(context, eco);
               } else {
                 _showPeerInfoSheet(context, eco);
               }
@@ -2200,7 +2336,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           // Banner for All-Hands group
           if (widget.isGroup)
             InkWell(
-              onTap: () => _showGroupRecipientsSheet(context, eco),
+              onTap: () => _openGroupInfo(context, eco),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -2211,7 +2347,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _isReportGroup
+                        _isMadeGroup
+                            ? 'Tap to see who is in this group'
+                            : _isReportGroup
                             ? 'Automatic • every day at 9:00 PM each person\'s to-do report drops here'
                             : 'MN Workforce All-Hands • Tap to view all group recipients & roles',
                         style: const TextStyle(fontSize: 12, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
@@ -2251,7 +2389,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            _isReportGroup ? 'No reports yet' : 'Say hello to ${widget.peerName}!',
+                            _isReportGroup ? 'No reports yet' : 'Say hello to $title!',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.outfit(
                               fontSize: 15,
@@ -2296,7 +2434,14 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                       return Padding(
                         key: ValueKey(msg.id),
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
+                        child: AnimatedContainer(
+                          key: _rowKey(msg.id),
+                          duration: const Duration(milliseconds: 250),
+                          decoration: BoxDecoration(
+                            color: _highlightId == msg.id ? const Color(0xFFFCE7F3) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
                           mainAxisAlignment:
                               isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -2307,6 +2452,16 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             ],
                             // Sent message actions on the LEFT of bubble
                             if (isMe) ...[
+                              if (msg.canEdit(activeEmpId))
+                                InkWell(
+                                  key: ValueKey('chat_edit_${msg.id}'),
+                                  onTap: () => _startEdit(msg),
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(4),
+                                    child: Icon(Icons.edit_outlined, size: 15, color: Color(0xFF94A3B8)),
+                                  ),
+                                ),
                               // Quick pin/unpin action button
                               InkWell(
                                 onTap: () {
@@ -2339,7 +2494,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                   final wasNearBottom = _scrollController.hasClients &&
                                       (_scrollController.position.maxScrollExtent - _scrollController.offset) < 100;
                                   final prevOffset = _scrollController.hasClients ? _scrollController.offset : null;
-                                  setState(() => _replyingTo = msg);
+                                  _startReply(msg);
                                   _focusNode.requestFocus();
                                   WidgetsBinding.instance.addPostFrameCallback((_) {
                                     if (_scrollController.hasClients) {
@@ -2415,7 +2570,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                     children: [
                                       // Quoted Reply Preview inside Bubble
                                       if (msg.replyToText != null && msg.replyToText!.isNotEmpty) ...[
-                                        Container(
+                                        // Tap the quote: go to the message it answers.
+                                        GestureDetector(
+                                          key: ValueKey('chat_quote_${msg.id}'),
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () => _scrollToMessage(msg.replyToId ?? '', messages),
+                                          child: Container(
                                           margin: const EdgeInsets.only(bottom: 6),
                                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                           decoration: BoxDecoration(
@@ -2442,7 +2602,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                                 ),
                                               ),
                                               Text(
-                                                msg.replyToText!,
+                                                // The words as they are now, if they were edited.
+                                                messages.where((m) => m.id == msg.replyToId).firstOrNull?.text ?? msg.replyToText!,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
@@ -2452,6 +2613,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                               ),
                                             ],
                                           ),
+                                        ),
                                         ),
                                       ],
 
@@ -2481,7 +2643,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                                 borderRadius: BorderRadius.circular(4),
                                               ),
                                               child: Text(
-                                                msg.senderRole,
+                                                roleText(msg.senderRole),
                                                 style: const TextStyle(
                                                   fontSize: 11,
                                                   color: Color(0xFF64748B),
@@ -2513,7 +2675,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                         mainAxisAlignment: MainAxisAlignment.end,
                                         children: [
                                           Text(
-                                            _formatMsgTime(msg.timestamp),
+                                            '${msg.editedAt != null ? 'edited · ' : ''}${_formatMsgTime(msg.timestamp)}',
                                             style: TextStyle(
                                               fontSize: 12,
                                               color: isMe
@@ -2593,7 +2755,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                   final wasNearBottom = _scrollController.hasClients &&
                                       (_scrollController.position.maxScrollExtent - _scrollController.offset) < 100;
                                   final prevOffset = _scrollController.hasClients ? _scrollController.offset : null;
-                                  setState(() => _replyingTo = msg);
+                                  _startReply(msg);
                                   _focusNode.requestFocus();
                                   WidgetsBinding.instance.addPostFrameCallback((_) {
                                     if (_scrollController.hasClients) {
@@ -2671,6 +2833,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                               ),
                             ],
                           ],
+                          ),
                         ),
                       );
                     },
@@ -2679,6 +2842,46 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ),
           ),
 
+
+          // Changing a sent message: the box below holds its words.
+          if (_editing != null)
+            Container(
+              key: const Key('chat_editing_bar'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: const BoxDecoration(
+                color: Color(0xFFEFF6FF),
+                border: Border(left: BorderSide(color: Color(0xFF2563EB), width: 4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Editing your message',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                        const SizedBox(height: 1),
+                        Text(_editing!.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('chat_edit_cancel'),
+                    tooltip: 'Cancel edit',
+                    icon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF94A3B8)),
+                    onPressed: _endEdit,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                  ),
+                ],
+              ),
+            ),
 
           // Quoted reply banner above input bar
           if (_replyingTo != null)
@@ -2725,7 +2928,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
               ),
             ),
 
-          if (!_isReportGroup) ...[
+          if (_isMadeGroup && !eco.isInChatGroup(widget.peerId))
+            _buildNotInGroupBar()
+          else if (!_isReportGroup) ...[
           // Quick replies strip
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2907,8 +3112,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                                   ),
                                 ),
                               )
-                            : const Center(
-                                child: Icon(Icons.send_rounded, size: 19, color: Colors.white),
+                            : Center(
+                                child: Icon(_editing != null ? Icons.check_rounded : Icons.send_rounded, size: 19, color: Colors.white),
                               ),
                       ),
                     ),
@@ -2927,7 +3132,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         Positioned(
           left: 10,
           right: 10,
-          bottom: 96 + (_replyingTo != null ? 48 : 0),
+          bottom: 96 + (_replyingTo != null || _editing != null ? 48 : 0),
           child: _buildMentionSuggestionsBar(),
         ),
     ],

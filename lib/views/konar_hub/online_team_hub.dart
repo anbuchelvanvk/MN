@@ -122,7 +122,7 @@ class _OnlineTeamHubScreenState extends State<OnlineTeamHubScreen> {
       HubTool(Icons.brush_rounded, 'Design Desk', '${openDesigns.length} open · 24 h', const Color(0xFF7C3AED),
           () => openHubScreen(context, const DesignDeskScreen()),
           badge: openDesigns.where((d) => d.isLate()).length),
-      HubTool(Icons.insights_rounded, 'AC Report', k.acDueThisWeek ? 'Due this week' : '${k.acReports.length} weeks',
+      HubTool(Icons.insights_rounded, 'GTM Engineer Report', k.acDueThisWeek ? 'Due this week' : '${k.acReports.length} weeks',
           const Color(0xFF0369A1), () => openHubScreen(context, const AcReportScreen()),
           badge: k.acDueThisWeek ? 1 : 0),
       if (k.canManage)
@@ -515,7 +515,7 @@ class _KonarSettingsScreenState extends State<KonarSettingsScreen> {
     'google_leads': 'Google leads',
     'blogs': 'SEO blogs',
     'design_hours': 'Design time (hours, at most)',
-    'ac_reports': 'AC weekly reports',
+    'ac_reports': 'GTM Engineer weekly reports',
   };
 
   @override
@@ -586,7 +586,7 @@ class _KonarSettingsScreenState extends State<KonarSettingsScreen> {
             key: const Key('konar_settings_save'),
             onPressed: () {
               final err = eco.konar.saveSettings(KonarSettings(
-                targets: {for (final e in _t.entries) e.key: num.tryParse(e.value.text.trim()) ?? KonarSettings.defaultTargets[e.key]!},
+                targets: {...eco.konar.settings.targets, for (final e in _t.entries) e.key: num.tryParse(e.value.text.trim()) ?? KonarSettings.defaultTargets[e.key]!},
                 minimums: {
                   for (final e in _min.entries) e.key: int.tryParse(e.value.text.trim()) ?? KonarSettings.defaultMinimums[e.key]!
                 },

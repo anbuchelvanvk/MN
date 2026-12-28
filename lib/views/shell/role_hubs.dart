@@ -24,6 +24,7 @@ import '../notes/personal_notes_screen.dart';
 import '../orders/online_orders_handler_screen.dart';
 import 'role_hub_widgets.dart';
 import 'team_todo_board_screen.dart';
+import '../team_work/team_work_screen.dart';
 import '../workflows/workflow_screens.dart';
 import 'opening_quote_screen.dart';
 import 'todo_history_screen.dart';
@@ -208,7 +209,7 @@ class CeoHubScreen extends StatelessWidget {
       announcer: me.name,
       announcerRole: me.role,
       classicPortal: const CeoSuiteScreen(embedded: true),
-      topAction: const _TeamsButton(),
+      topAction: const Column(children: [_TeamsButton(), SizedBox(height: 10), TeamWorkButton()]),
       tools: (context, eco) => [
         HubTool(Icons.hub_rounded, 'Online Team', 'Targets, leads, orders', const Color(0xFF1D4ED8),
             () => openHubScreen(context, const OnlineTeamHubScreen())),

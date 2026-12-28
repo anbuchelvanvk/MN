@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/todo_actions.dart';
 import '../../core/widgets/carry_note.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/person_avatar.dart';
@@ -432,6 +433,7 @@ class _PersonTodos extends StatelessWidget {
                       key: ValueKey('team_todo_dept_${t.id}'),
                       style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF6D28D9))),
                 TaskDescription(t, fontSize: 12.5, maxLines: 2),
+                      TodoCreatedLine(t),
                       CarryNote(t, fontSize: 11.5),
                       MissNote(t, fontSize: 11.5),
                       if (isDone && (t.proof?.content.trim() ?? '').isNotEmpty)
@@ -461,9 +463,10 @@ class _PersonTodos extends StatelessWidget {
                     if (v == 'open') TaskActionDialogs.handleTaskTap(context, eco, t, employee);
                     if (v == 'delete') _delete(context, eco, t);
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'open', child: Text('Check / reassign')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'open', child: Text('Check / reassign')),
+                    // One that counts on the scorecard cannot be deleted.
+                    if (eco.todoDeleteBlock(t) == null) const PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],
                 ),
               ],

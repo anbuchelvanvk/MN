@@ -41,6 +41,6 @@ out = buildNudges({ workflows: [], leads: [], designs: [
 ok(out.length === 1 && out[0].title.includes('late') && out[0].targetEmpIds.length === 2, 'a design past 24 h goes to the designers');
 
 out = buildNudges({ workflows: [], leads: [], designs: [], acReports: [], otmIds: [], acIds: ['AC'], designerIds: [] }, now);
-ok(out.some((n) => n.title.includes('AC weekly report')), 'Monday: missing AC report is asked for');
+ok(out.some((n) => n.title.includes('GTM Engineer weekly report')), 'Monday: missing AC report is asked for');
 console.log(failures ? `\n${failures} FAILED` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

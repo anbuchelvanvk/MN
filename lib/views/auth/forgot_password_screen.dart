@@ -8,9 +8,9 @@ import '../../core/services/password_reset_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/mn_app_bar.dart';
 
-/// Staff password reset, verified by HR:
+/// Staff password reset, verified by HR or the CEO (either one is enough):
 ///  1. enter email -> get a 5-character code
-///  2. tell the code to HR; HR enters it in "Password requests"
+///  2. tell the code to HR or the CEO, who enters it in "Password requests"
 ///  3. once approved, set a new password here.
 class ForgotPasswordScreen extends StatefulWidget {
   final String? initialEmail;
@@ -193,7 +193,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: const MnAppBar(title: 'Reset password', subtitle: 'Verified by HR'),
+      appBar: const MnAppBar(title: 'Reset password', subtitle: 'Verified by HR or the CEO'),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
@@ -254,7 +254,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget _emailStep() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _title('Forgot your password?', 'Enter your official email. You will get a 5-character code to give to HR.'),
+          _title('Forgot your password?', 'Enter your official email. You will get a 5-character code to give to HR or the CEO.'),
           TextField(
             controller: _emailCtrl,
             keyboardType: TextInputType.emailAddress,
@@ -288,7 +288,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _title('Give this code to HR', 'Tell HR this code in person or on a call. Do not share it in a group chat.'),
+        _title('Give this code to HR or the CEO', 'Either one can verify it. Tell them the code in person or on a call. Do not share it in a group chat.'),
         Container(
           padding: const EdgeInsets.symmetric(vertical: 20),
           decoration: BoxDecoration(
@@ -337,7 +337,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _waitingNote.isNotEmpty ? _waitingNote : 'Waiting for HR to enter the code for ${p.email}…',
+                _waitingNote.isNotEmpty ? _waitingNote : 'Waiting for HR or the CEO to enter the code for ${p.email}…',
                 style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textSecondary),
               ),
             ),
@@ -369,7 +369,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget _passwordStep() => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _title('HR approved ✓', 'Set a new password for ${_pending?.email ?? 'your account'}.'),
+          _title('Approved ✓', 'Set a new password for ${_pending?.email ?? 'your account'}.'),
           TextField(
             controller: _passCtrl,
             obscureText: _obscure,
@@ -443,7 +443,7 @@ class _StepsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['Your email', 'HR verifies', 'New password'];
+    const labels = ['Your email', 'HR or CEO', 'New password'];
     return Row(
       children: [
         for (int i = 0; i < 3; i++) ...[

@@ -6,7 +6,8 @@
 // phones, the same way WhatsApp does:
 //   * a notice goes to its targetEmpIds / targetEmpId, or to everyone if it
 //     has no target;
-//   * a direct message goes to the receiver, a group message to everyone;
+//   * a direct message goes to the receiver, a group message to everyone
+//     (in one of the CEO's groups: to its members);
 //   * the sender never gets their own push.
 // Dead tokens (app uninstalled, signed out) are removed automatically.
 
@@ -172,6 +173,25 @@ exports.pushOnChat = onDocumentCreated({ document: 'mn_team_chats/{id}', region:
       type: 'chat',
       payload: `chat:${peerId}|${isGroup ? 'MN All-Hands Workforce' : sender}|${isGroup ? 'All Employees' : (m.senderRole || 'Staff')}|${isGroup}`,
     },
+  });
+});
+
+/** A message in one of the CEO's groups: only its members' phones ring. */
+exports.pushOnGroupChat = onDocumentCreated({ document: 'chat_groups/{groupId}/messages/{id}', region: 'asia-south1' }, async (event) => {
+  const m = event.data && event.data.data();
+  if (!m || !m.senderId) return;
+  const groupId = event.params.groupId;
+  const group = await db.collection('chat_groups').doc(groupId).get();
+  if (!group.exists) return;
+  const name = clip(group.get('name') || 'Group', 40);
+  const text = clip(m.text, 200) || (m.attachmentType === 'image' ? '📷 Photo' : '📎 Attachment');
+  const tokens = await tokensFor(group.get('members') || [], m.senderId, () => groupId);
+  return send(tokens, {
+    title: `💬 ${clip(m.senderName || 'Colleague', 40)} · ${name}`,
+    body: text,
+    channel: CHAT_CHANNEL,
+    collapseKey: `chat_${groupId}`.slice(0, 60),
+    data: { type: 'chat', payload: `chat:${groupId}|${name}|Group|true` },
   });
 });
 

@@ -1,10 +1,10 @@
-// MN Family — HR-verified password reset.
+// MN Family — password reset verified by HR or the CEO.
 //
 // Flow
 //   1. Staff member (signed out) taps "Forgot password" and enters their email.
 //      requestPasswordReset creates a request and returns a 5-character code
 //      plus a private resume token to that phone only.
-//   2. They tell the code to HR in person / on a call.
+//   2. They tell the code to HR or the CEO in person / on a call.
 //   3. HR (or the CEO) opens "Password requests" in the app and types the code
 //      against that person: hrVerifyPasswordReset approves the request.
 //   4. The staff member's phone sees the approval (getPasswordResetStatus) and
@@ -17,7 +17,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { setGlobalOptions } = require('firebase-functions/v2');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const crypto = require('crypto');
 
@@ -232,7 +232,7 @@ exports.completePasswordReset = onCall(async (req) => {
   const { ref, r, requestId } = await loadOwnRequest(req.data);
   const password = String((req.data && req.data.newPassword) || '');
   if (r.decoy === true || r.status !== 'approved') {
-    throw new HttpsError('failed-precondition', 'HR has not approved this request yet.');
+    throw new HttpsError('failed-precondition', 'HR or the CEO has not approved this request yet.');
   }
   if (now() > r.expiresAt) {
     await ref.update({ status: 'expired' });
@@ -368,7 +368,16 @@ exports.disableStaffLogin = onCall(async (req) => {
   try {
     const u = await db.collection('users').doc(email).get();
     const empId = u.exists ? String(u.get('empId') || '').trim() : '';
-    if (empId) await db.collection('push_tokens').doc(empId).delete();
+    if (empId) {
+      await db.collection('push_tokens').doc(empId).delete();
+      // ... and out of the CEO's chat groups.
+      for (const field of ['members', 'invited']) {
+        const groups = await db.collection('chat_groups').where(field, 'array-contains', empId).get();
+        for (const g of groups.docs) {
+          await g.ref.update({ members: FieldValue.arrayRemove(empId), invited: FieldValue.arrayRemove(empId) });
+        }
+      }
+    }
   } catch (e) {
     console.log('push token cleanup note', e.message);
   }

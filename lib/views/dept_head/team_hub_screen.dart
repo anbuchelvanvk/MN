@@ -22,6 +22,7 @@ import 'dept_head_subpages.dart';
 import 'daily_scorecard_screen.dart';
 import '../shell/team_todo_board_screen.dart';
 import '../shell/todo_history_screen.dart';
+import '../team_work/team_work_screen.dart';
 import '../workflows/workflow_screens.dart';
 import '../purchase/purchase_collect_screen.dart';
 import '../purchase/purchase_hub_screen.dart';
@@ -177,6 +178,9 @@ class TeamHubScreen extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+
+            const TeamWorkButton(),
             const SizedBox(height: 14),
 
             _AssistantLeadRow(

@@ -1,4 +1,5 @@
 import 'konar_tasks_catalog.dart';
+import 'package:mn_family_app/core/role_names.dart';
 
 class ProfileCompletion {
   int percentage;
@@ -652,6 +653,9 @@ class Employee {
   static bool _hasWord(String text, String word) =>
       RegExp('(^|[^a-z0-9.])${RegExp.escape(word.toLowerCase())}(\$|[^a-z0-9])').hasMatch(text.toLowerCase());
 
+  /// The GTM Engineer's title, today's or the old one (code "AC").
+  static bool _isGtm(String r) => _hasWord(r, 'gtm') || r.contains('analytical') || _hasWord(r, 'ac');
+
   bool get _isCeoRecord => roleType.toLowerCase() == 'ceo' || id.toUpperCase() == 'MN-CEO01' || email.toLowerCase() == 'ceoofmn@mnjpark.com';
   bool get _isHrRecord => !_isCeoRecord && (roleType.toLowerCase() == 'hr' || id.toUpperCase() == 'MN-HR1001');
   bool get _isLeadRecord => roleType.toLowerCase() == 'team_lead' || roleType.toLowerCase() == 'dept_head' || id.toUpperCase() == 'MN-TL1002';
@@ -674,7 +678,7 @@ class Employee {
     final code = roleCode.trim();
     // "GEN" is only the placeholder code of a new hire: not a role to show.
     if (code.isNotEmpty && code.toUpperCase() != 'GEN') {
-      return code.toUpperCase() == 'ASS.VPE' ? 'Ass.VPE' : code.toUpperCase();
+      return code.toUpperCase() == 'ASS.VPE' ? 'Ass.VPE' : roleCodeName(code.toUpperCase());
     }
     if (id.toUpperCase() == 'MN-TL1002' || r.contains('team manager') || _hasWord(r, 'otm')) return 'OTM';
     if (r.contains('sale head') || r.contains('sales head') || _hasWord(r, 'osh')) return 'OSH';
@@ -682,7 +686,7 @@ class Employee {
     if (r.contains('chief photographer') || _hasWord(r, 'vpe')) return 'VPE';
     if (_hasWord(r, 'os1')) return 'OS1';
     if (_hasWord(r, 'os2')) return 'OS2';
-    if (r.contains('analytical') || _hasWord(r, 'ac')) return 'AC';
+    if (_isGtm(r)) return gtmEngineer;
     if (r.contains('strategist') || _hasWord(r, 'oss')) return 'OSS';
     if (r.contains('developer') || _hasWord(r, 'dvp')) return 'DVP';
     if (r.contains('content creator') || _hasWord(r, 'cc')) return 'CC';
@@ -705,11 +709,11 @@ class Employee {
     if (_isHrRecord) return 'HR Manager';
     if (_isLeadRecord) return _leadTitle;
     if (roleCode.isNotEmpty && ['VPE', 'AC', 'OSS', 'DVP', 'CC', 'ECE', 'OSH', 'OS1', 'OS2', 'Ass.VPE'].contains(roleCode)) {
-      return roleCode;
+      return roleCodeName(roleCode);
     }
     if (isExternalSupport) {
       if (_hasWord(r, 'vpe') || r.contains('videographer') || r.contains('video') || r.contains('photographer')) return 'VPE';
-      if (_hasWord(r, 'ac') || r.contains('analytical')) return 'AC';
+      if (_isGtm(r)) return gtmEngineer;
       if (_hasWord(r, 'oss') || r.contains('strategist')) return 'OSS';
       if (_hasWord(r, 'dvp') || r.contains('developer')) return 'DVP';
       if (_hasWord(r, 'cc') || r.contains('content creator')) return 'CC';
@@ -729,7 +733,7 @@ class Employee {
         return 'Chief Photographer & Video Editor (VPE)';
       }
       if (r.contains('e-commerce') || r.contains('ecommerce') || _hasWord(r, 'ece')) return 'E-Commerce Executive (ECE)';
-      if (_hasWord(r, 'ac') || r.contains('analytical')) return 'Online Analytical Consultant (AC)';
+      if (_isGtm(r)) return gtmEngineer;
       if (_hasWord(r, 'oss') || r.contains('strategist')) return 'Online Support & Strategist (OSS)';
       if (_hasWord(r, 'dvp') || r.contains('developer')) return 'Developer (DVP)';
       if (_hasWord(r, 'cc') || r.contains('content creator')) return 'Content Creator (CC)';
@@ -854,7 +858,7 @@ class Employee {
     final docOrId = (docId ?? map['id']?.toString() ?? '').trim().toUpperCase();
     final email = (map['email']?.toString() ?? '').trim().toLowerCase();
     final rawName = (map['name'] as String? ?? '').trim();
-    final rawRole = (map['role'] as String? ?? 'Online Team Member').trim();
+    final rawRole = roleText((map['role'] as String? ?? 'Online Team Member').trim());
 
     final isCeo = docOrId == 'MN-CEO01' ||
         email == 'ceoofmn@mnjpark.com' ||

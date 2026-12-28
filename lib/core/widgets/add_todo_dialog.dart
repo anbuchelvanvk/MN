@@ -19,11 +19,22 @@ Future<void> showAddPersonalTodoDialog(
   );
 }
 
+/// The same form, filled in, to change a saved to-do.
+Future<void> showEditTodoDialog(BuildContext context, EcosystemProvider eco, TaskItem task) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => _AddTodoDialog(eco: eco, empId: task.empId, hostContext: context, task: task),
+  );
+}
+
 class _AddTodoDialog extends StatefulWidget {
   final EcosystemProvider eco;
   final String empId;
   final BuildContext hostContext;
-  const _AddTodoDialog({required this.eco, required this.empId, required this.hostContext});
+
+  /// The to-do being changed; null when adding a new one.
+  final TaskItem? task;
+  const _AddTodoDialog({required this.eco, required this.empId, required this.hostContext, this.task});
 
   @override
   State<_AddTodoDialog> createState() => _AddTodoDialogState();
@@ -40,6 +51,40 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
   bool _daily = false;
   String _priority = 'Standard';
   String? _error;
+
+  TaskItem? get _editing => widget.task;
+  bool get _nameLocked => _editing != null && widget.eco.todoNameLocked(_editing!);
+  bool get _dayLocked => _editing != null && widget.eco.todoDayLocked(_editing!);
+  bool _dayChanged = false;
+
+  late final String _startPriority = _priorityOf(_editing?.priority ?? '');
+  static String _priorityOf(String p) => p.toLowerCase().contains('critical')
+      ? 'Critical SLA'
+      : p.toLowerCase().contains('high')
+          ? 'High'
+          : 'Standard';
+
+  /// A due text that is not a clock time (kept unless a time is picked).
+  String? _dueText;
+
+  @override
+  void initState() {
+    super.initState();
+    final t = _editing;
+    if (t == null) return;
+    _titleCtrl.text = t.title;
+    _descCtrl.text = t.description ?? '';
+    _daily = t.isDefaultSop;
+    _date = t.plannedDay ?? _date;
+    _priority = _startPriority;
+    final time =
+        RegExp(r'^\d{1,2}:\d{2}\s*[AaPp][Mm]$').hasMatch(t.due.trim()) ? EcosystemProvider.parseTaskDue(t.due) : null;
+    if (time != null) {
+      _due = TimeOfDay.fromDateTime(time);
+    } else {
+      _dueText = t.due;
+    }
+  }
 
   @override
   void dispose() {
@@ -61,11 +106,16 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
     final n = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
+      // One carried over from an earlier day opens on the first day allowed.
+      initialDate: TaskItem.clampToPlanningDay(_date, n),
       firstDate: TaskItem.planningDay(n),
       lastDate: DateTime(n.year + 1, n.month, n.day),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked == null) return;
+    setState(() {
+      _date = picked;
+      _dayChanged = true;
+    });
   }
 
   String _fmt(TimeOfDay t) {
@@ -76,13 +126,37 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(context: context, initialTime: _due);
-    if (picked != null) setState(() => _due = picked);
+    if (picked == null) return;
+    setState(() {
+      _due = picked;
+      _dueText = null;
+    });
   }
 
   void _save() {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
       setState(() => _error = 'Please enter what needs to be done');
+      return;
+    }
+    if (_editing != null) {
+      final err = widget.eco.editTodo(
+        _editing!,
+        title: title,
+        description: _descCtrl.text,
+        due: _dueText ?? _fmt(_due),
+        // Untouched, a to-do keeps its own wording ("High Priority").
+        priority: _priority == _startPriority ? _editing!.priority : _priority,
+        forDay: _dayChanged ? _date : null,
+      );
+      if (err != null) {
+        setState(() => _error = err);
+        return;
+      }
+      Navigator.pop(context);
+      ScaffoldMessenger.maybeOf(widget.hostContext)?.showSnackBar(
+        const SnackBar(backgroundColor: Color(0xFF059669), content: Text('To-do updated.')),
+      );
       return;
     }
     widget.eco.addEmployeePersonalTodo(
@@ -199,12 +273,12 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
               gradient: AppColors.primaryGradient,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.add_task_rounded, color: Colors.white, size: 20),
+            child: Icon(_editing == null ? Icons.add_task_rounded : Icons.edit_outlined, color: Colors.white, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'New to-do',
+              _editing == null ? 'New to-do' : 'Edit to-do',
               style: GoogleFonts.outfit(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
@@ -220,16 +294,19 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // People in more than one department: where this to-do goes.
-            if (widget.eco.worksInManyDepts) ...[
-              Text('For ${widget.eco.workingDept}', key: const ValueKey('add_todo_dept'),
-                  style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: const Color(0xFF6D28D9))),
+            if (_editing == null && widget.eco.worksInManyDepts) ...[
+              Text('For ${widget.eco.workingDept}',
+                  key: const ValueKey('add_todo_dept'),
+                  style:
+                      GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.w700, color: const Color(0xFF6D28D9))),
               const SizedBox(height: 8),
             ],
             _label('What needs to be done?'),
             TextField(
               key: const ValueKey('add_todo_title'),
               controller: _titleCtrl,
-              autofocus: true,
+              autofocus: _editing == null,
+              readOnly: _nameLocked,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _save(),
@@ -239,6 +316,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
               decoration: InputDecoration(
                 hintText: 'e.g. Call customer, post reel',
                 errorText: _error,
+                helperText: _nameLocked ? 'A duty keeps its name and day.' : null,
               ),
             ),
             const SizedBox(height: 16),
@@ -252,7 +330,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
               decoration: const InputDecoration(hintText: 'Any details: which product, customer, link...'),
             ),
             const SizedBox(height: 16),
-            _label(_daily ? 'Starts' : 'Date / time'),
+            _label(_daily && _editing == null ? 'Starts' : 'Date / time'),
             Row(
               children: [
                 Expanded(
@@ -260,7 +338,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
                     key: const ValueKey('add_todo_date'),
                     icon: Icons.event_rounded,
                     text: _daily ? 'Every day' : _dateLabel,
-                    onTap: _daily ? null : _pickDate,
+                    onTap: _daily || _dayLocked ? null : _pickDate,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -268,13 +346,13 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
                   child: _pickerTile(
                     key: const ValueKey('add_todo_time'),
                     icon: Icons.schedule_rounded,
-                    text: _fmt(_due),
+                    text: _dueText != null && _dueText!.trim().isNotEmpty ? _dueText! : _fmt(_due),
                     onTap: _pickTime,
                   ),
                 ),
               ],
             ),
-            if (DateTime.now().hour >= TaskItem.reportHour && !_daily)
+            if (DateTime.now().hour >= TaskItem.reportHour && !_daily && _editing == null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
@@ -284,20 +362,24 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
                 ),
               ),
             const SizedBox(height: 6),
-            CheckboxListTile(
-              key: const ValueKey('add_todo_daily'),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _daily,
-              activeColor: AppColors.primary,
-              onChanged: (v) => setState(() => _daily = v ?? false),
-              title: Text('Do this every day?',
-                  style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textDark)),
-              subtitle: Text(
-                _daily ? 'Comes back on your list every day at this time.' : 'Only for ${_dateLabel.split(',').first.toLowerCase()}.',
-                style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
+            // Every-day or one-day is chosen when it is made.
+            if (_editing == null)
+              CheckboxListTile(
+                key: const ValueKey('add_todo_daily'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _daily,
+                activeColor: AppColors.primary,
+                onChanged: (v) => setState(() => _daily = v ?? false),
+                title: Text('Do this every day?',
+                    style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                subtitle: Text(
+                  _daily
+                      ? 'Comes back on your list every day at this time.'
+                      : 'Only for ${_dateLabel.split(',').first.toLowerCase()}.',
+                  style: GoogleFonts.outfit(fontSize: 12.5, color: AppColors.textMuted),
+                ),
               ),
-            ),
             const SizedBox(height: 8),
             _label('Priority'),
             Row(
@@ -317,7 +399,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
           style: TextButton.styleFrom(foregroundColor: AppColors.textMuted),
           child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: _save, child: const Text('Add To-Do')),
+        FilledButton(onPressed: _save, child: Text(_editing == null ? 'Add To-Do' : 'Save')),
       ],
     );
   }

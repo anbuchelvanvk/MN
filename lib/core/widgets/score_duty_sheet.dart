@@ -8,6 +8,7 @@ import '../../providers/ecosystem_provider.dart';
 import '../../providers/konar_store.dart';
 import '../../services/image_optimization_service.dart';
 import '../theme/app_colors.dart';
+import 'todo_actions.dart';
 
 /// "Done 2 of 3" (and the campaign's spend and leads) for a scorecard duty's
 /// to-do; null for any other to-do.
@@ -147,6 +148,8 @@ class _ScoreDutySheetState extends State<ScoreDutySheet> {
                   : 'Counts on the daily and monthly scorecard. Did more than one? Add them all.',
               style: GoogleFonts.outfit(fontSize: 13, color: AppColors.textSecondary, height: 1.3),
             ),
+            const SizedBox(height: 10),
+            TodoActionBar(eco: widget.eco, task: widget.task),
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

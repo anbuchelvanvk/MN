@@ -1,3 +1,5 @@
+import 'package:mn_family_app/core/role_names.dart';
+
 class HandoverStep {
   final String name;
   final String dept;
@@ -194,7 +196,7 @@ class Blocker {
   factory Blocker.fromMap(Map<String, dynamic> m) => Blocker(
         id: '${m['id'] ?? ''}',
         raisedByDept: '${m['raisedByDept'] ?? ''}',
-        raisedByName: '${m['raisedByName'] ?? ''}',
+        raisedByName: roleText('${m['raisedByName'] ?? ''}'),
         blockingDept: '${m['blockingDept'] ?? ''}',
         issue: '${m['issue'] ?? ''}',
         severity: '${m['severity'] ?? ''}',

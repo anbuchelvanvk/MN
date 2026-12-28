@@ -1,5 +1,6 @@
 import '../reminders/reminders_screen.dart';
 import '../../core/app_version.dart';
+import '../../core/widgets/todo_actions.dart';
 import '../../core/widgets/work_dept.dart';
 import '../../core/widgets/add_todo_dialog.dart';
 import '../../core/widgets/carry_note.dart';
@@ -52,7 +53,7 @@ class ModernHomeScreen extends StatefulWidget {
 
 class _ModernHomeScreenState extends State<ModernHomeScreen>
     with SingleTickerProviderStateMixin {
-  String _selectedFilter = 'all'; // 'all', 'pending', 'completed', 'assigned'
+  String _selectedFilter = 'pending'; // opens on what is left to do: 'all', 'pending', 'completed', 'assigned'
   int _todoShowCount = 10;
   bool _chatDockOpen = false;
 
@@ -1550,12 +1551,6 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
             child: Row(
               children: [
                 _buildFilterPill(
-                  label: 'Show All (${allTasks.length + connected})',
-                  filterKey: 'all',
-                  isSelected: _selectedFilter == 'all',
-                ),
-                const SizedBox(width: 8),
-                _buildFilterPill(
                   label: 'Pending (${pending.length + connected})',
                   filterKey: 'pending',
                   isSelected: _selectedFilter == 'pending',
@@ -1571,6 +1566,12 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                   label: 'Assigned (${assigned.length})',
                   filterKey: 'assigned',
                   isSelected: _selectedFilter == 'assigned',
+                ),
+                const SizedBox(width: 8),
+                _buildFilterPill(
+                  label: 'Show All (${allTasks.length + connected})',
+                  filterKey: 'all',
+                  isSelected: _selectedFilter == 'all',
                 ),
               ],
             ),
@@ -1588,7 +1589,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Center(
                 child: Text(
-                  _selectedFilter == 'all'
+                  allTasks.isEmpty
                       ? 'No tasks yet. Tap "Add To Do" to create one.'
                       : 'Nothing here right now.',
                   style: GoogleFonts.outfit(
@@ -1606,6 +1607,7 @@ class _ModernHomeScreenState extends State<ModernHomeScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TodoMetaLine(shown[i], fontSize: 13),
+                  TodoCreatedLine(shown[i], fontSize: 12.5),
                   TaskDescription(shown[i], fontSize: 12.5, maxLines: 3),
                   CarryNote(shown[i], fontSize: 12.5),
                   MissNote(shown[i], fontSize: 12.5),

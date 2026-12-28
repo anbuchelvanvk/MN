@@ -53,7 +53,8 @@ async function staffList() {
         people.set(id, {
           id,
           name: String(e.name || id).trim(),
-          role: String(e.role || '').trim(),
+          // The GTM Engineer's record may still have the old title.
+          role: String(e.role || '').trim().replace(/^(online )?analytical consultant( \(AC\))?$/i, 'GTM Engineer'),
           dept: String(e.dept || '').trim(),
           roleType,
         });
@@ -61,6 +62,17 @@ async function staffList() {
     }
   }
   return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Not in the group until the CEO or HR adds them in the app (the app has the
+// same list); the first choice made there replaces it.
+const DEFAULT_REMOVED = ['EXT-CC', 'EXT-DVP', 'EXT-OSS'];
+
+/** Staff ids (lower case) the CEO or HR took out of the Daily Reports group. */
+async function removedPeople() {
+  const snap = await db.collection('app_settings').doc('daily_report_people').get();
+  const saved = snap.exists ? snap.get('removed') : null;
+  return new Set((Array.isArray(saved) ? saved : DEFAULT_REMOVED).map((x) => String(x).trim().toLowerCase()));
 }
 
 /** Server-side to-dos (assigned and personal) for one person, for people who did not open the app. */
@@ -163,12 +175,14 @@ function buildReport(p, tasks, { label }, fromApp) {
 async function postDailyReports(now = new Date()) {
   const today = indiaToday(now);
   const dayRef = db.collection('daily_reports').doc(today.key);
-  const [daySnap, peopleSnap, todosSnap, staff] = await Promise.all([
+  const [daySnap, peopleSnap, todosSnap, everyone, removed] = await Promise.all([
     dayRef.get(),
     dayRef.collection('people').get(),
     db.collection('personal_todos').get(),
     staffList(),
+    removedPeople(),
   ]);
+  const staff = everyone.filter((p) => !removed.has(p.id.toLowerCase()));
   const attendance = (daySnap.exists && daySnap.get('attendance')) || {};
   const snapshots = new Map(peopleSnap.docs.map((d) => [d.id, d.data()]));
   const todos = todosSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -214,7 +228,7 @@ async function postDailyReports(now = new Date()) {
   }
   await batch.commit();
   await dayRef.set({ postedAt: new Date().toISOString(), posted: staff.length }, { merge: true });
-  await notifyGroup(today, staff.length, present, absent);
+  await notifyGroup(today, staff.length, present, absent, removed);
   return { date: today.key, posted: staff.length, present, absent };
 }
 
@@ -240,13 +254,15 @@ function alertBody(role, today, count, present, absent) {
 }
 
 /** One push for the whole batch (not one per person), skipping people who muted the group. */
-async function notifyGroup(today, count, present, absent) {
+async function notifyGroup(today, count, present, absent, removed) {
   if (!count) return;
   const roles = await rolesById();
   const byBody = new Map();
   for (const d of (await db.collection('push_tokens').get()).docs) {
     const muted = d.get('muted') || [];
     if (muted.includes(GROUP)) continue;
+    // The CEO always gets them; people taken out of the group do not.
+    if (removed.has(d.id.toLowerCase()) && roles.get(d.id) !== 'ceo') continue;
     const body = alertBody(roles.get(d.id) || '', today, count, present, absent);
     if (!byBody.has(body)) byBody.set(body, []);
     for (const t of d.get('tokens') || []) if (t) byBody.get(body).push(t);
@@ -297,4 +313,4 @@ exports.postDailyReportsNow = onCall({ region: 'asia-south1' }, async (req) => {
   return postDailyReports();
 });
 
-exports._test = { buildReport, serverTasksFor, indiaToday, alertBody };
+exports._test = { buildReport, serverTasksFor, indiaToday, alertBody, postDailyReports };

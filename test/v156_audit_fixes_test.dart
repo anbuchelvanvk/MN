@@ -71,12 +71,12 @@ void main() {
           dept: 'Sales',
           email: 'test@mnj.com',
         );
-    expect(e('Accountant').roleAcronym, isNot('AC'));
-    expect(e('Packaging Head').roleAcronym, isNot('AC'));
+    expect(e('Accountant').roleAcronym, isNot('GTM Engineer'));
+    expect(e('Packaging Head').roleAcronym, isNot('GTM Engineer'));
     expect(e('Accounts Clerk').roleAcronym, isNot('CC'));
     expect(e('Store Manager').straightCutRole, isNot('Team Lead'));
     expect(e('Shroff').straightCutRole, isNot('HR Manager'));
-    expect(e('Online Analytical Consultant (AC)').roleAcronym, 'AC');
+    expect(e('Online Analytical Consultant (AC)').roleAcronym, 'GTM Engineer');
     expect(e('Anything', roleCode: 'OSH').roleAcronym, 'OSH');
     expect(e('Team Lead', roleType: 'team_lead').straightCutRole, 'Team Lead');
   });

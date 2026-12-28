@@ -1,6 +1,7 @@
 import 'daily_reports_screen.dart';
 import '../../core/widgets/mn_app_bar.dart';
 import '../../core/widgets/person_avatar.dart';
+import '../../core/widgets/pillar_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -10,6 +11,8 @@ import '../../models/employee_model.dart';
 import '../../models/chat_message_model.dart';
 import '../../providers/ecosystem_provider.dart';
 import 'chat_conversation_screen.dart';
+import 'chat_group_screens.dart';
+import '../../models/chat_group_model.dart';
 import '../../core/widgets/employee_avatar.dart';
 
 class ChatHubScreen extends StatefulWidget {
@@ -203,10 +206,31 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
                 ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   children: [
+                    // Groups waiting for an answer come first.
+                    for (final g in eco.chatInvites)
+                      Padding(padding: const EdgeInsets.only(bottom: 10), child: ChatInviteCard(group: g)),
                     // Pinned: MN All-Hands Workforce Group Chat
                     _buildAllHandsCard(context, allHandsLast, allHandsUnread, eco.hasUnreadMention('ALL_HANDS')),
-                    const SizedBox(height: 10),
-                    _buildReportGroupCard(context, eco),
+                    // HR still opens it when taken out, to choose the people.
+                    if (eco.iAmInDailyReports || eco.canChooseReportPeople) ...[
+                      const SizedBox(height: 10),
+                      _buildReportGroupCard(context, eco),
+                    ],
+                    for (final g in eco.myChatGroups)
+                      if (_searchQuery.isEmpty || g.name.toLowerCase().contains(_searchQuery.toLowerCase()))
+                        Padding(padding: const EdgeInsets.only(top: 10), child: _buildGroupCard(context, eco, g)),
+                    if (eco.canMakeChatGroups)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: OutlinedButton.icon(
+                          key: const Key('new_chat_group'),
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                          onPressed: () => Navigator.push(
+                              context, MaterialPageRoute(builder: (_) => const NewChatGroupScreen())),
+                          icon: const Icon(Icons.group_add_rounded),
+                          label: const Text('New group'),
+                        ),
+                      ),
                     const SizedBox(height: 12),
 
                     const Padding(
@@ -357,6 +381,73 @@ class _ChatHubScreenState extends State<ChatHubScreen> with SingleTickerProvider
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// One of the groups the CEO made.
+  Widget _buildGroupCard(BuildContext context, EcosystemProvider eco, ChatGroup g) {
+    final last = eco.getLastMessageWith(g.id);
+    final unread = eco.getUnreadChatCountFor(g.id);
+    final muted = eco.isChatMuted(g.id);
+    return KitCard(
+      key: Key('chat_group_${g.id}'),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => chatGroupPage(g))),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [Color(0xFF4338CA), Color(0xFF7C3AED)]),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.groups_2_rounded, color: Colors.white, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: kitTitle(13.5))),
+                    if (muted)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(Icons.notifications_off_rounded, size: 15, color: Color(0xFF94A3B8)),
+                      ),
+                    if (last != null) ...[
+                      const SizedBox(width: 6),
+                      Text(_formatSnippetTime(last.timestamp), style: kitBody(12.5)),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        last != null
+                            ? '${last.senderName.split(' ').first}: ${last.text}'
+                            : '${g.members.length} in the group'
+                                '${g.invited.isEmpty ? '' : ' · ${g.invited.length} not answered yet'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: unread > 0 ? kitTitle(12.5) : kitBody(12.5),
+                      ),
+                    ),
+                    if (unread > 0) ...[
+                      const SizedBox(width: 6),
+                      KitPill('$unread', muted ? const Color(0xFF94A3B8) : const Color(0xFF10B981), solid: true),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

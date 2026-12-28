@@ -642,6 +642,10 @@ class KonarSettings {
   });
 
   num target(String key) => targets[key] ?? defaultTargets[key] ?? 0;
+
+  /// One person's own monthly target (0 = not set), kept with the others.
+  static String personKey(String empId, String key) => 'person:$empId:$key';
+  num personTarget(String empId, String key) => targets[personKey(empId, key)] ?? 0;
   int minimum(String type) => minimums[type] ?? defaultMinimums[type] ?? 0;
 
   Map<String, dynamic> toMap() => {

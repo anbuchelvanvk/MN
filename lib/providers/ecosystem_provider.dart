@@ -24,6 +24,7 @@ import '../models/konar_tasks_catalog.dart';
 import '../models/social_cause_models.dart';
 import '../models/company_notification_models.dart';
 import '../models/personal_note_model.dart';
+import '../models/chat_group_model.dart';
 import '../models/chat_message_model.dart';
 import '../models/hr_attendance_sheet_models.dart';
 import '../models/acceptance_notification_model.dart';
@@ -5461,6 +5462,7 @@ class EcosystemProvider extends ChangeNotifier {
     _konarBooksSubscription?.cancel();
     _chatMessagesSubscription?.cancel();
     _chatMessagesSubscription = null;
+    _cancelGroupStreams();
     _firebaseSyncActive = false;
   }
 
@@ -5474,14 +5476,19 @@ class EcosystemProvider extends ChangeNotifier {
     }
     _chatMessagesSubscription?.cancel();
     _chatMessagesSubscription = null;
+    _cancelGroupStreams();
     _chatSubscribedFor = _activeEmpId;
     _initialChatsStreamLoaded = false;
+    _mainChats = null;
     if (_activeEmpId.isEmpty) return;
     try {
       _chatMessagesSubscription = _firebaseEmployeeService
           .streamChatMessages(_activeEmpId)
           .listen(
-            _onRemoteChats,
+            (msgs) {
+              _mainChats = msgs;
+              _mergeRemoteChats();
+            },
             onError: (err) {
               debugPrint('Firestore chat stream note: $err');
             },
@@ -5489,6 +5496,7 @@ class EcosystemProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Firestore chat stream error: $e');
     }
+    _subscribeGroups();
   }
 
   void _onRemoteChats(List<ChatMessage> remoteMsgs) {
@@ -5504,6 +5512,7 @@ class EcosystemProvider extends ChangeNotifier {
         .where(
           (m) =>
               !remoteIds.contains(m.id) &&
+              (!m.isInMadeGroup || !_groupsLoaded || isInChatGroup(m.receiverId)) &&
               (m.isGroupChat || m.isSentBy(_activeEmpId) || m.receiverId.toLowerCase() == _activeEmpId.toLowerCase()) &&
               !m.id.startsWith('SEED-MSG') &&
               !m.text.contains('Online Department is active') &&
@@ -5540,6 +5549,8 @@ class EcosystemProvider extends ChangeNotifier {
                 ? 'chat:DAILY_REPORTS|$dailyReportsGroupName|Automatic 9 PM reports|true'
                 : m.isAllHands
                 ? 'chat:ALL_HANDS|MN All-Hands Workforce|All Employees|true'
+                : m.isInMadeGroup
+                ? 'chat:${m.receiverId}|${chatGroup(m.receiverId)?.name ?? 'Group'}|Group|true'
                 : 'chat:${m.senderId}|${m.senderName}|${m.senderRole}|false';
             PushNotificationService()
                 .showChatNotification(
@@ -5547,6 +5558,7 @@ class EcosystemProvider extends ChangeNotifier {
                   senderName: m.senderName,
                   message: m.text,
                   isGroup: m.isGroupChat,
+                  groupName: chatGroup(m.receiverId)?.name,
                   payload: payload,
                 )
                 .catchError((err) {
@@ -6204,12 +6216,12 @@ class EcosystemProvider extends ChangeNotifier {
         anniversaryDate: '',
       ),
 
-      // 10. AC - Online Analytical Consultant
+      // 10. GTM Engineer (code AC)
       Employee(
         id: 'EXT-AC',
         empNo: '',
         name: 'Midhun Kumar',
-        role: 'Online Analytical Consultant',
+        role: 'GTM Engineer',
         roleType: 'external_support',
         roleCode: 'AC',
         dept: 'External Support Staff [Online]',
@@ -8035,7 +8047,7 @@ class EcosystemProvider extends ChangeNotifier {
     'nisha@mnj.com': (roleType: 'employee', empId: '67', defaultEmail: 'nishaos2@mnj.com'),
     'os2': (roleType: 'employee', empId: '67', defaultEmail: 'nishaos2@mnj.com'),
 
-    // 10. Online Analytical Consultant (AC) - Mr. J. Midhun Kumar
+    // 10. GTM Engineer (code AC) - Mr. J. Midhun Kumar
     'ext-ac': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
     'midhunkumarac@mnj.com': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
     'midhunkumar@mnj.com': (roleType: 'employee', empId: 'EXT-AC', defaultEmail: 'midhunkumarac@mnj.com'),
@@ -10656,7 +10668,324 @@ class EcosystemProvider extends ChangeNotifier {
   /// A message is shown unless it is a report this person may not see or
   /// removed from their list.
   bool _reportShown(ChatMessage m) =>
-      !m.isDailyReport || (canSeeReportFor(m.reportFor) && !_hiddenReports.contains(m.id));
+      !m.isDailyReport ||
+      (iAmInDailyReports &&
+          isInDailyReports(m.reportFor ?? '') &&
+          canSeeReportFor(m.reportFor) &&
+          !_hiddenReports.contains(m.id));
+
+  // ---- Who is in the Daily Reports group ----
+
+  /// Not in the group until the CEO or HR adds them (the first choice made
+  /// in the app replaces this list).
+  static const defaultReportsRemoved = {'EXT-CC', 'EXT-DVP', 'EXT-OSS'};
+  Set<String> _reportsRemoved = {...defaultReportsRemoved};
+
+  /// In the group: a report about them is posted at 9 PM, and they get their
+  /// team's reports. The CEO always is; new staff are until taken out.
+  bool isInDailyReports(String empId) {
+    final id = empId.trim().toLowerCase();
+    if (id.isEmpty) return true;
+    return !_reportsRemoved.any((x) => x.trim().toLowerCase() == id);
+  }
+
+  bool get iAmInDailyReports => _iAmCeo || isInDailyReports(_activeEmpId);
+
+  /// The CEO and HR choose who is in the group.
+  bool get canChooseReportPeople => _iAmCeo || isHr;
+
+  /// Everyone who can be in the Daily Reports group.
+  List<Employee> get reportPeople => _employees.where((e) => !e.isCeo).toList();
+
+  /// Makes [inGroup] (staff ids) the people of the Daily Reports group.
+  /// Returns null, or why it was not changed.
+  String? setDailyReportPeople(Set<String> inGroup) {
+    if (!canChooseReportPeople) return 'Only the CEO or HR can change who is in this group.';
+    final keep = inGroup.map((x) => x.trim().toLowerCase()).toSet();
+    _reportsRemoved = {
+      for (final e in reportPeople)
+        if (!keep.contains(e.id.trim().toLowerCase())) e.id,
+    };
+    notifyListeners();
+    _firebaseEmployeeService.saveDoc(
+        'app_settings',
+        'daily_report_people',
+        {
+          'removed': _reportsRemoved.toList()..sort(),
+          'updatedBy': _activeEmpId,
+          'updatedAt': DateTime.now().toUtc().toIso8601String(),
+        },
+        what: 'Daily Reports people');
+    return null;
+  }
+
+  // ---- Groups the CEO makes ----
+  // Only the CEO makes one and invites people; each person joins by accepting
+  // from their own account (the server's rules allow nothing else).
+
+  List<ChatGroup> _chatGroups = [];
+  bool _groupsLoaded = false;
+  StreamSubscription? _groupsSub;
+  StreamSubscription? _reportPeopleSub;
+  final Map<String, StreamSubscription> _groupMsgSubs = {};
+  final Map<String, List<ChatMessage>> _groupMsgs = {};
+  List<ChatMessage>? _mainChats;
+
+  void _cancelGroupStreams() {
+    _groupsSub?.cancel();
+    _groupsSub = null;
+    _reportPeopleSub?.cancel();
+    _reportPeopleSub = null;
+    for (final s in _groupMsgSubs.values) {
+      s.cancel();
+    }
+    _groupMsgSubs.clear();
+    _groupMsgs.clear();
+    _groupsLoaded = false;
+    if (FirebaseEmployeeService.isFirebaseAvailable) _chatGroups = [];
+  }
+
+  void _subscribeGroups() {
+    final me = _activeEmpId;
+    _groupsSub = _firebaseEmployeeService.streamChatGroups(me).listen((groups) {
+      if (_activeEmpId != me) return;
+      _chatGroups = groups;
+      _groupsLoaded = true;
+      _chatMessages = _chatMessages.where((m) => !m.isInMadeGroup || isInChatGroup(m.receiverId)).toList();
+      _followGroupMessages();
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('Groups note: $e'));
+    _reportPeopleSub = _firebaseEmployeeService.streamDoc('app_settings', 'daily_report_people').listen((d) {
+      final removed = d?['removed'];
+      _reportsRemoved = removed is List ? {for (final x in removed) '$x'} : {...defaultReportsRemoved};
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('Report people note: $e'));
+  }
+
+  /// Listens to the messages of each group this person is in, and stops for
+  /// the others.
+  void _followGroupMessages() {
+    final mine = {
+      for (final g in _chatGroups)
+        if (g.isMember(_activeEmpId)) g.id: g,
+    };
+    var dropped = false;
+    for (final id in _groupMsgSubs.keys.toList()) {
+      if (mine.containsKey(id)) continue;
+      _groupMsgSubs.remove(id)?.cancel();
+      _groupMsgs.remove(id);
+      dropped = true;
+    }
+    for (final g in mine.values) {
+      // Not before the server has the group (or the acceptance): it would
+      // refuse the messages.
+      if (g.pending || _groupMsgSubs.containsKey(g.id)) continue;
+      final me = _activeEmpId;
+      _groupMsgSubs[g.id] = _firebaseEmployeeService.streamGroupMessages(g.id).listen((msgs) {
+        if (_activeEmpId != me) return;
+        // What was there before is not announced again.
+        if (!_groupMsgs.containsKey(g.id)) _notifiedChatMessageIds.addAll(msgs.map((m) => m.id));
+        _groupMsgs[g.id] = msgs;
+        _mergeRemoteChats();
+      }, onError: (Object e) {
+        debugPrint('Group messages note: $e');
+        _groupMsgSubs.remove(g.id)?.cancel();
+        Future<void>.delayed(const Duration(seconds: 15), () {
+          if (_activeEmpId == me && _groupsSub != null) _followGroupMessages();
+        });
+      });
+    }
+    if (dropped) _mergeRemoteChats();
+  }
+
+  void _mergeRemoteChats() {
+    final main = _mainChats;
+    if (main == null) return;
+    _onRemoteChats([...main, for (final list in _groupMsgs.values) ...list]);
+  }
+
+  bool get canMakeChatGroups => _iAmCeo;
+
+  ChatGroup? chatGroup(String id) => _chatGroups.where((g) => g.id == id).firstOrNull;
+
+  bool isInChatGroup(String id) => chatGroup(id)?.isMember(_activeEmpId) ?? false;
+
+  /// The groups this person is in, the latest talked in first.
+  List<ChatGroup> get myChatGroups {
+    final out = _chatGroups.where((g) => g.isMember(_activeEmpId)).toList();
+    final at = {for (final g in out) g.id: getLastMessageWith(g.id)?.timestamp ?? g.createdAt};
+    out.sort((a, b) => at[b.id]!.compareTo(at[a.id]!));
+    return out;
+  }
+
+  /// Groups waiting for this person's answer.
+  List<ChatGroup> get chatInvites => _chatGroups.where((g) => g.isInvited(_activeEmpId)).toList();
+
+  /// Everyone the CEO can invite.
+  List<Employee> get invitablePeople => _employees.where((e) => !e.isCeo && e.id != _activeEmpId).toList();
+
+  void _setGroup(ChatGroup g) {
+    final i = _chatGroups.indexWhere((x) => x.id == g.id);
+    _chatGroups = [..._chatGroups];
+    i == -1 ? _chatGroups.add(g) : _chatGroups[i] = g;
+    notifyListeners();
+  }
+
+  List<String> _realPeople(Iterable<String> ids) {
+    final want = ids.toSet();
+    return [
+      for (final e in invitablePeople)
+        if (want.contains(e.id)) e.id,
+    ];
+  }
+
+  void _sendGroupInviteNotice(ChatGroup g, List<String> ids) {
+    if (ids.isEmpty) return;
+    final notice = CompanyNotification(
+      id: 'NOTIF-GRP-${DateTime.now().microsecondsSinceEpoch}',
+      title: '👥 Group invitation: ${g.name}',
+      content: '${currentEmployee.name} invited you to the chat group "${g.name}". Open Team Chat to accept or decline.',
+      type: CompanyNotificationType.broadcastNotice,
+      timestamp: DateTime.now(),
+      senderName: currentEmployee.name,
+      senderRole: currentEmployee.straightCutRole,
+      isRead: false,
+      targetEmpIds: ids,
+    );
+    _companyNotifications.insert(0, notice);
+    _notifiedCompanyNotifIds.add(notice.id);
+    _firebaseEmployeeService
+        .saveCompanyNotification(notice)
+        .catchError((Object e) => debugPrint('Group invitation notice note: $e'));
+  }
+
+  /// Makes a group with the CEO in it and invites [invite]. Returns the new
+  /// group, or why it was not made.
+  ({ChatGroup? group, String? error}) createChatGroup(String name, Iterable<String> invite) {
+    if (!canMakeChatGroups) return (group: null, error: 'Only the CEO can make a group.');
+    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll('|', '/');
+    if (clean.isEmpty) return (group: null, error: 'Give the group a name.');
+    final people = _realPeople(invite);
+    if (people.isEmpty) return (group: null, error: 'Choose at least one person to invite.');
+    final now = DateTime.now();
+    final g = ChatGroup(
+      id: '${ChatGroup.idPrefix}${now.microsecondsSinceEpoch}',
+      name: clean,
+      createdBy: _activeEmpId,
+      createdByName: currentEmployee.name,
+      createdAt: now,
+      members: [_activeEmpId],
+      invited: people,
+      joinedAt: {_activeEmpId: now},
+    );
+    _setGroup(g);
+    _firebaseEmployeeService.createChatGroup(g);
+    _sendGroupInviteNotice(g, people);
+    return (group: g, error: null);
+  }
+
+  /// Invites more people (also ones who said no or left before). Returns how
+  /// many were invited.
+  int inviteToChatGroup(String groupId, Iterable<String> ids) {
+    final g = chatGroup(groupId);
+    if (g == null || !canMakeChatGroups) return 0;
+    final people = [
+      for (final id in _realPeople(ids))
+        if (!g.isMember(id) && !g.isInvited(id)) id,
+    ];
+    if (people.isEmpty) return 0;
+    _setGroup(g.copyWith(
+      invited: [...g.invited, ...people],
+      declined: g.declined.where((x) => !people.contains(x)).toList(),
+    ));
+    _firebaseEmployeeService.changeChatGroup(groupId, add: {'invited': people}, remove: {'declined': people});
+    _sendGroupInviteNotice(g, people);
+    return people.length;
+  }
+
+  /// The CEO takes someone out of a group, or takes back an invitation.
+  void removeFromChatGroup(String groupId, String empId) {
+    final g = chatGroup(groupId);
+    if (g == null || !canMakeChatGroups || empId == g.createdBy) return;
+    List<String> without(List<String> l) => l.where((x) => x != empId).toList();
+    _setGroup(g.copyWith(members: without(g.members), invited: without(g.invited), declined: without(g.declined)));
+    _firebaseEmployeeService.changeChatGroup(groupId, remove: {
+      'members': [empId],
+      'invited': [empId],
+      'declined': [empId],
+    });
+  }
+
+  String? renameChatGroup(String groupId, String name) {
+    final g = chatGroup(groupId);
+    if (g == null || !canMakeChatGroups) return 'Only the CEO can rename a group.';
+    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ').replaceAll('|', '/');
+    if (clean.isEmpty) return 'Give the group a name.';
+    if (clean == g.name) return null;
+    _setGroup(g.copyWith(name: clean));
+    _firebaseEmployeeService.changeChatGroup(groupId, name: clean);
+    return null;
+  }
+
+  /// Deletes a group and everything said in it, for everyone.
+  void deleteChatGroup(String groupId) {
+    if (!canMakeChatGroups || chatGroup(groupId) == null) return;
+    _dropGroup(groupId);
+    _firebaseEmployeeService.deleteChatGroup(groupId);
+  }
+
+  void _dropGroup(String groupId) {
+    _chatGroups = _chatGroups.where((g) => g.id != groupId).toList();
+    _groupMsgSubs.remove(groupId)?.cancel();
+    _groupMsgs.remove(groupId);
+    _chatMessages = _chatMessages.where((m) => m.receiverId != groupId).toList();
+    _saveChatsToLocal();
+    notifyListeners();
+  }
+
+  /// The signed-in person's own answer to an invitation.
+  void answerChatInvite(String groupId, {required bool accept}) {
+    final g = chatGroup(groupId);
+    final me = _activeEmpId;
+    if (g == null || !g.isInvited(me)) return;
+    _setGroup(g.copyWith(
+      invited: g.invited.where((x) => x != me).toList(),
+      members: accept ? [...g.members, me] : null,
+      declined: accept ? null : [...g.declined, me],
+      joinedAt: accept ? {...g.joinedAt, me: DateTime.now()} : null,
+    ));
+    _firebaseEmployeeService.changeChatGroup(
+      groupId,
+      add: {
+        accept ? 'members' : 'declined': [me],
+      },
+      remove: {
+        'invited': [me],
+      },
+      joined: accept ? me : null,
+    );
+  }
+
+  /// Leaves a group (the CEO deletes it instead).
+  void leaveChatGroup(String groupId) {
+    final g = chatGroup(groupId);
+    final me = _activeEmpId;
+    if (g == null || !g.isMember(me) || g.createdBy == me) return;
+    _setGroup(g.copyWith(members: g.members.where((x) => x != me).toList(), declined: [...g.declined, me]));
+    _groupMsgSubs.remove(groupId)?.cancel();
+    _groupMsgs.remove(groupId);
+    _chatMessages = _chatMessages.where((m) => m.receiverId != groupId).toList();
+    _saveChatsToLocal();
+    _firebaseEmployeeService.changeChatGroup(
+      groupId,
+      add: {
+        'declined': [me],
+      },
+      remove: {
+        'members': [me],
+      },
+    );
+  }
 
   /// The CEO and team leads can remove reports they do not need.
   bool get canDeleteReports => _iAmCeo || isTeamLead;
@@ -10731,6 +11060,7 @@ class EcosystemProvider extends ChangeNotifier {
 
   /// Returns messages for a specific conversation thread (either 'ALL_HANDS' or a peer empId)
   List<ChatMessage> getConversation(String peerId) {
+    if (ChatGroup.isId(peerId) && !isInChatGroup(peerId)) return const [];
     if (ChatMessage.isGroupId(peerId)) {
       final msgs = _chatMessages.where((m) => m.receiverId == peerId && _reportShown(m)).toList();
       msgs.sort((a, b) => a.timestamp.compareTo(b.timestamp));
@@ -10759,6 +11089,7 @@ class EcosystemProvider extends ChangeNotifier {
     final cleanPeer = peerId.trim().toLowerCase();
     final cleanActive = _activeEmpId.trim().toLowerCase();
     if (ChatMessage.isGroupId(peerId)) {
+      final joined = ChatGroup.isId(peerId) ? chatGroup(peerId)?.joinedAt[_activeEmpId] : null;
       return _chatMessages
           .where(
             (m) =>
@@ -10766,6 +11097,7 @@ class EcosystemProvider extends ChangeNotifier {
                 _reportShown(m) &&
                 m.senderId.toLowerCase() != cleanActive &&
                 !m.isReadBy(_activeEmpId) &&
+                (joined == null || m.timestamp.isAfter(joined)) &&
                 !_isBeforeMyJoin(m.timestamp),
           )
           .length;
@@ -10787,6 +11119,10 @@ class EcosystemProvider extends ChangeNotifier {
     total += getUnreadChatCountFor('ALL_HANDS');
     if (!isChatMuted(ChatMessage.dailyReportsId)) {
       total += getUnreadChatCountFor(ChatMessage.dailyReportsId);
+    }
+    total += chatInvites.length;
+    for (final g in _chatGroups) {
+      if (g.isMember(_activeEmpId) && !isChatMuted(g.id)) total += getUnreadChatCountFor(g.id);
     }
     // Check individual peers
     final Set<String> checkedPeers = {};
@@ -10825,8 +11161,19 @@ class EcosystemProvider extends ChangeNotifier {
     }
 
     final currentEmp = currentEmployee;
+    // Two sent in the same millisecond must not share an id.
+    var stamp = DateTime.now().millisecondsSinceEpoch;
+    // A group's message carries the group's id (it is kept inside the group).
+    // Sender included there: two people can write in the same millisecond.
+    final inGroup = ChatGroup.isId(receiverId);
+    if (inGroup && !isInChatGroup(receiverId)) return;
+    final me = _activeEmpId.replaceAll(RegExp('[^A-Za-z0-9-]'), '');
+    String idFor(int s) => inGroup ? '$receiverId~MSG-$s-$me' : 'MSG-$s';
+    while (_chatMessages.any((m) => m.id == idFor(stamp))) {
+      stamp++;
+    }
     final newMsg = ChatMessage(
-      id: 'MSG-${DateTime.now().millisecondsSinceEpoch}',
+      id: idFor(stamp),
       senderId: _activeEmpId,
       senderName: currentEmp.name,
       senderRole: currentEmp.straightCutRole,
@@ -10851,6 +11198,27 @@ class EcosystemProvider extends ChangeNotifier {
     _firebaseEmployeeService.saveChatMessage(newMsg).catchError((err) {
       debugPrint('Firestore saveChatMessage note: $err');
     });
+  }
+
+  /// Changes the words of a message the signed-in person sent; everyone sees
+  /// the new text, marked "edited". Returns null, or why it was not changed.
+  String? editChatMessage(String messageId, String text) {
+    final idx = _chatMessages.indexWhere((m) => m.id == messageId);
+    if (idx == -1) return 'This message is no longer here.';
+    final msg = _chatMessages[idx];
+    if (!msg.canEdit(_activeEmpId)) return 'You can edit only the messages you sent.';
+    var clean = text.trim();
+    if (clean.isEmpty) {
+      if (msg.attachmentType != 'image') return 'Write the message.';
+      clean = ChatMessage.photoText;
+    }
+    if (clean == msg.text) return null;
+    final now = DateTime.now();
+    _chatMessages[idx] = msg.copyWith(text: clean, editedAt: now);
+    notifyListeners();
+    _saveChatsToLocal();
+    _firebaseEmployeeService.editChatMessage(messageId, clean, now);
+    return null;
   }
 
   Future<void> markConversationAsRead(String peerId) async {
@@ -12031,11 +12399,82 @@ class EcosystemProvider extends ChangeNotifier {
     return true;
   }
 
+  /// The day a to-do was made (an order's to-do: the day of the order).
+  DateTime? todoCreatedOn(TaskItem t) {
+    final order = _orderOfTodo(t);
+    return order == null ? t.createdOn : DateTime.tryParse(order.createdAt);
+  }
+
+  OnlineOrderModel? _orderOfTodo(TaskItem t) => t.id.startsWith('task_order_')
+      ? _onlineOrders.firstWhereOrNull((o) => 'task_order_${o.orderId}' == t.id)
+      : null;
+
+  /// Why [t] cannot be deleted, or null when it can.
+  String? todoDeleteBlock(TaskItem t) {
+    if (KonarStore.dutyScoreKeyOf(t.id) != null) {
+      return 'This to-do is connected to the scorecard, so it cannot be deleted.';
+    }
+    if (t.isDuty) return 'This is a daily Konar duty, so it cannot be deleted.';
+    return todoEditBlock(t);
+  }
+
+  /// Why [t] cannot be edited, or null when it can.
+  String? todoEditBlock(TaskItem t) {
+    if (t.isCatalogSop) return 'This is a standard routine of the role. It comes back every day.';
+    if (_orderOfTodo(t) != null) return 'This to-do belongs to an online order. Change it on the order page.';
+    if (!_canWriteTodoFor(t.empId)) return 'Only the person it belongs to, or a team lead, can change this to-do.';
+    return null;
+  }
+
+  /// A duty's name and day decide what it counts for, so they stay.
+  bool todoNameLocked(TaskItem t) => t.isDuty;
+
+  /// The day can be changed only on an open one-day to-do.
+  bool todoDayLocked(TaskItem t) => t.isDuty || t.isDefaultSop || !t.isPending;
+
+  /// Saves changes to a to-do. [forDay] is null when the day was not changed.
+  /// Returns null, or why it was not saved.
+  String? editTodo(
+    TaskItem task, {
+    required String title,
+    required String description,
+    required String due,
+    required String priority,
+    DateTime? forDay,
+  }) {
+    final idx = _tasks.indexWhere((t) => t.id == task.id && t.empId == task.empId);
+    if (idx == -1) return 'To-do not found.';
+    final t = _tasks[idx];
+    final block = todoEditBlock(t);
+    if (block != null) return block;
+    if (title.trim().isEmpty) return 'Please enter what needs to be done';
+    final updated = t.copyWith(
+      title: todoNameLocked(t) ? null : title.trim(),
+      description: description.trim(),
+      due: due,
+      priority: priority,
+      forDate: forDay == null || todoDayLocked(t) ? null : TaskItem.dayKey(TaskItem.clampToPlanningDay(forDay)),
+    );
+    _tasks[idx] = updated;
+    if (updated.isDefaultSop) {
+      // An every-day to-do is saved as "to do": today's tick has its own record.
+      _syncTask(updated.copyWith(status: 'pending')
+        ..proof = null
+        ..postponeInfo = null
+        ..lastCompletedDate = null);
+    } else {
+      _syncTask(updated);
+    }
+    notifyListeners();
+    saveDaySummaryNow();
+    return null;
+  }
+
   bool deletePersonalTodo(String taskId) {
-    // The OTM's scorecard duties (push notification, LinkedIn, X) stay.
-    if (KonarStore.dutyScoreKeyOf(taskId) != null) return false;
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx != -1) {
+      // Scorecard duties (push notification, LinkedIn, X ...) stay.
+      if (todoDeleteBlock(_tasks[idx]) != null) return false;
       final task = _tasks.removeAt(idx);
       _lastDeletedTodo = task;
       _lastDeletedTodoIndex = idx;
@@ -12053,6 +12492,7 @@ class EcosystemProvider extends ChangeNotifier {
   bool deleteEmployeeTodo({required String taskId, required String authorizedByName, required String authorizedRole}) {
     final idx = _tasks.indexWhere((t) => t.id == taskId);
     if (idx != -1) {
+      if (todoDeleteBlock(_tasks[idx]) != null) return false;
       _tasks.removeAt(idx);
       _notificationMessage = 'To-Do removed by $authorizedByName ($authorizedRole)';
       notifyListeners();
@@ -12606,6 +13046,7 @@ class EcosystemProvider extends ChangeNotifier {
     _personalTodosSubscription?.cancel();
     _onlineOrdersSubscription?.cancel();
     _chatMessagesSubscription?.cancel();
+    _cancelGroupStreams();
     _konarBooksSubscription?.cancel();
     super.dispose();
   }

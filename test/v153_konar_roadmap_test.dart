@@ -274,7 +274,7 @@ void main() {
       final k = eco.konar;
       final week = konarWeekKey(DateTime.now());
       final rows = [const AcChannelRow(channel: 'Instagram', allocated: 10000, used: 8000, leads: 40, conversions: 6)];
-      expect(k.submitAcReport(week: week, rows: rows), contains('AC'));
+      expect(k.submitAcReport(week: week, rows: rows), contains('GTM Engineer'));
       await as(ac, eco);
       expect(k.acDueThisWeek, isTrue);
       expect(
@@ -364,7 +364,7 @@ void main() {
       await tester.pumpWidget(ChangeNotifierProvider.value(value: eco, child: const MaterialApp(home: OnlineTeamHubScreen())));
       await tester.pump();
       expect(find.byKey(const Key('konar_targets_card')), findsOneWidget);
-      for (final label in ['Targets', 'Lead Board', 'Online Orders', 'Asset Master', 'Duties', 'Design Desk', 'AC Report']) {
+      for (final label in ['Targets', 'Lead Board', 'Online Orders', 'Asset Master', 'Duties', 'Design Desk', 'GTM Engineer Report']) {
         expect(find.text(label), findsWidgets, reason: label);
       }
     });

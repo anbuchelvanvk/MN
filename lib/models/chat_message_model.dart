@@ -1,3 +1,5 @@
+import 'chat_group_model.dart';
+
 class ChatMessage {
   final String id;
   final String senderId;
@@ -18,6 +20,9 @@ class ChatMessage {
   final DateTime? pinnedUntil;
   final String? pinnedBy;
   final DateTime? pinnedAt;
+
+  /// When the sender last changed the text (null = never).
+  final DateTime? editedAt;
 
   /// Emoji reactions stored as "empId|emoji" entries (one per person per emoji),
   /// so they can be toggled atomically with arrayUnion / arrayRemove.
@@ -51,6 +56,7 @@ class ChatMessage {
     this.pinnedUntil,
     this.pinnedBy,
     this.pinnedAt,
+    this.editedAt,
     this.reactions = const [],
     this.reportFor,
     this.reportDate,
@@ -73,13 +79,25 @@ class ChatMessage {
 
   bool get isAllHands => receiverId == 'ALL_HANDS';
 
-  /// Group chats: the All-Hands group and the automatic daily report group.
+  /// Group chats: the All-Hands group, the automatic daily report group and
+  /// the groups the CEO makes (see [ChatGroup]).
   static const String allHandsId = 'ALL_HANDS';
   static const String dailyReportsId = 'DAILY_REPORTS';
   static const Set<String> groupIds = {allHandsId, dailyReportsId};
-  static bool isGroupId(String id) => groupIds.contains(id);
-  bool get isGroupChat => groupIds.contains(receiverId);
+  static bool isGroupId(String id) => groupIds.contains(id) || ChatGroup.isId(id);
+  bool get isGroupChat => isGroupId(receiverId);
+
+  /// Written in one of the CEO's groups (kept inside that group's own record).
+  bool get isInMadeGroup => ChatGroup.isId(receiverId);
   bool get isDailyReport => receiverId == dailyReportsId;
+  /// The text a photo sent without words is saved with.
+  static const String photoText = '📷 Photo';
+
+  bool get isPdf => attachmentType == 'pdf' || (attachmentUrl ?? '').contains('application/pdf');
+
+  /// Only the sender changes a message's words. A PDF's text is its file
+  /// name, so there is nothing to change; reports are written by the app.
+  bool canEdit(String empId) => isSentBy(empId) && !isDailyReport && !isPdf;
   bool isSentBy(String empId) => senderId.toLowerCase() == empId.toLowerCase();
   bool isReadBy(String empId) => isRead || readBy.any((id) => id.toLowerCase() == empId.toLowerCase());
   bool isLikedBy(String empId) => likedBy.any((id) => id.toLowerCase() == empId.toLowerCase());
@@ -133,6 +151,7 @@ class ChatMessage {
     DateTime? pinnedUntil,
     String? pinnedBy,
     DateTime? pinnedAt,
+    DateTime? editedAt,
     List<String>? reactions,
   }) {
     return ChatMessage(
@@ -155,6 +174,7 @@ class ChatMessage {
       pinnedUntil: pinnedUntil ?? this.pinnedUntil,
       pinnedBy: pinnedBy ?? this.pinnedBy,
       pinnedAt: pinnedAt ?? this.pinnedAt,
+      editedAt: editedAt ?? this.editedAt,
       reactions: reactions ?? this.reactions,
       reportFor: reportFor,
       reportDate: reportDate,
@@ -182,6 +202,7 @@ class ChatMessage {
     'pinnedBy': pinnedBy,
     'pinnedAt': pinnedAt?.toIso8601String(),
     'reactions': reactions,
+    if (editedAt != null) 'editedAt': editedAt!.toUtc().toIso8601String(),
     if (reportFor != null) 'reportFor': reportFor,
     if (reportDate != null) 'reportDate': reportDate,
   };
@@ -213,6 +234,7 @@ class ChatMessage {
       pinnedAt: json['pinnedAt'] != null
           ? DateTime.tryParse(json['pinnedAt'].toString())
           : null,
+      editedAt: DateTime.tryParse('${json['editedAt'] ?? ''}')?.toLocal(),
       // Tolerant: a message written in another shape must never break the chat.
       reactions: json['reactions'] is List ? (json['reactions'] as List).map((e) => e.toString()).toList() : [],
       reportFor: json['reportFor']?.toString(),

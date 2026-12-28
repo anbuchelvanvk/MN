@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/company_notification_models.dart';
 import '../../providers/ecosystem_provider.dart';
 import '../../views/chat/chat_conversation_screen.dart';
+import '../../views/chat/chat_hub_screen.dart';
 import '../../views/dept_head/daily_scorecard_screen.dart';
 import '../../views/dept_head/monthly_scorecard_screen.dart';
 import '../../views/konar/konar_book_detail_screen.dart';
@@ -70,6 +71,9 @@ class NoticeLinks {
     final title = n.title;
     final lower = '$title ${n.content}'.toLowerCase();
     final tag = n.actionTag ?? '';
+
+    // Invited to a chat group: accept or decline in Team Chat.
+    if (id.startsWith('NOTIF-GRP-')) return const NoticeLink('chats', 'Open Team Chat', Icons.group_add_outlined);
 
     // Birthdays and anniversaries: wish them in the group.
     final c = _celeb.firstMatch(id);
@@ -156,8 +160,8 @@ class NoticeLinks {
     if (title.contains('Monthly Scorecard')) {
       return const NoticeLink('scorecard_monthly', 'Open monthly scorecard', Icons.insights_outlined);
     }
-    if (id.startsWith('NUDGE-AC-') || title.contains('AC weekly report')) {
-      return const NoticeLink('ac_report', 'Open AC report', Icons.bar_chart_outlined);
+    if (id.startsWith('NUDGE-AC-') || title.contains('AC weekly report') || title.contains('GTM Engineer weekly report')) {
+      return const NoticeLink('ac_report', 'Open GTM Engineer report', Icons.bar_chart_outlined);
     }
     if (id.startsWith('NUDGE-DESIGN-') || title.startsWith('🎨')) {
       return const NoticeLink('design', 'Open design desk', Icons.brush_outlined);
@@ -249,6 +253,8 @@ class NoticeLinks {
         return group(text: wishText(type, emp?.name ?? '', belated: belated));
       case 'group':
         return group();
+      case 'chats':
+        return const ChatHubScreen();
       case 'todo':
         return const MyTodoPage();
       case 'attendance':

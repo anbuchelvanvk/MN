@@ -443,7 +443,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.instaCampaignActual,
                   field: 'instaCampaign',
                   target: _model.instaCampaignTarget,
-                  roleTag: 'OTM / AC',
+                  roleTag: 'OTM / GTM Engineer',
                 ),
                 _buildCircularMetric(
                   label: 'Influencer',
@@ -495,7 +495,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.googleListingActual,
                   field: 'googleListing',
                   target: _model.googleListingTarget,
-                  roleTag: 'Ass.VPE / OTM / AC',
+                  roleTag: 'Ass.VPE / OTM / GTM Engineer',
                 ),
               ],
             ),
@@ -512,7 +512,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.webCampaignActual,
                   field: 'webCampaign',
                   target: _model.webCampaignTarget,
-                  roleTag: 'OTM / AC',
+                  roleTag: 'OTM / GTM Engineer',
                 ),
               ],
             ),
@@ -543,7 +543,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.waCampaignActual,
                   field: 'waCampaign',
                   target: _model.waCampaignTarget,
-                  roleTag: 'OTM / AC',
+                  roleTag: 'OTM / GTM Engineer',
                 ),
                 _buildCircularMetric(
                   label: 'WhatsApp Broadcast',
@@ -567,7 +567,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.appCampaignActual,
                   field: 'appCampaign',
                   target: _model.appCampaignTarget,
-                  roleTag: 'OTM / AC',
+                  roleTag: 'OTM / GTM Engineer',
                 ),
                 _buildCircularMetric(
                   label: 'Notification',
@@ -591,7 +591,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.googleBlogsActual,
                   field: 'googleBlogs',
                   target: _model.googleBlogsTarget,
-                  roleTag: 'OTM / AC',
+                  roleTag: 'OTM / GTM Engineer',
                   isSpecialAmber: true,
                 ),
                 _buildCircularMetric(
@@ -599,7 +599,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                   actual: _model.googleCampaignActual,
                   field: 'googleCampaign',
                   target: _model.googleCampaignTarget,
-                  roleTag: 'OTM / AC',
+                  roleTag: 'OTM / GTM Engineer',
                 ),
               ],
             ),
@@ -1087,6 +1087,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
               ),
               child: Text(
                 roleTag,
+                textAlign: TextAlign.center,
                 style: GoogleFonts.outfit(fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF64748B)),
               ),
             ),
@@ -2187,7 +2188,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         actualCtrl: _instaCampaignActual,
                         targetLabel: 'Target Campaigns',
                         targetCtrl: _instaCampaignTarget,
-                        roleTag: 'OTM / AC',
+                        roleTag: 'OTM / GTM Engineer',
                       ),
                       _buildDualInput(
                         title: 'Influencer',
@@ -2296,7 +2297,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         actualCtrl: _webCampaignActual,
                         targetLabel: 'Target Campaigns',
                         targetCtrl: _webCampaignTarget,
-                        roleTag: 'OTM / AC',
+                        roleTag: 'OTM / GTM Engineer',
                       ),
                       const Divider(height: 28),
                       Text(
@@ -2330,7 +2331,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         actualCtrl: _waCampaignActual,
                         targetLabel: 'Target Campaigns',
                         targetCtrl: _waCampaignTarget,
-                        roleTag: 'OTM / AC',
+                        roleTag: 'OTM / GTM Engineer',
                       ),
                       _buildDualInput(
                         title: 'WhatsApp Broadcast',
@@ -2372,7 +2373,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         actualCtrl: _appCampaignActual,
                         targetLabel: 'Target Campaigns',
                         targetCtrl: _appCampaignTarget,
-                        roleTag: 'OTM / AC',
+                        roleTag: 'OTM / GTM Engineer',
                       ),
                       _buildDualInput(
                         title: 'Notification',
@@ -2406,7 +2407,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         actualCtrl: _googleListingActual,
                         targetLabel: 'Target Listings',
                         targetCtrl: _googleListingTarget,
-                        roleTag: 'Ass.VPE / OTM / AC',
+                        roleTag: 'Ass.VPE / OTM / GTM Engineer',
                       ),
                       _buildDualInput(
                         title: 'Campaign',
@@ -2414,7 +2415,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         actualCtrl: _googleCampaignActual,
                         targetLabel: 'Target Campaigns',
                         targetCtrl: _googleCampaignTarget,
-                        roleTag: 'OTM / AC',
+                        roleTag: 'OTM / GTM Engineer',
                       ),
                     ],
                   ),
@@ -2644,6 +2645,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
+                flex: 3,
                 child: Text(
                   title,
                   style: GoogleFonts.outfit(
@@ -2653,23 +2655,28 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                   ),
                 ),
               ),
-              if (roleTag != null && roleTag.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
-                  ),
-                  child: Text(
-                    roleTag,
-                    style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF475569),
+              if (roleTag != null && roleTag.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  flex: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: Text(
+                      roleTag,
+                      style: GoogleFonts.outfit(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF475569),
+                      ),
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 8),

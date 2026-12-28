@@ -258,6 +258,26 @@ class TaskItem {
     return null;
   }
 
+  /// The day this to-do was made. Its id carries the time: TODO- (added by
+  /// the person) in milliseconds, TSK- (assigned) in microseconds; a duty is
+  /// made fresh on its own day. Null when the id does not say.
+  DateTime? get createdOn {
+    if (isDuty) return plannedDay;
+    final m = RegExp(r'^(?:TODO|TSK)-(\d{13,16})(?!\d)').firstMatch(id);
+    if (m == null) return null;
+    final n = int.parse(m.group(1)!);
+    final d = m.group(1)!.length == 16
+        ? DateTime.fromMicrosecondsSinceEpoch(n)
+        : DateTime.fromMillisecondsSinceEpoch(n);
+    return DateTime(d.year, d.month, d.day);
+  }
+
+  /// "28 Nov 2026".
+  static String dayLabel(DateTime d) {
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${d.day} ${m[d.month - 1]} ${d.year}';
+  }
+
   /// When a one-day to-do was not finished on its day, the day it came
   /// from (it now shows on today's list). Null when it is not carried.
   DateTime? carriedFrom([DateTime? now]) {
@@ -308,7 +328,8 @@ class TaskItem {
     'isImmutable': isImmutable,
     'lastCompletedDate': lastCompletedDate,
     if (forDate != null) 'forDate': forDate,
-    if (description != null && description!.trim().isNotEmpty) 'description': description,
+    // An emptied one is saved too: a save only changes the fields it carries.
+    if (description != null) 'description': description,
     if (misses.isNotEmpty) 'misses': misses,
     if (copyOf != null) 'copyOf': copyOf,
     if (groupIds.isNotEmpty) 'groupIds': groupIds,

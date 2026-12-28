@@ -316,7 +316,7 @@ void main() {
       expect(assVpe.roleAcronym, 'Ass.VPE');
 
       final ac = Employee.simple(id: '9', name: 'Midhun Kumar', role: 'Accountant (AC)', roleType: 'employee');
-      expect(ac.roleAcronym, 'AC');
+      expect(ac.roleAcronym, 'GTM Engineer');
 
       final oss = Employee.simple(id: '10', name: 'Subash', role: 'Online Support Staff (OSS)', roleType: 'employee');
       expect(oss.roleAcronym, 'OSS');

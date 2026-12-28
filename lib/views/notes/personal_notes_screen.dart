@@ -1,3 +1,4 @@
+import '../../core/utils/bullet_text.dart';
 import '../../core/widgets/undo_snack.dart';
 import '../../core/widgets/mn_brand_logo.dart';
 import '../../core/widgets/mn_app_bar.dart';
@@ -314,16 +315,24 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.access_time_rounded, size: 11, color: Color(0xFF94A3B8)),
-                      const SizedBox(width: 4),
-                      Text(
-                        formattedDate,
-                        style: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
-                      ),
-                    ],
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.access_time_rounded, size: 11, color: Color(0xFF94A3B8)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            formattedDate,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     colorOption.name,
                     style: TextStyle(
@@ -976,6 +985,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
   void _showAddOrEditNoteDialog(BuildContext context, EcosystemProvider eco, {PersonalNote? existing}) {
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final contentCtrl = TextEditingController(text: existing?.content ?? '');
+    final contentFocus = FocusNode();
     int selectedColor = existing?.colorIndex ?? 0;
     bool isPinned = existing?.isPinned ?? false;
 
@@ -1138,13 +1148,40 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           const SizedBox(height: 14),
 
                           // Note Content
-                          const Text(
-                            'Note Content',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Note Content',
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                                ),
+                              ),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: contentCtrl,
+                                builder: (_, value, __) => FilterChip(
+                                  key: const Key('note_bullets'),
+                                  avatar: const Icon(Icons.format_list_bulleted_rounded, size: 18),
+                                  label: const Text('Bullet points'),
+                                  showCheckmark: false,
+                                  selectedColor: const Color(0xFFFFE1E8),
+                                  labelStyle: const TextStyle(
+                                      fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textDark),
+                                  selected: isOnBullet(value),
+                                  onSelected: (_) {
+                                    contentCtrl.value = toggleBullets(value);
+                                    contentFocus.requestFocus();
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           TextField(
+                            key: const Key('note_content'),
                             controller: contentCtrl,
+                            focusNode: contentFocus,
+                            inputFormatters: const [BulletListFormatter()],
+                            keyboardType: TextInputType.multiline,
                             minLines: 5,
                             maxLines: 12,
                             style: const TextStyle(fontSize: 12.5, color: AppColors.textDark, height: 1.45),
@@ -1202,7 +1239,7 @@ class _PersonalNotesScreenState extends State<PersonalNotesScreen> {
                           child: ElevatedButton(
                             onPressed: () {
                               final title = titleCtrl.text.trim();
-                              final content = contentCtrl.text.trim();
+                              final content = withoutEmptyBullets(contentCtrl.text);
                               if (title.isEmpty && content.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text('Please enter a title or note content')),

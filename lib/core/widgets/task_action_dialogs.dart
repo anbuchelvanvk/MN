@@ -8,6 +8,7 @@ import '../../providers/ecosystem_provider.dart';
 import '../../services/image_optimization_service.dart';
 import 'assign_tasks_to_others_modal.dart';
 import 'score_duty_sheet.dart';
+import 'todo_actions.dart';
 import '../../providers/konar_store.dart';
 import '../../views/orders/online_orders_handler_screen.dart';
 
@@ -205,7 +206,9 @@ class TaskActionDialogs {
             const SizedBox(height: 10),
             const Text('It cannot be completed until that day. Bring it back to today to complete it now.',
                 style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            TodoActionBar(eco: eco, task: task),
+            const SizedBox(height: 14),
             FilledButton.icon(
               key: const Key('prepone_today'),
               icon: const Icon(Icons.today_rounded),
@@ -289,6 +292,8 @@ class TaskActionDialogs {
                 ),
               ),
             ),
+            const SizedBox(height: 10),
+            TodoActionBar(eco: eco, task: task),
           ],
         ),
         actions: [
@@ -654,7 +659,9 @@ class TaskActionDialogs {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+                    TodoActionBar(eco: eco, task: task),
+                    const SizedBox(height: 14),
 
                     // Actions
                     Row(
@@ -922,6 +929,8 @@ class _TaskCompletionModalState extends State<_TaskCompletionModal> {
                 ],
               ),
             ),
+            const SizedBox(height: 10),
+            TodoActionBar(eco: widget.eco, task: widget.task),
             const SizedBox(height: 14),
 
             // Comment Box Section (Required Field)
