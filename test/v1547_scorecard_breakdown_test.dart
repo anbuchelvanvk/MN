@@ -129,7 +129,8 @@ void main() {
 
     int reels(List m) => (m.firstWhere((x) => x.key == 'content_reels').actual as num).toInt();
     expect(reels(k.metricsFor(month)), 1, reason: 'the app alone counted one');
-    expect(reels(ScorecardSync.metrics(k, month, mo)), 10, reason: 'the scorecard has ten');
+    // Ten typed on the 1st (published) and today's, not published yet.
+    expect(reels(ScorecardSync.metrics(k, month, mo)), 11, reason: 'the scorecard has eleven');
     expect(ScorecardSync.metrics(k, month, mo).firstWhere((x) => x.key == 'content_reels').target, 5,
         reason: "the scorecard's target, as on Targets");
   });
@@ -208,7 +209,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Content reels: the daily scorecards and the app side by side, larger one shown', (tester) async {
+  testWidgets('Content reels: every day adds up, a day not published yet too', (tester) async {
     phone(tester);
     late EcosystemProvider eco;
     late MonthlyScorecardModel mo;
@@ -236,8 +237,8 @@ void main() {
     ));
     await tester.pump();
     expect(find.byKey(const Key('breakdown_total')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('breakdown_total'))).data, '10');
-    expect(find.textContaining('larger of the two, 10'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('breakdown_total'))).data, '11');
+    expect(find.byKey(const Key('breakdown_rule')), findsOneWidget);
     expect(find.byKey(const Key('breakdown_day_1')), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Temple reel'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Temple reel'), findsOneWidget);

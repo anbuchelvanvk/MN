@@ -1,14 +1,14 @@
 /// The app's version as shown to people (keep in step with `version:` in
 /// pubspec.yaml; a test checks they match).
-const appVersion = '1.5.53';
+const appVersion = '1.5.54';
 
 /// What changed in this version, shown once after the update ("What's new").
 /// Plain words, a few lines, for staff - not for developers.
 const releaseNotes = <String>[
-  'Notifications: tap the X on one to clear only that one.',
-  'Clearing is just for you; everyone else still sees it.',
-  'Instant Sale: tap a scheme to see all its details.',
-  'Saved sales and schemes can be edited; the sheet row updates too.',
+  'Monthly Scorecard: the numbers now add up all finished work.',
+  'Work on days not published yet counts at once.',
+  'A number you type stays added on top; new work keeps counting.',
+  'Sales by the team lead show under Others; the top performer fills in by itself.',
 ];
 
 /// -1 when [a] is older than [b], 0 when the same, 1 when newer.

@@ -105,8 +105,8 @@ assert.strictEqual(f.metaListingActual, 1);
 assert.strictEqual(f.waStoriesActual ?? 0, 0, 'WhatsApp is typed on the scorecard: the to-do does not count it');
 assert.strictEqual(f.webMnListingActual, 1, 'the published day counted the Vadivam website listing too');
 assert.strictEqual(f.webVadivamListingActual, 1);
-// No published day: never less than what is stored.
-assert.strictEqual(channelFields([], [], { instaStoriesActual: 6 }, 2026, 12).instaStoriesActual, 6);
+// Nothing counted: zero, not an old stored number (undone work goes down).
+assert.strictEqual(channelFields([], [], { instaStoriesActual: 6 }, 2026, 12).instaStoriesActual, 0);
 console.log('scorecard_sales ok');
 
 // A bill with two products is one order; its values add up.
@@ -146,7 +146,7 @@ console.log('scorecard_sales ok');
   let t = addExtras(fields, { monthlySchemeActual: 16000 }, ['monthlySchemeActual', 'waStoriesActual']);
   assert.equal(fields.monthlySchemeActual, 16000, 'what was typed is still shown');
   assert.deepEqual(t.extras, { monthlySchemeActual: 14000 });
-  assert.deepEqual([...t.keep], ['waStoriesActual'], 'channel numbers stay typed');
+  assert.deepEqual([...t.keep], ['waStoriesActual'], 'not in this change: left alone');
   assert.equal(fields.nishaSchemes, 2000);
   // Another joining (₹3,000): it adds up.
   fields = { monthlySchemeActual: 5000 };
@@ -206,4 +206,37 @@ console.log('scorecard_sales ok');
   assert.equal(f.osmXPostActual, 2, 'the duty plus one typed');
   assert.equal(f.googleBlogsTarget, 8);
   console.log('channel to-dos and duties ok');
+}
+
+// v1.5.54: the month is everything the app counted, on days not published
+// yet too, plus what was typed; numbers typed for the month keep moving.
+{
+  const { dutyEntry, addExtras } = _test;
+  const story = (d, n) => dutyEntry(`DUTY-konar-insta-story-2026-12-${d}-1100AM`, { status: 'completed', doneCount: n, forDate: `2026-12-${d}` });
+  const day = (d, status, done) => ({ day: d, status, channels: [{ key: 'instagram', items: [{ key: 'stories', done }] }] });
+  // 9 Dec typed 4; 18 Dec a draft; 19 Dec no scorecard; 20 Dec published, 1 typed on top.
+  const work = [story(18, 1), story(19, 3), story(20, 3)];
+  const days = [day(9, 'published', 4), day(18, 'draft', 3), day(20, 'published', 1)];
+  const count = channelFields(work, days, {}, 2026, 12);
+  assert.equal(count.instaStoriesActual, 4 + 1 + 3 + 3 + 1, 'no finished work lost, no draft typing counted');
+
+  // Typed 9 for the month long ago: the count is past it, so the count shows.
+  let f = { ...count };
+  let t = addExtras(f, { instaStoriesActual: 9 }, ['instaStoriesActual', 'instaStoriesTarget']);
+  assert.equal(f.instaStoriesActual, 12);
+  assert.deepEqual(t.extras, {});
+  assert.deepEqual([...t.keep], ['instaStoriesTarget'], 'typed targets stay typed');
+  // Typed 15: three on top, and new work adds to it.
+  f = { ...count };
+  t = addExtras(f, { instaStoriesActual: 15 }, ['instaStoriesActual']);
+  assert.equal(f.instaStoriesActual, 15);
+  f = channelFields([...work, story(21, 2)], days, {}, 2026, 12);
+  addExtras(f, { instaStoriesActual: 15, appExtras: t.extras }, [...t.keep]);
+  assert.equal(f.instaStoriesActual, 17);
+  // The edit form's old rounding (paise) is not a typed number.
+  f = { totalSalesActual: 1013302.13, salesOrdersActual: 18, kaaviyaSales: 70144.2, gokulGold: 20.52 };
+  t = addExtras(f, { appExtras: { totalSalesActual: -0.13, salesOrdersActual: 2, kaaviyaSales: -0.2, gokulGold: 0.5 } }, []);
+  assert.deepEqual(f, { totalSalesActual: 1013302.13, salesOrdersActual: 20, kaaviyaSales: 70144.2, gokulGold: 21.02 });
+  assert.deepEqual(t.extras, { salesOrdersActual: 2, gokulGold: 0.5 });
+  console.log('month totals ok');
 }

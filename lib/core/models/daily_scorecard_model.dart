@@ -16,6 +16,10 @@ class ScoreItem {
   /// [DailyScorecardModel] from the day.
   bool appOnly;
 
+  /// False for an item added to a day saved before the item existed: its
+  /// target was never asked for, so it is not in the month's target.
+  bool asked = true;
+
   /// A weekly item (Google blogs: 2 a week): its target is for the week and
   /// the circle shows the week so far (Monday to this day).
   bool weekly;
@@ -205,6 +209,11 @@ class DailyScorecardModel {
 
   bool get isPublished => status == 'published';
 
+  /// Whether the day is in the month's totals: published, or the app counted
+  /// finished work on it (then only the app's count, never a draft's typed
+  /// numbers).
+  bool get inMonth => isPublished || channels.any((c) => c.items.any((i) => i.auto > 0));
+
   static String idFor(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   String get id => idFor(date);
@@ -371,6 +380,11 @@ class DailyScorecardModel {
     // The Website line (Active Campaign, v1.5.49) on days saved before it.
     if (!channels.any((c) => c.key == 'website')) {
       final web = blank.channels.firstWhere((c) => c.key == 'website');
+      if (stored.isNotEmpty) {
+        for (final i in web.items) {
+          i.asked = false;
+        }
+      }
       final at = channels.indexWhere((c) => c.key == 'mobileApp');
       channels.insert(at == -1 ? channels.length : at, web);
     }

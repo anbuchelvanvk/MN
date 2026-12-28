@@ -1,5 +1,10 @@
+import 'daily_scorecard_model.dart';
 
 class MonthlyScorecardModel {
+  /// The month's stored daily scorecards (drafts too), once loaded: what the
+  /// channel numbers add up. Not saved with the month.
+  List<DailyScorecardModel>? days;
+
   int month; // 1-12
   int year;  // e.g. 2026
 
@@ -126,7 +131,7 @@ class MonthlyScorecardModel {
   /// scorecards (see DailyScorecardService.applyToMonthly).
   static const Set<String> dailySyncedActualKeys = {
     'instaContentReelActual', 'instaProductReelActual', 'instaStoriesActual', 'instaCarouselActual',
-    'instaCampaignActual', 'webMnListingActual', 'metaListingActual', 'appMnListingActual', 'googleListingActual',
+    'instaCampaignActual', 'webCampaignActual', 'webMnListingActual', 'metaListingActual', 'appMnListingActual', 'googleListingActual',
     'waStoriesActual', 'waChannelsActual', 'waCampaignActual', 'appCampaignActual',
     'appNotificationActual', 'googleBlogsActual', 'googleCampaignActual', 'osmSnapchatActual',
     'osmPinterestActual', 'osmShortsActual', 'osmLinkedinActual', 'osmXPostActual',

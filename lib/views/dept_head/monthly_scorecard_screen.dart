@@ -24,6 +24,7 @@ import '../../core/theme/app_colors.dart';
 import '../../services/firebase_employee_service.dart';
 import '../../core/widgets/online_only_gate.dart';
 import '../../providers/ecosystem_provider.dart';
+import '../../providers/konar_store.dart';
 import '../shell/role_hub_widgets.dart';
 import 'scorecard_breakdown_screen.dart';
 
@@ -61,7 +62,9 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   int _selectedMonth = DateTime.now().month;
   int _selectedYear = DateTime.now().year;
   int _publishedDays = 0;
-  List<DailyScorecardModel> _days = const [];
+
+  /// The month's daily scorecards, drafts too (null: could not be loaded).
+  List<DailyScorecardModel>? _days;
   late MonthlyScorecardModel _model;
   bool _isLoading = true;
 
@@ -75,16 +78,18 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
 
   Future<void> _loadScorecard() async {
     await _loadStoredScorecard();
-    // Channel numbers come from the published daily scorecards.
-    final days = await DailyScorecardService.publishedForMonth(_selectedYear, _selectedMonth);
-    if (!mounted) return;
+    // Channel numbers come from the daily scorecards and the app.
+    final year = _selectedYear, month = _selectedMonth;
+    final days = await DailyScorecardService.daysForMonth(year, month);
+    // Another month was opened meanwhile: its own load fills the page.
+    if (!mounted || year != _selectedYear || month != _selectedMonth) return;
     final konar = context.read<EcosystemProvider>().konar;
     setState(() {
       DailyScorecardService.applyToMonthly(_model, days);
       // Sales and the counts the Targets page also shows come from the app.
       _model = ScorecardSync.applyApp(_model, konar);
       _days = days;
-      _publishedDays = days.length;
+      _publishedDays = (days ?? const []).where((d) => d.isPublished).length;
       _isLoading = false;
     });
   }
@@ -389,11 +394,11 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
             const KitHowItWorks(
               title: 'Where the numbers come from',
               steps: [
-                'Channel numbers are the totals of the published daily scorecards.',
+                'Channel numbers are everything the app counted this month plus what was typed on the published daily scorecards.',
                 'Sales and sales orders come from Instant Sale and converted leads, the same as on Targets.',
                 'Schemes come from Instant Sale > Schemes: deposits in grams, monthly schemes in rupees.',
-                'Reels, stories, carousels and listings are never less than the app counted.',
-                'Tap Edit to type any number for the month; a typed number stays until "Use automatic numbers".',
+                'Work finished in the app counts at once, also on a day that is not published yet.',
+                'Tap Edit to type any number for the month: what you type beyond the count is added on top, so it keeps moving with new work. Typed targets stay as typed.',
                 'Tap a sales box or a circle to see how its number adds up.',
               ],
             ),
@@ -662,7 +667,8 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
 
   /// Says where the numbers come from, with the edit button for the TL / CEO.
   Widget _buildSyncBanner() {
-    final typed = _model.targetOverrides.length;
+    final typed = _model.targetOverrides.length + _model.appExtras.length;
+    final waiting = _model.days?.where((d) => d.inMonth && !d.isPublished).length ?? 0;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       decoration: BoxDecoration(
@@ -677,6 +683,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
           Expanded(
             child: Text(
               '${_publishedDays == 0 ? 'No day published yet this month' : 'Totals of $_publishedDays published day${_publishedDays == 1 ? '' : 's'}'}'
+              '${waiting > 0 ? ' · $waiting day${waiting == 1 ? '' : 's'} not published yet (only the app\'s count)' : ''}'
               '${typed > 0 ? ' · $typed number${typed == 1 ? '' : 's'} typed for the month' : ''}',
               key: const Key('monthly_sync_note'),
               style: GoogleFonts.outfit(fontSize: 13, height: 1.35, color: const Color(0xFF1E3A8A)),
@@ -812,7 +819,7 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
         year: _selectedYear,
         month: _selectedMonth,
         model: _model,
-        days: _days,
+        days: _days ?? const [],
       ),
     );
   }
@@ -1311,6 +1318,11 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
   }
 
   Widget _buildPerformanceCard() {
+    // Sold by someone outside the four boxes (e.g. the team lead): shown, so
+    // the boxes add up to the totals at the top.
+    final others = _salesFromApp
+        ? ScorecardSync.othersIn(context.read<EcosystemProvider>().konar, DateTime(_selectedYear, _selectedMonth))
+        : (sales: 0, schemes: 0, grams: 0);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1360,6 +1372,18 @@ class _MonthlyScorecardScreenState extends State<MonthlyScorecardScreen> {
                         _model.ashaSchemes,
                         _model.ashaGold,
                       ),
+                      if (others.sales > 0 || others.schemes > 0 || others.grams > 0) ...[
+                        const SizedBox(width: 14),
+                        KeyedSubtree(
+                          key: const Key('monthly_others'),
+                          child: _buildMemberStat(
+                            'Others',
+                            others.sales.toDouble(),
+                            others.schemes.toDouble(),
+                            others.grams.toDouble(),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1521,6 +1545,10 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
   Map<String, double> _extras = {};
 
   bool _appFilled(String field) =>
+      (widget.model.days != null &&
+          KonarStore.isAppMonth(DateTime(widget.model.year, widget.model.month)) &&
+          field.endsWith('Actual') &&
+          ScorecardSync.channelFields.containsKey(field.substring(0, field.length - 6))) ||
       (widget.salesFromApp && ScorecardSync.salesFields.contains(field)) ||
       (widget.schemesFromApp && ScorecardSync.schemeFields.contains(field));
   Set<TextEditingController> _lockedActuals = {};
@@ -1733,7 +1761,12 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     // Every number can be typed; what is changed here is kept for the
     // month (instead of the daily scorecards, Instant Sale and the app).
     _lockedActuals = {};
+    _opened = _read().toJson();
   }
+
+  /// The form's numbers as it opened (rounded as shown): only a number that
+  /// differs from this was really typed.
+  late final Map<String, dynamic> _opened;
 
   @override
   void dispose() {
@@ -1825,8 +1858,8 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
     super.dispose();
   }
 
-  void _submit() {
-    final updated = MonthlyScorecardModel(
+  /// The numbers in the form now.
+  MonthlyScorecardModel _read() => MonthlyScorecardModel(
       month: _m.month,
       year: _m.year,
       totalSalesActual: double.tryParse(_totalSalesActual.text) ?? _m.totalSalesActual,
@@ -1918,29 +1951,38 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
       appExtras: {..._extras},
     );
 
-    // A number changed here (actual or target) is kept for the month instead
-    // of the daily scorecards, Instant Sale and the app's counts.
+  void _submit() {
+    // A target (or a number the app does not count) changed here is kept for
+    // the month as typed. A number the app counts keeps what was typed beyond
+    // the count, so new sales, schemes and finished work still add to it.
     final before = _m.toJson();
-    final after = updated.toJson();
-    for (final e in after.entries) {
-      if (e.key == 'month' || e.key == 'year') continue;
-      if (e.value is! num) continue;
-      final was = before[e.key];
-      if (was is num && was.toDouble() == (e.value as num).toDouble()) continue;
-      // Sales and schemes the app counts: what was typed beyond the app's
-      // count is kept, so new sales and schemes still add to it.
-      if (_appFilled(e.key)) {
-        final appNow = (was is num ? was.toDouble() : 0) - (_extras[e.key] ?? 0);
-        final extra = (e.value as num).toDouble() - appNow;
+    final after = _read().toJson();
+    final overrides = {..._overrides};
+    final extras = {..._extras};
+    for (final key in before.keys) {
+      if (key == 'targetOverrides' || key == 'appExtras' || after[key] == _opened[key]) continue;
+      final v = after[key];
+      if (v is num && _appFilled(key)) {
+        final was = before[key];
+        final appNow = (was is num ? was.toDouble() : 0) - (_m.appExtras[key] ?? 0);
+        final extra = v.toDouble() - appNow;
         if (extra.abs() > 1e-9) {
-          updated.appExtras[e.key] = extra;
+          extras[key] = extra;
         } else {
-          updated.appExtras.remove(e.key);
+          extras.remove(key);
         }
-        continue;
+      } else {
+        overrides.add(key);
       }
-      updated.targetOverrides.add(e.key);
+      before[key] = v;
     }
+    final updated = MonthlyScorecardModel.fromJson(before);
+    updated.targetOverrides
+      ..clear()
+      ..addAll(overrides);
+    updated.appExtras
+      ..clear()
+      ..addAll(extras);
 
     widget.onSave(updated);
     Navigator.pop(context);
@@ -1988,18 +2030,18 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                     margin: const EdgeInsets.only(bottom: 6),
                     padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
                     decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(8)),
-                    child: Row(
+                    // The button under the text: beside it, large text left no room.
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            'Numbers fill in by themselves (daily scorecards, Instant Sale, the app). Type any number to '
-                            'set it for the month; it stays as typed. Sales and schemes keep counting: what you type '
-                            'beyond the app\'s count (e.g. outside the app) is added to every new sale and scheme.'
-                            '${_overrides.isEmpty && _extras.isEmpty ? '' : ' ${_overrides.length + _extras.length} '
-                                'typed for this month.'}',
-                            key: const Key('monthly_edit_note'),
-                            style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF1E3A8A)),
-                          ),
+                        Text(
+                          'Numbers fill in by themselves (daily scorecards, Instant Sale, the app). Type a number to '
+                          'correct it: what you type beyond the count (e.g. work outside the app) stays added on '
+                          'top, and new work keeps counting. Targets stay as typed.'
+                          '${_overrides.isEmpty && _extras.isEmpty ? '' : ' ${_overrides.length + _extras.length} '
+                              'typed for this month.'}',
+                          key: const Key('monthly_edit_note'),
+                          style: GoogleFonts.outfit(fontSize: 12.5, color: const Color(0xFF1E3A8A)),
                         ),
                         if (_overrides.isNotEmpty || _extras.isNotEmpty)
                           TextButton(
@@ -2044,6 +2086,8 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -2089,6 +2133,7 @@ class _EditScorecardSheetState extends State<_EditScorecardSheet> with SingleTic
                         ),
                       ),
                     ],
+                  ),
                   ),
                 ),
               ],

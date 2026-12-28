@@ -318,7 +318,7 @@ void main() {
       expect(mo.monthlySchemeActual, 5000);
     });
 
-    test('a number typed for the month stays: daily totals and the app do not overwrite it', () async {
+    test('a number typed for the month stays, and new work adds to it', () async {
       final eco = await as(otm);
       final day = DailyScorecardModel.blank(DateTime(2026, 12, 10))..status = 'published';
       day.item('whatsapp', 'stories')!.done = 3;
@@ -337,7 +337,12 @@ void main() {
       expect(out.totalSalesActual, 900000);
       expect(out.instaCampaignActual, 2, reason: 'the rest still follows the days');
       final back = MonthlyScorecardModel.fromJson(out.toJson());
-      expect(back.targetOverrides, contains('waStoriesActual'));
+      // Kept as the part beyond the count, so the number keeps moving.
+      expect(back.targetOverrides, isNot(contains('waStoriesActual')));
+      expect(back.appExtras['waStoriesActual'], 37);
+      day.item('whatsapp', 'stories')!.done = 5;
+      DailyScorecardService.applyToMonthly(back, [day]);
+      expect(ScorecardSync.applyApp(back, eco.konar).waStoriesActual, 42);
       // Sales the app counts keep counting: what was typed is kept as the
       // part beyond the app's count (v1.5.46).
       expect(back.targetOverrides, isNot(contains('totalSalesActual')));
