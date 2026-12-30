@@ -28,6 +28,7 @@ import '../purchase/purchase_collect_screen.dart';
 import '../purchase/purchase_hub_screen.dart';
 import '../konar_hub/online_team_hub.dart';
 import '../shell/opening_quote_screen.dart';
+import 'meta_analysis_screen.dart';
 
 /// The team lead's "My Team" tab: who is on the team today, what needs
 /// attention, and every team tool in one place.
@@ -113,6 +114,9 @@ class TeamHubScreen extends StatelessWidget {
       if (eco.canSeeOnlineReviews) ...[
         _Tool(Icons.assessment_rounded, 'Scorecard', 'Monthly review', const Color(0xFF2563EB),
             () => _open(context, const ScorecardHubScreen())),
+        if (eco.canSeeMetaAnalysis)
+          _Tool(Icons.insights_rounded, 'Meta Analysis', 'Instagram & ads', const Color(0xFF7C3AED),
+              () => _open(context, const MetaAnalysisScreen())),
         _Tool(Icons.video_collection_rounded, 'Media Review',
             eco.pendingMediaApprovalsCount > 0 ? '${eco.pendingMediaApprovalsCount} waiting' : 'Reels & shoots',
             const Color(0xFF9D174D), () => _open(context, const CreativeMediaReviewBoardScreen())),

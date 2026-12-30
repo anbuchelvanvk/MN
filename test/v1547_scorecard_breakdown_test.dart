@@ -131,7 +131,8 @@ void main() {
     expect(reels(k.metricsFor(month)), 1, reason: 'the app alone counted one');
     // Ten typed on the 1st (published) and today's, not published yet.
     expect(reels(ScorecardSync.metrics(k, month, mo)), 11, reason: 'the scorecard has eleven');
-    expect(ScorecardSync.metrics(k, month, mo).firstWhere((x) => x.key == 'content_reels').target, 5,
+    expect(ScorecardSync.metrics(k, month, mo).firstWhere((x) => x.key == 'content_reels').target,
+        MonthlyScorecardModel.dateTarget(month.year, month.month),
         reason: "the scorecard's target, as on Targets");
   });
 

@@ -236,6 +236,14 @@ class MonthlyScorecardModel {
 
   int get daysInMonth => DateTime(year, month + 1, 0).day;
 
+  /// One a day: the target is the date (30 on the 30th), and the whole month
+  /// once it is over.
+  static const dateTargetFields = {'instaContentReel', 'instaProductReel', 'webCampaign'};
+  static int dateTarget(int year, int month, {DateTime? now}) {
+    final n = now ?? DateTime.now();
+    return n.year == year && n.month == month ? n.day : DateTime(year, month + 1, 0).day;
+  }
+
   String get monthName {
     const months = [
       'January', 'February', 'March', 'April', 'May', 'June',

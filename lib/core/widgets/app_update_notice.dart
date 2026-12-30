@@ -234,24 +234,33 @@ class WhatsNewSheet {
               Text("What's new in $appVersion",
                   style: GoogleFonts.outfit(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
               const SizedBox(height: 12),
-              for (final n in releaseNotes)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              // Many notes or large text: they scroll, the button stays.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 2),
-                        child: Icon(Icons.check_circle_rounded, size: 18, color: AppColors.magentaPrimary),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(n,
-                            style: GoogleFonts.outfit(fontSize: 14, height: 1.35, color: AppColors.textPrimary)),
-                      ),
+                      for (final n in releaseNotes)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 2),
+                                child: Icon(Icons.check_circle_rounded, size: 18, color: AppColors.magentaPrimary),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(n,
+                                    style: GoogleFonts.outfit(fontSize: 14, height: 1.35, color: AppColors.textPrimary)),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
+              ),
               const SizedBox(height: 6),
               SizedBox(
                 width: double.infinity,

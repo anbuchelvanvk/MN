@@ -264,5 +264,21 @@ ok(await update(T['50'], 'app_settings/daily_report_people', { removed: ['E1'] }
 ok(!(await update(T.L2, 'app_settings/daily_report_people', { removed: [] })), 'a team lead does not');
 ok(await read(T.E1, 'app_settings/daily_report_people'), 'every phone reads the list');
 
+// 19. Instagram and Meta ads: the online team and the CEO read, nobody writes
+await db.doc('meta_insights/2026_12').set({ year: 2026, month: 12 });
+ok(await read(ceo, 'meta_insights/2026_12'), 'the CEO reads the Meta figures');
+ok(await read(T.E1, 'meta_insights/2026_12'), 'the online team reads them');
+ok(!(await read(T.L1, 'meta_insights/2026_12')), 'another department does not see the ad spend');
+ok(!(await update(ceo, 'meta_insights/2026_12', { month: 1 })), 'nobody changes them');
+
+// 20. The Meta Analysis page: the CEO and the OTM only
+await db.doc('meta_analysis/2026_12').set({ year: 2026, month: 12 });
+ok(await read(ceo, 'meta_analysis/2026_12'), 'the CEO reads Meta Analysis');
+await db.doc('users/e2@test.com').update({ roleCode: 'OTM' });
+ok(await read(T.E2, 'meta_analysis/2026_12'), 'the OTM reads it');
+ok(!(await read(T.E1, 'meta_analysis/2026_12')), 'the rest of the online team does not');
+ok(!(await read(T['50'], 'meta_analysis/2026_12')), 'nor does HR');
+ok(!(await update(ceo, 'meta_analysis/2026_12', { month: 1 })), 'nobody writes it');
+
 console.log(failures ? `${failures} rule check(s) failed` : 'All rule checks passed');
 process.exit(failures ? 1 : 0);
