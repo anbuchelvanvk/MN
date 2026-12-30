@@ -254,6 +254,51 @@ void main() {
       expect(tester.takeException(), isNull, reason: t);
     }
   });
+
+  testWidgets('scrolling, opening a campaign and changing tabs on a phone never breaks a card', (tester) async {
+    final eco = await signIn(tester, 'praveenkumarotm@mnj.com');
+    final data = month();
+    final one = (data['ads']['campaigns'] as List).first as Map;
+    data['ads']['campaigns'] = [
+      for (var i = 1; i <= 8; i++) {...one, 'id': 'R$i', 'name': 'Campaign $i'},
+    ];
+    await show(tester, eco, data);
+    tester.view.physicalSize = const Size(1080, 2340);
+    await tester.pumpAndSettle();
+    final list = find.byKey(const Key('meta_list'));
+    Future<void> scroll(double by) async {
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(list, Offset(0, by), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ErrorWidget), findsNothing);
+      }
+    }
+
+    for (final tab in ['Ads', 'Overview', 'MN Jewel Park', 'Overview', 'Ads']) {
+      await tester.tap(find.text(tab).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await scroll(-300);
+      await scroll(400);
+    }
+    // An opened campaign stays open after it was scrolled out of sight.
+    final card = find.byKey(const Key('meta_campaign_R1'));
+    await tester.scrollUntilVisible(card, 200,
+        scrollable: find.descendant(of: list, matching: find.byType(Scrollable)).first);
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Campaign 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('₹300 a day'), findsOneWidget);
+    await scroll(-300);
+    await scroll(400);
+    await tester.scrollUntilVisible(card, 200,
+        scrollable: find.descendant(of: list, matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    expect(find.text('₹300 a day', skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 String _mon() =>

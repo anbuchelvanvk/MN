@@ -63,6 +63,7 @@ class _MetaAnalysisScreenState extends State<MetaAnalysisScreen> {
   bool _loading = true;
   bool _refreshing = false;
   StreamSubscription? _sub;
+  final _scroll = ScrollController();
 
   bool get _isNow => _month.year == _now.year && _month.month == _now.month;
   bool get _isOldest => !_month.isAfter(DateTime(_now.year, _now.month - 5));
@@ -76,6 +77,7 @@ class _MetaAnalysisScreenState extends State<MetaAnalysisScreen> {
   @override
   void dispose() {
     _sub?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -106,6 +108,12 @@ class _MetaAnalysisScreenState extends State<MetaAnalysisScreen> {
         _month = DateTime(_month.year, _month.month + by);
         _listen();
       });
+
+  /// Another tab starts at its top.
+  void _open(int tab) {
+    setState(() => _tab = tab);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
 
   Future<void> _refresh() async {
     if (_refreshing) return;
@@ -170,7 +178,10 @@ class _MetaAnalysisScreenState extends State<MetaAnalysisScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
           child: ListView(
-            key: PageStorageKey('meta_${_tab}_$_month'),
+            // Not a PageStorageKey: the cards inside would read this list's
+            // saved scroll position as their own open/closed state and break.
+            key: const Key('meta_list'),
+            controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
             children: [
               _monthBar(),
@@ -178,7 +189,7 @@ class _MetaAnalysisScreenState extends State<MetaAnalysisScreen> {
               KitChoiceChips(
                 labels: _tabs,
                 selected: _tab,
-                onSelected: (i) => setState(() => _tab = i),
+                onSelected: _open,
               ),
               const SizedBox(height: 14),
               if (_loading)
@@ -283,7 +294,7 @@ class _MetaAnalysisScreenState extends State<MetaAnalysisScreen> {
         if (a != null) ...[
           KitSectionHeader(
             name,
-            trailing: TextButton(onPressed: () => setState(() => _tab = tab), child: const Text('See all')),
+            trailing: TextButton(onPressed: () => _open(tab), child: const Text('See all')),
           ),
           const SizedBox(height: 10),
           _Stats([
@@ -851,6 +862,8 @@ class _CampaignCard extends StatelessWidget {
         child: Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
+            // Its own place to remember that it was opened.
+            key: PageStorageKey('meta_campaign_open_${c['id']}'),
             tilePadding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
             childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
             title: Text('${c['name']}', style: kitTitle(14)),
@@ -904,6 +917,7 @@ class _AdCard extends StatelessWidget {
         child: Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
+            key: PageStorageKey('meta_ad_open_${a['id']}'),
             tilePadding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
             childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
             leading: _Picture('${a['thumb'] ?? ''}', size: 52),
