@@ -496,6 +496,10 @@ exports.scorecardOnWorkflow = scorecardSales.scorecardOnWorkflow;
 exports.scorecardOnDuty = scorecardSales.scorecardOnDuty;
 exports.scorecardOnDay = scorecardSales.scorecardOnDay;
 
+// Instagram and Meta ads, beside the team's numbers on the monthly scorecard.
+exports.metaInsights = require('./meta_insights').metaInsights;
+exports.refreshMetaAnalysis = require('./meta_insights').refreshMetaAnalysis;
+
 // Instant Sale bill and product photos to the team's Drive folder.
 exports.salePhotosToDrive = require('./sale_photos').salePhotosToDrive;
 

@@ -117,6 +117,28 @@ void main() {
     expect(find.byKey(const Key('whats_new')), findsOneWidget, reason: 'after update');
   });
 
+  testWidgets("what's new: on a small phone with large text the button is still there", (tester) async {
+    tester.view.physicalSize = const Size(640, 1136);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    await tester.runAsync(() => WhatsNewSheet.noteStartup(hadSavedLogin: true));
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.6)), child: child!),
+        home: Builder(builder: (c) {
+          ctx = c;
+          return const Scaffold();
+        })));
+    unawaited(WhatsNewSheet.showIfNeeded(ctx));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('whats_new')), findsNothing);
+  });
+
   testWidgets('loading placeholder is announced as Loading', (tester) async {
     final h = tester.ensureSemantics();
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SkeletonList(cards: 2))));

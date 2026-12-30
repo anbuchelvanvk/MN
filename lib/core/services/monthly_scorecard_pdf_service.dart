@@ -35,7 +35,13 @@ class MonthlyScorecardPdfService {
   /// and dynamic data overlay.
   /// [names] maps a member slot (Gokul, Kaaviya, Nisha, Asha) to the person
   /// holding that role now, for the "best performer" text.
-  static Future<Uint8List> generatePdf(MonthlyScorecardModel model, {Map<String, String> names = const {}}) async {
+  /// [team] is everyone in the online team (ScorecardSync.teamIn), for the
+  /// Performance box; without it the template's four stay.
+  static Future<Uint8List> generatePdf(
+    MonthlyScorecardModel model, {
+    Map<String, String> names = const {},
+    List<({String id, String name, String role, num sales, num schemes, num grams})> team = const [],
+  }) async {
     Uint8List bgBytes;
     try {
       final data = await rootBundle.load('assets/scorecard_template_bg.png');
@@ -91,15 +97,52 @@ class MonthlyScorecardPdfService {
         top: top,
         child: pw.SizedBox(
           width: 56,
-          child: pw.Center(
-            child: pw.Text(
-              _formatValue(actual),
-              style: pw.TextStyle(
-                fontSize: fontSize,
-                fontWeight: pw.FontWeight.bold,
-                color: color,
+          child: pw.Column(
+            children: [
+              pw.Text(
+                _formatValue(actual),
+                style: pw.TextStyle(fontSize: fontSize, fontWeight: pw.FontWeight.bold, color: color),
               ),
-            ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // The target under the line, over the one printed in the template.
+    // [mid] is how far below the actual's top the printed one is centred.
+    pw.Widget buildTarget(double cx, double top, num target, {double mid = 33.4, double size = 10.5}) {
+      final line = size * 1.27;
+      return pw.Positioned(
+        left: cx - 23,
+        top: top + mid - line / 2,
+        child: pw.SizedBox(
+          width: 46,
+          height: line,
+          child: pw.Stack(
+            children: [
+              // Only as high as the number: the name is printed just below.
+              pw.Positioned(
+                left: 3,
+                top: (line - size) / 2,
+                child: pw.Container(
+                  width: 40,
+                  height: size + 1,
+                  // The big circles at the bottom are white inside.
+                  color: size > 11 ? PdfColors.white : const PdfColor.fromInt(0xFFF9FAFA),
+                ),
+              ),
+              pw.Center(
+                child: pw.Text(
+                  target < 10 && target == target.roundToDouble() ? '0${target.toInt()}' : '${target.round()}',
+                  style: pw.TextStyle(
+                    fontSize: size,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromHex('#1B6B47'),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -244,7 +287,8 @@ class MonthlyScorecardPdfService {
               // (Every website listing, both brands, in the first circle.)
               relabel(195.5, 769.5, 'Website Listing'),
               buildCircleActual(195, 730, model.websiteListingActual, model.websiteListingTarget),
-              buildCircleActual(304, 730, model.webVadivamListingActual, model.webVadivamListingTarget),
+              relabel(304.5, 769.5, 'App Listing'),
+              buildCircleActual(304, 730, model.appMnListingActual, model.appMnListingTarget),
               buildCircleActual(412, 730, model.webCampaignActual, model.webCampaignTarget),
 
               // 7. WhatsApp Metrics
@@ -300,6 +344,44 @@ class MonthlyScorecardPdfService {
               buildCircleActual(412, 1898, model.followersVadivamActual, model.followersVadivamTarget, fontSize: 15),
               buildCircleActual(521, 1898, model.googleReviewsActual, model.googleReviewsTarget, fontSize: 15),
 
+              // Every circle's own target.
+              for (final (cx, t) in <(double, num)>[
+                (75, model.instaContentReelTarget),
+                (162, model.instaProductReelTarget),
+                (250, model.instaStoriesTarget),
+                (337, model.instaCarouselTarget),
+                (425, model.instaCampaignTarget),
+                (512, model.instaInfluencerTarget),
+              ])
+                buildTarget(cx, 498, t, mid: 32.1),
+              for (final (cx, top, t) in <(double, double, num)>[
+                (195, 730, model.websiteListingTarget),
+                (304, 730, model.appMnListingTarget),
+                (412, 730, model.webCampaignTarget),
+                (159, 938, model.waStoriesTarget),
+                (260, 938, model.waChannelsTarget),
+                (357, 938, model.waCampaignTarget),
+                (463, 938, model.waBroadcastTarget),
+                (370, 1142, model.appCampaignTarget),
+                (484, 1142, model.appNotificationTarget),
+                (191, 1354, model.googleBlogsTarget),
+                (442, 1354, model.googleCampaignTarget),
+                (119, 1563, model.osmSnapchatTarget),
+                (207, 1563, model.osmPinterestTarget),
+                (297, 1563, model.osmShortsTarget),
+                (384, 1563, model.osmLinkedinTarget),
+                (477, 1563, model.osmXPostTarget),
+              ])
+                buildTarget(cx, top, t, mid: top == 1142 || top == 1354 ? 34.4 : 33.4),
+              for (final (cx, t) in <(double, num)>[
+                (84, model.downloadsMnTarget),
+                (192, model.downloadsVadivamTarget),
+                (300, model.followersMnTarget),
+                (412, model.followersVadivamTarget),
+                (521, model.googleReviewsTarget),
+              ])
+                buildTarget(cx, 1898, t, mid: 46, size: 13),
+
               // 13. Performance Section
               // Top performer name inside green circle
               pw.Positioned(
@@ -320,6 +402,7 @@ class MonthlyScorecardPdfService {
               ),
 
               // Member Stats
+              if (team.isNotEmpty) _teamPdf(team) else ...[
               // Gokul
               _buildMemberStatPdf(53.9, 2146, model.gokulSales, model.gokulSchemes, model.gokulGold, isTop: model.topPerformer.toLowerCase() == 'gokul'),
               // Kaaviya
@@ -328,6 +411,7 @@ class MonthlyScorecardPdfService {
               _buildMemberStatPdf(274.6, 2146, model.nishaSales, model.nishaSchemes, model.nishaGold, isTop: model.topPerformer.toLowerCase() == 'nisha'),
               // Asha
               _buildMemberStatPdf(384.6, 2146, model.ashaSales, model.ashaSchemes, model.ashaGold, isTop: model.topPerformer.toLowerCase() == 'asha'),
+              ],
             ],
           );
         },
@@ -335,6 +419,67 @@ class MonthlyScorecardPdfService {
     );
 
     return pdf.save();
+  }
+
+  /// Everyone in the online team, over the template's four boxes.
+  static pw.Widget _teamPdf(
+    List<({String id, String name, String role, num sales, num schemes, num grams})> team,
+  ) {
+    pw.Widget person(({String id, String name, String role, num sales, num schemes, num grams}) p) => pw.SizedBox(
+      width: 92,
+      height: 46,
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            p.name.trim().split(RegExp(r'\s+')).first,
+            maxLines: 1,
+            style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: PdfColors.black),
+          ),
+          pw.Text(
+            _formatCurrency(p.sales.toDouble()),
+            style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#047857')),
+          ),
+          pw.Text(
+            'Schemes ${_formatCurrency(p.schemes.toDouble())}',
+            maxLines: 1,
+            style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey700),
+          ),
+          pw.Text(
+            'Gold ${p.grams > 0 ? '${p.grams.toStringAsFixed(3)}g' : '0g'}',
+            style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey700),
+          ),
+        ],
+      ),
+    );
+    return pw.Positioned(
+      left: 16,
+      top: 2030,
+      child: pw.Container(
+        width: 414,
+        height: 196,
+        color: PdfColors.white,
+        padding: const pw.EdgeInsets.fromLTRB(24, 6, 8, 0),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text('Performance', style: const pw.TextStyle(fontSize: 17)),
+            pw.SizedBox(height: 6),
+            // Shrinks to fit when the team is larger than the box.
+            pw.Expanded(
+              child: pw.FittedBox(
+                fit: pw.BoxFit.scaleDown,
+                alignment: pw.Alignment.topLeft,
+                child: pw.SizedBox(
+                  width: 380,
+                  child: pw.Wrap(spacing: 4, children: [for (final p in team) person(p)]),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   static pw.Widget _buildMemberStatPdf(

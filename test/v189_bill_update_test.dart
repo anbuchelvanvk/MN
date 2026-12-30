@@ -586,6 +586,9 @@ void main() {
       final del = find.byKey(const Key('bill_delete'));
       await tester.scrollUntilVisible(del, 200,
           scrollable: find.descendant(of: find.byKey(const Key('bill_detail')), matching: find.byType(Scrollable)).first);
+      // All of it: a long day name ("Wednesday") can leave it cut off.
+      await tester.ensureVisible(del);
+      await tester.pumpAndSettle();
       await tester.tap(del);
       await tester.pumpAndSettle();
       expect(find.textContaining('payment record'), findsOneWidget);

@@ -33,6 +33,7 @@ import '../../models/attendance_models.dart';
 import '../dept_head/daily_scorecard_screen.dart';
 import '../purchase/purchase_collect_screen.dart';
 import '../purchase/purchase_hub_screen.dart';
+import '../dept_head/meta_analysis_screen.dart';
 
 /// Shared layout for the CEO Suite and HR Desk tabs.
 class _RoleHub extends StatelessWidget {
@@ -241,6 +242,8 @@ class CeoHubScreen extends StatelessWidget {
             () => openHubScreen(context, const HrGroomingAuditScreen())),
         HubTool(Icons.assessment_rounded, 'Scorecard', 'Monthly review', const Color(0xFF1D4ED8),
             () => openHubScreen(context, const ScorecardHubScreen())),
+        HubTool(Icons.insights_rounded, 'Meta Analysis', 'Instagram & ads', const Color(0xFF7C3AED),
+            () => openHubScreen(context, const MetaAnalysisScreen())),
         HubTool(Icons.shopping_bag_rounded, 'Online Orders', 'Track & dispatch', const Color(0xFFEA580C),
             () => openHubScreen(context, const OnlineOrdersHandlerScreen())),
         HubTool(Icons.menu_book_rounded, 'Konar Books', 'Department handbooks', const Color(0xFF881337),

@@ -140,21 +140,56 @@ class ScorecardSync {
     return out;
   }
 
-  /// What the people outside the four sales slots (e.g. the team lead) sold:
-  /// in the month's totals, but in nobody's box on the scorecard.
-  static ({num sales, num schemes, num grams}) othersIn(KonarStore k, DateTime month) {
-    num sales = k.salesValueIn(month);
-    var (grams, schemes) = k.schemeTotalsIn(month);
-    for (final role in slotRoles.values) {
-      final who = _personOf(k, role);
-      if (who == null) continue;
-      final (g, a) = k.schemeTotalsIn(month, empId: who);
-      sales -= k.personSales(who, month).$1;
-      grams -= g;
-      schemes -= a;
+  /// Everyone in the online team with their sales, schemes (₹) and gold (g)
+  /// of the month, highest sales first. The four sales slots show the
+  /// scorecard's own numbers ([mo]); anyone else who sold something is there
+  /// too, so the boxes add up to the totals.
+  static List<({String id, String name, String role, num sales, num schemes, num grams})> teamIn(
+      KonarStore k, MonthlyScorecardModel mo) {
+    final month = DateTime(mo.year, mo.month);
+    final m = mo.toJson();
+    final slotOf = {for (final e in slotRoles.entries) ?_personOf(k, e.value): e.key};
+    final names = <String, (String, String)>{
+      for (final e in k.eco.allEmployees)
+        if (slotOf.containsKey(e.id) ||
+            (!e.isCeo && !e.isExternalSupport && e.allDepts.any(EcosystemProvider.isNamedOnlineDept)))
+          e.id: (e.name, EcosystemProvider.workflowRoleOf(e)),
+    };
+    void also(String id, String name) {
+      if (id.isEmpty || names.containsKey(id)) return;
+      final e = k.eco.allEmployees.where((x) => x.id == id).firstOrNull;
+      names[id] = (e?.name ?? name, e == null ? '' : EcosystemProvider.workflowRoleOf(e));
     }
-    num clean(num v) => v.abs() < 0.0005 ? 0 : v;
-    return (sales: clean(sales), schemes: clean(schemes), grams: clean(grams));
+
+    for (final o in k.salesOrdersIn(month)) {
+      if (o.lead case final l?) also(l.ownerId, l.ownerName);
+      for (final s in o.products) {
+        also(s.handledById, s.handledByName);
+      }
+    }
+    for (final s in k.schemesIn(month)) {
+      also(s.handledById, s.handledByName);
+    }
+    num of(String slot, String what) => (m['$slot$what'] as num?) ?? 0;
+    return [
+      for (final MapEntry(key: id, value: (name, role)) in names.entries)
+        if (slotOf[id] case final slot?)
+          (id: id, name: name, role: role, sales: of(slot, 'Sales'), schemes: of(slot, 'Schemes'), grams: of(slot, 'Gold'))
+        else
+          (
+            id: id,
+            name: name,
+            role: role,
+            sales: k.personSales(id, month).$1,
+            schemes: k.schemeTotalsIn(month, empId: id).$2,
+            grams: k.schemeTotalsIn(month, empId: id).$1,
+          ),
+    ]..sort((a, b) {
+        for (final c in [b.sales.compareTo(a.sales), b.schemes.compareTo(a.schemes), b.grams.compareTo(a.grams)]) {
+          if (c != 0) return c;
+        }
+        return a.name.compareTo(b.name);
+      });
   }
 
   static String? _personOf(KonarStore k, String role) =>
@@ -212,6 +247,13 @@ class ScorecardSync {
     }
     if (!keep.contains('totalSalesTarget')) m['totalSalesTarget'] = (metrics['sales_value']?.target ?? 0).toDouble();
     if (!keep.contains('salesOrdersTarget')) m['salesOrdersTarget'] = (metrics['sales_orders']?.target ?? 0).toInt();
+
+    // Reels and the website campaign: one a day, so the target is the date
+    // (never a typed one).
+    for (final f in MonthlyScorecardModel.dateTargetFields) {
+      keep.remove('${f}Target');
+      m['${f}Target'] = MonthlyScorecardModel.dateTarget(mo.year, mo.month);
+    }
 
     // Channels: every day's count (see [dayRows]) plus what was typed for
     // the month beyond it.

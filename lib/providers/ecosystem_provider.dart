@@ -4940,6 +4940,10 @@ class EcosystemProvider extends ChangeNotifier {
     return me.allDepts.any(isNamedOnlineDept);
   }
 
+  /// The Meta Analysis page: the CEO and the OTM only (the same people as
+  /// meta_analysis in firestore.rules).
+  bool get canSeeMetaAnalysis => isCeo || (_isLoggedIn && workflowRoleOf(currentEmployee) == 'OTM');
+
   static bool isOnlineDept(String dept) {
     final d = dept.trim().toLowerCase();
     return d.isEmpty || d == 'none' || d.contains('online') || d.contains('operation');

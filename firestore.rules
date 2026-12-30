@@ -715,6 +715,22 @@ service cloud.firestore {
       allow write: if isAdmin() || isLead();
     }
 
+    // Instagram and Meta ads (with the ad spend): the people who see the
+    // scorecard in the app. Only the server writes it.
+    match /meta_insights/{docId} {
+      allow read: if isAdmin()
+        || myRoleCode() in ['OTM', 'OSH', 'OS1', 'OS2', 'VPE', 'ASS.VPE', 'AC', 'OSS', 'DVP', 'CC', 'ECE']
+        || myDept().matches('.*online.*');
+      allow write: if false;
+    }
+
+    // The Meta Analysis page (accounts, posts, ads, budgets): the CEO and the
+    // OTM only. Only the server writes it.
+    match /meta_analysis/{docId} {
+      allow read: if myRole() == 'ceo' || isOTM();
+      allow write: if false;
+    }
+
     match /monthly_scorecards/{docId=**} {
       allow read: if signedIn();
       allow write: if isAdmin() || isLead();

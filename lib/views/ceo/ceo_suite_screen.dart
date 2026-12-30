@@ -41,6 +41,7 @@ import '../../core/utils/password_generator.dart';
 import '../../core/widgets/employee_avatar.dart';
 import '../../core/widgets/task_assign_check.dart';
 import '../dept_head/daily_scorecard_screen.dart';
+import '../dept_head/meta_analysis_screen.dart';
 
 class CeoSuiteScreen extends StatefulWidget {
   /// True when shown as a tab inside the main shell (start-up popups are
@@ -367,6 +368,15 @@ class _CeoSuiteScreenState extends State<CeoSuiteScreen> {
                         icon: Icons.video_collection_outlined,
                         badge: eco.pendingMediaApprovalsCount > 0 ? '${eco.pendingMediaApprovalsCount}' : '',
                         destination: const CreativeMediaReviewBoardScreen(),
+                      ),
+                      const SizedBox(height: 8),
+                      _verticalCeoTabTile(
+                        context: context,
+                        eco: eco,
+                        label: 'Meta Analysis',
+                        icon: Icons.insights_rounded,
+                        badge: '',
+                        destination: const MetaAnalysisScreen(),
                       ),
                       const SizedBox(height: 8),
                       _verticalCeoTabTile(
